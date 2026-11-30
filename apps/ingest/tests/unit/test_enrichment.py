@@ -156,3 +156,53 @@ def test_the_facts_and_the_limits_are_read_only() -> None:
 def test_default_limits_cannot_be_changed_in_place() -> None:
     with pytest.raises(TypeError):
         POLICY.max_lengths["title"] = 1000  # type: ignore[index]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[a](b)",
+        "![pic] \n\t (a.png)",
+        "[" + "x" * 5000 + "](b)",  # long link text is still caught
+        "[[nested](b)",
+        "[]( )",
+        "[a]: http-ish",
+        "first line\n   [ref id]: target",
+        "\n\n\n\n[ref]:\n  target",
+    ],
+)
+def test_markdown_link_scan_finds_links(text: str) -> None:
+    assert eng._has_md_link(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "[a] (b",  # no closing parenthesis
+        "[a]",
+        "a [x]: y",  # a reference definition starts a line
+        "[]: y",  # empty reference id
+        "[a]:",
+        "[a] b (c)",
+        "](b) [",
+    ],
+)
+def test_markdown_link_scan_ignores_non_links(text: str) -> None:
+    assert not eng._has_md_link(text)
+
+
+def test_hard_ceiling_skips_the_scans_on_huge_text() -> None:
+    huge = eng.EnrichedText(
+        lang="en", title="Mug", short_description="", description="[" * 200_000,
+        seo_title="", seo_description="",
+    )  # fmt: skip
+    violations = eng.check_policy(huge, POLICY)
+    assert any("description: longer than" in v for v in violations)
+    assert not any("HTML" in v for v in violations)
+
+
+def test_url_detection_survives_the_label_bounds() -> None:
+    assert eng._URL.search("see " + "a." * 20 + "example.com")
+    assert eng._URL.search("x" * 200 + "@mail.example.org")
+    assert not eng._URL.search("a plain sentence. Another one.")

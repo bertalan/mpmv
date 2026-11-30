@@ -11,11 +11,18 @@ from apps.ingest.enrichment import HARD_MAX_LENGTHS, TEXT_FIELDS, EnrichedText, 
 # script URL or a markdown link, also when entity-encoded (``&lt;b&gt;``) or hidden with
 # whitespace. The text is unescaped twice before the check.
 _MARKUP = re.compile(r"<\s*[/!?a-zA-Z]|javascript\s*:|vbscript\s*:|data\s*:\s*text/html")
-_MD_LINK = re.compile(r"!?\[[^\]]*\]\s*\([^)]*\)|^\s*\[[^\]]+\]:\s*\S+", re.MULTILINE)
+# Markdown links are found by a linear scan (``_has_md_link``), not one regex: an unbounded
+# ``[^\]]*`` or ``\s*`` retried from every offset is quadratic on 100 KB of ``[`` (SEC.5 nightly).
+_BRACKET = re.compile(r"[\[\]]")
+_PAREN_OPEN = re.compile(r"\s*\(")
+_REF_LINE_START = re.compile(r"^[^\S\n]*\[", re.MULTILINE)
+_REF_TAIL = re.compile(r":\s*\S")
+# Every repeat is bounded (a label is 63 characters at most, a local part 64), so a scan retried
+# at each offset costs a constant per character; the match is only ever used as a yes or no.
 _URL = re.compile(
     r"(?:https?://|www\.)\S+"  # with a scheme or www
-    r"|\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+"  # an e-mail address
-    r"|\b(?:[a-z0-9-]+\.)+(?:com|net|org|eu|it|de|fr|es|io|co|uk|info|shop|store|biz|ru|cn)\b",
+    r"|[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}"  # an e-mail address
+    r"|(?:[a-z0-9-]{1,63}\.){1,8}(?:com|net|org|eu|it|de|fr|es|io|co|uk|info|shop|store|biz|ru|cn)\b",
     re.IGNORECASE,
 )
 _SINGLE_LINE = ("title", "seo_title", "seo_description")
@@ -50,6 +57,31 @@ def _word(term: str) -> re.Pattern[str]:
 _ENV_RES = tuple((t, _word(t)) for t in _ENV_CLAIMS)
 _FITMENT_RES = tuple((t, _word(t)) for t in _FITMENT_CLAIMS)
 _PLACEHOLDER_RES = tuple((t, _word(t)) for t in _PLACEHOLDERS)
+
+
+def _has_md_link(text: str) -> bool:
+    """An inline link or image ``[text](target)`` (any text length, blanks allowed before the
+    parenthesis, a closing parenthesis somewhere after) or a reference definition ``[id]: url``
+    at the start of a line. One pass over the brackets: linear in the text."""
+    last_close = text.rfind(")")
+    ref_starts = {m.end() - 1 for m in _REF_LINE_START.finditer(text)}
+    first_open = first_ref_open = -1
+    for match in _BRACKET.finditer(text):
+        i = match.start()
+        if text[i] == "[":
+            if first_open < 0:
+                first_open = i
+            if first_ref_open < 0 and i in ref_starts:
+                first_ref_open = i
+            continue
+        if first_open >= 0:
+            paren = _PAREN_OPEN.match(text, i + 1)
+            if paren and last_close >= paren.end():
+                return True
+            if 0 <= first_ref_open < i - 1 and _REF_TAIL.match(text, i + 1):
+                return True
+        first_open = first_ref_open = -1
+    return False
 
 
 def _unescaped(value: str) -> str:
@@ -94,8 +126,10 @@ def check_policy(text: EnrichedText, policy: TextPolicy) -> list[str]:
         limit = min(policy.max_lengths.get(name, HARD_MAX_LENGTHS[name]), HARD_MAX_LENGTHS[name])
         if len(value) > limit:
             violations.append(f"{name}: longer than {limit} characters")
+        if len(value) > HARD_MAX_LENGTHS[name]:
+            continue  # the hard ceiling holds before any scan: nothing below runs on huge input
         decoded = _unescaped(value)
-        if _MARKUP.search(_fold(decoded)) or _MD_LINK.search(decoded):
+        if _MARKUP.search(_fold(decoded)) or _has_md_link(decoded):
             violations.append(f"{name}: contains HTML or a markup link")
         if not policy.allow_urls and _URL.search(decoded):
             violations.append(f"{name}: contains a URL")
