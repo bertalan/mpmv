@@ -188,3 +188,22 @@ def test_the_predicate_is_a_pure_narrowing_of_the_given_queryset(
     _declare(relevant, tree["other"])
     narrowed = listing_predicate(Product.objects.all(), _request(ROADSTER), [])
     assert list(narrowed.values_list("pk", flat=True)) == [fits.pk]
+
+
+def test_the_predicate_has_a_constant_query_budget(tree: dict[str, Any], relevant: Any) -> None:
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    def queries(count: int) -> int:
+        for _ in range(count):
+            _declare(relevant, tree["m1"])
+        request = _request(ROADSTER)
+        with CaptureQueriesContext(connection) as captured:
+            page = services.listing_page(services.NO_SCOPE, ListingParams(), "en", request=request)
+        assert len(page.products) >= count
+        return len(captured)
+
+    few = queries(2)
+    many = queries(8)
+    assert many == few  # the Exists filter is one query shape, whatever the product count
+    assert few <= 12  # profile lookup, scheme, relevant categories, count and page
