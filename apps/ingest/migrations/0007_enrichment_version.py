@@ -10,7 +10,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         ("catalog", "0021_ai_transparency"),
-        ("ingest", "0004_mapping_product_type_country"),
+        ("ingest", "0006_review_one_open_per_product_kind"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

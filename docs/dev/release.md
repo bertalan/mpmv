@@ -223,7 +223,7 @@ the vendor events API and the Manager fixes of #212 (which came after the v0.1.3
 **Operator note: `MPMV_AI_KEY_ENCRYPTION_KEYS` is a new environment variable.** The vendors' own
 AI provider keys are encrypted with a keyring separate from `MPMV_FIELD_ENCRYPTION_KEYS`.
 
-- Before the release that carries `ingest/0007`: add the variable to `mpmv.env` (template:
+- Before the release that carries `ingest/0008`: add the variable to `mpmv.env` (template:
   `deploy/server/mpmv.env.example`) with a key from `manage generate_field_key <id>`, or point
   `MPMV_AI_KEY_ENCRYPTION_KEYS_FILE` at a key file (not both). Keep it out of the database
   backups' reach, like the field keys.

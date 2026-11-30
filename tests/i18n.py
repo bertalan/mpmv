@@ -35,6 +35,12 @@ def translated(msgid: str, lang: str | None = None) -> str:
         return translation.gettext(msgid)
 
 
+def translated_plural(singular: str, plural: str, count: int, lang: str | None = None) -> str:
+    """`ngettext` in `lang` (default: the primary language); placeholders stay unformatted."""
+    with translation.override(lang or primary_language()):
+        return translation.ngettext(singular, plural, count)
+
+
 def language_prefix(code: str) -> str:
     """The URL prefix of a language: empty for the primary one, `/<code>` for the others."""
     return "" if code == settings.LANGUAGE_CODE else f"/{code}"
@@ -78,3 +84,14 @@ def localized(path: str, lang: str | None = None) -> str:
             first = slugs.segment_for(segments, lang)
             break
     return f"{language_prefix(lang)}/{first}/{rest}"
+
+
+def fallback_notice(shown_in: str, language: str) -> str:
+    """The HTML-escaped "Not yet available in this language; shown in {endonym}" notice, as a
+    page in `language` shows it for text in `shown_in` (the endonym is the language's own)."""
+    with translation.override(language):
+        text = translation.gettext("Not yet available in this language; shown in %(endonym)s")
+        endonym = translation.get_language_info(shown_in)["name_local"]
+    from django.utils.html import escape
+
+    return escape(text % {"endonym": endonym})

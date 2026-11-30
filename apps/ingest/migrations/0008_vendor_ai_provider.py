@@ -10,7 +10,7 @@ import apps.core.fields
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("ingest", "0005_enrichment_version"),
+        ("ingest", "0007_enrichment_version"),
         ("vendors", "0040_vendor_closure"),
     ]
 
