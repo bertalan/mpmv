@@ -14,6 +14,12 @@ Spanish wording of those points awaits translator review. No vendor ever accepte
 product-only wording (the feature was never published), so the extension enters the first
 published version, with a new `VERSION`.
 
+Known wording point, left as counsel approved it: annex point 2 a says "dati di prodotto ...
+indicati al punto (n).3" while (n).3 also covers the event texts. Annex 2 a refers to (n).3 for
+the data; a wording tidy ("i dati indicati al punto (n).3") is listed for counsel's next revision.
+Annex point 11 keeps counsel's verbatim Italian ("... nel catalogo del Venditore e nelle pagine
+degli eventi e nell'archivio ..."); a punctuation tidy there needs an approval record first.
+
 Numbering (counsel asked for the final numbering at insertion): the vendor clauses are lettered
 (d) to (m) (CMP.5), so the draft "Art. X" is clause (n), the next free letter, and its points X.1
 to X.8 are (n).1 to (n).8. The vendor terms have no annexes yet, so the draft "Allegato [n]" is
@@ -1244,7 +1250,7 @@ ANNEX: Final = LegalText(
                 "it": (
                     "Alla fine del trattamento la Piattaforma cancella la chiave di accesso e non "
                     "conserva copie dei dati inviati al fornitore oltre quelle che restano nel "
-                    "catalogo del Venditore, nelle pagine degli eventi e nell'archivio delle "
+                    "catalogo del Venditore e nelle pagine degli eventi e nell'archivio delle "
                     "versioni dei testi, conservato per la durata del contratto nell'ambito del "
                     "servizio di gestione del catalogo."
                 ),

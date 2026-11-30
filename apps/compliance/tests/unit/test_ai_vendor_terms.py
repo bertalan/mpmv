@@ -9,17 +9,18 @@ from apps.compliance import ai_vendor_terms as avt
 
 ALL = ("it", "en", "de", "fr", "es")
 
-#: Unresolved placeholders (CMP.40) and the draft numbering counsel asked to replace.
+#: Unresolved placeholders (CMP.40) and the draft numbering counsel asked to replace. Every
+#: pattern is case-insensitive, so "[nome piattaforma]", "[id]", "todo" and "art. x" are caught too.
 PLACEHOLDERS = (
-    r"\bArt\. X\b",
-    r"\bArt\. \[",
-    r"\bX\.\d",
-    r"\[[nNxX]\]",
-    r"\[Nome Piattaforma\]",
-    r"\[ID\]",
-    r"\bTODO\b",
-    r"\bTBD\b",
-    r"Allegato \[",
+    r"(?i)\bArt\. X\b",
+    r"(?i)\bArt\. \[",
+    r"(?i)\bX\.\d",
+    r"(?i)\[[nNxX]\]",
+    r"(?i)\[Nome Piattaforma\]",
+    r"(?i)\[ID\]",
+    r"(?i)\bTODO\b",
+    r"(?i)\bTBD\b",
+    r"(?i)Allegato \[",
 )
 
 
@@ -48,7 +49,7 @@ def test_the_texts_are_pinned_to_the_version() -> None:
     """A changed word in any language changes the digest: such a change needs a new VERSION and
     counsel's approval (CMP.24) before this pin is updated."""
     assert avt.text_digest() == (
-        "sha256:43ee67a98925ef47b1098914f2e5b8729988b4e7c1073fcfe95c7c14770f9414"
+        "sha256:a4164a09d93b251bcffdc89c393233afbd10663fd42e069d5c98fe4419065761"
     )
 
 
@@ -101,6 +102,13 @@ def test_the_lettered_sub_items_are_in_every_language(language: str) -> None:
     assert re.findall(r"^([a-c])\) ", annex[2], re.M) == ["a", "b", "c"]
     assert annex[7].count("\n- ") == 4
     assert annex[9].count("\n- ") == 2
+
+
+@pytest.mark.parametrize(
+    "sample", ["[x]", "[nome piattaforma]", "[id]", "art. x", "x.3", "todo", "tbd", "allegato [n]"]
+)
+def test_the_placeholder_patterns_ignore_case(sample: str) -> None:
+    assert any(re.search(pattern, sample) for pattern in PLACEHOLDERS), sample
 
 
 def test_no_text_carries_a_placeholder() -> None:
@@ -193,7 +201,7 @@ def test_the_italian_text_is_the_approved_wording() -> None:
     )
     assert annex[11] == (
         "Alla fine del trattamento la Piattaforma cancella la chiave di accesso e non conserva "
-        "copie dei dati inviati al fornitore oltre quelle che restano nel catalogo del Venditore, "
+        "copie dei dati inviati al fornitore oltre quelle che restano nel catalogo del Venditore e "
         "nelle pagine degli eventi e nell'archivio delle versioni dei testi, conservato per la "
         "durata del contratto nell'ambito del servizio di gestione del catalogo."
     )
@@ -257,4 +265,4 @@ def test_the_italian_text_covers_the_vendor_event_translations() -> None:
     assert "e testi degli eventi del Venditore" in annex[3]
     assert "nelle pagine degli eventi" in annex[3]
     assert "restano nel catalogo del Venditore e nelle pagine degli eventi" in annex[4]
-    assert "nel catalogo del Venditore, nelle pagine degli eventi e nell'archivio" in annex[11]
+    assert "nel catalogo del Venditore e nelle pagine degli eventi e nell'archivio" in annex[11]
