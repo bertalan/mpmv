@@ -1,0 +1,110 @@
+"""SEO.3: the Google feed of a language, from real products, tax rates and shipping tables.
+Needs human tax review: the price is compared with the tax engine's own consumer price."""
+
+from decimal import Decimal
+from typing import Any
+
+import pytest
+from defusedxml import ElementTree
+
+from apps.catalog.models import Product, ProductTranslation
+from apps.catalog.tests.factories import ProductFactory, ProductTranslationFactory
+from apps.core.tests.factories import PlatformOperatorFactory, utc
+from apps.seo.feed import google_feed_xml
+from apps.shipping.tests.factories import (
+    ShippingMethodFactory,
+    ShippingZoneFactory,
+    WeightBandFactory,
+)
+from apps.tax.tests.factories import TaxRateFactory, VendorTaxProfileFactory
+from apps.vendors.models import Vendor
+from apps.vendors.tests.factories import VendorFactory
+
+pytestmark = pytest.mark.django_db
+D = Decimal
+NS = {"g": "http://base.google.com/ns/1.0"}
+SINCE = utc(2020, 1, 1)
+
+
+@pytest.fixture(autouse=True)
+def _platform() -> None:
+    PlatformOperatorFactory.create(open_ended=True, valid_from=SINCE, country="IT")
+    TaxRateFactory.create(
+        country="IT", category="standard", rate=D("22"), valid_from=SINCE, valid_to=None
+    )
+
+
+@pytest.fixture
+def vendor() -> Vendor:
+    found = VendorFactory.create(country="IT", status=Vendor.Status.ACTIVE)
+    VendorTaxProfileFactory.create(vendor=found, oss=True, valid_from=SINCE)
+    return found
+
+
+def _product(vendor: Vendor, languages: tuple[str, ...] = ("en",), **kwargs: object) -> Product:
+    kwargs.setdefault("status", Product.Status.PUBLISHED)
+    item = ProductFactory.create(vendor=vendor, **kwargs)
+    for language in languages:
+        ProductTranslationFactory.create(
+            product=item, language=language, slug=f"p-{language}-{item.pk}", status="published"
+        )
+    return item
+
+
+def _items(language: str) -> list[Any]:
+    return list(ElementTree.fromstring(google_feed_xml(language).encode()).iterfind("channel/item"))
+
+
+def test_a_buyable_product_is_listed_with_the_gross_price_and_its_identifiers(
+    vendor: Vendor,
+) -> None:
+    item = _product(
+        vendor, price_net=D("10.00"), gtin="4006381333931", mpn="MUG-1", legacy_wp_id_en=4412
+    )
+    (found,) = _items("en")
+    assert found.findtext("g:price", namespaces=NS) == "12.20 EUR"  # 10.00 + 22%
+    assert found.findtext("g:id", namespaces=NS) == "4412"
+    assert found.findtext("g:gtin", namespaces=NS) == "4006381333931"
+    assert found.findtext("g:mpn", namespaces=NS) == "MUG-1"
+    assert str(found.findtext("link")).endswith(f"/p-en-{item.pk}/")
+
+
+def test_the_vendor_sku_is_never_the_mpn(vendor: Vendor) -> None:
+    item = _product(vendor, mpn="")
+    (found,) = _items("en")
+    assert found.find("g:mpn", NS) is None
+    assert item.sku not in google_feed_xml("en")
+
+
+@pytest.mark.parametrize("mode", ["on_request", "catalog_only"])
+def test_a_product_not_sold_online_is_not_in_the_feed(vendor: Vendor, mode: str) -> None:
+    _product(vendor, sales_mode=mode)
+    assert _items("en") == []
+
+
+def test_italian_lists_only_products_with_a_published_italian_text(vendor: Vendor) -> None:
+    both = _product(vendor, ("en", "it"), legacy_wp_id_it=991)
+    _product(vendor, ("en",))
+    draft = _product(vendor, ("en",))
+    ProductTranslationFactory.create(product=draft, language="it", slug="bozza", status="machine")
+    assert len(_items("en")) == 3
+    (italian,) = _items("it")
+    assert italian.findtext("g:id", namespaces=NS) == "991"
+    assert ProductTranslation.objects.filter(product=both, language="it").exists()
+
+
+def test_a_product_the_tax_engine_cannot_price_is_left_out_not_listed_net(
+    vendor: Vendor,
+) -> None:
+    _product(vendor, fiscal_category="reduced")  # no reduced rate configured
+    assert _items("en") == []
+
+
+def test_shipping_is_the_gross_entry_of_the_weight_band(vendor: Vendor) -> None:
+    _product(vendor, weight_kg=D("0.500"))
+    zone = ShippingZoneFactory.create(countries=["IT"])
+    method = ShippingMethodFactory.create(vendor=vendor, zone=zone)
+    WeightBandFactory.create(method=method, cost_net=D("9.90"))
+    (found,) = _items("en")
+    assert found.findtext("g:shipping/g:price", namespaces=NS) == "12.08 EUR"
+    assert found.findtext("g:shipping/g:country", namespaces=NS) == "IT"
