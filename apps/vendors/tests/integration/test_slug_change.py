@@ -32,6 +32,7 @@ def test_the_change_sets_the_slug_keeps_the_old_one_and_audits() -> None:
     assert vendor.slug == "new-shop"
     assert VendorSlugHistory.objects.get(slug="old-shop").vendor == vendor
     entry = AuditLog.objects.get(action=SLUG_CHANGED)
+    assert AuditLog.objects.count() == 1  # the history row adds no second audit entry
     assert entry.vendor_key == str(vendor.public_id)
     assert entry.before == {"slug": "old-shop"}
     assert entry.after == {"slug": "new-shop"}
@@ -165,3 +166,48 @@ def test_an_old_slug_of_an_inactive_vendor_is_a_404(client: Client) -> None:
 
 def test_an_unknown_slug_is_a_404(client: Client) -> None:
     assert client.get("/shop/never-existed/").status_code == 404
+
+
+@pytest.mark.parametrize("word", ["claim", "terms", "apply", "feed", "events", "sitemap", "it"])
+def test_route_words_and_language_codes_are_reserved(word: str) -> None:
+    vendor = _active(slug="mine")
+    with pytest.raises(ValidationError):
+        change_vendor_slug(vendor, word, ctx=CTX)
+
+
+def test_a_derived_slug_never_is_a_reserved_word() -> None:
+    assert VendorFactory.create(display_name="Admin", slug="").slug == "admin-2"
+
+
+def test_a_direct_save_cannot_take_an_old_slug_or_a_reserved_word() -> None:
+    """Admin, import and claim write `Vendor.slug` without the service."""
+    old = VendorSlugHistoryFactory.create(slug="old-shop")
+    other = _active(slug="other-shop")
+    other.slug = old.slug
+    with pytest.raises(ValidationError):
+        other.save()
+    other.slug = "admin"
+    with pytest.raises(ValidationError):
+        other.save()
+    with pytest.raises(ValidationError):
+        VendorFactory.create(slug="old-shop")
+
+
+def test_a_direct_slug_change_keeps_the_old_slug_in_the_history() -> None:
+    vendor = _active(slug="old-shop")
+    vendor.slug = "new-shop"
+    vendor.save()
+    assert vendor_by_old_slug("old-shop") == vendor
+
+
+def test_a_lost_race_for_the_same_free_slug_is_a_validation_error(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from django.db import IntegrityError
+
+    vendor = _active(slug="mine")
+
+    def boom(*args: object, **kwargs: object) -> None:
+        raise IntegrityError("duplicate key")
+
+    monkeypatch.setattr(Vendor, "save", boom)
+    with pytest.raises(ValidationError):
+        change_vendor_slug(vendor, "free-slug", ctx=CTX)

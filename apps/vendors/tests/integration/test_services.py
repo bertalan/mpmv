@@ -54,8 +54,8 @@ def test_audit_key_survives_a_slug_change_and_is_not_inherited_by_a_slug_reuse()
     vendor.save()
     change_status(vendor, Vendor.Status.ACTIVE, ctx=CTX)
 
-    other = VendorFactory.create(display_name="Vendor A")  # takes the freed slug "vendor-a"
-    assert other.slug == "vendor-a"
+    other = VendorFactory.create(display_name="Vendor A")  # "vendor-a" is history now (VEN.37)
+    assert other.slug == "vendor-a-2"
     change_status(other, Vendor.Status.ONBOARDING, ctx=CTX)
 
     history = AuditLog.objects.filter(target_model="vendors.vendor")

@@ -97,6 +97,7 @@ from .models import (
     VendorPlan,
     VendorSlugHistory,
     VendorTranslation,
+    reserved_slugs,
 )
 from .vies import VatNumberValidator
 
@@ -456,7 +457,7 @@ def change_vendor_slug(
             .values_list("slug", flat=True),
             *VendorSlugHistory.objects.filter(slug=new_slug).values_list("slug", flat=True),
         }
-        error = engine.slug_error(new_slug, taken)
+        error = engine.slug_error(new_slug, taken, reserved_slugs())
         if error is not None:
             raise ValidationError({"slug": error})
         changes.update(
@@ -465,16 +466,15 @@ def change_vendor_slug(
             before={"slug": current.slug},
             after={"slug": new_slug},
         )
-        old_slug = current.slug
 
         def apply() -> None:
-            VendorSlugHistory.objects.create(
-                vendor=current, vendor_key=current.public_id, slug=old_slug
-            )
-            current.slug = new_slug
+            current.slug = new_slug  # `Vendor.save` writes the old slug to the history
             current.save(update_fields=["slug", "updated_at"])
 
-        run_mutation(changes, apply, ctx=ctx, action=SLUG_CHANGED, dry_run=dry_run)
+        try:
+            run_mutation(changes, apply, ctx=ctx, action=SLUG_CHANGED, dry_run=dry_run)
+        except IntegrityError:  # two renames to the same free slug at once: the loser is refused
+            raise ValidationError({"slug": engine.TAKEN_MESSAGE}) from None
         if not dry_run:
             bump_sitemap_version()  # the shop and its products move to the new URLs
     if not dry_run:
