@@ -12,7 +12,7 @@ from apps.core.nfc_forms import NFCForm
 from apps.core.text import nfc
 from apps.orders import engine as orders_engine
 from apps.vendors import return_engine
-from apps.vendors.engine import LOGO_ALT_MAX_LENGTH, PROFILE_MAX_LENGTH
+from apps.vendors.engine import LOGO_ALT_MAX_LENGTH, PROFILE_MAX_LENGTH, SLUG_MAX_LENGTH
 
 # Wagtail's default editor features (D-34), minus the ones whose chooser the Manager does not
 # serve. Vendor members have no access to the Wagtail admin (`VendorAdminRefusalBackend`):
@@ -283,6 +283,20 @@ class SalesTermsForm(NFCForm):
         widget=forms.Textarea(attrs={"rows": 3}),
         max_length=1000,
         required=False,
+    )
+
+
+class ShopSlugForm(forms.Form):
+    """The new shop address (VEN.37). The service owns the rules (format, reserved, taken)."""
+
+    slug = forms.SlugField(
+        label=_("New shop address"),
+        help_text=_(
+            "The last part of your shop's web address: lowercase letters, digits and hyphens. "
+            "The old address keeps working and forwards visitors to the new one, but you cannot "
+            "go back to an address you have used before. Required."
+        ),
+        max_length=SLUG_MAX_LENGTH,
     )
 
 

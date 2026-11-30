@@ -566,6 +566,7 @@ OWNER_ONLY_WEB = frozenset(
         "manager:shop:profile",  # CORE.9
         "manager:shop:payments",  # VEN.6 (`bank_account`)
         "manager:shop:sales_terms",  # VEN.35 (`profile`)
+        "manager:shop:shop_slug",  # VEN.37 (`profile`)
         "manager:shop:money",  # VEN.9 (`payouts`)
         "manager:shop:money_transactions",
         "manager:shop:money_payouts",
