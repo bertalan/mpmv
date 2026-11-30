@@ -169,6 +169,31 @@ def _flushes_database(item: pytest.Item) -> bool:
     return "transactional_db" in getattr(item, "fixturenames", ())
 
 
+@pytest.fixture(scope="session")
+def django_db_keepdb(request: pytest.FixtureRequest, django_db_modify_db_settings: None) -> bool:
+    """ARC.39: with `MPMV_TEST_DB_TEMPLATE=1` the worktree's test database is cloned from the
+    migrated template when it is missing, then kept between runs (a later run only applies new
+    migrations). Anything else (CI, no template, stale template, `--create-db`) keeps the stock
+    pytest-django behaviour."""
+    stock: bool = request.config.getvalue("reuse_db")
+    from tests import db_template
+
+    if not db_template.enabled() or request.config.getvalue("create_db"):
+        return stock
+    from django.db import connection
+
+    try:
+        cloned = db_template.prepare_clone(
+            db_template.PostgresAdmin(),
+            connection.settings_dict["TEST"]["NAME"] or "",
+            db_template.fingerprint(),
+        )
+    except Exception as exc:  # no server or a refused name: the stock creation reports it
+        print(f"test db template skipped: {exc}")
+        return stock
+    return True if cloned else stock
+
+
 def pytest_report_header() -> str:
     return f"factory_boy/Faker seed: {FACTORY_SEED} (set MPMV_TEST_SEED to change it)"
 
