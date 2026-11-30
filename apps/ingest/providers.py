@@ -6,7 +6,7 @@ resolution come in later slices.
 """
 
 import json
-import re
+import string
 import time
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -92,13 +92,33 @@ class _HttpEnricher(KeyHolder):
         )
 
 
-_FENCE = re.compile(r"\A\s*```[a-zA-Z]*\s*\n(.*?)\n?```\s*\Z", re.DOTALL)
+_FENCE = "```"
 
 
 def _strip_fence(text: str) -> str:
-    """Claude has no JSON mode and often wraps the object in a code fence: take one fence off."""
-    found = _FENCE.match(text)
-    return found.group(1) if found else text
+    """Claude has no JSON mode and often wraps the object in a code fence: take one fence off.
+
+    Plain string operations, linear in the input: the answer can be up to 1 MB and a regex with
+    a lazy group here backtracked quadratically (SEC.5).
+    """
+    body = text.lstrip()
+    if not body.startswith(_FENCE):
+        return text
+    rest = body[len(_FENCE) :]
+    start = 0
+    while start < len(rest) and rest[start] in string.ascii_letters:  # the language tag
+        start += 1
+    end = start
+    while end < len(rest) and rest[end].isspace():
+        end += 1
+    newline = rest.rfind("\n", start, end)
+    if newline < 0:  # the opening fence line has no end
+        return text
+    inner = rest[newline + 1 :].rstrip()
+    if not inner.endswith(_FENCE):
+        return text
+    inner = inner[: -len(_FENCE)]
+    return inner[:-1] if inner.endswith("\n") else inner
 
 
 class ClaudeEnricher(_HttpEnricher):
