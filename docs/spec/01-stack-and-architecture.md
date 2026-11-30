@@ -163,6 +163,7 @@ when a new mutating service has neither `dry_run` nor a place in this table (ARC
 | `apps.accounts.services.redeem_action_token` | one-time code | Spends the single sign-in use of a secure action link (CORE.15) |
 | `apps.accounts.services.enrol_totp_key` | one-time code | Stores an authenticator key whose first code was just checked (VEN.24 claim page) |
 | `apps.accounts.services.spend_email_bound_link` | one-time code | Spends the single use of an email-bound secure action link (VEN.24) |
+| `apps.accounts.services.spend_session_free_link` | one-time code | Spends the single use of a session-free secure action link (CORE.33 password reset) |
 | `apps.api.services.authenticate` | telemetry | Records when an API key was last used |
 | `apps.api.services.record_refused_key` | throttle counter | Counts one refused-key (401) answer per client IP, blocking it past the limit (CORE.20) |
 | `apps.api.services.purge_expired_refused_keys` | throttle counter | Deletes refused-key rows older than the window (CORE.20) |

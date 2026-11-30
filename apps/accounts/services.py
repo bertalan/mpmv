@@ -1064,6 +1064,11 @@ class ActionPurpose:
     - `email_of(object_key)`: set only for an email-bound purpose (VEN.24): the one address
       links of the object go to (None or "" when there is none). Such a link has no recipient
       user, never signs anyone in, and is refused once the object's address changes.
+    - `session_free` (CORE.33, password reset): a user-bound link for a visitor with no session.
+      The Continue POST refuses it (it never signs anyone in); the owning app opens its own page
+      at `link_path(token)`, checks it with `check_action_token` and spends the single use with
+      `spend_session_free_link` in the transaction that does the action.
+    - `link_path(token)`: the path the emailed link opens instead of the Continue page.
     """
 
     name: str
@@ -1072,6 +1077,8 @@ class ActionPurpose:
     may_act: Callable[[str, User], bool] = _nobody
     max_age: int | None = None
     email_of: Callable[[str], str | None] | None = None
+    session_free: bool = False
+    link_path: Callable[[str], str] | None = None
 
     @property
     def email_bound(self) -> bool:
@@ -1282,6 +1289,14 @@ def _check_claims(claims: engine.ActionClaims, now: float) -> ActionLinkCheck:
         refusal = engine.WRONG_RECIPIENT
     if refusal is None and user is not None and not user.is_active:
         refusal = engine.INACTIVE
+    if (
+        refusal is None
+        and purpose.session_free
+        and ActionLinkUse.objects.filter(
+            nonce_digest=engine.action_nonce_digest(claims.nonce)
+        ).exists()
+    ):
+        refusal = engine.USED
     return ActionLinkCheck(refusal, claims, user, purpose.url_of(claims.object_key))
 
 
@@ -1322,6 +1337,12 @@ def _audit_refused_link(check: ActionLinkCheck, ctx: AuditContext) -> None:
         after |= {"purpose": check.claims.purpose, "object": check.claims.object_key}
     key = str(check.user.public_id) if check.user is not None else UNKNOWN_ACCOUNT
     record(ctx, ACTION_LINK_REFUSED, USER_MODEL, key, None, after)
+
+
+def audit_refused_action_link(check: ActionLinkCheck, ctx: AuditContext) -> None:
+    """Audit a refused link (reason, purpose, object; never the token) for owners of
+    session-free purposes (CORE.33)."""
+    _audit_refused_link(check, ctx)
 
 
 def _spend(check: ActionLinkCheck, ctx: AuditContext) -> ActionLinkCheck:
@@ -1378,7 +1399,10 @@ def redeem_action_token(
     then on to `action_url` when it is known.
     """
     check = check_action_token(token, now=now)
-    if check.refusal is None and not check.email_bound:
+    registered = _ACTION_PURPOSES.get(check.claims.purpose) if check.claims else None
+    if check.refusal is None and registered is not None and registered.session_free:
+        check = replace(check, refusal=engine.NO_SIGN_IN)  # CORE.33: it never signs anyone in
+    elif check.refusal is None and not check.email_bound:
         recipient = check.user
         if session_user is None and recipient is not None and is_privileged(recipient):
             check = replace(check, refusal=engine.STAFF_RECIPIENT)
@@ -1469,6 +1493,33 @@ def spend_email_bound_link(check: ActionLinkCheck, user: User, *, ctx: AuditCont
     record(ctx, ACTION_LINK_USED, ACTION_LINK_MODEL, claims.object_key, None, snapshot)
 
 
+def spend_session_free_link(check: ActionLinkCheck, *, ctx: AuditContext) -> None:
+    """Spend the single use of a valid session-free link (CORE.33) for its recipient, in the
+    caller's transaction; audited without the token.
+
+    Raises `ActionLinkSpent` when the check is not valid or a concurrent request spent it first.
+    """
+    claims, user = check.claims, check.user
+    registered = _ACTION_PURPOSES.get(claims.purpose) if claims else None
+    if check.refusal is not None or claims is None or user is None:
+        raise ActionLinkSpent(check.refusal or "not a usable link")
+    if registered is None or not registered.session_free:
+        raise ActionLinkSpent(engine.UNKNOWN_PURPOSE)
+    try:
+        with transaction.atomic():
+            ActionLinkUse.objects.create(
+                nonce_digest=engine.action_nonce_digest(claims.nonce),
+                purpose=claims.purpose,
+                object_key=claims.object_key,
+                user=user,
+            )
+    except IntegrityError:
+        raise ActionLinkSpent(engine.USED) from None
+    record(
+        ctx, ACTION_LINK_USED, ACTION_LINK_MODEL, claims.object_key, None, _link_snapshot(claims)
+    )
+
+
 def action_link_retry_after(ip: str | None) -> dt.timedelta:
     """Count one Continue POST from `ip`; zero when allowed, else the wait (Retry-After)."""
     return consume_rate_limit(
@@ -1525,9 +1576,11 @@ def send_action_link_email(
             address = _ACTION_PURPOSES[purpose].address_of(object_key)
             mail_language = language or settings.LANGUAGE_CODE
             audit_model, audit_key = ACTION_LINK_MODEL, object_key
+        registered = _ACTION_PURPOSES[purpose]
+        path = registered.link_path(token) if registered.link_path else action_link_path(token)
         values = {
             **context,
-            "action_url": settings.SITE_BASE_URL.rstrip("/") + action_link_path(token),
+            "action_url": settings.SITE_BASE_URL.rstrip("/") + path,
             "action_link_expires_at": dt.datetime.fromtimestamp(claims.expires_at, tz=dt.UTC),
         }
         changes = enqueue_email(

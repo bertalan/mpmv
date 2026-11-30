@@ -258,6 +258,8 @@ NO_SECOND_FACTOR: Final = "no_second_factor"
 # Staff and superusers never get the passwordless sign-in: they sign in with their password and
 # MFA, then continue (lane-a decision on the CORE.15 review).
 STAFF_RECIPIENT: Final = "staff_recipient"
+# A session-free link (CORE.33, password reset) never signs anyone in through the Continue POST.
+NO_SIGN_IN: Final = "no_sign_in"
 # A newer link was issued for the same object and recipient, or the recipient's password changed.
 REVOKED: Final = "revoked"
 # An email-bound link (VEN.24) that was never opened in this session with the Continue POST.
