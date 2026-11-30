@@ -1244,7 +1244,7 @@ ANNEX: Final = LegalText(
                 "it": (
                     "Alla fine del trattamento la Piattaforma cancella la chiave di accesso e non "
                     "conserva copie dei dati inviati al fornitore oltre quelle che restano nel "
-                    "catalogo del Venditore e nelle pagine degli eventi e nell'archivio delle "
+                    "catalogo del Venditore, nelle pagine degli eventi e nell'archivio delle "
                     "versioni dei testi, conservato per la durata del contratto nell'ambito del "
                     "servizio di gestione del catalogo."
                 ),

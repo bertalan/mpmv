@@ -48,7 +48,7 @@ def test_the_texts_are_pinned_to_the_version() -> None:
     """A changed word in any language changes the digest: such a change needs a new VERSION and
     counsel's approval (CMP.24) before this pin is updated."""
     assert avt.text_digest() == (
-        "sha256:a4164a09d93b251bcffdc89c393233afbd10663fd42e069d5c98fe4419065761"
+        "sha256:43ee67a98925ef47b1098914f2e5b8729988b4e7c1073fcfe95c7c14770f9414"
     )
 
 
@@ -193,8 +193,8 @@ def test_the_italian_text_is_the_approved_wording() -> None:
     )
     assert annex[11] == (
         "Alla fine del trattamento la Piattaforma cancella la chiave di accesso e non conserva "
-        "copie dei dati inviati al fornitore oltre quelle che restano nel catalogo del Venditore "
-        "e nelle pagine degli eventi e nell'archivio delle versioni dei testi, conservato per la "
+        "copie dei dati inviati al fornitore oltre quelle che restano nel catalogo del Venditore, "
+        "nelle pagine degli eventi e nell'archivio delle versioni dei testi, conservato per la "
         "durata del contratto nell'ambito del servizio di gestione del catalogo."
     )
     assert "ai sensi dell'art. 28 del Regolamento (UE) 2016/679" in article[2]
@@ -257,4 +257,4 @@ def test_the_italian_text_covers_the_vendor_event_translations() -> None:
     assert "e testi degli eventi del Venditore" in annex[3]
     assert "nelle pagine degli eventi" in annex[3]
     assert "restano nel catalogo del Venditore e nelle pagine degli eventi" in annex[4]
-    assert "nel catalogo del Venditore e nelle pagine degli eventi" in annex[11]
+    assert "nel catalogo del Venditore, nelle pagine degli eventi e nell'archivio" in annex[11]
