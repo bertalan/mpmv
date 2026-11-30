@@ -1,9 +1,13 @@
 """ING.5: schema validation, policy and the fake enricher (pure, no database)."""
 
+import time
+
 import pytest
 
 from apps.ingest import enrich_engine as eng
 from apps.ingest.enrichment import (
+    HARD_MAX_LENGTHS,
+    EnrichedText,
     FakeEnricher,
     ProductFacts,
     ProviderError,
@@ -156,3 +160,85 @@ def test_the_facts_and_the_limits_are_read_only() -> None:
 def test_default_limits_cannot_be_changed_in_place() -> None:
     with pytest.raises(TypeError):
         POLICY.max_lengths["title"] = 1000  # type: ignore[index]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[a](b)",
+        "![pic] \n\t (a.png)",
+        "[" + "x" * 5000 + "](b)",  # long link text is still caught
+        "[[nested](b)",
+        "[]( )",
+        "[a]: http-ish",
+        "first line\n   [ref id]: target",
+        "\n\n\n\n[ref]:\n  target",
+        "[a\nb](c)",
+        "![](x)",
+        "\\[a\\](b)",  # escaped brackets are still flagged (over-flagging is the safe side)
+    ],
+)
+def test_markdown_link_scan_finds_links(text: str) -> None:
+    assert eng._has_md_link(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "[a] (b",  # no closing parenthesis
+        "[a]",
+        "a [x]: y",  # a reference definition starts a line
+        "[]: y",  # empty reference id
+        "[a]:",
+        "[a] b (c)",
+        "](b) [",
+        ")[a](b",
+    ],
+)
+def test_markdown_link_scan_ignores_non_links(text: str) -> None:
+    assert not eng._has_md_link(text)
+
+
+def test_hard_ceiling_skips_the_scans_on_huge_text() -> None:
+    huge = EnrichedText(
+        lang="en", title="Mug", short_description="", description="[" * 200_000,
+        seo_title="", seo_description="",
+    )  # fmt: skip
+    violations = eng.check_policy(huge, POLICY)
+    assert any("description: longer than" in v for v in violations)
+    assert not any("HTML" in v for v in violations)
+
+
+def test_url_detection_survives_the_label_bounds() -> None:
+    assert eng._URL.search("see " + "a." * 20 + "example.com")
+    assert eng._URL.search("x" * 200 + "@mail.example.org")
+    assert not eng._URL.search("a plain sentence. Another one.")
+    for text in (
+        "x@" + "b" * 64 + ".xyz",
+        "info@" + "a" * 70 + ".example",
+        "x@" + "é" * 64 + ".com",
+        "x@" + "b_" * 40 + ".it",
+    ):
+        assert eng._URL.search(text), text
+    assert not eng._URL.search("see example.xyz and more")  # a TLD that is not listed
+    start = time.perf_counter()
+    eng._URL.search(("a" * 60 + ".") * 1600)
+    assert time.perf_counter() - start < 0.25
+
+
+def test_markdown_scan_and_policy_stay_fast_on_huge_input() -> None:
+    inputs = ["[" * 100_000, "[]" * 50_000, "\n[" * 50_000, "]" + " " * 100_000,
+              "[a]:" + " " * 100_000]  # fmt: skip
+    for text in inputs:
+        start = time.perf_counter()
+        eng._has_md_link(text)
+        assert time.perf_counter() - start < 0.25, text[:6]
+    full = EnrichedText(
+        lang="en", title="Mug", short_description="",
+        description="\ufdfa" * HARD_MAX_LENGTHS["description"],
+        seo_title="", seo_description="",
+    )  # fmt: skip
+    start = time.perf_counter()
+    eng.check_policy(full, POLICY)
+    assert time.perf_counter() - start < 0.5
