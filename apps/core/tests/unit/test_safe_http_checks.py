@@ -66,6 +66,8 @@ HOSTILE_URLS = [
     "https://exämple.com/‥",
     "https://example..com/",
     "https://999.999.999.999/",
+    "https://[v1.fe80::a]/",
+    "https://1.2.3.4x/",
 ]
 # Percent-encoded CRLF is inert text in the path (never decoded): accepted, but sent as given.
 INERT = {"https://example.com/%0d%0a"}
@@ -98,6 +100,11 @@ def test_hostile_urls_are_refused(url: str) -> None:
 def test_blocked_hosts_are_refused(url: str) -> None:
     with pytest.raises(BlockedAddress):
         check_url(url)
+
+
+def test_the_target_repr_never_shows_the_path_or_query() -> None:
+    secret = secrets.token_urlsafe()
+    assert secret not in repr(check_url(f"https://example.com/feed?token={secret}"))
 
 
 def test_a_plain_url_is_split() -> None:

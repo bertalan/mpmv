@@ -414,6 +414,7 @@ def test_the_next_vetted_ip_is_tried_after_a_connect_failure() -> None:
     )
     assert dialled == [PUBLIC, other]
     assert response.body == b"ok"
+    assert response.resolved_ip == other  # the address that answered, not the first tried
 
 
 def test_the_host_header_omits_the_default_port() -> None:
@@ -718,3 +719,72 @@ def test_the_watchdog_is_idempotent_and_survives_a_closed_connection() -> None:
     conn.abort()  # after close: no AttributeError, no error at all
     right.close()
     assert conn.expired.is_set()
+
+
+def test_the_watchdog_firing_before_the_handshake_is_an_oserror_not_an_attributeerror(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    conn = safe_http._PinnedTLSConnection("feed.example", 443, PUBLIC, 1.0)
+    left, right = socket.socketpair()
+    monkeypatch.setattr(conn, "_open_socket", lambda: left)
+    original = conn._refuse_if_expired
+    fired: list[bool] = []
+
+    def fire_once_then_check() -> None:
+        if not fired:  # the watchdog lands between the wrap and the handshake
+            fired.append(True)
+            conn.abort()
+            conn.expired.clear()  # worker has already passed the check: it goes on to handshake
+            return
+        original()
+
+    monkeypatch.setattr(conn, "_refuse_if_expired", fire_once_then_check)
+    try:
+        with pytest.raises(BrokenPipeError):
+            conn.connect()
+    finally:
+        right.close()
+        conn.close()
+
+
+class _DeadConn:
+    """Stands in for the pinned connection: the response body read fails with a ValueError."""
+
+    def __init__(self, *args: object) -> None:
+        self.expired = threading.Event()
+        self.sock = None
+
+    def request(self, *args: object, **kwargs: object) -> None:
+        return None
+
+    def getresponse(self) -> object:
+        expired = self.expired
+
+        class Resp:
+            status = 200
+
+            def getheaders(self) -> list[tuple[str, str]]:
+                return []
+
+            def read1(self, n: int) -> bytes:
+                expired.set()
+                raise ValueError("Read on closed or unwrapped SSL socket.")
+
+        return Resp()
+
+    def abort(self) -> None:
+        self.expired.set()
+
+    def close(self) -> None:
+        return None
+
+
+def test_a_valueerror_during_the_body_read_after_the_deadline_is_a_deadline_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(safe_http, "_PinnedConnection", _DeadConn)
+    target = Target("http", "feed.example", 80, "/")
+    raw = safe_http.HttpClientTransport().get(target, PUBLIC, {}, (1.0, 1.0), 5.0)
+    with pytest.raises(safe_http.DeadlineExceeded):
+        list(raw.chunks())
+    raw.close()

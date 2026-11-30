@@ -114,7 +114,7 @@ class Target:
     scheme: str
     host: str  # lower-case, ASCII (punycode), no trailing dot, no brackets
     port: int
-    path: str  # path plus query, never empty
+    path: str = field(repr=False)  # path plus query, never empty; may carry a token
 
     @property
     def origin(self) -> str:
@@ -167,6 +167,8 @@ def check_url(url: str, *, allowed_schemes: Sequence[str] = ("https",)) -> Targe
     if address is None:
         if _legacy_ipv4(host):
             raise UnsafeUrl("URL host is an IPv4 address in a non-standard spelling")
+        if ":" in host or host.rsplit(".", 1)[-1][:1].isdigit():
+            raise UnsafeUrl("URL host is not a valid name")  # `v1.fe80::a`, `1.2.3.4x`
         if host == "localhost" or host.endswith(".localhost"):
             raise BlockedAddress("localhost is refused")
     elif is_blocked_ip(address):
@@ -343,12 +345,15 @@ class _PinnedConnection(http.client.HTTPConnection):
         """Called by the deadline watchdog from another thread: unblock any pending recv.
 
         Idempotent; reads `self.sock` once so a concurrent `close()` cannot turn it into None.
+        Only the OS socket is shut down: `SSLSocket.shutdown` would drop the TLS object under
+        the worker thread and surface as an untyped AttributeError/ValueError. Here the worker
+        sees an OSError and the transport maps it to `DeadlineExceeded`.
         """
         self.expired.set()
         sock = self.sock
         if sock is not None:
             with suppress(OSError):
-                sock.shutdown(socket.SHUT_RDWR)
+                socket.socket.shutdown(sock, socket.SHUT_RDWR)
 
 
 class _PinnedTLSConnection(_PinnedConnection):
@@ -415,7 +420,7 @@ class HttpClientTransport:
             try:
                 while chunk := response.read1(_CHUNK):  # one recv at a time: deadline checkable
                     yield chunk
-            except (OSError, http.client.HTTPException) as exc:
+            except (OSError, http.client.HTTPException, ValueError) as exc:
                 if conn.expired.is_set():
                     raise DeadlineExceeded("overall deadline exceeded") from None
                 raise TransportFailure(f"body read failed ({type(exc).__name__})") from None
@@ -529,11 +534,9 @@ def safe_get(
                     if len(body) > max_bytes:
                         raise ResponseTooLarge("body is over the limit")
                     remaining()
-            except (OSError, http.client.HTTPException) as exc:
+            except (OSError, http.client.HTTPException, ValueError) as exc:
                 raise TransportFailure(f"body read failed ({type(exc).__name__})") from None
-            return SafeResponse(
-                raw.status, raw_headers, bytes(body), target.origin, hop, addresses[0]
-            )
+            return SafeResponse(raw.status, raw_headers, bytes(body), target.origin, hop, ip)
         finally:
             raw.close()
     raise TooManyRedirects("redirect refused")  # pragma: no cover

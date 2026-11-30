@@ -182,6 +182,7 @@ _OUTBOUND = re.compile(
     r"\burlopen\(|\bbuild_opener\(|\bimport (?:requests|httpx|urllib3|aiohttp)\b"
     r"|\bfrom (?:requests|httpx|urllib3|aiohttp)\b|\bHTTPS?Connection\(|\bcreate_connection\("
     r"|\bopen_url\(|\bno_redirect_opener\("
+    r"|\bHttpClientTransport\(|\b_Pinned\w*Connection\("
 )
 
 
@@ -192,6 +193,17 @@ def _sources() -> Iterator[tuple[str, str]]:
             if "/tests/" in relative or "/migrations/" in relative:
                 continue
             yield relative, path.read_text(encoding="utf-8")
+
+
+def test_the_registry_pattern_catches_the_unguarded_transport() -> None:
+    """Calling the transport directly would skip check_url and vet_host: it must be flagged."""
+    for line in (
+        "HttpClientTransport().get(target, ip, {}, (1, 1), 1)",
+        "conn = _PinnedTLSConnection(host, 443, ip, 1.0)",
+        "conn = _PinnedConnection(host, 80, ip, 1.0)",
+    ):
+        assert _OUTBOUND.search(line), line
+    assert not _OUTBOUND.search("safe_get(url, max_bytes=10)")
 
 
 def test_every_outbound_http_call_site_is_reviewed_for_ssrf() -> None:
