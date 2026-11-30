@@ -5,10 +5,11 @@ from django.core.exceptions import ValidationError
 from django.test import Client
 
 from apps.core.audit import AuditContext
-from apps.core.models import AuditLog
+from apps.core.i18n import primary_language
+from apps.core.models import AuditLog, TranslationStatus
 from apps.vendors.models import Vendor, VendorSlugHistory
 from apps.vendors.services import SLUG_CHANGED, change_vendor_slug, vendor_by_old_slug
-from apps.vendors.tests.factories import VendorFactory
+from apps.vendors.tests.factories import VendorFactory, VendorTranslationFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -127,7 +128,16 @@ def test_the_old_url_keeps_the_language_prefix(client: Client) -> None:
 
 
 def test_the_canonical_of_the_shop_uses_the_new_slug(client: Client) -> None:
+    from django.apps import apps
+    from wagtail.models import Site
+
+    apps.get_model("seo", "SeoSettings").objects.create(
+        site=Site.objects.get(is_default_site=True), allow_indexing=True
+    )
     vendor = _active(slug="old-shop")
+    VendorTranslationFactory.create(
+        vendor=vendor, language=primary_language(), status=TranslationStatus.PUBLISHED
+    )
     change_vendor_slug(vendor, "new-shop", ctx=CTX)
     html = client.get("/shop/new-shop/").content.decode()
     assert 'rel="canonical" href="http://localhost/shop/new-shop/"' in html

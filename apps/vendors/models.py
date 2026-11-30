@@ -21,6 +21,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator
 from django.db import models, transaction
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from wagtail.fields import RichTextField
 
@@ -751,7 +752,36 @@ class _TakenSlugs:
         others = Vendor.objects.all()
         if self.exclude_pk is not None:
             others = others.exclude(pk=self.exclude_pk)
-        return others.filter(slug=slug).exists()
+        return (
+            others.filter(slug=slug).exists()
+            or VendorSlugHistory.objects.filter(slug=slug).exists()
+        )
+
+
+class VendorSlugHistory(BaseModel):
+    """A vendor's former slug (VEN.37); it answers a 301 to the vendor's current slug.
+
+    Never deleted: the old slug stays reserved, also after the vendor is deleted (the row then
+    has no vendor and answers 404, but nobody else can take the slug). `vendor_key` keeps the
+    vendor's public id for the audit trail.
+    """
+
+    vendor_scope: ClassVar[str] = "vendor"
+    objects = VendorScopedManager()
+
+    vendor = models.ForeignKey(
+        Vendor, on_delete=models.SET_NULL, null=True, blank=True, related_name="slug_history"
+    )
+    vendor_key = models.UUIDField(editable=False)
+    slug = models.SlugField(max_length=engine.SLUG_MAX_LENGTH, unique=True)
+    replaced_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["vendor", "-replaced_at"]
+        verbose_name_plural = "vendor slug history"
+
+    def __str__(self) -> str:
+        return self.slug
 
 
 class VendorTranslation(TranslationModel):

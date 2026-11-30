@@ -8,6 +8,7 @@ class VendorsConfig(AppConfig):
     # Audit policy (SEC.4, docs/dev/audit-trail.md).
     audited_models = (
         "vendor",
+        "vendorslughistory",
         "vendormember",
         "vendorclaim",
         "vendorapplication",

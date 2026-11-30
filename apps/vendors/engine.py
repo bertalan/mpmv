@@ -118,6 +118,26 @@ def check_can_write(status: str) -> None:
 SLUG_MAX_LENGTH: Final = 80
 SLUG_FALLBACK: Final = "vendor"
 
+# Words a vendor may not take as its slug (VEN.37): they would read as routes or platform pages.
+RESERVED_SLUGS: Final = frozenset(
+    {"admin", "api", "shop", "manager", "new", "login", "logout", "static", "media", "vendor"}
+)
+_SLUG_SHAPE: Final = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+
+def slug_error(slug: str, taken: Container[str]) -> str | None:
+    """Why `slug` cannot be a vendor's new slug, or None. `taken` holds the current slugs of
+    other vendors and every old slug (an old slug is never reused)."""
+    if not slug or len(slug) > SLUG_MAX_LENGTH or not _SLUG_SHAPE.fullmatch(slug):
+        return (
+            f"Use lowercase letters, digits and single hyphens, up to {SLUG_MAX_LENGTH} characters."
+        )
+    if slug in RESERVED_SLUGS:
+        return "This word is reserved: choose another."
+    if slug in taken:
+        return "This web address is already used or was used before: choose another."
+    return None
+
 
 def unique_slug(display_name: str, taken: Container[str], max_length: int = SLUG_MAX_LENGTH) -> str:
     """ASCII slug of the display name; `-2`, `-3`… when taken, always within `max_length`."""

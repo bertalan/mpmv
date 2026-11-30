@@ -95,6 +95,7 @@ from .models import (
     VendorFeatureFlag,
     VendorMember,
     VendorPlan,
+    VendorSlugHistory,
     VendorTranslation,
 )
 from .vies import VatNumberValidator
@@ -105,6 +106,7 @@ STATUS_CHANGED = "vendor.status_changed"
 CREATED = "vendor.created"
 UPDATED = "vendor.updated"
 DELETED = "vendor.deleted"
+SLUG_CHANGED = "vendor.slug_changed"
 MODEL_LABEL = "vendors.vendor"
 
 # Everything staff can see about a vendor's identity, tax position and contacts (SEC.4), the
@@ -420,6 +422,63 @@ def change_status(
 
     if not dry_run:
         vendor.status = target
+    return changes
+
+
+# --- Editable slug (VEN.37)
+
+
+def vendor_by_old_slug(slug: str) -> Vendor | None:
+    """The vendor that now owns the shop address `slug` once had; None when `slug` was never
+    a vendor's, or its vendor is gone."""
+    row = VendorSlugHistory.objects.select_related("vendor").filter(slug=slug).first()
+    return row.vendor if row is not None else None
+
+
+def change_vendor_slug(
+    vendor: Vendor, new_slug: str, *, ctx: AuditContext, dry_run: bool = False
+) -> ChangeSet:
+    """Give `vendor` the slug `new_slug`; its old slug goes to the history and answers a 301.
+
+    Raises `ValidationError` (also on dry-run) for a malformed or reserved slug, a slug of
+    another vendor, or any old slug, the vendor's own included: history rows are never deleted.
+    The step-up (fresh second factor) is the caller's gate, not checked here. A change to the
+    slug the vendor has is a no-op.
+    """
+    with transaction.atomic():
+        current = Vendor.objects.select_for_update().only("slug", "public_id").get(pk=vendor.pk)
+        changes = ChangeSet()
+        if new_slug == current.slug:
+            return changes
+        taken = {
+            *Vendor.objects.exclude(pk=current.pk)
+            .filter(slug=new_slug)
+            .values_list("slug", flat=True),
+            *VendorSlugHistory.objects.filter(slug=new_slug).values_list("slug", flat=True),
+        }
+        error = engine.slug_error(new_slug, taken)
+        if error is not None:
+            raise ValidationError({"slug": error})
+        changes.update(
+            MODEL_LABEL,
+            str(current.public_id),
+            before={"slug": current.slug},
+            after={"slug": new_slug},
+        )
+        old_slug = current.slug
+
+        def apply() -> None:
+            VendorSlugHistory.objects.create(
+                vendor=current, vendor_key=current.public_id, slug=old_slug
+            )
+            current.slug = new_slug
+            current.save(update_fields=["slug", "updated_at"])
+
+        run_mutation(changes, apply, ctx=ctx, action=SLUG_CHANGED, dry_run=dry_run)
+        if not dry_run:
+            bump_sitemap_version()  # the shop and its products move to the new URLs
+    if not dry_run:
+        vendor.slug = new_slug
     return changes
 
 
