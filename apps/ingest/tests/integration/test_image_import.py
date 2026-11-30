@@ -6,17 +6,18 @@ nothing, and a file that fails the image checks is rejected without stopping the
 """
 
 import io
+from collections.abc import Sequence
 
 import pytest
 from PIL import Image
 
 from apps.catalog import media
-from apps.catalog.models import ProductImage
+from apps.catalog.models import Product, ProductImage
 from apps.catalog.tests.factories import ProductFactory
 from apps.core import images as core_images
 from apps.core import tasks as core_tasks
 from apps.core.audit import AuditContext
-from apps.core.models import MediaImage
+from apps.core.models import ImageLicence, MediaImage
 from apps.core.tests.factories import ImageLicenceFactory
 from apps.ingest import image_engine as ie
 from apps.ingest import images
@@ -42,9 +43,15 @@ def licence():  # type: ignore[no-untyped-def]
     return ImageLicenceFactory.create(code="own-work", name="Own work", source_required=False)
 
 
-def run(product, items, licence, **kwargs):  # type: ignore[no-untyped-def]
+def run(
+    product: Product,
+    items: Sequence[ie.IncomingImage],
+    licence: ImageLicence | None,
+    *,
+    dry_run: bool = False,
+) -> images.ImageImportResult:
     return images.import_product_images(
-        product, items, licence=licence, author="Vendor A", ctx=CTX, **kwargs
+        product, items, licence=licence, author="Vendor A", ctx=CTX, dry_run=dry_run
     )
 
 
