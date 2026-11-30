@@ -1065,3 +1065,109 @@ def delivery_window(dispatch_on: date, min_days: int, max_days: int) -> tuple[da
     if min_days < 0 or max_days < min_days:
         raise ValueError("delivery days must satisfy 0 <= min_days <= max_days")
     return dispatch_on + timedelta(days=min_days), dispatch_on + timedelta(days=max_days)
+
+
+# Google Merchant rate export (SHP.11). The feed (SEO.3) reads these entries instead of rates of
+# its own. Left out on purpose, and reported in `MerchantExport.skipped` rather than dropped
+# silently: special-area surcharges and quote-only areas (SHP.14), the weight above the last band
+# (D-06: that is a quote, whatever the method's policy, so it has no price to export), and the
+# VAT on shipping, so prices are net like every band (TAX.4 decides the VAT).
+SKIP_WORLD: Final = "world_zone"
+SKIP_PROVINCES: Final = "province_zone"
+SKIP_CARRIER_INACTIVE: Final = "carrier_inactive"
+SKIP_NO_BANDS: Final = "no_bands"
+
+
+@dataclass(frozen=True)
+class MerchantShipping:
+    """One Merchant `shipping` entry: a price for a country (and postal-code groups) and a weight
+    band of one method. `postal_codes` use Merchant's forms (`12345`, `12345-12399`, `123*`);
+    empty means the whole country."""
+
+    vendor_id: int
+    method_key: str
+    country: str
+    postal_codes: tuple[str, ...]
+    service: str
+    price: Decimal
+    currency: str
+    min_weight_kg: Decimal
+    max_weight_kg: Decimal | None
+    min_transit_days: int | None
+    max_transit_days: int | None
+    free_above: Decimal | None
+    ship_from: str
+
+
+@dataclass(frozen=True)
+class SkippedMethod:
+    vendor_id: int
+    method_key: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class MerchantExport:
+    entries: tuple[MerchantShipping, ...]
+    skipped: tuple[SkippedMethod, ...] = ()
+
+
+def _merchant_postcode(pattern: PostcodePattern) -> str:
+    if pattern.kind == "range":
+        return f"{pattern.low}-{pattern.high}"
+    return f"{pattern.low}*" if pattern.kind == "prefix" else pattern.low
+
+
+def _skip_reason(method: MethodSnap) -> str:
+    if not method.carrier_active:
+        return SKIP_CARRIER_INACTIVE
+    if not method.bands:
+        return SKIP_NO_BANDS
+    if method.zone.is_world:
+        return SKIP_WORLD
+    if method.zone.states:
+        return SKIP_PROVINCES
+    return ""
+
+
+def merchant_shipping(
+    methods: Iterable[MethodSnap], *, currency: str, ship_from: str
+) -> MerchantExport:
+    """The Merchant `shipping` entries of `methods`: per country of the method's zone (its
+    countries and its groups' members), the zone's postal-code groups for that country, and one
+    entry per weight band at the band's price (cost plus surcharge, net of VAT). `ship_from` is
+    the platform country (`current_operator()`), passed by the caller; this stays pure.
+    Deterministic whatever the order of `methods`."""
+    entries: list[MerchantShipping] = []
+    skipped: list[SkippedMethod] = []
+    for method in sorted(methods, key=lambda m: (m.vendor_id, m.key)):
+        reason = _skip_reason(method)
+        if reason:
+            skipped.append(SkippedMethod(method.vendor_id, method.key, reason))
+            continue
+        zone = method.zone
+        for country in sorted(zone.countries | zone.group_countries):
+            codes = tuple(
+                _merchant_postcode(p) for p in zone.parsed_patterns if p.country in ("", country)
+            )
+            if zone.parsed_patterns and not codes:
+                continue
+            entries.extend(
+                MerchantShipping(
+                    vendor_id=method.vendor_id,
+                    method_key=method.key,
+                    country=country,
+                    postal_codes=codes,
+                    service=method.key,
+                    price=band.price,
+                    currency=currency,
+                    min_weight_kg=band.from_kg,
+                    max_weight_kg=band.to_kg,
+                    min_transit_days=method.min_delivery_days,
+                    max_transit_days=method.max_delivery_days,
+                    free_above=method.free_shipping_threshold,
+                    ship_from=ship_from,
+                )
+                for band in sorted(method.bands, key=lambda b: b.from_kg)
+            )
+    return MerchantExport(tuple(entries), tuple(skipped))
