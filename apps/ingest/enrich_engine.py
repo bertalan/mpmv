@@ -17,12 +17,13 @@ _BRACKET = re.compile(r"[\[\]]")
 _PAREN_OPEN = re.compile(r"\s*\(")
 _REF_LINE_START = re.compile(r"^[^\S\n]*\[", re.MULTILINE)
 _REF_TAIL = re.compile(r":\s*\S")
-# Every repeat is bounded (a label is 63 characters at most, a local part 64), so a scan retried
-# at each offset costs a constant per character; the match is only ever used as a yes or no.
+# No bounded repeats: the match is only ever used as a yes or no, so each branch needs one
+# character of context and a scan retried at each offset stays linear (it may over-flag, e.g.
+# "-.com", which is the safe side).
 _URL = re.compile(
     r"(?:https?://|www\.)\S+"  # with a scheme or www
-    r"|[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}"  # an e-mail address
-    r"|(?:[a-z0-9-]{1,63}\.){1,8}(?:com|net|org|eu|it|de|fr|es|io|co|uk|info|shop|store|biz|ru|cn)\b",
+    r"|[\w.+-]@[\w-]+\.[\w-]"  # an e-mail address, whatever the label lengths
+    r"|[a-z0-9-]\.(?:com|net|org|eu|it|de|fr|es|io|co|uk|info|shop|store|biz|ru|cn)\b",
     re.IGNORECASE,
 )
 _SINGLE_LINE = ("title", "seo_title", "seo_description")
@@ -127,7 +128,9 @@ def check_policy(text: EnrichedText, policy: TextPolicy) -> list[str]:
         if len(value) > limit:
             violations.append(f"{name}: longer than {limit} characters")
         if len(value) > HARD_MAX_LENGTHS[name]:
-            continue  # the hard ceiling holds before any scan: nothing below runs on huge input
+            # The hard ceiling holds on the raw value before any scan. NFKC in _unescaped can
+            # expand it up to 18x (U+FDFA), which is harmless: every scan below is linear.
+            continue
         decoded = _unescaped(value)
         if _MARKUP.search(_fold(decoded)) or _has_md_link(decoded):
             violations.append(f"{name}: contains HTML or a markup link")
