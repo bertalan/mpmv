@@ -39,7 +39,7 @@ def test_the_stable_keys_and_the_version() -> None:
     assert avt.ARTICLE_KEY == "vendor_ai_provider"
     assert avt.LIABILITY_KEY == "vendor_ai_provider.liability"
     assert avt.ANNEX_KEY == "vendor_ai_provider.dpa_annex"
-    assert avt.VERSION == "2026-11-30"
+    assert avt.VERSION == "2026-11-30.2"
     assert avt.ARTICLE.key == avt.ARTICLE_KEY
     assert avt.ANNEX.key == avt.ANNEX_KEY
 
@@ -48,7 +48,7 @@ def test_the_texts_are_pinned_to_the_version() -> None:
     """A changed word in any language changes the digest: such a change needs a new VERSION and
     counsel's approval (CMP.24) before this pin is updated."""
     assert avt.text_digest() == (
-        "sha256:bd7c10958e04ce6adc70ac0af9fa848be790b9c91507afc8e4a59005e10b9835"
+        "sha256:a4164a09d93b251bcffdc89c393233afbd10663fd42e069d5c98fe4419065761"
     )
 
 
@@ -56,9 +56,21 @@ def test_italian_is_the_approved_and_prevailing_language() -> None:
     assert avt.LANGUAGES == ALL
     assert avt.APPROVED_LANGUAGE == "it"
     assert avt.WORDING_APPROVAL["approved_by"] == "counsel"
-    assert avt.WORDING_APPROVAL["approved_on"] == avt.VERSION
+    assert avt.WORDING_APPROVAL["approved_on"] == "2026-11-30"
+    assert avt.VERSION.startswith(avt.WORDING_APPROVAL["approved_on"])
     assert avt.WORDING_APPROVAL["approved_languages"] == ("it",)
     assert avt.WORDING_APPROVAL["translator_review_pending"] == ("en", "de", "fr", "es")
+
+
+def test_the_event_extension_is_recorded_as_approved_in_italian_only() -> None:
+    """Counsel approved the EVT.18 extension to event texts on 2026-11-30, Italian only."""
+    (extension,) = avt.WORDING_APPROVAL["amendments"]
+    assert extension["scope"] == "event_texts"
+    assert extension["feature"] == "EVT.18"
+    assert extension["approved_by"] == "counsel"
+    assert extension["approved_on"] == "2026-11-30"
+    assert extension["approved_languages"] == ("it",)
+    assert extension["translator_review_pending"] == ("en", "de", "fr", "es")
 
 
 def test_the_article_has_points_1_to_8_and_the_annex_points_1_to_12() -> None:
@@ -164,13 +176,14 @@ def test_the_italian_text_is_the_approved_wording() -> None:
     article = {p.number: p.texts["it"] for p in avt.ARTICLE.points}
     annex = {p.number: p.texts["it"] for p in avt.ANNEX.points}
     assert article[3].startswith(
-        "Al fornitore vengono inviati solo dati di prodotto del catalogo del Venditore: titolo, "
-        "codice articolo, attributi e testo del fornitore del prodotto. Non vengono inviati dati "
-        "dei clienti né dati degli ordini."
+        "Al fornitore vengono inviati solo dati di prodotto del catalogo del Venditore (titolo, "
+        "codice articolo, attributi e testo del fornitore del prodotto) e, per le traduzioni, i "
+        "testi degli eventi del Venditore (titolo, descrizione, luogo, orari e contenuti della "
+        "pagina dell'evento). Non vengono inviati dati dei clienti né dati degli ordini."
     )
     assert (
         "(ad esempio nomi di autori, designer o artigiani legittimamente inclusi nella scheda "
-        "prodotto)." in article[3]
+        "prodotto, o il nome e i contatti di chi organizza un evento)." in article[3]
     )
     assert article[8] == (
         "La funzione si attiva solo dopo che il Venditore, nell'area venditore, ha accettato "
@@ -181,8 +194,8 @@ def test_the_italian_text_is_the_approved_wording() -> None:
     assert annex[11] == (
         "Alla fine del trattamento la Piattaforma cancella la chiave di accesso e non conserva "
         "copie dei dati inviati al fornitore oltre quelle che restano nel catalogo del Venditore "
-        "e nell'archivio delle versioni dei testi, conservato per la durata del contratto "
-        "nell'ambito del servizio di gestione del catalogo."
+        "e nelle pagine degli eventi e nell'archivio delle versioni dei testi, conservato per la "
+        "durata del contratto nell'ambito del servizio di gestione del catalogo."
     )
     assert "ai sensi dell'art. 28 del Regolamento (UE) 2016/679" in article[2]
     assert "artt. 44 e seguenti del Regolamento (UE) 2016/679" in article[4]
@@ -223,3 +236,25 @@ def test_the_parties_are_named_formally(language: str) -> None:
     rendered = avt.render(avt.ARTICLE, language) + avt.render(avt.ANNEX, language)
     assert vendor in rendered
     assert platform in rendered
+
+
+def test_the_italian_text_covers_the_vendor_event_translations() -> None:
+    """Counsel 2026-11-30 (EVT.18): clause (n) and its annex extend to draft translations of the
+    vendor's event texts; the platform's own provider stays for product texts only."""
+    article = {p.number: p.texts["it"] for p in avt.ARTICLE.points}
+    annex = {p.number: p.texts["it"] for p in avt.ANNEX.points}
+    assert (
+        "e bozze di traduzione dei testi degli eventi che il Venditore pubblica sulla Piattaforma"
+        in article[1]
+    )
+    assert (
+        "Se il Venditore non sceglie nulla, per i soli testi prodotto la Piattaforma usa il "
+        "fornitore che ha scelto essa stessa, alle condizioni dell'informativa privacy della "
+        "Piattaforma; per gli eventi la traduzione resta a carico del Venditore." in article[1]
+    )
+    assert "nei testi e negli attributi dei prodotti e nei testi degli eventi" in article[3]
+    assert "o una bozza di traduzione di un proprio evento;" in annex[2]
+    assert "e testi degli eventi del Venditore" in annex[3]
+    assert "nelle pagine degli eventi" in annex[3]
+    assert "restano nel catalogo del Venditore e nelle pagine degli eventi" in annex[4]
+    assert "nel catalogo del Venditore e nelle pagine degli eventi" in annex[11]
