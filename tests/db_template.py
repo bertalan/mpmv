@@ -11,6 +11,7 @@ Pure logic lives here; the database calls sit behind `TemplateAdmin`, so unit te
 
 import hashlib
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Protocol
@@ -19,8 +20,29 @@ import django
 
 TEMPLATE_NAME = "test_mpmv_template"
 ENV_FLAG = "MPMV_TEST_DB_TEMPLATE"
+_BUILD_LOCK = 3918261
 COMMENT_PREFIX = "mpmv-migrations:"
 _ROOT = Path(__file__).resolve().parent.parent
+_NAME_RE = re.compile(r"test_[A-Za-z0-9_-]+")
+# Modules behind the `post_migrate` receivers (roles, groups, locales, workflows, indexes, language
+# state): a change there gives a clone other rows than a fresh migrate. Add a file here when a new
+# receiver is connected (a unit test fails for an `apps.py` that connects one and is not listed).
+# Not covered: data migrations that read the environment (`MPMV_LANGUAGES`, the operator): the
+# template holds what the environment of `make test-db-template` gave them.
+SEEDING_SOURCES = (
+    "apps/cms/apps.py",
+    "apps/cms/roles.py",
+    "apps/cms/editor_roles.py",
+    "apps/cms/snippet_workflow.py",
+    "apps/cms/services.py",
+    "apps/core/apps.py",
+    "apps/core/language_services.py",
+    "apps/events/apps.py",
+    "apps/events/signals.py",
+    "apps/events/services.py",
+    "apps/manager/role_groups.py",
+    "apps/manager/roles.py",
+)
 
 
 class TemplateAdmin(Protocol):
@@ -32,6 +54,8 @@ class TemplateAdmin(Protocol):
 
     def clone(self, name: str, template: str) -> None: ...
 
+    def drop(self, name: str) -> None: ...
+
 
 def enabled(environ: "os._Environ[str] | dict[str, str] | None" = None) -> bool:
     """Opt-in: only `MPMV_TEST_DB_TEMPLATE=1`, and never when `CI` is set."""
@@ -41,8 +65,11 @@ def enabled(environ: "os._Environ[str] | dict[str, str] | None" = None) -> bool:
 
 def check_test_name(name: str) -> str:
     """Refuses any database name that is not a test database (never touch a real one)."""
-    if not name.startswith("test_") or not name.replace("_", "").isalnum():
-        raise ValueError(f"refusing database name {name!r}: test databases start with test_")
+    if not _NAME_RE.fullmatch(name) or len(name) > 63:
+        raise ValueError(
+            f"refusing database name {name!r}: test databases are test_ followed by letters, "
+            "digits, `_` or `-` (63 characters at most)"
+        )
     return name
 
 
@@ -53,6 +80,11 @@ def fingerprint(root: Path = _ROOT) -> str:
     for path in sorted((root / "apps").glob("*/migrations/*.py")):
         digest.update(str(path.relative_to(root)).encode())
         digest.update(path.read_bytes())
+    for name in SEEDING_SOURCES:
+        path = root / name
+        if path.exists():
+            digest.update(name.encode())
+            digest.update(path.read_bytes())
     lock = root / "uv.lock"
     if lock.exists():
         digest.update(lock.read_bytes())
@@ -71,18 +103,19 @@ def template_usable(admin: TemplateAdmin, current: str) -> bool:
 
 
 def prepare_clone(admin: TemplateAdmin, name: str, current: str) -> bool:
-    """Clones the template into `name` when `name` is missing and the template is current.
+    """Replaces `name` with a fresh clone of the current template.
 
-    Returns True when the database exists afterwards through this path (cloned now, or already
-    there); False means the caller keeps the normal pytest-django creation.
+    A kept database is never reused: transactional tests flush the rows data migrations seeded,
+    and its migration stamps may predate a renumbered migration. So an existing `name` is dropped
+    and cloned again (seconds). Returns True when `name` is a fresh clone (the caller drops it at
+    the end of the session); False means no usable template and the caller keeps the normal
+    pytest-django creation, leaving any existing database alone.
     """
     check_test_name(name)
-    if name == TEMPLATE_NAME:
+    if name == TEMPLATE_NAME or not template_usable(admin, current):
         return False
     if admin.database_exists(name):
-        return True
-    if not template_usable(admin, current):
-        return False
+        admin.drop(name)
     admin.clone(name, TEMPLATE_NAME)
     return True
 
@@ -117,6 +150,12 @@ class PostgresAdmin:
         check_test_name(template)
         self._run(f'CREATE DATABASE "{name}" TEMPLATE "{template}"')
 
+    def drop(self, name: str) -> None:
+        check_test_name(name)
+        if name == TEMPLATE_NAME:
+            raise ValueError("refusing to drop the template")
+        self._run(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
     def stamp(self, name: str, print_: str) -> None:
         check_test_name(name)
         self._run(f"COMMENT ON DATABASE \"{name}\" IS '{comment_for(print_)}'")
@@ -127,8 +166,17 @@ def main() -> int:
     os.environ["DJANGO_SETTINGS_MODULE"] = "mpmv.settings.test"
     os.environ["MPMV_TEST_DB_NAME"] = TEMPLATE_NAME
     django.setup()
-    print_ = fingerprint()
+    import psycopg
+
     admin = PostgresAdmin()
+    # One build at a time: a second `make test-db-template` waits, then finds it current.
+    with psycopg.connect(**admin._params, autocommit=True) as lock:
+        lock.execute("SELECT pg_advisory_lock(%s)", (_BUILD_LOCK,))
+        return _build(admin)
+
+
+def _build(admin: "PostgresAdmin") -> int:
+    print_ = fingerprint()
     if template_usable(admin, print_):
         print(f"{TEMPLATE_NAME} is current ({print_[:12]}); nothing to do")
         return 0
