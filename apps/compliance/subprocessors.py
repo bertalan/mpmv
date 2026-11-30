@@ -63,13 +63,14 @@ REGISTER: tuple[SubProcessor, ...] = (
     SubProcessor(
         "ai_vendor",
         "ai",
-        _("AI provider chosen by a vendor"),
+        _("AI provider chosen directly by the vendor (not a sub-processor of the platform)"),
         _("Drafts of the product texts of that vendor's own catalogue, reviewed before they show"),
         _("Product data only (title, article number, attributes, supplier text); no customer data"),
         _("EU and USA"),
         _(
-            "The vendor is the controller and the provider its own processor, as the vendor "
-            "terms say; the vendor's own key is stored encrypted"
+            "The vendor is the controller and the provider acts for the vendor under its own "
+            "contract. The platform only routes the calls and keeps the vendor's key, encrypted, "
+            "as the vendor's processor"
         ),
     ),
     SubProcessor(

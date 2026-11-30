@@ -1,5 +1,8 @@
 """ING.14: a vendor's AI provider choice and its encrypted key.
 
+Only listed providers (see `LISTED_PROVIDERS`: each publishes a GDPR data processing agreement
+and, outside the EEA, has a valid transfer mechanism) can be chosen.
+
 The key is write-only: it is stored through `EncryptedCharField` (SEC.3), never returned by a
 form, never in an audit snapshot or a ChangeSet (they carry `has_key` and `key_version` only),
 and never in an error. `key_for(vendor)` is the one read path, for that vendor's own jobs.
@@ -37,6 +40,23 @@ SAVED = "ingest.provider.saved"
 KEY_SET = "ingest.provider.key_set"
 KEY_ROTATED = "ingest.provider.key_rotated"
 KEY_REMOVED = "ingest.provider.key_removed"
+
+
+# The provider registry. Admission rule (counsel 2026-11-30, spec 08): a provider is listed only
+# if it publishes a GDPR data processing agreement and, when it processes outside the EEA, has a
+# valid transfer mechanism (an adequacy decision or standard contractual clauses). Adding a client
+# here is a reviewed change that confirms both; the vendor picks only from this list.
+_ENRICHERS: dict[str, Any] = {
+    AIProvider.CLAUDE: ClaudeEnricher,
+    AIProvider.GEMINI: GeminiEnricher,
+    AIProvider.OPENAI: OpenAIEnricher,
+}
+LISTED_PROVIDERS: tuple[str, ...] = tuple(_ENRICHERS)
+
+
+def listed_choices() -> list[tuple[str, str]]:
+    """The provider choice a vendor is offered: listed providers only."""
+    return [(value, str(label)) for value, label in AIProvider.choices if value in LISTED_PROVIDERS]
 
 
 def _snapshot(vendor: Vendor, row: VendorAIProvider | None) -> dict[str, Any]:
@@ -82,7 +102,7 @@ def save_provider(
     if not has_vendor_permission(actor, vendor, "profile"):
         raise PermissionDenied("Only the vendor owner chooses the AI provider.")
     errors: dict[str, StrOrPromise] = {}
-    if provider not in AIProvider.values:
+    if provider not in LISTED_PROVIDERS:
         errors["provider"] = _("Choose one of the listed providers.")
     if not MODEL_NAME.match(model):
         errors["model"] = _("Use the model name as the provider writes it.")
@@ -122,13 +142,6 @@ def save_provider(
             changes.update("ingest.vendoraiprovider", key, before, after)
         run_mutation(changes, target.save, ctx=ctx, action=action, dry_run=dry_run)
     return changes
-
-
-_ENRICHERS: dict[str, Any] = {
-    AIProvider.CLAUDE: ClaudeEnricher,
-    AIProvider.GEMINI: GeminiEnricher,
-    AIProvider.OPENAI: OpenAIEnricher,
-}
 
 
 class NoVendorKey(ProviderError):

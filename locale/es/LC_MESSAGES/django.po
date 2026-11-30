@@ -1340,10 +1340,16 @@ msgstr ""
 msgid "Age in days"
 msgstr "Antigüedad en días"
 
-#: apps/manager/forms.py apps/manager/sections.py apps/manager/site_map.py
-#: apps/manager/templates/manager/shop/ai_provider.html
+#: apps/compliance/subprocessors.py apps/manager/forms.py apps/manager/sections.py
+#: apps/manager/site_map.py apps/manager/templates/manager/shop/ai_provider.html
 msgid "AI provider"
 msgstr "Proveedor de IA"
+
+#: apps/compliance/subprocessors.py
+msgid "AI provider chosen directly by the vendor (not a sub-processor of the platform)"
+msgstr ""
+"Proveedor de IA elegido directamente por el vendedor (no es un subencargado de la "
+"plataforma)"
 
 #: themes/base/templates/components/ai_image_label.html
 msgid "AI-edited image"
@@ -1373,6 +1379,10 @@ msgstr "Alias"
 #: apps/manager/templates/manager/shop/orders.html
 msgid "All"
 msgstr "Todos"
+
+#: apps/compliance/subprocessors.py
+msgid "All data the platform holds, encrypted at rest"
+msgstr "Todos los datos que conserva la plataforma, cifrados en reposo"
 
 #: apps/manager/event_forms.py
 msgid "All day"
@@ -2193,6 +2203,10 @@ msgstr "Pie de imagen"
 msgid "Caption %(number)d"
 msgstr "Pie de imagen %(number)d"
 
+#: apps/compliance/subprocessors.py
+msgid "Card and wallet payments, payouts to vendors"
+msgstr "Pagos con tarjeta y monedero, pagos a los vendedores"
+
 #: apps/manager/forms.py apps/manager/templates/manager/shop/order.html
 msgid "Carrier"
 msgstr "Transportista"
@@ -2228,6 +2242,11 @@ msgstr ""
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.txt
 msgid "Case"
 msgstr "Caso"
+
+#: apps/compliance/subprocessors.py
+msgid "Catalogue and page texts; no customer account data"
+msgstr ""
+"Textos del catálogo y de las páginas; ningún dato de cuentas de clientes"
 
 #: apps/seo/site_links.py
 msgid "Catalogue: %(taxonomy)s"
@@ -2972,6 +2991,10 @@ msgstr "Ajustes de cookies"
 msgid "Cookies and your privacy"
 msgstr "Cookies y su privacidad"
 
+#: apps/compliance/subprocessors.py
+msgid "Coordinates of event places entered by editors"
+msgstr "Coordenadas de los lugares de eventos introducidos por la redacción"
+
 #: apps/manager/fitment_shop_forms.py apps/manager/templates/manager/shop/fitment_product.html
 msgid "Copy from another product"
 msgstr "Copiar de otro producto"
@@ -3225,6 +3248,10 @@ msgstr "Dirección de entrega corregida a petición del cliente"
 msgid "Delivery details"
 msgstr "Datos de entrega"
 
+#: apps/compliance/subprocessors.py
+msgid "Delivery of the parcels the vendors send"
+msgstr "Entrega de los paquetes que envían los vendedores"
+
 #: apps/orders/templates/orders/_legal_recap.html themes/ride/templates/orders/_legal_recap.html
 msgid "Delivery time"
 msgstr "Plazo de entrega"
@@ -3436,6 +3463,18 @@ msgid "Download your shop profile, products and order amounts as a JSON file."
 msgstr ""
 "Descargue el perfil de su tienda, los productos y los importes de los pedidos en un archivo JSON."
 
+#: apps/compliance/subprocessors.py
+msgid "DPA"
+msgstr "Acuerdo de encargo del tratamiento (DPA)"
+
+#: apps/compliance/subprocessors.py
+msgid "DPA and standard contractual clauses"
+msgstr "DPA y cláusulas contractuales tipo"
+
+#: apps/compliance/subprocessors.py
+msgid "DPA of each carrier"
+msgstr "DPA de cada transportista"
+
 #: apps/manager/product_views.py
 msgid "draft"
 msgstr "borrador"
@@ -3451,6 +3490,17 @@ msgstr "Borrador: este texto aún no ha sido revisado por un asesor jurídico y 
 #: apps/manager/templates/manager/shop/dashboard.html
 msgid "Drafts"
 msgstr "Borradores"
+
+#: apps/compliance/subprocessors.py
+msgid "Drafts of the product texts of that vendor's own catalogue, reviewed before they show"
+msgstr ""
+"Borradores de los textos de producto del catálogo propio de ese vendedor, revisados antes "
+"de mostrarse"
+
+#: apps/compliance/subprocessors.py
+msgid "Drafts of translations and product texts reviewed by staff"
+msgstr ""
+"Borradores de traducciones y textos de producto revisados por el personal"
 
 #: apps/catalog/product_pages.py
 msgid "Drop-off point"
@@ -3587,6 +3637,10 @@ msgstr "Dirección de correo electrónico"
 #: apps/compliance/forms.py
 msgid "Email address of the order"
 msgstr "Dirección de correo electrónico del pedido"
+
+#: apps/compliance/subprocessors.py
+msgid "Email address, name and the content of the message"
+msgstr "Dirección de correo electrónico, nombre y contenido del mensaje"
 
 #: apps/vendors/templates/vendors/apply/confirmed.html
 msgid "Email confirmed"
@@ -3732,6 +3786,14 @@ msgstr "Solicitudes de supresión"
 #: themes/ride/templates/components/field.html themes/ride/templates/manager/login.html
 msgid "Error"
 msgstr "Error"
+
+#: apps/compliance/subprocessors.py
+msgid "EU"
+msgstr "UE"
+
+#: apps/compliance/subprocessors.py
+msgid "EU and USA"
+msgstr "UE y EE. UU."
 
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
@@ -4172,6 +4234,10 @@ msgstr "Al generar nuevos códigos, todos los códigos anteriores dejan de funci
 msgid "Generic (show all)"
 msgstr "Genérico (mostrar todo)"
 
+#: apps/compliance/subprocessors.py
+msgid "Geocoding provider"
+msgstr "Proveedor de geocodificación"
+
 #: apps/compliance/templates/compliance/privacy_account.html
 #: themes/ride/templates/compliance/privacy_account.html
 msgid "Get a copy of the data we hold about you as a JSON file."
@@ -4449,6 +4515,10 @@ msgstr "Vacaciones y cierres"
 #: apps/seo/product_jsonld.py
 msgid "Home"
 msgstr "Inicio"
+
+#: apps/compliance/subprocessors.py
+msgid "Hosting provider"
+msgstr "Proveedor de alojamiento"
 
 #: apps/manager/forms.py
 msgid ""
@@ -5532,9 +5602,17 @@ msgstr "Fabricante"
 msgid "Manufacturer part number"
 msgstr "Referencia del fabricante"
 
+#: apps/compliance/subprocessors.py
+msgid "Map images shown on event pages"
+msgstr "Imágenes de mapas mostradas en las páginas de eventos"
+
 #: apps/events/templates/events/_index_map.html
 msgid "Map of the listed events"
 msgstr "Mapa de los eventos de la lista"
+
+#: apps/compliance/subprocessors.py
+msgid "Map tile provider"
+msgstr "Proveedor de teselas de mapa"
 
 #: apps/events/templates/events/_event_map.html
 msgid "Map: %(name)s"
@@ -6866,6 +6944,10 @@ msgstr "Pedido %(order_number)s: tu pedido con %(vendor_name)s ha sido modificad
 msgid "Order again"
 msgstr "Pedir de nuevo"
 
+#: apps/compliance/subprocessors.py
+msgid "Order and account emails"
+msgstr "Correos de pedidos y de cuentas"
+
 #: apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/platform/amendment_settings.html
 msgid "Order change settings"
@@ -7291,6 +7373,10 @@ msgstr "Pago recibido. Gracias."
 msgid "Payment reference"
 msgstr "Referencia del pago"
 
+#: apps/compliance/subprocessors.py
+msgid "Payment references, amount, country, billing name and email"
+msgstr "Referencias de pago, importe, país, nombre y correo de facturación"
+
 #: apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/shop/payments.html
 msgid "Payments"
@@ -7397,6 +7483,10 @@ msgstr "Pista del selector"
 #: apps/manager/templates/manager/shop/event_form.html
 msgid "Pictures for the event page come from"
 msgstr "Las imágenes de la página del evento proceden de"
+
+#: apps/compliance/subprocessors.py
+msgid "Place address text; no customer data"
+msgstr "Texto de la dirección del lugar; ningún dato de clientes"
 
 #: apps/manager/templates/manager/platform/orders.html
 #: apps/manager/templates/manager/shop/order.html apps/manager/templates/manager/shop/orders.html
@@ -7847,6 +7937,12 @@ msgstr "Producto"
 msgid "Product cards"
 msgstr "Fichas de producto"
 
+#: apps/compliance/subprocessors.py
+msgid "Product data only (title, article number, attributes, supplier text); no customer data"
+msgstr ""
+"Solo datos de producto (título, número de artículo, atributos, texto del proveedor); "
+"ningún dato de clientes"
+
 #: apps/manager/event_block_forms.py
 msgid "Product grid"
 msgstr "Cuadrícula de productos"
@@ -7938,6 +8034,10 @@ msgstr "Proveedor"
 #: apps/manager/amendment_forms.py apps/orders/ui/forms.py
 msgid "Province or state"
 msgstr "Provincia o estado"
+
+#: apps/compliance/subprocessors.py
+msgid "Public data only"
+msgstr "Solo datos públicos"
 
 #: apps/manager/forms.py
 msgid "Public returns page"
@@ -8128,6 +8228,11 @@ msgstr "Recibido"
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.txt
 msgid "Received on"
 msgstr "Recibido el"
+
+#: apps/compliance/subprocessors.py
+msgid "Recipient name, delivery address, phone number and email"
+msgstr ""
+"Nombre del destinatario, dirección de entrega, teléfono y correo electrónico"
 
 #: apps/orders/amendments.py
 msgid ""
@@ -8949,6 +9054,11 @@ msgstr "Ajustes de SEO guardados."
 msgid "SEO title"
 msgstr "Título SEO"
 
+#: apps/compliance/subprocessors.py
+msgid "Servers, database, file storage and backups"
+msgstr ""
+"Servidores, base de datos, almacenamiento de archivos y copias de seguridad"
+
 #: apps/core/models.py
 msgid ""
 "Session settings that replace the defaults: how long customer and staff sessions last, the passkey"
@@ -9023,6 +9133,10 @@ msgstr "Enviado"
 #: themes/ride/templates/orders/_package.html
 msgid "Shipping"
 msgstr "Envío"
+
+#: apps/compliance/subprocessors.py
+msgid "Shipping carriers"
+msgstr "Transportistas"
 
 #: apps/manager/templates/manager/amendment.html
 msgid "Shipping cost the shop absorbs"
@@ -12883,6 +12997,15 @@ msgid "The vendor is closed. %(count)s open orders and its payouts wait for revi
 msgstr ""
 "El vendedor está cerrado. %(count)s pedidos abiertos y sus pagos están a la espera de revisión."
 
+#: apps/compliance/subprocessors.py
+msgid ""
+"The vendor is the controller and the provider acts for the vendor under its own contract. The "
+"platform only routes the calls and keeps the vendor's key, encrypted, as the vendor's processor"
+msgstr ""
+"El vendedor es el responsable del tratamiento y el proveedor actúa por cuenta del "
+"vendedor en virtud de su propio contrato. La plataforma solo encamina las llamadas y "
+"custodia la clave del vendedor, cifrada, como encargada del tratamiento del vendedor"
+
 #: apps/vendors/models.py
 msgid "The vendor profile field that must be filled in. Required: a rule needs a field."
 msgstr ""
@@ -12998,6 +13121,10 @@ msgstr "La versión de las condiciones de venta del vendedor que está en vigor.
 #: apps/ingest/models.py
 msgid "The version of the state it records."
 msgstr "La versión del estado que registra."
+
+#: apps/compliance/subprocessors.py
+msgid "The visitor's IP address and the tiles requested"
+msgstr "La dirección IP del visitante y las teselas solicitadas"
 
 #: apps/compliance/models.py
 msgid ""
@@ -13932,6 +14059,10 @@ msgstr "Entradas"
 msgid "Tickets and changes"
 msgstr "Entradas y cambios"
 
+#: apps/compliance/subprocessors.py
+msgid "Tiles are proxied through the platform; no cookies"
+msgstr "Las teselas pasan por la plataforma; sin cookies"
+
 #: themes/base/templates/components/launch_countdown.html
 #: themes/ride/templates/components/launch_countdown.html
 msgid "Time left:"
@@ -14146,6 +14277,10 @@ msgstr "Número de seguimiento: %(number)s"
 #: apps/events/models.py
 msgid "Trade fair or meeting"
 msgstr "Feria o encuentro"
+
+#: apps/compliance/subprocessors.py
+msgid "Transactional email provider"
+msgstr "Proveedor de correo transaccional"
 
 #: apps/manager/site_map.py apps/manager/templates/manager/shop/_money_nav.html
 #: apps/manager/templates/manager/shop/money_transactions.html
@@ -16248,7 +16383,9 @@ msgstr "Tus pedidos, del más reciente al más antiguo"
 #: apps/ingest/provider_services.py
 msgid ""
 "Your own AI provider has no key, so no AI texts were written. Enter a key on the AI provider page."
-msgstr "Su propio proveedor de IA no tiene clave, por lo que no se escribió ningún texto con IA. Introduzca una clave en la página del proveedor de IA."
+msgstr ""
+"Su propio proveedor de IA no tiene clave, por lo que no se escribió ningún texto con IA. "
+"Introduzca una clave en la página del proveedor de IA."
 
 #: apps/catalog/models.py
 msgid ""
