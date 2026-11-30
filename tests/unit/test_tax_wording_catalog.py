@@ -10,12 +10,12 @@ from pathlib import Path
 import polib
 import pytest
 
-from tests.unit.test_language_catalogs import ROOT, catalog
+from tests.unit.test_language_catalogs import INFORMAL, ROOT, catalog
 
 TAX_APP = ROOT / "apps" / "tax"
 # The wording a customer sees under every consumer price (owner wording 2026-11-16).
 CUSTOMER_KEYS = ("Indicative price. Final amount at checkout.", "excl. VAT")
-# Field help of the records the vendor and staff edit.
+# Field help of the records the vendor and staff edit; formal register (Sie/vous/usted/Lei).
 VENDOR_KEYS = (
     "The vendor this VAT regime belongs to.",
     "The VAT regime this note belongs to.",
@@ -79,3 +79,11 @@ def test_the_vendor_tax_help_is_translated_not_copied(lang: str) -> None:
     po = _po(lang)
     for msgid in VENDOR_KEYS:
         assert po[(msgid, None)].msgstr != msgid, msgid
+
+
+@pytest.mark.parametrize("lang", catalog.LANGUAGES)
+def test_the_tax_help_vendors_and_staff_read_is_formal(lang: str) -> None:
+    po = _po(lang)
+    for key, places in _tax_keys().items():
+        if all(p.startswith("apps/tax/models.py") for p in places):
+            assert not INFORMAL[lang].search(po[key].msgstr), key[0]
