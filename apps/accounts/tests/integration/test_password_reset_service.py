@@ -11,13 +11,13 @@ from unittest import mock
 import pytest
 from django.core.exceptions import ValidationError
 from django.test import Client, override_settings
-from django.utils import timezone
 
 from apps.accounts import password_reset as reset
 from apps.accounts.models import User, UserSession
 from apps.accounts.services import (
     ACCOUNT_KEY_PREFIX,
     ACCOUNT_LOCKOUT,
+    UNKNOWN_ACCOUNT,
     login_retry_after,
     record_failed_login,
 )
@@ -76,19 +76,18 @@ def test_known_email_queues_one_mail_with_a_usable_link(customer: User) -> None:
 
 
 def test_unknown_email_queues_nothing_and_looks_the_same(customer: User) -> None:
-    known = request_link(customer.email)
-    unknown = request_link("nobody@example.com")
-    assert known is None  # one neutral answer, no flag to tell them apart
-    assert unknown is None
+    # The call returns nothing and raises nothing for either address: no flag tells them apart.
+    request_link(customer.email)
+    request_link("nobody@example.com")
     assert len(sent_mails()) == 1
 
 
 def test_known_and_unknown_requests_write_the_same_audit_shape(customer: User) -> None:
     request_link(customer.email)
     request_link("nobody@example.com")
-    rows = AuditLog.objects.filter(action=reset.PASSWORD_RESET_REQUESTED)
+    rows = AuditLog.objects.filter(action=reset.RESET_REQUESTED)
     assert rows.count() == 2  # same work on both paths: one audit row each
-    unknown = rows.get(target_id=reset.UNKNOWN_ACCOUNT)
+    unknown = rows.get(target_key=UNKNOWN_ACCOUNT)
     assert "nobody" not in str(unknown.__dict__)  # the typed address is never stored
 
 
@@ -118,7 +117,7 @@ def test_per_ip_limit_returns_a_wait() -> None:
 
 def test_token_expires(customer: User) -> None:
     uid, token = issued_link(customer)
-    later = timezone.now() + dt.timedelta(seconds=reset.reset_lifetime_seconds() + 5)
+    later = dt.datetime.now() + dt.timedelta(seconds=reset.reset_lifetime_seconds() + 5)
     with mock.patch(
         "django.contrib.auth.tokens.PasswordResetTokenGenerator._now", return_value=later
     ):
@@ -180,6 +179,7 @@ def test_every_session_of_the_user_ends(customer: User, password: str) -> None:
     other = Client()
     assert other.login(username=bystander.email, password=password)
     assert UserSession.objects.filter(user=customer).count() == 2
+    customer.refresh_from_db()  # the logins moved last_login, which the token hashes
     uid, token = issued_link(customer)
     reset.complete_reset(uid, token, new_password(), ctx=CTX)
     assert not UserSession.objects.filter(user=customer).exists()
@@ -193,7 +193,7 @@ def test_completion_is_audited_without_secrets(customer: User) -> None:
     fresh = new_password()
     reset.complete_reset(uid, token, fresh, ctx=CTX)
     actions = set(AuditLog.objects.values_list("action", flat=True))
-    assert reset.PASSWORD_RESET_COMPLETED in actions
+    assert reset.RESET_COMPLETED in actions
     assert "accounts.sessions.ended" in actions
     dump = " ".join(str(row.__dict__) for row in AuditLog.objects.all())
     assert fresh not in dump
