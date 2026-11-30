@@ -12,7 +12,7 @@ from wagtail.models import GroupPagePermission, Page
 from apps.accounts.models import User
 from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.mfa import verified_login
-from apps.cms.models import HelpEntry, HomePage
+from apps.cms.models import HomePage
 from apps.cms.tests import factories as cms_factories
 from apps.cms.tests.factories import StandardPageFactory
 from apps.events.tests import factories as event_factories
@@ -112,6 +112,8 @@ def test_the_rule_is_pure_and_decided_by_type_and_section() -> None:
     assert kind_may_be_edited("HomePage")
     assert kind_may_be_edited("StandardPage", ("HomePage",))
     assert kind_may_be_edited("StandardPage", ("HomePage", "StandardPage"))
+    assert not kind_may_be_edited("StandardPage"), "no home ancestor: not under the home"
+    assert not kind_may_be_edited("StandardPage", ("StandardPage",))
     assert not kind_may_be_edited("StandardPage", ("HomePage", "LegalPage"))
     assert not kind_may_be_edited("StandardPage", ("HomePage", "BlogIndexPage"))
     for kind in (
@@ -151,7 +153,6 @@ def test_the_site_editor_cannot_add_delete_or_publish() -> None:
 def test_the_site_editor_has_no_snippet_and_no_manager_section() -> None:
     client = _client(_with_role(roles.SITE_EDITOR))
     assert client.get("/admin/snippets/cms/helpentry/").status_code != 200
-    assert not HelpEntry.objects.none().exists()
     for path in ("/manager/platform/vendors/", "/manager/platform/finance/"):
         response = client.get(path)
         assert response.status_code in (403, 404), (path, response.status_code)

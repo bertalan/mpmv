@@ -44,6 +44,7 @@ class ManagerConfig(AppConfig):
     def ready(self) -> None:
         from apps.core import flags
 
+        from . import site_editor  # noqa: F401  # registers the page-permission narrower (CORE.21)
         from .checks import (
             check_gate_installed,
             check_manager_urls,

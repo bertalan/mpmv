@@ -14,6 +14,8 @@ from django.core.exceptions import PermissionDenied
 from wagtail import hooks
 from wagtail.models import GroupPagePermission
 
+from apps.cms.page_permissions import register_narrower
+
 from . import roles
 from .role_groups import user_roles
 
@@ -31,7 +33,11 @@ def kind_may_be_edited(kind: str, ancestor_kinds: tuple[str, ...] = ()) -> bool:
     """
     if kind == HOME:
         return True
-    return kind == STANDARD and all(k in (HOME, STANDARD) for k in ancestor_kinds)
+    return (
+        kind == STANDARD
+        and HOME in ancestor_kinds
+        and all(k in (HOME, STANDARD) for k in ancestor_kinds)
+    )
 
 
 def may_edit_page(page: Any) -> bool:
@@ -53,6 +59,21 @@ def is_narrowed(user: Any) -> bool:
     return not other_grants.exists()
 
 
+def narrow_page_permissions(user: Any, page: Any, action: str) -> bool:
+    """The `cms` page-permission seam: for a narrowed site editor every page action (edit, move,
+    copy, publish, lock, revision and draft reads, convert alias, the localize endpoints: all of
+    them ask the tester) is refused outside the scope, and delete is refused everywhere."""
+    if not is_narrowed(user):
+        return True
+    if action == "delete":
+        return False
+    return may_edit_page(page)
+
+
+register_narrower("manager.site_editor", narrow_page_permissions)
+
+
+# Belt and braces: the tester above already refuses these, the hooks refuse before the view runs.
 @hooks.register("before_copy_page")  # type: ignore[untyped-decorator]
 @hooks.register("before_edit_page")  # type: ignore[untyped-decorator]
 def refuse_pages_outside_the_site_editor_scope(request: Any, page: Any) -> None:
@@ -60,3 +81,11 @@ def refuse_pages_outside_the_site_editor_scope(request: Any, page: Any) -> None:
         raise PermissionDenied(
             "The site editor role edits the home page and generic content pages only."
         )
+
+
+@hooks.register("before_convert_alias_page")  # type: ignore[untyped-decorator]
+def refuse_alias_conversion(request: Any, page: Any) -> None:
+    """Converting an alias needs only `can_edit`, so the tester lets it through on a page in
+    scope: the site editor edits and does nothing else, so it never converts an alias."""
+    if is_narrowed(request.user):
+        raise PermissionDenied("The site editor role does not convert aliases.")
