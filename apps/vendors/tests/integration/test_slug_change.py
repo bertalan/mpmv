@@ -1,0 +1,144 @@
+"""VEN.37 part 1: change a vendor's slug, keep the history, answer 301 from old slugs."""
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.test import Client
+
+from apps.core.audit import AuditContext
+from apps.core.models import AuditLog
+from apps.vendors.models import Vendor, VendorSlugHistory
+from apps.vendors.services import SLUG_CHANGED, change_vendor_slug, vendor_by_old_slug
+from apps.vendors.tests.factories import VendorFactory
+
+pytestmark = pytest.mark.django_db
+
+CTX = AuditContext(actor_id=1, actor_label="staff:owner", source="admin", ip="127.0.0.1")
+
+
+def _active(**kwargs: object) -> Vendor:
+    vendor: Vendor = VendorFactory.create(status=Vendor.Status.ACTIVE, **kwargs)
+    return vendor
+
+
+def test_the_change_sets_the_slug_keeps_the_old_one_and_audits() -> None:
+    vendor = _active(slug="old-shop")
+    changes = change_vendor_slug(vendor, "new-shop", ctx=CTX)
+    vendor.refresh_from_db()
+    assert vendor.slug == "new-shop"
+    assert VendorSlugHistory.objects.get(slug="old-shop").vendor == vendor
+    entry = AuditLog.objects.get(action=SLUG_CHANGED)
+    assert entry.vendor_key == str(vendor.public_id)
+    assert entry.before == {"slug": "old-shop"}
+    assert entry.after == {"slug": "new-shop"}
+    assert changes.summary()["update"] == 1
+
+
+def test_dry_run_changes_nothing() -> None:
+    vendor = _active(slug="old-shop")
+    changes = change_vendor_slug(vendor, "new-shop", ctx=CTX, dry_run=True)
+    vendor.refresh_from_db()
+    assert vendor.slug == "old-shop"
+    assert not VendorSlugHistory.objects.exists()
+    assert not AuditLog.objects.filter(action=SLUG_CHANGED).exists()
+    assert not changes.is_empty
+
+
+def test_the_same_slug_is_a_no_op() -> None:
+    vendor = _active(slug="old-shop")
+    assert change_vendor_slug(vendor, "old-shop", ctx=CTX).is_empty
+    assert not VendorSlugHistory.objects.exists()
+
+
+def test_another_vendor_cannot_take_an_old_slug() -> None:
+    first = _active(slug="old-shop")
+    change_vendor_slug(first, "new-shop", ctx=CTX)
+    second = _active(slug="other-shop")
+    for dry_run in (False, True):
+        with pytest.raises(ValidationError):
+            change_vendor_slug(second, "old-shop", ctx=CTX, dry_run=dry_run)
+    second.refresh_from_db()
+    assert second.slug == "other-shop"
+
+
+def test_a_vendor_cannot_go_back_to_its_own_old_slug() -> None:
+    vendor = _active(slug="old-shop")
+    change_vendor_slug(vendor, "new-shop", ctx=CTX)
+    with pytest.raises(ValidationError):
+        change_vendor_slug(vendor, "old-shop", ctx=CTX)
+
+
+def test_a_current_slug_of_another_vendor_is_refused() -> None:
+    _active(slug="taken-shop")
+    vendor = _active(slug="mine")
+    with pytest.raises(ValidationError):
+        change_vendor_slug(vendor, "taken-shop", ctx=CTX)
+
+
+@pytest.mark.parametrize("slug", ["admin", "Not A Slug", ""])
+def test_reserved_and_malformed_slugs_are_refused(slug: str) -> None:
+    vendor = _active(slug="mine")
+    with pytest.raises(ValidationError):
+        change_vendor_slug(vendor, slug, ctx=CTX)
+
+
+def test_a_new_vendor_never_gets_an_old_slug_from_its_name() -> None:
+    vendor = _active(display_name="Rossi", slug="rossi")
+    change_vendor_slug(vendor, "rossi-ceramics", ctx=CTX)
+    newcomer = VendorFactory.create(display_name="Rossi", slug="")
+    assert newcomer.slug == "rossi-2"
+
+
+def test_deleting_the_vendor_keeps_its_slug_history_and_the_slug_reserved() -> None:
+    vendor = _active(slug="old-shop")
+    change_vendor_slug(vendor, "new-shop", ctx=CTX)
+    vendor.delete()
+    row = VendorSlugHistory.objects.get(slug="old-shop")
+    assert row.vendor is None
+    assert vendor_by_old_slug("old-shop") is None
+    other = _active(slug="other-shop")
+    with pytest.raises(ValidationError):
+        change_vendor_slug(other, "old-shop", ctx=CTX)
+
+
+def test_the_old_slug_resolves_to_the_current_vendor() -> None:
+    vendor = _active(slug="old-shop")
+    change_vendor_slug(vendor, "mid-shop", ctx=CTX)
+    change_vendor_slug(vendor, "new-shop", ctx=CTX)
+    assert vendor_by_old_slug("old-shop") == vendor
+    assert vendor_by_old_slug("mid-shop") == vendor
+    assert vendor_by_old_slug("new-shop") is None
+
+
+def test_the_old_shop_url_answers_301_with_its_query_kept(client: Client) -> None:
+    vendor = _active(slug="old-shop")
+    change_vendor_slug(vendor, "new-shop", ctx=CTX)
+    response = client.get("/shop/old-shop/?page=2")
+    assert response.status_code == 301
+    assert response["Location"] == "/shop/new-shop/?page=2"
+    assert client.get("/shop/new-shop/").status_code == 200
+
+
+def test_the_old_url_keeps_the_language_prefix(client: Client) -> None:
+    vendor = _active(slug="old-shop")
+    change_vendor_slug(vendor, "new-shop", ctx=CTX)
+    response = client.get("/it/shop/old-shop/")
+    assert response.status_code == 301
+    assert response["Location"] == "/it/shop/new-shop/"
+
+
+def test_the_canonical_of_the_shop_uses_the_new_slug(client: Client) -> None:
+    vendor = _active(slug="old-shop")
+    change_vendor_slug(vendor, "new-shop", ctx=CTX)
+    html = client.get("/shop/new-shop/").content.decode()
+    assert 'rel="canonical" href="http://localhost/shop/new-shop/"' in html
+    assert "old-shop" not in html
+
+
+def test_an_old_slug_of_an_inactive_vendor_is_a_404(client: Client) -> None:
+    vendor = VendorFactory.create(slug="old-shop")
+    change_vendor_slug(vendor, "new-shop", ctx=CTX)
+    assert client.get("/shop/old-shop/").status_code == 404
+
+
+def test_an_unknown_slug_is_a_404(client: Client) -> None:
+    assert client.get("/shop/never-existed/").status_code == 404
