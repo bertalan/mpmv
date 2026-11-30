@@ -238,10 +238,22 @@ def test_the_garage_cookie_can_never_share_a_cached_listing() -> None:
     """Listings differ per visitor under a garage (FIT.8). No page cache stores them today; the
     day one does (SEO.6, FIT.12), the garage cookie must bypass or key it. This fails then, so
     the rule cannot be forgotten."""
+    from importlib import import_module
+
     from django.conf import settings
 
-    cache_middleware = [m for m in settings.MIDDLEWARE if "UpdateCacheMiddleware" in m]
+    cache_middleware = [
+        m for m in settings.MIDDLEWARE if "PageCache" in m or "CacheMiddleware" in m
+    ]
     bypass = getattr(settings, "PAGE_CACHE_BYPASS_COOKIES", None)
-    assert not cache_middleware or garage.COOKIE_NAME in (bypass or ())
+    if cache_middleware:
+        assert bypass is not None
+        assert garage.COOKIE_NAME in bypass
+        # SEO.6: the middleware's effective bypass list (setting plus constants) is the truth.
+        for path in cache_middleware:
+            module_path, _, name = path.rpartition(".")
+            effective = getattr(getattr(import_module(module_path), name), "_bypass_cookies", None)
+            if effective is not None:
+                assert garage.COOKIE_NAME in effective()
     if bypass is not None:
         assert garage.COOKIE_NAME in bypass
