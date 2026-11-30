@@ -87,6 +87,7 @@ from apps.core.geocoding import GeocodeResult
 from apps.core.models import BaseModel
 from apps.core.money import CURRENCY
 from apps.core.nfc_forms import NFCPageForm
+from apps.core.services import business_tz
 from apps.vendors.models import Vendor
 from apps.vendors.scoping import VendorScopedManager, VendorScopedQuerySet
 
@@ -125,8 +126,8 @@ class EventStatus(models.TextChoices):
 
 
 def default_timezone() -> str:
-    """The platform's local time zone (spec 01 "Time")."""
-    return str(settings.BUSINESS_TIME_ZONE)
+    """The platform's local time zone (spec 01 "Time"; the operator's, ARC.27)."""
+    return business_tz().key
 
 
 def event_blocks() -> list[tuple[str, blocks.Block]]:
@@ -158,6 +159,8 @@ class EventIndexPage(RoutablePageMixin, Page):  # type: ignore[misc]  # Wagtail 
     Routes (EVT.6): the list (default), `calendar/YYYY-MM/` and `past/`. The feeds (EVT.9)
     are file-like routes, the original-language fallback with EVT.8, the map with EVT.15.
     """
+
+    language_fallback: ClassVar[bool] = False  # Q-72: events never fall back (I18N.21)
 
     base_form_class = NFCPageForm
 
@@ -447,6 +450,8 @@ class EventPage(CountdownCacheMixin, Page):  # type: ignore[misc]  # Wagtail is 
     Status = EventStatus
 
     vendor_scope: ClassVar[str] = "vendor"
+    # Q-72: an event has no URL under a language it lacks, so it never falls back (I18N.21).
+    language_fallback: ClassVar[bool] = False
     objects = EventPageManager()
 
     # The id the vendor area and the API show (like BaseModel's); each translation has its own,

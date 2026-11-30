@@ -724,7 +724,7 @@ class LegalPage(RoutablePageMixin, Page):  # type: ignore[misc]
         PLATFORM_TERMS = "platform_terms", _("Platform terms of use")
         RANKING = "ranking", _("Ranking parameters")
 
-    # Read by the visitor-content fallback (spec 09 §9.2) when it comes: legal pages opt out.
+    # Read by the visitor-content fallback (`views.serve_page`, I18N.21): legal pages opt out.
     language_fallback: ClassVar[bool] = False
 
     kind = models.CharField(
@@ -851,7 +851,9 @@ class LegalPage(RoutablePageMixin, Page):  # type: ignore[misc]
         # An unsaved page (the editor's preview before the first save) has no versions yet.
         versions = list(self.versions.order_by("-number")) if self.pk else []
         stamps = [engine.VersionStamp(v.number, v.effective_date) for v in versions]
-        in_force = engine.version_in_force(stamps, timezone.localdate())
+        from apps.core.services import business_tz
+
+        in_force = engine.version_in_force(stamps, timezone.localdate(timezone=business_tz()))
         context["current_version"] = versions[0] if versions else None
         # A text is a draft until legal counsel has checked it (I18N.9), placeholders included.
         context["counsel_checked"] = bool(versions) and (
