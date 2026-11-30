@@ -1,6 +1,6 @@
 # MPMV task runner. Local containers use Apple `container` (ADR-0002); no Docker, no compose.
 .DEFAULT_GOAL := help
-.PHONY: i18n i18n-check help install docs docs-check docs-open db db-stop db-reset db-shell image dev dev-down dev-reset dev-status dev-logs migrate seed run assets worker test test-unit test-security-nightly test-e2e e2e-baselines test-all check lint fmt typecheck imports theme-gates audit sbom
+.PHONY: test-db-template i18n i18n-check help install docs docs-check docs-open db db-stop db-reset db-shell image dev dev-down dev-reset dev-status dev-logs migrate seed run assets worker test test-unit test-security-nightly test-e2e e2e-baselines test-all check lint fmt typecheck imports theme-gates audit sbom
 
 DB_NAME      := mpmv-db
 DB_IMAGE     := docker.io/library/postgres:17
@@ -105,6 +105,11 @@ REPORTS := build/reports
 
 test-unit: ## Unit suite only (no database, no container)
 	uv run pytest -m unit
+
+# ARC.39: a migrated template database; with MPMV_TEST_DB_TEMPLATE=1 a missing per-worktree test
+# database (MPMV_TEST_DB_NAME) is cloned from it in seconds. Rebuild after migrations change.
+test-db-template: db ## Build or refresh the migrated template test database (ARC.39)
+	uv run python -m tests.db_template
 
 # Parallel by default (pytest-xdist, one test database per worker). Locally 2 workers, safe on a
 # low-RAM machine; raise it with MPMV_TEST_WORKERS=4 or use "auto"; 0 runs serially. CI uses auto.
