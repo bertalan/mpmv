@@ -131,7 +131,8 @@ def test_the_banner_adds_no_query_to_the_header_menu(
 ) -> None:
     """The same page without an active vehicle (generic) is the baseline: the banner shares the
     header menu's cached state, so the fitment queries are equal. The listing filter (FIT.8) has
-    its own queries and is switched off here, so only the banner is measured."""
+    its own queries and is switched off here, so only the banner is measured. This is not hiding a
+    regression: the filter's own budget is pinned in test_listing_predicate.py."""
     from apps.catalog import listing_predicates
 
     monkeypatch.setattr(listing_predicates, "_PREDICATES", {})

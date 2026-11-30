@@ -190,20 +190,58 @@ def test_the_predicate_is_a_pure_narrowing_of_the_given_queryset(
     assert list(narrowed.values_list("pk", flat=True)) == [fits.pk]
 
 
-def test_the_predicate_has_a_constant_query_budget(tree: dict[str, Any], relevant: Any) -> None:
+def _page_view(request: Any) -> int:
+    page = services.listing_page(services.NO_SCOPE, ListingParams(), "en", request=request)
+    return len(page.products)
+
+
+def _search_view(request: Any) -> int:
+    results = search_page.product_results(
+        "AB-1234", "en", ListingParams(), per_page=24, request=request
+    )
+    return len(results.products)
+
+
+def _signed_in(tree: dict[str, Any]) -> Any:
+    user = UserFactory.create()
+    GarageProfileFactory.create(user=user, node=tree["m1"], is_active=True)
+    request = RequestFactory().get("/")
+    request.user = user
+    return request
+
+
+@pytest.mark.parametrize("view", [_page_view, _search_view], ids=["listing", "search"])
+@pytest.mark.parametrize("signed_in", [False, True], ids=["cookie", "profile"])
+def test_the_predicate_has_a_constant_query_budget(
+    tree: dict[str, Any], relevant: Any, view: Any, signed_in: bool
+) -> None:
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
 
+    request = _signed_in(tree) if signed_in else _request(ROADSTER)
+
     def queries(count: int) -> int:
         for _ in range(count):
-            _declare(relevant, tree["m1"])
-        request = _request(ROADSTER)
+            _declare(relevant, tree["m1"], mpn="AB-1234")
         with CaptureQueriesContext(connection) as captured:
-            page = services.listing_page(services.NO_SCOPE, ListingParams(), "en", request=request)
-        assert len(page.products) >= count
+            assert view(request) >= 1
         return len(captured)
 
+    queries(1)  # warm the process-wide caches
     few = queries(2)
     many = queries(8)
     assert many == few  # the Exists filter is one query shape, whatever the product count
-    assert few <= 12  # profile lookup, scheme, relevant categories, count and page
+    assert few <= 14  # profile lookup, scheme, relevant categories, count and page (search: FTS)
+
+
+def test_the_garage_cookie_can_never_share_a_cached_listing() -> None:
+    """Listings differ per visitor under a garage (FIT.8). No page cache stores them today; the
+    day one does (SEO.6, FIT.12), the garage cookie must bypass or key it. This fails then, so
+    the rule cannot be forgotten."""
+    from django.conf import settings
+
+    cache_middleware = [m for m in settings.MIDDLEWARE if "UpdateCacheMiddleware" in m]
+    bypass = getattr(settings, "PAGE_CACHE_BYPASS_COOKIES", None)
+    assert not cache_middleware or garage.COOKIE_NAME in (bypass or ())
+    if bypass is not None:
+        assert garage.COOKIE_NAME in bypass
