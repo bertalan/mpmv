@@ -133,11 +133,11 @@ def test_an_always_visible_undeclared_product_is_shown_not_unknown(
 def test_the_operators_own_items_get_no_preference(tree: Any, relevant: Any) -> None:
     """P2B art. 7 (spec 17): a product of the operator's own vendor without fitment data in a
     relevant category is hidden and counted unknown exactly like any other vendor's."""
-    from apps.core.services import current_operator
+    from apps.core.tests.factories import PlatformOperatorFactory
     from apps.vendors.models import Vendor
     from apps.vendors.tests.factories import VendorFactory
 
-    operator = current_operator()
+    operator = PlatformOperatorFactory.create(open_ended=True)
     own = VendorFactory.create(
         status=Vendor.Status.ACTIVE,
         legal_name=operator.legal_name,
@@ -219,7 +219,9 @@ def test_the_counts_have_a_constant_query_budget(tree: Any, relevant: Any) -> No
     queries(1)  # warm the process-wide caches (the platform operator)
     few = queries(2)
     assert queries(8) == few  # one aggregate and one rows read, whatever the product count
-    assert few <= 15  # the filter's 9, the count and page, the aggregate, the badge rows, cards
+    assert (
+        few <= 14
+    )  # measured: the filter's queries, count and page, the aggregate, badge rows, cards
 
 
 def test_the_banner_and_the_card_show_the_figures(tree: Any, relevant: Any) -> None:
