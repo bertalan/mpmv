@@ -1,0 +1,209 @@
+"""ING.14 4/4 (counsel 2026-11-30): the two recorded acts that open the vendor-chosen provider.
+
+Act (a) accepts the vendor-terms article with its annex, act (b) specifically approves the
+limitation of liability. Each stores the text version, the language shown, the time and the user;
+one request never records both; without both, a key is not saved and nothing is enriched through
+the vendor's provider, and the platform provider is never a fallback.
+"""
+
+import secrets
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+
+from apps.accounts.models import User
+from apps.compliance import ai_vendor_terms as terms
+from apps.core.audit import AuditContext
+from apps.core.models import AuditLog
+from apps.ingest import provider_services as svc
+from apps.ingest.enrichment import FakeEnricher, ProviderError
+from apps.ingest.models import VendorAIProvider, VendorAIProviderAct
+from apps.ingest.tests.factories import VendorAIProviderFactory
+from apps.vendors.models import Vendor
+from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
+
+pytestmark = pytest.mark.django_db
+CTX = AuditContext(actor_label="user:test", source="vendor", ip="127.0.0.1")
+
+
+def owner_of(vendor: Vendor) -> User:
+    return VendorMemberFactory.create(vendor=vendor, role="owner").user
+
+
+def article(vendor: Vendor, actor: User, language: str = "it") -> None:
+    svc.record_act(
+        vendor, svc.ACT_ARTICLE, language=language, actor=actor, ctx=CTX, passkey_confirmed=True
+    )
+
+
+def liability(vendor: Vendor, actor: User, language: str = "it") -> None:
+    svc.record_act(
+        vendor, svc.ACT_LIABILITY, language=language, actor=actor, ctx=CTX, passkey_confirmed=True
+    )
+
+
+def save_with_key(vendor: Vendor, actor: User) -> None:
+    svc.save_provider(
+        vendor,
+        provider="claude",
+        model="m-1",
+        api_key=secrets.token_urlsafe(24),
+        actor=actor,
+        ctx=CTX,
+        passkey_confirmed=True,
+    )
+
+
+def test_an_act_stores_the_key_version_language_time_and_user() -> None:
+    vendor = VendorFactory.create()
+    owner = owner_of(vendor)
+    article(vendor, owner, "de")
+    row = VendorAIProviderAct.objects.get(vendor=vendor)
+    assert row.act == svc.ACT_ARTICLE
+    assert row.text_key == terms.ARTICLE_KEY
+    assert row.text_version == terms.VERSION
+    assert row.language == "de"
+    assert row.accepted_by == owner
+    assert row.accepted_at is not None
+
+
+def test_the_liability_act_stores_its_own_text_key() -> None:
+    vendor = VendorFactory.create()
+    liability(vendor, owner_of(vendor))
+    row = VendorAIProviderAct.objects.get(vendor=vendor)
+    assert row.act == svc.ACT_LIABILITY
+    assert row.text_key == terms.LIABILITY_KEY
+
+
+def test_one_request_never_records_both_acts() -> None:
+    vendor = VendorFactory.create()
+    article(vendor, owner_of(vendor))
+    assert VendorAIProviderAct.objects.filter(vendor=vendor).count() == 1
+    assert not svc.acts_recorded(vendor)
+    with pytest.raises(ValidationError):
+        svc.record_act(  # type: ignore[call-arg]
+            vendor,
+            "both",
+            language="it",
+            actor=owner_of(vendor),
+            ctx=CTX,
+            passkey_confirmed=True,
+        )
+    assert VendorAIProviderAct.objects.filter(vendor=vendor).count() == 1
+
+
+def test_both_acts_open_the_gate_and_recording_twice_keeps_one_row() -> None:
+    vendor = VendorFactory.create()
+    owner = owner_of(vendor)
+    article(vendor, owner)
+    article(vendor, owner)
+    liability(vendor, owner)
+    assert VendorAIProviderAct.objects.filter(vendor=vendor).count() == 2
+    assert svc.acts_recorded(vendor)
+
+
+def test_acts_of_an_older_text_version_do_not_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    vendor = VendorFactory.create()
+    owner = owner_of(vendor)
+    article(vendor, owner)
+    liability(vendor, owner)
+    monkeypatch.setattr(terms, "VERSION", "2027-01-01")
+    assert not svc.acts_recorded(vendor)
+
+
+def test_an_act_needs_the_owner_a_passkey_and_a_known_language() -> None:
+    vendor = VendorFactory.create()
+    owner = owner_of(vendor)
+    outsider = owner_of(VendorFactory.create())
+    with pytest.raises(PermissionDenied):
+        svc.record_act(
+            vendor, svc.ACT_ARTICLE, language="it", actor=outsider, ctx=CTX, passkey_confirmed=True
+        )
+    with pytest.raises(PermissionDenied):
+        svc.record_act(
+            vendor, svc.ACT_ARTICLE, language="it", actor=owner, ctx=CTX, passkey_confirmed=False
+        )
+    with pytest.raises(ValidationError):
+        article(vendor, owner, "xx")
+    assert not VendorAIProviderAct.objects.exists()
+
+
+def test_an_act_is_audited_without_the_text_and_dry_run_writes_nothing() -> None:
+    vendor = VendorFactory.create()
+    owner = owner_of(vendor)
+    svc.record_act(
+        vendor,
+        svc.ACT_ARTICLE,
+        language="it",
+        actor=owner,
+        ctx=CTX,
+        passkey_confirmed=True,
+        dry_run=True,
+    )
+    assert not VendorAIProviderAct.objects.exists()
+    article(vendor, owner)
+    entry = AuditLog.objects.get(action=svc.ACT_RECORDED)
+    assert terms.VERSION in str(entry.after)
+    assert "Annex" not in str(entry.after)
+
+
+def test_a_key_is_refused_until_both_acts_exist() -> None:
+    vendor = VendorFactory.create()
+    owner = owner_of(vendor)
+    with pytest.raises(ValidationError) as error:
+        save_with_key(vendor, owner)
+    assert "api_key" in error.value.message_dict
+    article(vendor, owner)
+    with pytest.raises(ValidationError):
+        save_with_key(vendor, owner)
+    liability(vendor, owner)
+    save_with_key(vendor, owner)
+    assert VendorAIProvider.objects.get(vendor=vendor).has_key
+
+
+def test_the_choice_without_a_key_does_not_need_the_acts() -> None:
+    vendor = VendorFactory.create()
+    svc.save_provider(
+        vendor,
+        provider="claude",
+        model="m-1",
+        actor=owner_of(vendor),
+        ctx=CTX,
+        passkey_confirmed=True,
+    )
+    assert VendorAIProvider.objects.filter(vendor=vendor).exists()
+
+
+def test_enrichment_through_the_vendors_provider_is_refused_without_both_acts() -> None:
+    vendor = VendorFactory.create()
+    VendorAIProviderFactory.create(vendor=vendor, provider="claude")
+    with pytest.raises(svc.ActsRequired) as error:
+        svc.resolve_enricher(vendor)
+    assert isinstance(error.value, ProviderError)
+    owner = owner_of(vendor)
+    article(vendor, owner)
+    with pytest.raises(svc.ActsRequired):
+        svc.resolve_enricher(vendor)
+    liability(vendor, owner)
+    assert not isinstance(svc.resolve_enricher(vendor), FakeEnricher)
+
+
+@pytest.mark.parametrize("platform", ["fake", "gemini", "claude", "openai"])
+def test_a_refusal_never_falls_back_to_the_platform_provider(
+    platform: str, settings: object
+) -> None:
+    settings.INGEST_ENRICHER = platform  # type: ignore[attr-defined]
+    vendor = VendorFactory.create()
+    VendorAIProviderFactory.create(vendor=vendor, provider="claude")
+    with pytest.raises(svc.ActsRequired):
+        svc.resolve_enricher(vendor)
+
+
+def test_the_acts_of_one_vendor_do_not_open_another() -> None:
+    a, b = VendorFactory.create(), VendorFactory.create()
+    owner = owner_of(a)
+    article(a, owner)
+    liability(a, owner)
+    VendorAIProviderFactory.create(vendor=b, provider="claude")
+    with pytest.raises(svc.ActsRequired):
+        svc.resolve_enricher(b)
