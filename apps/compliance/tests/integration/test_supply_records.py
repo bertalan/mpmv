@@ -167,6 +167,64 @@ def test_the_export_reads_the_snapshot_not_the_live_vendor_name(vendor: Vendor) 
     assert goods["supplier_vat_number"] == snapshot_vat
 
 
+def test_an_address_or_email_change_after_the_order_does_not_change_the_row(
+    vendor: Vendor,
+) -> None:
+    place(vendor)
+    [before, _] = supply_records.export_supply_records(vendor, *MARCH, ctx=CTX)
+    Vendor.objects.filter(pk=vendor.pk).update(
+        registered_street="Via Nuova",
+        registered_city="Napoli",
+        registered_postal_code="80100",
+        contact_email="new@example.com",
+    )
+
+    [after, _] = supply_records.export_supply_records(vendor, *MARCH, ctx=CTX)
+
+    assert after["supplier_postal_address"] == before["supplier_postal_address"]
+    assert "Rome" in after["supplier_postal_address"]
+    assert after["supplier_electronic_address"] == "shop@example.com"
+    assert after["supplier_contact_source"] == engine.CONTACT_FROM_ORDER
+
+
+def test_an_order_placed_before_the_freeze_exports_the_live_contact(
+    vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An order built before CMP.12 2a froze only the name, VAT number and country; snapshots are
+    # append-only, so such an order is never rewritten and the export reads VEN.12 for it.
+    def identity_before_the_freeze(v: Vendor) -> dict[str, str]:
+        return {
+            "display_name": v.display_name,
+            "legal_name": v.legal_name,
+            "vat_number": v.vat_number,
+            "country": str(v.country),
+        }
+
+    monkeypatch.setattr(order_services, "_vendor_identity", identity_before_the_freeze)
+    place(vendor)
+    Vendor.objects.filter(pk=vendor.pk).update(
+        registered_city="Napoli", contact_email="new@example.com"
+    )
+
+    [goods, shipping] = supply_records.export_supply_records(vendor, *MARCH, ctx=CTX)
+
+    assert "Napoli" in goods["supplier_postal_address"]
+    assert goods["supplier_electronic_address"] == "new@example.com"
+    assert {goods["supplier_contact_source"], shipping["supplier_contact_source"]} == {
+        engine.CONTACT_FROM_PROFILE
+    }
+
+
+def test_the_tax_code_and_iban_are_still_read_live(vendor: Vendor) -> None:
+    place(vendor)
+    vendor.refresh_from_db()
+
+    [goods, _] = supply_records.export_supply_records(vendor, *MARCH, ctx=CTX)
+
+    assert goods["supplier_tax_number"] == vendor.tax_code
+    assert goods["supplier_bank_account"] == vendor.iban
+
+
 def test_an_erasure_request_leaves_the_records_in_place(vendor: Vendor) -> None:
     user = UserFactory.create(full_name="Mario Rossi", email="mario@example.com")
     place(vendor, user=user)

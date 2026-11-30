@@ -1,9 +1,12 @@
 """Records of facilitated supplies (CMP.12): the export per vendor and period.
 
 VAT directive art. 242a and Reg. 282/2011 art. 54c(2). The rows are built from what the orders
-recorded (`supply_records_engine`): the current version of each paid vendor order, the vendor
-identity frozen in the order (name, VAT number, country) and, for what the order does not freeze,
-the VEN.12 identity (registered office, contact e-mail, tax code, IBAN). Nothing is recomputed.
+recorded (`supply_records_engine`): the current version of each paid vendor order and the vendor
+identity frozen in the order (`vendor_snapshot`: name, VAT number, country and, since CMP.12 2a,
+registered office and contact e-mail; for an older order these two are read from VEN.12 at export
+time and its rows say so in `supplier_contact_source`). The tax code and the IBAN are never
+copied into the order (encrypted at rest, SEC.3): they are read from VEN.12. Nothing is
+recomputed.
 
 Retention (spec 11, "Retention per data type"): the records live in the order snapshots, which a
 CMP.4 erasure never touches (D-29, D-30) and the retention job anonymises only after
@@ -16,8 +19,8 @@ the period and the counts, never the contents.
 """
 
 import datetime as dt
-from collections.abc import Iterator
-from typing import Final
+from collections.abc import Iterator, Mapping
+from typing import Any, Final
 
 from apps.core.audit import AuditContext, record
 from apps.core.services import NoPlatformOperator, current_operator
@@ -46,29 +49,34 @@ def _platform(at: dt.datetime, cache: dict[int, engine.Platform]) -> engine.Plat
     return cache[operator.pk]
 
 
-def _postal_address(vendor: Vendor) -> str:
-    def joined(sep: str, *parts: str) -> str:
-        return sep.join(part for part in parts if part)
+def _postal_address(office: Mapping[str, Any]) -> str:
+    def joined(sep: str, *parts: object) -> str:
+        return sep.join(str(part) for part in parts if part)
 
-    street = joined(" ", vendor.registered_street, vendor.registered_street_number)
-    city = joined(
-        " ", vendor.registered_postal_code, vendor.registered_city, vendor.registered_province
-    )
-    return joined(", ", street, city, vendor.registered_country)
+    street = joined(" ", office.get("street"), office.get("street_number"))
+    city = joined(" ", office.get("postal_code"), office.get("city"), office.get("province"))
+    return joined(", ", street, city, office.get("country"))
 
 
 def _supplier(sub: VendorOrder) -> engine.Supplier:
     frozen = sub.vendor_snapshot or {}
     vendor = sub.vendor
+    office = frozen.get("registered_office")
+    if isinstance(office, Mapping) and "contact_email" in frozen:
+        email, source = str(frozen["contact_email"] or ""), engine.CONTACT_FROM_ORDER
+    else:  # built before CMP.12 2a: the snapshot is never rewritten, so VEN.12 as it is today
+        office, email = vendor.registered_office(), vendor.contact_email
+        source = engine.CONTACT_FROM_PROFILE
     return engine.Supplier(
         name=str(frozen.get("legal_name") or frozen.get("display_name") or vendor.legal_name),
         trading_name=str(frozen.get("display_name") or vendor.display_name),
-        postal_address=_postal_address(vendor),
-        electronic_address=vendor.contact_email,
+        postal_address=_postal_address(office),
+        electronic_address=email,
         vat_number=str(frozen.get("vat_number") or ""),
         tax_number=vendor.tax_code or "",
         country=str(frozen.get("country") or ""),
         bank_account=vendor.iban or "",
+        contact_source=source,
     )
 
 

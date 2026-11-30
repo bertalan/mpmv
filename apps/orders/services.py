@@ -221,12 +221,17 @@ def _line_snapshot(line: OrderLine) -> dict[str, Any]:
 
 
 def _vendor_identity(vendor: Vendor) -> dict[str, Any]:
-    """Who the vendor was when the order was placed (for the confirmation, ORD.9)."""
+    """Who the vendor was when the order was placed (for the confirmation, ORD.9), with the
+    registered office and contact e-mail of that day: the supplier's postal and electronic address
+    in the CMP.12 records (Reg. 282/2011 art. 54c(2)). Never the tax code or the IBAN, which are
+    encrypted at rest (SEC.3) and stay on the vendor."""
     return {
         "display_name": vendor.display_name,
         "legal_name": vendor.legal_name,
         "vat_number": vendor.vat_number,
         "country": vendor.country,
+        "registered_office": vendor.registered_office(),
+        "contact_email": vendor.contact_email,
     }
 
 

@@ -649,6 +649,12 @@ Seed obligations (first checklist version; staff can add more):
   years from the end of the year of the transaction and made available electronically on request.
 - Built from the order snapshots (ORD.2) and the VEN.12 identity: an export per vendor and period,
   and a retention rule that keeps the data out of CMP.4 erasure. This is a record, not bookkeeping.
+- The supplier's name, VAT number, country, registered office and contact e-mail are frozen in the
+  vendor order's `vendor_snapshot` at order build, so a later profile change never alters an old
+  period. Orders built before the registered office and e-mail were frozen are never rewritten:
+  for them the export reads both from VEN.12 at export time, and the `supplier_contact_source`
+  column says so. The tax code and the IBAN are never copied into the order (encrypted at rest,
+  SEC.3): the export reads them from VEN.12.
 
 ### Deemed-supplier rules: decision D-21
 Under article 14a of the VAT directive the platform itself becomes the VAT supplier when a vendor

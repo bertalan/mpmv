@@ -39,6 +39,7 @@ class Order(Model):
 class VendorOrder(Model):                      # explicit vendor sub-order
     order; vendor; state = FSMField(...)
     goods_net; shipping_net; tax_total; gross_total
+    vendor_snapshot (JSON: names, VAT number, country, registered office, contact e-mail; never the tax code or IBAN)
     shipping_choice (snapshot: carrier, zone, rate or quote)
     commission_snapshot (JSON: rule, percentage, fee)  # from compute_commission
     tax_profile_snapshot (JSON)

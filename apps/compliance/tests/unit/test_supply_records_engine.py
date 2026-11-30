@@ -19,6 +19,7 @@ SUPPLIER = engine.Supplier(
     tax_number="IT00000000001",
     country="IT",
     bank_account="",
+    contact_source=engine.CONTACT_FROM_ORDER,
 )
 PAID_ON = dt.date(2027, 3, 15)
 
@@ -134,6 +135,7 @@ def test_a_row_holds_the_supplier_the_platform_and_the_places() -> None:
     assert first["supplier_name"] == "Vendor A Srl"
     assert first["supplier_electronic_address"] == "shop@example.com"
     assert first["supplier_bank_account"] == ""
+    assert first["supplier_contact_source"] == "order"
     assert first["platform_vat_number"] == "ATU00000001"
     assert first["currency"] == "EUR"
 
