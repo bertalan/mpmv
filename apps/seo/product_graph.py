@@ -290,12 +290,14 @@ def shipping_node(
     name: str = "",
     weight_from_kg: Decimal | None = None,
     weight_to_kg: Decimal | None = None,
+    handling_days: int | None = None,
 ) -> dict[str, Any]:
     """One `OfferShippingDetails` per zone and rate: the countries in one `DefinedRegion`
     (none for a world zone), not one node per country. `name` is the shipping service's name
     (SEO.12). `weight_from_kg` set marks a node for another weight band than the product's own
     (SEO.12): the band goes in a `ShippingService` with its `ShippingConditions.weight`, the
-    upper bound only when the band has one."""
+    upper bound only when the band has one. `handling_days` (SEO.12) is the longest wait before
+    dispatch, from the vendor's closures; none or zero states no handling time."""
     band = (
         _clean(
             {
@@ -325,7 +327,13 @@ def shipping_node(
             "unitCode": "DAY",
         }
     )
-    timed = min_days is not None or max_days is not None
+    handling = (
+        {"@type": "QuantitativeValue", "minValue": 0, "maxValue": handling_days, "unitCode": "DAY"}
+        if handling_days
+        else ""
+    )
+    transit_known = min_days is not None or max_days is not None
+    timed = transit_known or bool(handling)
     return _clean(
         {
             "@type": "OfferShippingDetails",
@@ -341,7 +349,15 @@ def shipping_node(
                 {"@type": "DefinedRegion", "addressCountry": list(countries)} if countries else ""
             ),
             "deliveryTime": (
-                {"@type": "ShippingDeliveryTime", "transitTime": transit} if timed else ""
+                _clean(
+                    {
+                        "@type": "ShippingDeliveryTime",
+                        "handlingTime": handling,
+                        "transitTime": transit if transit_known else "",
+                    }
+                )
+                if timed
+                else ""
             ),
         }
     )
