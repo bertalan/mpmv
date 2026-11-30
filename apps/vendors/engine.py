@@ -119,36 +119,72 @@ SLUG_MAX_LENGTH: Final = 80
 SLUG_FALLBACK: Final = "vendor"
 
 # Words a vendor may not take as its slug (VEN.37): they would read as routes or platform pages.
+# Language codes are added at run time (`models.reserved_slugs`).
 RESERVED_SLUGS: Final = frozenset(
-    {"admin", "api", "shop", "manager", "new", "login", "logout", "static", "media", "vendor"}
+    {
+        "admin",
+        "api",
+        "shop",
+        "manager",
+        "new",
+        "login",
+        "logout",
+        "static",
+        "media",
+        "vendor",
+        "claim",
+        "terms",
+        "apply",
+        "feed",
+        "events",
+        "sitemap",
+        "robots",
+        "health",
+        "account",
+        "cms",
+        "django-admin",
+        "palette",
+        "geocoding",
+        "maps",
+        "calendar",
+        "past",
+    }
 )
+TAKEN_MESSAGE: Final = "This web address is already used or was used before: choose another."
 _SLUG_SHAPE: Final = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
-def slug_error(slug: str, taken: Container[str]) -> str | None:
+def slug_error(
+    slug: str, taken: Container[str], reserved: Container[str] = RESERVED_SLUGS
+) -> str | None:
     """Why `slug` cannot be a vendor's new slug, or None. `taken` holds the current slugs of
     other vendors and every old slug (an old slug is never reused)."""
     if not slug or len(slug) > SLUG_MAX_LENGTH or not _SLUG_SHAPE.fullmatch(slug):
         return (
             f"Use lowercase letters, digits and single hyphens, up to {SLUG_MAX_LENGTH} characters."
         )
-    if slug in RESERVED_SLUGS:
+    if slug in reserved:
         return "This word is reserved: choose another."
     if slug in taken:
-        return "This web address is already used or was used before: choose another."
+        return TAKEN_MESSAGE
     return None
 
 
-def unique_slug(display_name: str, taken: Container[str], max_length: int = SLUG_MAX_LENGTH) -> str:
+def unique_slug(
+    display_name: str,
+    taken: Container[str],
+    max_length: int = SLUG_MAX_LENGTH,
+    reserved: Container[str] = RESERVED_SLUGS,
+) -> str:
     """ASCII slug of the display name; `-2`, `-3`… when taken, always within `max_length`."""
     base = slugify(display_name)[:max_length].strip("-") or SLUG_FALLBACK
-    if base not in taken:
+    if base not in taken and base not in reserved:
         return base
     n = 2
     while True:
         suffix = f"-{n}"
         candidate = base[: max_length - len(suffix)].rstrip("-") + suffix
-        if candidate not in taken:
+        if candidate not in taken and candidate not in reserved:
             return candidate
         n += 1
 

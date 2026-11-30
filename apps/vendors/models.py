@@ -622,6 +622,7 @@ class Vendor(BaseModel):
         ),
     )
 
+    _stored_slug: str | None = None  # slug as loaded: a change keeps the old one (VEN.37)
     _stored_vat_number: str | None = None  # VAT number as loaded, to reset the VIES status
 
     class Meta:
@@ -662,6 +663,7 @@ class Vendor(BaseModel):
     @classmethod
     def from_db(cls, db: str | None, field_names: Any, values: Any, **kwargs: Any) -> "Vendor":
         instance = super().from_db(db, field_names, values, **kwargs)
+        instance._stored_slug = instance.__dict__.get("slug")
         instance._stored_vat_number = instance.__dict__.get("vat_number")  # None if deferred
         return instance
 
@@ -721,11 +723,33 @@ class Vendor(BaseModel):
     def normalize(self) -> None:
         """Fill what `save` would derive (the slug), so audits see stored values."""
         if not self.slug:
-            self.slug = engine.unique_slug(self.display_name, taken=_TakenSlugs(self.pk))
+            self.slug = engine.unique_slug(
+                self.display_name, taken=_TakenSlugs(self.pk), reserved=reserved_slugs()
+            )
+
+    def _guard_slug(self, update_fields: Any) -> None:
+        """VEN.37: whoever writes the slug (admin, import, claim, a script) cannot take a
+        reserved word or any old slug, and a change keeps the old slug in the history."""
+        if update_fields is not None and "slug" not in update_fields:
+            return
+        stored = self._stored_slug
+        if stored is None and not self._state.adding:  # the slug was deferred when loaded
+            stored = Vendor.objects.filter(pk=self.pk).values_list("slug", flat=True).first()
+        if not self._state.adding and self.slug == stored:
+            return
+        if self.slug in reserved_slugs():
+            raise ValidationError({"slug": "This word is reserved: choose another."})
+        if VendorSlugHistory.objects.filter(slug=self.slug).exists():
+            raise ValidationError({"slug": "This web address was used before: choose another."})
+        if not self._state.adding and stored:
+            VendorSlugHistory.objects.get_or_create(
+                slug=stored, defaults={"vendor": self, "vendor_key": self.public_id}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.normalize()
         update_fields = kwargs.get("update_fields")
+        self._guard_slug(update_fields)
         vat_saved = update_fields is None or "vat_number" in update_fields
         if (
             vat_saved
@@ -738,8 +762,15 @@ class Vendor(BaseModel):
             if update_fields is not None:
                 kwargs["update_fields"] = {*update_fields, "vies_status", "vies_checked_at"}
         super().save(*args, **kwargs)
+        if update_fields is None or "slug" in update_fields:
+            self._stored_slug = self.slug
         if vat_saved:
             self._stored_vat_number = self.vat_number
+
+
+def reserved_slugs() -> frozenset[str]:
+    """The words no vendor may use as a slug: the routes and the language prefixes."""
+    return engine.RESERVED_SLUGS | {code for code, _name in settings.LANGUAGES}
 
 
 class _TakenSlugs:
