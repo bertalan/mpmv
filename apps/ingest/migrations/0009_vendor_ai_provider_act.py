@@ -9,7 +9,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("ingest", "0007_vendor_ai_provider"),
+        ("ingest", "0008_vendor_ai_provider"),
         ("vendors", "0040_vendor_closure"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
