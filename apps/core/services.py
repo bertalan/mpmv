@@ -474,6 +474,61 @@ def set_allowed_vendor_countries(
     )
 
 
+# --- Staff changes of the operator settings (ARC.24, Manager "Configuration and tax")
+
+OPERATOR_SETTINGS_CHANGED = "core.platform_operator.settings_changed"
+#: How far before now a start still counts as "now" (the form's minute, a slow submit).
+PAST_START_TOLERANCE = dt.timedelta(minutes=1)
+
+
+def change_operator_settings(
+    changes: Mapping[str, Any],
+    *,
+    ctx: AuditContext,
+    valid_from: dt.datetime | None = None,
+    reason: str = "",
+    dry_run: bool = False,
+) -> ChangeSet:
+    """Add an operator version from `valid_from` (default: now) with `changes` applied.
+
+    Every other setting is copied from the latest version, which is closed, never edited. Only
+    the versioned settings may change: the allowed vendor countries keep their owner-only
+    service (`set_allowed_vendor_countries`, CMP.13). A start in the past is allowed with a
+    `reason` (owner decision Q-24): orders, ledger lines and DAC7 figures already computed keep
+    their snapshot. The audit entry of the new version holds the version it replaces as
+    `before`, and the reason when given. The same values again change nothing.
+    """
+    unknown = sorted(set(changes) - set(OPERATOR_COPIED_FIELDS))
+    if unknown:
+        raise ValidationError({name: "This setting cannot be changed here." for name in unknown})
+    latest = latest_operator()
+    if latest is None:
+        raise NoPlatformOperator("Configure the platform operator first.")
+    if all(getattr(latest, name) == value for name, value in changes.items()):
+        return ChangeSet()
+    start = valid_from or timezone.now()
+    reason = reason.strip()
+    if start < timezone.now() - PAST_START_TOLERANCE and not reason:
+        raise ValidationError(
+            {"reason": "Say why the new version starts in the past (it is kept in the audit)."}
+        )
+    values = {name: getattr(latest, name) for name in OPERATOR_COPIED_FIELDS} | dict(changes)
+    new = PlatformOperator(
+        **values,
+        allowed_vendor_countries=list(latest.allowed_vendor_countries),
+        valid_from=start,
+    )
+    return _add_operator_version(
+        new,
+        latest,
+        ctx=ctx,
+        action=OPERATOR_SETTINGS_CHANGED,
+        dry_run=dry_run,
+        changeset=ChangeSet(),
+        extra={"reason": reason} if reason else None,
+    )
+
+
 # --- Feature flags and kill switches (ARC.8, docs/dev/feature-flags.md)
 
 FLAG_MODEL = "core.featureflag"
