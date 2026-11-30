@@ -8,6 +8,7 @@ No inline script or style.
 {% block manager_content %}
   <h1>{% translate "Shop address" %}</h1>
   <p class="manager-lead">{% translate "The address of your shop page. Change it with care: links and bookmarks to the old address are forwarded to the new one, but the old address can never be used again." %}</p>
+  <p><strong>{{ manager.vendor.display_name }}</strong></p>
   <p>{% translate "Current address" %}: <code>{{ old_url }}</code></p>
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   {% if preview_url %}
