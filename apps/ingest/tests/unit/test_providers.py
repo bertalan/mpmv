@@ -4,6 +4,7 @@ import copy
 import json
 import pickle
 import secrets
+import time
 import traceback
 import urllib.error
 from collections.abc import Mapping
@@ -16,7 +17,7 @@ from apps.ingest import provider_http
 from apps.ingest.enrichment import ProductFacts, ProviderError, TextPolicy
 from apps.ingest.gemini import GeminiEnricher
 from apps.ingest.provider_http import RetryableProviderError
-from apps.ingest.providers import CLAUDE_MAX_TOKENS, ClaudeEnricher, OpenAIEnricher
+from apps.ingest.providers import CLAUDE_MAX_TOKENS, ClaudeEnricher, OpenAIEnricher, _strip_fence
 
 FACTS = ProductFacts(sku="SKU-1", title="Ceramic mug", attributes={"colour": "black"})
 POLICY = TextPolicy()
@@ -140,6 +141,32 @@ def test_claude_json_in_a_code_fence_is_accepted() -> None:
     assert build("claude", Recorder(fenced)).describe(FACTS, "en", POLICY).raw == GOOD
     bare = {**fenced, "content": [{"type": "text", "text": f"```\n{json.dumps(GOOD)}```"}]}
     assert build("claude", Recorder(bare)).describe(FACTS, "en", POLICY).raw == GOOD
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ('```json\n{"a": 1}\n```', '{"a": 1}'),
+        ('```\n{"a": 1}```', '{"a": 1}'),
+        ('  \n```JSON \r\n{"a": 1}\n```  \n', '{"a": 1}'),
+        ('{"a": 1}', '{"a": 1}'),
+        ('```json\n{"a": 1}', '```json\n{"a": 1}'),
+        ('```json {"a": 1}\n```', '```json {"a": 1}\n```'),
+        ("```\n```", ""),
+    ],
+)
+def test_strip_fence_keeps_its_behaviour(text: str, expected: str) -> None:
+    assert _strip_fence(text) == expected
+
+
+@pytest.mark.parametrize("unit", ["`", "\n", "```\n", " \n", "```json\n \n"])
+def test_strip_fence_is_linear_on_adversarial_input(unit: str) -> None:
+    text = (unit * (100_000 // len(unit) + 1))[:100_000]
+    started = time.perf_counter()
+    _strip_fence(text)
+    _strip_fence("```\n" + text)
+    _strip_fence(text + "x")
+    assert time.perf_counter() - started < 0.1
 
 
 def test_claude_has_room_for_the_longest_answer() -> None:
