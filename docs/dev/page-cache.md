@@ -137,7 +137,9 @@ and `VendorFeatureFlag`, and the Wagtail image (`MediaImage`) and document model
 separate offer model: an offer is a sale price on a product or variant.
 
 Also hooked: the product, variant, image and vendor texts, `PriceHistory`, `ProductImage`, `Brand`
-and `VendorClosure`. A bulk write (queryset `.update()`) sends no signal: 2c purges after each.
+and `VendorClosure`. **Bulk writes** (a queryset `.update()` or `bulk_create()`) send no signal, so
+each one calls `purge_public_pages` itself; `apps/core/tests/unit/test_public_cache_guard.py` fails
+when a bulk write on a purged model has no purge.
 
 **Sale windows:** `sale_from` and `sale_to` change the shown price with no write. The middleware
 caps a stored page's lifetime at the next boundary (`catalog.services.next_sale_boundary`,
