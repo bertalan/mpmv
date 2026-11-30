@@ -11,7 +11,7 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.translation import get_language
@@ -97,7 +97,5 @@ class ShopSlugView(ManagerView):
         except ValidationError as refusal:
             form.add_error("slug", refusal.messages)
             return self.render_to_response(self.get_context_data(form=form))
-        except PermissionDenied:
-            return self.render_to_response(self.get_context_data(form=form), status=403)
         messages.success(request, _("The address of your shop is changed."))
         return HttpResponseRedirect(reverse("manager:shop:shop_slug"))

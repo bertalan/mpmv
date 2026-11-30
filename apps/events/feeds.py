@@ -66,10 +66,11 @@ def _vendor_for(scope: Scope) -> Vendor | None:
 
 
 def moved_vendor_redirect(
-    index: "EventIndexPage", slug: str, filename: str
+    index: "EventIndexPage", request: HttpRequest, slug: str, filename: str
 ) -> HttpResponsePermanentRedirect | None:
     """VEN.37: the feed of a vendor's old slug answers one 301 to the feed of its current slug;
-    None when `slug` is not an old slug of an active vendor (the caller then answers as usual)."""
+    the query string is kept, like the shop page's 301; None when `slug` is not an old slug of an
+    active vendor (the caller then answers as usual)."""
     from apps.vendors.services import vendor_by_old_slug
 
     if Vendor.objects.filter(slug=slug).exists():
@@ -77,7 +78,9 @@ def moved_vendor_redirect(
     renamed = vendor_by_old_slug(slug)
     if renamed is None or renamed.status != Vendor.Status.ACTIVE:
         return None
-    return HttpResponsePermanentRedirect(f"{index.url}vendor/{renamed.slug}/{filename}/")
+    location = f"{index.url}vendor/{renamed.slug}/{filename}"
+    query = request.META.get("QUERY_STRING", "")
+    return HttpResponsePermanentRedirect(f"{location}?{query}" if query else location)
 
 
 def _check_scope(scope: Scope) -> None:

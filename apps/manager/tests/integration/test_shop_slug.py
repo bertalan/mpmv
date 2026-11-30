@@ -46,6 +46,7 @@ def test_the_preview_shows_old_and_new_urls_and_changes_nothing(
     vendor.refresh_from_db()
     assert vendor.slug == old
     assert not VendorSlugHistory.objects.exists()
+    assert not AuditLog.objects.filter(action=SLUG_CHANGED).exists()
 
 
 def test_the_preview_of_a_taken_slug_shows_the_error(
@@ -104,3 +105,34 @@ def test_the_page_never_echoes_the_referer(client: Client, owner: User, vendor: 
     _signed_in(client, owner, vendor)
     response = client.get(URL, headers={"referer": "https://evil.example/r"})
     assert b"evil.example" not in response.content
+
+
+def test_the_post_needs_a_csrf_token(client: Client, owner: User, vendor: Vendor) -> None:
+    old = vendor.slug
+    _signed_in(client, owner, vendor)
+    client.handler.enforce_csrf_checks = True  # type: ignore[attr-defined]
+    assert client.post(URL, {"slug": "brand-new-shop"}).status_code == 403
+    vendor.refresh_from_db()
+    assert vendor.slug == old
+
+
+def test_an_anonymous_visitor_cannot_change_the_slug(vendor: Vendor) -> None:
+    old = vendor.slug
+    response = Client().post(URL, {"slug": "brand-new-shop"})
+    assert response.status_code in (302, 403, 404)
+    if response.status_code == 302:
+        assert response["Location"].startswith("/account/login/")
+    vendor.refresh_from_db()
+    assert vendor.slug == old
+    assert not VendorSlugHistory.objects.exists()
+
+
+def test_a_user_without_a_membership_cannot_change_the_slug(
+    client: Client, customer: User, vendor: Vendor
+) -> None:
+    old = vendor.slug
+    verified_login(client, customer)
+    assert client.post(URL, {"slug": "brand-new-shop"}).status_code in (302, 403, 404)
+    vendor.refresh_from_db()
+    assert vendor.slug == old
+    assert not VendorSlugHistory.objects.exists()
