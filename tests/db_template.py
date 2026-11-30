@@ -33,6 +33,7 @@ SEEDING_SOURCES = (
     "apps/cms/apps.py",
     "apps/cms/roles.py",
     "apps/cms/editor_roles.py",
+    "apps/cms/models.py",  # the snippet-workflow seeder (lane-b review of #1209)
     "apps/cms/snippet_workflow.py",
     "apps/cms/services.py",
     "apps/core/apps.py",
