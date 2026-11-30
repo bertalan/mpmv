@@ -136,8 +136,15 @@ never to `seo`: `Product` and `Variant` (price, sale, name, stock), `TaxRate` an
 and `VendorFeatureFlag`, and the Wagtail image (`MediaImage`) and document models. There is no
 separate offer model: an offer is a sale price on a product or variant.
 
+Also hooked: the product, variant, image and vendor texts, `PriceHistory`, `ProductImage`, `Brand`
+and `VendorClosure`. A bulk write (queryset `.update()`) sends no signal: 2c purges after each.
+
+**Sale windows:** `sale_from` and `sale_to` change the shown price with no write. The middleware
+caps a stored page's lifetime at the next boundary (`catalog.services.next_sale_boundary`,
+`page_cache_engine.cap_to_boundary`), so a page never outlives a sale start or end.
+
 Things that change a page without one of these calls **rely on the lifetime** (300 s): categories
-and translations edited without publishing.
+edited without publishing.
 
 ## Not here yet
 

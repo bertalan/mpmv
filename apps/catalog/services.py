@@ -26,7 +26,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.search import SearchQuery, SearchRank, TrigramStrictWordSimilarity
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import connection, models, transaction
-from django.db.models import Case, Prefetch, Q, QuerySet, Value, When
+from django.db.models import Case, Min, Prefetch, Q, QuerySet, Value, When
 from django.db.models.functions import Length
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -194,6 +194,20 @@ def reference_price(
         tz=business_tz(),
         currency=CURRENCY,
     )
+
+
+def next_sale_boundary(now: dt.datetime) -> dt.datetime | None:
+    """The nearest future start or end of a product sale, or None (SEO.6 2b).
+
+    A sale changes the shown price at a clock time with no write; the public page cache uses this
+    to expire a page no later than that moment, so a shown price is never stale.
+    """
+    found = Product.objects.filter(sale_price_net__isnull=False).aggregate(
+        start=Min("sale_from", filter=Q(sale_from__gt=now)),
+        end=Min("sale_to", filter=Q(sale_to__gt=now)),
+    )
+    boundaries = [value for value in (found["start"], found["end"]) if value is not None]
+    return min(boundaries) if boundaries else None
 
 
 def set_product_price(

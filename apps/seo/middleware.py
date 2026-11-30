@@ -4,11 +4,13 @@ import datetime as dt
 from collections.abc import Callable
 
 from django.conf import settings
+from django.db import DatabaseError
 from django.http import HttpRequest
 from django.http.response import HttpResponseBase
 from django.middleware.csp import get_nonce
 from django.utils.cache import patch_vary_headers
 
+from apps.catalog.services import next_sale_boundary
 from apps.core.indexing import NOINDEX, is_noindex
 
 from . import page_cache
@@ -130,6 +132,13 @@ class PageCacheMiddleware:
         seconds = engine.lifetime(
             settings.PAGE_CACHE_SECONDS, cache_control, bytes(content), dt.datetime.now(dt.UTC)
         )
+        now = dt.datetime.now(dt.UTC)
+        # A sale starts and ends with no write: the page expires at the next boundary (SEO.6 2b).
+        try:
+            boundary = next_sale_boundary(now)
+        except DatabaseError:
+            return False  # cannot tell when a sale flips: do not keep this page
+        seconds = engine.cap_to_boundary(seconds, boundary, now)
         if seconds <= 0:
             return False
         page_cache.store(request, response, timeout=seconds, key=key)

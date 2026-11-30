@@ -244,8 +244,15 @@ def test_moving_an_exempt_italian_vendors_vat_number_abroad_is_reported(
 
 
 def test_the_vat_number_check_waits_for_the_commit(
-    caplog: pytest.LogCaptureFixture, django_capture_on_commit_callbacks: Any
+    caplog: pytest.LogCaptureFixture,
+    django_capture_on_commit_callbacks: Any,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # A vendor save also queues the page cache purge (SEO.6 2b). Take that listener out so the
+    # count below is still "the VAT check, and nothing else": same intent, same number.
+    from apps.core import public_cache
+
+    monkeypatch.setattr(public_cache, "_listeners", [])
     profile = VendorTaxProfileFactory.create(
         vendor=italian_vendor(), art74=True, valid_from=utc(2025)
     )
