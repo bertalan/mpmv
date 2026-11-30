@@ -89,7 +89,8 @@ def _hidden_translated() -> tuple[EventPage, EventPage]:
 
 
 def _editor(page: EventPage | None = None) -> User:
-    """A plain member of the "Page editors" role: wagtail_localize.submit_translation, no
+    """A synthetic test user (made by `UserFactory`, with a throwaway random password; no real
+    account) that no role produces, to exercise our guard: a plain member of the "Page editors" role: wagtail_localize.submit_translation, no
     staff status, no publish permission. That role has no page permission on events, so with
     `page` the user is also given `change_page` on that one event (wagtail-localize 1.15 needs
     the right to edit the source page)."""
