@@ -18,6 +18,9 @@ class AccountsConfig(AppConfig):
         # CORE.15: an emailed link writes `accounts.action_link.sent` with its generation
         "actionlinkissue",
         "elevationgrant",  # CORE.25: grant and use are audited as `accounts.session.single_*`
+        # CORE.19: prepare, approve and each send write `accounts.activation.*`
+        "activationbatch",
+        "activationrecipient",
     )
     unaudited_models = {
         "usersession": (
@@ -27,6 +30,9 @@ class AccountsConfig(AppConfig):
     }
 
     def ready(self) -> None:
+        from .activation import register_activation_purpose
+
+        register_activation_purpose()  # CORE.19
         from django.contrib.auth.signals import user_logged_in, user_login_failed
 
         from .checks import (

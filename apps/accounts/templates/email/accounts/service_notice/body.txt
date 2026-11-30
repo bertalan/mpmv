@@ -1,0 +1,1 @@
+{% load i18n %}{% blocktranslate %}The site has changed. Your account is still here, but you need to set a new password before you sign in again. Go to the sign-in page, choose "Forgot password" and we will send you a link at once.{% endblocktranslate %}

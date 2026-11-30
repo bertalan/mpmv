@@ -1,0 +1,1 @@
+{% load i18n %}{% if reminder %}{% translate "Reminder: set a new password for your account" %}{% else %}{% translate "The site has changed: set a new password for your account" %}{% endif %}

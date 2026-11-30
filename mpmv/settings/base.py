@@ -839,3 +839,8 @@ ORDER_HOLD_MINUTES = 60
 # Months after an order during which its non-fiscal data is kept; then `minimise_order` may
 # drop it (D-29). The fiscal snapshot is kept 10 years from the end of the order's year.
 ORDER_ACTIVE_PHASE_MONTHS = 24  # can only lengthen the 24-month floor enforced in the database
+
+# CORE.19: account activation and service messages. Messages (links and reminders) a Manager
+# send may queue per hour, over every batch; Support prepares at most this many recipients a day.
+ACTIVATION_RATE_PER_HOUR = 500
+ACTIVATION_SUPPORT_LIMIT = 20

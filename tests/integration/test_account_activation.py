@@ -1,0 +1,271 @@
+"""CORE.19 slice 1: batches of account activation and service messages (spec 02).
+
+Real PostgreSQL, the ARC.16 outbox only (no mail leaves the process).
+"""
+
+import datetime as dt
+import secrets
+
+import pytest
+from django.core.exceptions import PermissionDenied
+from pytest_django.fixtures import Settings
+
+from apps.accounts import activation
+from apps.accounts.activation import ActivationRefused
+from apps.accounts.models import ActivationBatch, ActivationRecipient, User
+from apps.accounts.tests.factories import UserFactory
+from apps.core.audit import AuditContext
+from apps.core.models import AuditLog, OutboxEmail
+from apps.vendors.tests.factories import VendorMemberFactory
+
+pytestmark = pytest.mark.django_db
+
+CTX = AuditContext(actor_label="test", source=AuditLog.Source.SYSTEM)
+T0 = dt.datetime(2026, 12, 1, 9, 0, tzinfo=dt.UTC)
+
+
+@pytest.fixture(autouse=True)
+def site(settings: Settings) -> None:
+    settings.SITE_BASE_URL = "https://shop.example.test"
+
+
+@pytest.fixture
+def support() -> User:
+    return UserFactory.create(platform_role="support")
+
+
+@pytest.fixture
+def owner() -> User:
+    return UserFactory.create(platform_role="owner", permissions=["core.platform_owner"])
+
+
+def customers(count: int) -> list[User]:
+    """Accounts with no usable password, as the migration loads them."""
+    tag = secrets.token_hex(4)
+    return User.objects.bulk_create(
+        [
+            User(email=f"c{n}-{tag}@example.test", password="!" + secrets.token_hex(8))
+            for n in range(count)
+        ]
+    )
+
+
+def member() -> User:
+    user = VendorMemberFactory.create().user
+    user.set_unusable_password()
+    user.save()
+    return user
+
+
+def prepare(actor: User, users: list[User], **kwargs: object) -> ActivationBatch:
+    kwargs.setdefault("step_up_verified", True)
+    batch, _ = activation.prepare_batch(users, actor=actor, ctx=CTX, **kwargs)  # type: ignore[arg-type]
+    return batch
+
+
+def approve(batch: ActivationBatch, owner: User) -> None:
+    if batch.status == ActivationBatch.Status.APPROVED:  # a small batch is approved on preparation
+        return
+    activation.approve_batch(batch, approver=owner, ctx=CTX, step_up_verified=True)
+
+
+def mails() -> list[OutboxEmail]:
+    return list(OutboxEmail.objects.order_by("created_at", "id"))
+
+
+def test_default_rate_is_500_an_hour(settings: Settings) -> None:
+    assert settings.ACTIVATION_RATE_PER_HOUR == 500
+
+
+def test_batch_is_sent_at_the_configured_rate_and_no_faster(
+    owner: User, settings: Settings
+) -> None:
+    settings.ACTIVATION_RATE_PER_HOUR = 40
+    batch = prepare(owner, customers(100))
+    approve(batch, owner)
+    activation.send_due(ctx=CTX, now=T0)
+    assert len(mails()) == 40
+    activation.send_due(ctx=CTX, now=T0 + dt.timedelta(minutes=30))
+    activation.send_due(ctx=CTX, now=T0 + dt.timedelta(minutes=59))
+    assert len(mails()) == 40
+    activation.send_due(ctx=CTX, now=T0 + dt.timedelta(minutes=61))
+    assert len(mails()) == 80
+    activation.send_due(ctx=CTX, now=T0 + dt.timedelta(minutes=122))
+    assert len(mails()) == 100
+
+
+def test_rate_counts_every_batch_together(owner: User, settings: Settings) -> None:
+    settings.ACTIVATION_RATE_PER_HOUR = 30
+    for users in (customers(25), customers(25)[:0]):
+        if users:
+            approve(prepare(owner, users), owner)
+    approve(prepare(owner, [member() for _ in range(25)]), owner)
+    activation.send_due(ctx=CTX, now=T0)
+    assert len(mails()) == 30
+
+
+def test_batch_is_not_sent_before_the_owner_approves(support: User, owner: User) -> None:
+    batch = prepare(support, customers(21))
+    assert batch.status == ActivationBatch.Status.PENDING_APPROVAL
+    activation.send_due(ctx=CTX, now=T0)
+    assert mails() == []
+    approve(batch, owner)
+    activation.send_due(ctx=CTX, now=T0)
+    assert len(mails()) == 21
+
+
+def test_support_cannot_send_to_21_but_can_to_20(support: User) -> None:
+    assert prepare(support, customers(20)).status == ActivationBatch.Status.APPROVED
+    users = User.objects.bulk_create(
+        [User(email=f"d{n}@example.test", password="!x") for n in range(21)]
+    )
+    assert prepare(UserFactory.create(platform_role="support"), users).status == (
+        ActivationBatch.Status.PENDING_APPROVAL
+    )
+
+
+def test_a_big_batch_cannot_be_cut_in_small_ones(support: User) -> None:
+    first = prepare(support, customers(20))
+    more = User.objects.bulk_create([User(email="more@example.test", password="!x")])
+    second = prepare(support, more)
+    assert first.status == ActivationBatch.Status.APPROVED
+    assert second.status == ActivationBatch.Status.PENDING_APPROVAL
+
+
+def test_small_batch_needs_a_step_up(support: User) -> None:
+    with pytest.raises(ActivationRefused):
+        prepare(support, customers(3), step_up_verified=False)
+    assert ActivationBatch.objects.count() == 0
+
+
+def test_only_the_platform_owner_approves_and_with_a_step_up(support: User, owner: User) -> None:
+    batch = prepare(support, customers(21))
+    with pytest.raises(PermissionDenied):
+        activation.approve_batch(batch, approver=support, ctx=CTX, step_up_verified=True)
+    with pytest.raises(ActivationRefused):
+        activation.approve_batch(batch, approver=owner, ctx=CTX, step_up_verified=False)
+    batch.refresh_from_db()
+    assert batch.status == ActivationBatch.Status.PENDING_APPROVAL
+    approve(batch, owner)
+    batch.refresh_from_db()
+    assert (batch.status, batch.approved_by) == (ActivationBatch.Status.APPROVED, owner)
+    with pytest.raises(ActivationRefused):  # not waiting any more
+        activation.approve_batch(batch, approver=owner, ctx=CTX, step_up_verified=True)
+
+
+def test_a_role_without_the_section_cannot_prepare() -> None:
+    finance = UserFactory.create(platform_role="finance")
+    with pytest.raises(PermissionDenied):
+        prepare(finance, customers(1))
+    with pytest.raises(PermissionDenied):
+        prepare(UserFactory.create(), customers(1))
+
+
+def test_vendor_members_get_a_link_on_the_site_url_and_customers_none(owner: User) -> None:
+    vendor_user, customer = member(), customers(1)[0]
+    approve(prepare(owner, [vendor_user, customer]), owner)
+    activation.send_due(ctx=CTX, now=T0)
+    by_address = {m.recipient: m for m in mails()}
+    link = by_address[vendor_user.email]
+    assert link.template_key == activation.LINK_TEMPLATE
+    assert "https://shop.example.test/" in link.text_body
+    notice = by_address[customer.email]
+    assert notice.template_key == activation.NOTICE_TEMPLATE
+    assert "http" not in notice.text_body
+    assert "http" not in notice.html_body
+    assert "/action" not in notice.text_body
+
+
+def test_customer_batch_uses_the_informative_template_only(owner: User) -> None:
+    batch = prepare(owner, customers(3))
+    assert set(batch.recipients.values_list("kind", flat=True)) == {"notice"}
+    approve(batch, owner)
+    activation.send_due(ctx=CTX, now=T0)
+    assert {m.template_key for m in mails()} == {activation.NOTICE_TEMPLATE}
+
+
+def test_only_service_templates_exist() -> None:
+    assert activation.TEMPLATES == ("accounts.activation_link", "accounts.service_notice")
+
+
+def test_reminder_after_7_days_goes_only_to_those_who_have_not_completed(owner: User) -> None:
+    waiting, done = member(), member()
+    approve(prepare(owner, [waiting, done]), owner)
+    activation.send_due(ctx=CTX, now=T0)
+    assert len(mails()) == 2
+    done.set_password(secrets.token_urlsafe(16))
+    done.save()
+    activation.send_due(ctx=CTX, now=T0 + dt.timedelta(days=6, hours=23))
+    assert len(mails()) == 2
+    activation.send_due(ctx=CTX, now=T0 + dt.timedelta(days=7, hours=1))
+    sent = mails()
+    assert len(sent) == 3
+    assert sent[-1].recipient == waiting.email
+    assert "Reminder" in sent[-1].subject
+    activation.send_due(ctx=CTX, now=T0 + dt.timedelta(days=15))
+    assert len(mails()) == 3  # one reminder only
+    assert ActivationRecipient.objects.get(user=done).status == "sent"  # completed, not skipped
+
+
+def test_an_account_that_set_a_password_before_its_turn_gets_nothing(owner: User) -> None:
+    waiting, early = member(), member()
+    approve(prepare(owner, [waiting, early]), owner)
+    early.set_password(secrets.token_urlsafe(16))
+    early.save()
+    activation.send_due(ctx=CTX, now=T0)
+    assert [m.recipient for m in mails()] == [waiting.email]
+    assert ActivationRecipient.objects.get(user=early).status == "skipped"
+
+
+def test_selection_leaves_out_usable_passwords_staff_and_inactive(owner: User) -> None:
+    ok = customers(1)[0]
+    UserFactory.create()  # usable password
+    staff = UserFactory.create(staff=True)
+    staff.set_unusable_password()
+    staff.save()
+    gone = User.objects.create(email="gone@example.test", password="!x", is_active=False)
+    assert activation.select_users() == [ok]
+    batch = prepare(owner, [ok, staff, gone])
+    assert list(batch.recipients.values_list("user", flat=True)) == [ok.pk]
+    with pytest.raises(ActivationRefused):
+        prepare(owner, [staff, gone])
+
+
+def test_never_logged_in_filter() -> None:
+    a, b = customers(2)
+    User.objects.filter(pk=b.pk).update(last_login=T0)
+    assert activation.select_users(never_logged_in=True) == [a]
+
+
+def test_dry_run_changes_nothing(owner: User) -> None:
+    _batch, changes = activation.prepare_batch(
+        customers(2), actor=owner, ctx=CTX, step_up_verified=True, dry_run=True
+    )
+    assert changes.summary()["create"] == 1
+    assert ActivationBatch.objects.count() == 0
+    approved = prepare(owner, customers(2))
+    audits = AuditLog.objects.count()
+    preview = activation.send_due(ctx=CTX, now=T0, dry_run=True)
+    assert preview.summary()["create"] == 2  # the two outbox rows
+    assert mails() == []
+    assert AuditLog.objects.count() == audits
+    assert set(approved.recipients.values_list("status", flat=True)) == {"pending"}
+
+
+def test_every_step_is_audited_without_addresses(owner: User, support: User) -> None:
+    batch = prepare(support, customers(21))
+    approve(batch, owner)
+    activation.send_due(ctx=CTX, now=T0, limit=2)
+    actions = list(AuditLog.objects.values_list("action", flat=True))
+    assert actions.count(activation.BATCH_PREPARED) == 1
+    assert actions.count(activation.BATCH_APPROVED) == 1
+    assert actions.count(activation.MESSAGE_SENT) == 2
+    dump = " ".join(str(e.before) + str(e.after) for e in AuditLog.objects.all())
+    assert "@example.test" not in dump
+
+
+def test_resending_the_same_run_queues_nothing_twice(owner: User) -> None:
+    approve(prepare(owner, customers(3)), owner)
+    activation.send_due(ctx=CTX, now=T0)
+    activation.send_due(ctx=CTX, now=T0 + dt.timedelta(hours=2))
+    assert len(mails()) == 3
