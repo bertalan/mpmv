@@ -3915,7 +3915,7 @@ msgstr "No conforme"
 msgid "Failed render jobs"
 msgstr "Procesos de imagen fallidos"
 
-#: apps/cms/templates/cms/vendor_landing_page.html
+#: apps/cms/templates/cms/vendor_landing_page.html apps/seo/page_builders.py
 #: themes/ride/templates/cms/vendor_landing_page.html
 msgid "Featured products"
 msgstr "Productos destacados"
@@ -8310,7 +8310,7 @@ msgstr "Rechazar las propuestas seleccionadas"
 msgid "Rejected"
 msgstr "Rechazada"
 
-#: apps/cms/templates/cms/includes/term_landing_after.html
+#: apps/cms/templates/cms/includes/term_landing_after.html apps/seo/page_builders.py
 #: themes/ride/templates/cms/includes/term_landing_after.html
 msgid "Related articles"
 msgstr "Artículos relacionados"
