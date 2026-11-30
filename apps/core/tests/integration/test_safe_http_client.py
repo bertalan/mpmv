@@ -661,3 +661,60 @@ def test_tls_keeps_the_name_for_sni_and_verifies_the_certificate(
         "verify_mode": ssl.CERT_REQUIRED,
         "check_hostname": True,
     }
+
+
+def test_a_deadline_that_fires_while_the_connection_is_opening_cuts_the_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, peer = socket.socketpair()
+    peer.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+
+    def slow_dial(*args: object, **kwargs: object) -> socket.socket:
+        time.sleep(0.5)  # the watchdog (0.2 s) fires while the dial is still running
+        return client
+
+    monkeypatch.setattr(socket, "create_connection", slow_dial)
+    try:
+        with pytest.raises(safe_http.DeadlineExceeded):
+            safe_get(
+                "http://feed.example/",
+                max_bytes=10,
+                deadline=0.2,
+                allowed_schemes=("https", "http"),
+                resolver=resolver_for({"feed.example": [PUBLIC]}),
+            )
+    finally:
+        peer.close()
+
+
+def test_a_host_label_over_63_characters_is_a_typed_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def too_long(*args: object, **kwargs: object) -> list[object]:
+        raise UnicodeError("label too long")
+
+    monkeypatch.setattr(socket, "getaddrinfo", too_long)
+    with pytest.raises(ResolutionFailed):
+        safe_get("https://" + "a" * 64 + ".example/", max_bytes=10)
+
+
+@pytest.mark.parametrize("name", ["user-agent", "USER-AGENT", "User-agent"])
+def test_a_caller_user_agent_in_any_case_replaces_the_default_instead_of_doubling(
+    name: str,
+) -> None:
+    transport = FakeTransport([(200, {}, [b"ok"])])
+    _fetch(transport, headers={name: "custom-agent"})
+    agents = [(k, v) for k, v in transport.sent[0].items() if k.lower() == "user-agent"]
+    assert agents == [(name, "custom-agent")]
+
+
+def test_the_watchdog_is_idempotent_and_survives_a_closed_connection() -> None:
+    conn = safe_http._PinnedConnection("feed.example", 80, PUBLIC, 1.0)
+    conn.abort()  # no socket yet
+    conn.abort()  # twice
+    left, right = socket.socketpair()
+    conn.sock = left
+    conn.close()  # sets sock to None, closes the socket
+    conn.abort()  # after close: no AttributeError, no error at all
+    right.close()
+    assert conn.expired.is_set()

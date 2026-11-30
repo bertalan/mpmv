@@ -208,7 +208,7 @@ type Resolver = Callable[[str, int], Sequence[str]]
 def system_resolver(host: str, port: int) -> Sequence[str]:
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except OSError:
+    except (OSError, UnicodeError):  # UnicodeError: an IDNA label over 63 characters
         raise ResolutionFailed("host did not resolve") from None
     return [str(info[4][0]) for info in infos]
 
@@ -331,13 +331,24 @@ class _PinnedConnection(http.client.HTTPConnection):
 
     def connect(self) -> None:
         self.sock = self._open_socket()
+        self._refuse_if_expired()
+
+    def _refuse_if_expired(self) -> None:
+        """The watchdog may have fired during the dial, when there was no socket to cut."""
+        if self.expired.is_set():
+            self.abort()
+            raise TimeoutError("deadline fired while connecting")
 
     def abort(self) -> None:
-        """Called by the deadline watchdog from another thread: unblock any pending recv."""
+        """Called by the deadline watchdog from another thread: unblock any pending recv.
+
+        Idempotent; reads `self.sock` once so a concurrent `close()` cannot turn it into None.
+        """
         self.expired.set()
-        if self.sock is not None:
+        sock = self.sock
+        if sock is not None:
             with suppress(OSError):
-                self.sock.shutdown(socket.SHUT_RDWR)
+                sock.shutdown(socket.SHUT_RDWR)
 
 
 class _PinnedTLSConnection(_PinnedConnection):
@@ -354,7 +365,9 @@ class _PinnedTLSConnection(_PinnedConnection):
             self.sock = context.wrap_socket(
                 raw, server_hostname=self.host, do_handshake_on_connect=False
             )
+            self._refuse_if_expired()
             self.sock.do_handshake()
+            self._refuse_if_expired()
         except BaseException:
             raw.close()
             self.sock = None
@@ -477,9 +490,13 @@ def safe_get(
         previous_scheme = target.scheme
         origin = (target.scheme, target.host, target.port)
         first_origin = first_origin or origin
-        sent = {**base, **caller}
+        own = caller
         if origin != first_origin:
-            sent = {**base, **{k: v for k, v in caller.items() if k.lower() in _CROSS_ORIGIN_SAFE}}
+            own = {k: v for k, v in caller.items() if k.lower() in _CROSS_ORIGIN_SAFE}
+        # Caller values win, matched case-insensitively so a header is never sent twice.
+        own_names = {k.lower() for k in own}
+        sent = {k: v for k, v in base.items() if k.lower() not in own_names}
+        sent.update(own)
         addresses = vet_host(target, bounded_resolver)
         raw: RawResponse | None = None
         for ip in addresses:
