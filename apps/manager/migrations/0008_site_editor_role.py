@@ -2,7 +2,8 @@
 
 The grant is `change_page` only (no add, publish, delete or lock) on the root of the Wagtail tree,
 which inherits downwards; `apps.manager.site_editor` refuses every page but the home pages and
-the unlisted ones. Names are written out here on purpose: a migration does not follow `roles.py`.
+the generic content pages. Names are written out here on purpose: a migration does not follow
+`roles.py`.
 """
 
 from django.db import migrations
@@ -25,10 +26,19 @@ def seed(apps, schema_editor):  # type: ignore[no-untyped-def]
     change = permission_model.objects.filter(
         content_type__app_label="wagtailcore", codename="change_page"
     ).first()
-    if root is not None and change is not None:
-        apps.get_model("wagtailcore", "GroupPagePermission").objects.get_or_create(
-            group=group_model.objects.get(name=GROUP), page=root, permission=change
+    if root is None or change is None:
+        # A role with no page access and no error would hide a broken seed.
+        raise RuntimeError(
+            "CORE.21 seed needs the page tree root and the wagtailcore change_page permission"
         )
+    apps.get_model("wagtailcore", "GroupPagePermission").objects.get_or_create(
+        group=group_model.objects.get(name=GROUP), page=root, permission=change
+    )
+
+
+def unseed(apps, schema_editor):  # type: ignore[no-untyped-def]
+    """Remove the page grant; the role group itself belongs to the earlier role-sync step."""
+    apps.get_model("wagtailcore", "GroupPagePermission").objects.filter(group__name=GROUP).delete()
 
 
 class Migration(migrations.Migration):
@@ -36,4 +46,4 @@ class Migration(migrations.Migration):
         ("manager", "0007_rename_catalogue_group"),
         ("wagtailcore", "0098_apitoken"),
     ]
-    operations = [migrations.RunPython(seed, migrations.RunPython.noop)]
+    operations = [migrations.RunPython(seed, unseed)]

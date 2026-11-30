@@ -99,7 +99,7 @@ ROLES: Final[tuple[Role, ...]] = (
         "Support",
         ("manager.platform_support", VIEW_ALL_VENDORS_PERMISSION, ELEVATE_PERMISSION),
     ),
-    # CORE.21: edits the home page and the unlisted pages in the Wagtail admin and nothing else.
+    # CORE.21: edits the home page and generic content pages in the Wagtail admin, nothing else.
     # Only the admin access permission: the page grant is on the page tree (`site_editor.py`).
     Role(
         SITE_EDITOR,
@@ -176,7 +176,7 @@ MATRIX: Final[Mapping[str, Mapping[str, Access]]] = {
     "platform.finance": {FINANCE: E, OWNER: R},
     "platform.tax_reports": {FINANCE: E, OWNER: R},
     "platform.staff_roles": {OWNER: E},
-    # CORE.21: the home page and the unlisted pages, in the Wagtail admin (`site_editor.py`).
+    # CORE.21: the home page and the generic content pages, in the Wagtail admin (`site_editor.py`).
     # No other role holds it by this row: the editor roles of the CMS (CORE.8) cover the rest.
     "platform.site_pages": {SITE_EDITOR: E},
 }
@@ -214,7 +214,9 @@ SECTION_LABELS: Final[Mapping[str, str]] = {
     "platform.finance": "Platform: finance (payouts, balances, refunds, reconciliation)",
     "platform.tax_reports": "Platform: tax and DAC7 reports",
     "platform.staff_roles": "Platform: staff and roles",
-    "platform.site_pages": "Platform: home page and unlisted pages in the Wagtail admin (CORE.21)",
+    "platform.site_pages": (
+        "Platform: home page and generic content pages in the Wagtail admin (CORE.21)"
+    ),
 }
 
 # The only rows the technical superuser opens without holding a role.

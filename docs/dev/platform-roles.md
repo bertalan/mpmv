@@ -55,4 +55,4 @@ E edit, R read only, A audited support action, I impersonation within the policy
 | Platform: finance (payouts, balances, refunds, reconciliation) |  |  | E |  |  | R |  |
 | Platform: tax and DAC7 reports |  |  | E |  |  | R |  |
 | Platform: staff and roles |  |  |  |  |  | E |  |
-| Platform: home page and unlisted pages in the Wagtail admin (CORE.21) |  |  |  |  | E |  |  |
+| Platform: home page and generic content pages in the Wagtail admin (CORE.21) |  |  |  |  | E |  |  |
