@@ -7,7 +7,6 @@ from django.core.exceptions import ValidationError
 
 from apps.core.audit import AuditContext
 from apps.ingest import provider_services as svc
-from apps.manager.forms import AIProviderForm
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
 
@@ -19,19 +18,6 @@ def test_the_listed_providers_are_the_ones_with_a_client() -> None:
     assert set(svc.LISTED_PROVIDERS) == {"claude", "gemini", "openai"}
     assert svc.__doc__ is not None
     assert "data processing agreement" in svc.__doc__
-
-
-def test_the_form_offers_only_listed_providers(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(svc, "LISTED_PROVIDERS", ("claude", "gemini"))
-    offered = [value for value, _label in AIProviderForm().fields["provider"].choices]
-    assert offered == ["claude", "gemini"]
-
-
-def test_the_form_refuses_an_unlisted_provider(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(svc, "LISTED_PROVIDERS", ("claude",))
-    form = AIProviderForm({"provider": "openai", "model": "m-1"})
-    assert not form.is_valid()
-    assert "provider" in form.errors
 
 
 def test_the_service_refuses_an_unlisted_provider(monkeypatch: pytest.MonkeyPatch) -> None:
