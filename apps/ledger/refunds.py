@@ -1172,6 +1172,7 @@ def _finish_pending_reversal(refund: Refund, ctx: AuditContext) -> bool:
         return False
     refund.reversal_pending = False
     refund.save(update_fields=["reversal_pending"])
+    _link_reversal_ref(refund, refs, ctx)
     done = ChangeSet()
     done.create(
         REFUND_MODEL,
@@ -1180,6 +1181,21 @@ def _finish_pending_reversal(refund: Refund, ctx: AuditContext) -> bool:
     )
     audit_changes(done, ctx=ctx, action=REFUND_REVERSAL_DONE)
     return True
+
+
+def _line_key(refund: Refund, kind: str) -> str:
+    return f"refund:{refund.public_id}:{kind}"
+
+
+def _link_reversal_ref(refund: Refund, refs: Sequence[str], ctx: AuditContext) -> None:
+    """PAY.8: the reversal line was posted without a reference when the first reversal failed;
+    tie it to the reference the retry got (the first, as `_write_lines` stores it). The line is
+    append-only, so it is linked, never edited."""
+    line = LedgerEntry.objects.filter(
+        idempotency_key=_line_key(refund, engine.TRANSFER_REVERSAL)
+    ).first()
+    if refs and line is not None and not line.external_ref:
+        services.link_external_ref(line, refs[0], ctx=ctx)
 
 
 def retry_pending_reversals() -> int:
@@ -1324,7 +1340,7 @@ def _write_lines(
             sub.vendor,
             kind=kind,
             amount=amount,
-            idempotency_key=f"refund:{refund.public_id}:{kind}",
+            idempotency_key=_line_key(refund, kind),
             ctx=ctx,
             vendor_order=sub,
             source_ref=sub.order.number,

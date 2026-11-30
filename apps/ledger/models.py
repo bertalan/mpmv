@@ -4,6 +4,7 @@ import uuid
 from typing import Any, ClassVar
 
 from django.db import models
+from django.utils import timezone
 
 from apps.core.fields import MoneyField
 from apps.core.models import PlatformOperator
@@ -94,6 +95,52 @@ class LedgerEntry(models.Model):
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         raise PermissionError("LedgerEntry is append-only")
+
+
+class EntryExternalRef(models.Model):
+    """The provider reference of a `transfer_reversal` entry learned after it was posted (PAY.8).
+
+    A refund whose first transfer reversal failed posts the reversal line without a reference;
+    the retry that succeeds later cannot edit that line (append-only), so it writes this link in
+    its own transaction. Read the reference through `services.effective_external_ref`, never
+    from the audit log. Append-only like the ledger: the database refuses UPDATE and DELETE and
+    accepts a link only to a reversal entry without its own reference (migration 0008); `save`
+    and `delete` refuse changes too. Written by `services.link_external_ref` and the backfill
+    (migration 0009) only.
+    """
+
+    class Origin(models.TextChoices):
+        RETRY = "retry", "Written by the successful retry"
+        BACKFILL = "backfill", "Backfilled from the audit trail"
+
+    vendor_scope: ClassVar[str] = "entry__vendor"
+    entry = models.OneToOneField(
+        LedgerEntry, on_delete=models.PROTECT, related_name="late_external_ref"
+    )
+    external_ref = models.CharField(max_length=128)
+    origin = models.CharField(max_length=16, choices=Origin.choices, default=Origin.RETRY)
+    recorded_at = models.DateTimeField(default=timezone.now)
+
+    objects = VendorScopedManager()
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(external_ref=""), name="ledger_entry_external_ref_not_empty"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.external_ref} ({self.entry_id})"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise PermissionError("EntryExternalRef is append-only")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        raise PermissionError("EntryExternalRef is append-only")
 
 
 class RefundChannel(models.TextChoices):
