@@ -1,0 +1,290 @@
+"""Pure ledger <-> payment provider matcher for the nightly reconciliation (VEN.8, spec 04 flow 5).
+
+The ledger's `transfer` and `transfer_reversal` entries record the money sent to each vendor's
+payout account and taken back from it. The provider reports the same movements (its transfers and
+transfer reversals, read through the `PaymentProvider` interface). `reconcile` pairs them by the
+provider reference and lists every difference as an `Anomaly`.
+
+It only reads. Nothing here, or in the job built on it, writes or corrects a ledger entry: an
+anomaly goes to the report and to staff, who correct the ledger with a new entry if needed.
+
+No ORM, no clock, no provider call. Amounts are compared in minor units (cents; the ledger is in
+EUR only), never as `Decimal` text or floats.
+
+The window: the job reconciles what settled in `[window_start, window_end)`. A row on either side
+may be missing only when it falls inside the window. The provider list may start a little before
+the window, so that a transfer made just before the start and recorded in the ledger just after it
+still matches; such an early row is never reported on its own. Rows from `window_end` on are
+`pending`: they are still being settled and the next run looks at them.
+"""
+
+import datetime as dt
+from collections.abc import Iterable
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Final
+
+from .engine import TRANSFER, TRANSFER_REVERSAL
+
+KINDS: Final = (TRANSFER, TRANSFER_REVERSAL)
+
+# The anomaly kinds, in report order.
+MISSING_IN_LEDGER: Final = "missing_in_ledger"  # money moved at the provider, no ledger entry
+MISSING_AT_PROVIDER: Final = "missing_at_provider"  # a ledger entry the provider does not know
+AMOUNT_MISMATCH: Final = "amount_mismatch"
+ACCOUNT_MISMATCH: Final = "account_mismatch"  # another payout account than the ledger says
+CURRENCY_MISMATCH: Final = "currency_mismatch"
+KIND_MISMATCH: Final = "kind_mismatch"  # a transfer on one side, a reversal on the other
+REVERSAL_PARENT_MISMATCH: Final = "reversal_parent_mismatch"  # taken back from another transfer
+DUPLICATE_IN_LEDGER: Final = "duplicate_in_ledger"  # one provider reference on several entries
+UNREFERENCED_IN_LEDGER: Final = "unreferenced_in_ledger"  # an entry with no provider reference
+# PAY.4: the buyer was refunded but taking the vendor's share back failed and is being retried
+# (`Refund.reversal_pending`, already alerted as `ledger.refund_reversal_pending`): the ledger
+# counts a reversal the provider has not made yet. Reported under its own name, never hidden.
+REVERSAL_PENDING_AT_PROVIDER: Final = "reversal_pending_at_provider"
+ANOMALY_KINDS: Final = (
+    MISSING_IN_LEDGER,
+    MISSING_AT_PROVIDER,
+    AMOUNT_MISMATCH,
+    ACCOUNT_MISMATCH,
+    CURRENCY_MISMATCH,
+    KIND_MISMATCH,
+    REVERSAL_PARENT_MISMATCH,
+    DUPLICATE_IN_LEDGER,
+    UNREFERENCED_IN_LEDGER,
+    REVERSAL_PENDING_AT_PROVIDER,
+)
+
+_BEFORE, _INSIDE, _AFTER = "before", "inside", "after"
+
+
+@dataclass(frozen=True)
+class LedgerMovement:
+    """One `transfer` or `transfer_reversal` ledger entry. `amount` is the signed ledger amount:
+    negative for a transfer (a debit of the vendor's balance), positive for a reversal.
+    `transfer_ref` is, for a reversal, the transfer it takes money back from (when known).
+    `reversal_pending` marks a reversal whose provider call is still being retried (PAY.4)."""
+
+    entry_id: str
+    kind: str
+    ref: str
+    account_ref: str
+    amount: Decimal
+    currency: str
+    recorded_at: dt.datetime
+    transfer_ref: str = ""
+    reversal_pending: bool = False
+
+
+@dataclass(frozen=True)
+class ProviderMovement:
+    """One transfer or transfer reversal as the provider reports it; `amount` is positive."""
+
+    ref: str
+    kind: str
+    account_ref: str
+    amount: Decimal
+    currency: str
+    created_at: dt.datetime
+    transfer_ref: str = ""
+
+
+@dataclass(frozen=True)
+class Anomaly:
+    kind: str
+    ref: str
+    ledger_entries: tuple[str, ...] = ()
+    account_ref: str = ""  # the ledger's payout account
+    provider_account_ref: str = ""
+    ledger_minor: int | None = None
+    provider_minor: int | None = None
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class Reconciliation:
+    """The result of one run. `ledger_net_minor` and `provider_net_minor` are the money sent to
+    vendors minus the money taken back, over the rows inside the window on each side; they are
+    figures for the report and may differ at the window's edges while every row matches."""
+
+    matched: int
+    pending: int
+    anomalies: tuple[Anomaly, ...]
+    ledger_net_minor: int
+    provider_net_minor: int
+
+    @property
+    def clean(self) -> bool:
+        return not self.anomalies
+
+
+def to_minor(amount: Decimal) -> int:
+    """Whole cents of `amount`. Floats and amounts finer than a cent are refused."""
+    if not isinstance(amount, Decimal):
+        raise TypeError("amounts must be Decimal")
+    scaled = amount * 100
+    if scaled != scaled.to_integral_value():
+        raise ValueError(f"amount {amount} is finer than a cent")
+    return int(scaled)
+
+
+def reconcile(
+    ledger: Iterable[LedgerMovement],
+    provider: Iterable[ProviderMovement],
+    *,
+    window_start: dt.datetime,
+    window_end: dt.datetime,
+) -> Reconciliation:
+    """Pair ledger and provider movements by provider reference and list the differences.
+
+    Ledger rows of any other kind are ignored. Raises `ValueError` on input that cannot be
+    reconciled (a naive datetime, a ledger amount with the wrong sign, an amount finer than a
+    cent, two different provider lines with one reference): a broken input, not an anomaly."""
+    _aware(window_start)
+    _aware(window_end)
+    if window_end <= window_start:
+        raise ValueError("the window must end after it starts")
+
+    def place(at: dt.datetime) -> str:
+        _aware(at)
+        if at < window_start:
+            return _BEFORE
+        return _INSIDE if at < window_end else _AFTER
+
+    rows = [row for row in ledger if row.kind in KINDS]
+    by_ref: dict[str, list[LedgerMovement]] = {}
+    unreferenced: list[LedgerMovement] = []
+    ledger_net = 0
+    for row in rows:
+        minor = _ledger_minor(row)
+        if place(row.recorded_at) == _INSIDE:
+            ledger_net += minor if row.kind == TRANSFER else -minor
+        (by_ref.setdefault(row.ref, []) if row.ref else unreferenced).append(row)
+    remaining = _index(provider)
+    provider_net = sum(
+        (_signed(p) for p in remaining.values() if place(p.created_at) == _INSIDE), 0
+    )
+
+    anomalies: list[Anomaly] = []
+    matched = pending = 0
+    for row in unreferenced:
+        where = place(row.recorded_at)
+        if where == _INSIDE:
+            kind = REVERSAL_PENDING_AT_PROVIDER if row.reversal_pending else UNREFERENCED_IN_LEDGER
+            anomalies.append(_ledger_only(kind, [row]))
+        pending += where == _AFTER
+    for ref, group in by_ref.items():
+        other = remaining.pop(ref, None)
+        where = place(min(row.recorded_at for row in group))
+        if other is None and where != _INSIDE:
+            pending += where == _AFTER
+            continue
+        if len(group) > 1:
+            anomalies.append(_ledger_only(DUPLICATE_IN_LEDGER, group, other))
+        elif other is None:
+            missing = REVERSAL_PENDING_AT_PROVIDER if group[0].reversal_pending else None
+            anomalies.append(_ledger_only(missing or MISSING_AT_PROVIDER, group))
+        else:
+            differences = _compare(group[0], other)
+            anomalies.extend(differences)
+            matched += not differences
+    for other in remaining.values():
+        where = place(other.created_at)
+        if where == _INSIDE:
+            anomalies.append(
+                Anomaly(
+                    MISSING_IN_LEDGER,
+                    other.ref,
+                    provider_account_ref=other.account_ref,
+                    provider_minor=to_minor(other.amount),
+                )
+            )
+        pending += where == _AFTER
+
+    anomalies.sort(key=lambda a: (ANOMALY_KINDS.index(a.kind), a.ref, a.ledger_entries))
+    return Reconciliation(matched, pending, tuple(anomalies), ledger_net, provider_net)
+
+
+def _compare(row: LedgerMovement, other: ProviderMovement) -> list[Anomaly]:
+    ledger_minor, provider_minor = _ledger_minor(row), to_minor(other.amount)
+
+    def anomaly(kind: str, detail: str = "") -> Anomaly:
+        return Anomaly(
+            kind,
+            row.ref,
+            (row.entry_id,),
+            row.account_ref,
+            other.account_ref,
+            ledger_minor,
+            provider_minor,
+            detail,
+        )
+
+    if row.kind != other.kind:  # nothing else is comparable
+        return [anomaly(KIND_MISMATCH, f"ledger {row.kind}, provider {other.kind}")]
+    found = []
+    if ledger_minor != provider_minor:
+        found.append(anomaly(AMOUNT_MISMATCH))
+    if row.account_ref != other.account_ref:
+        found.append(anomaly(ACCOUNT_MISMATCH))
+    if row.currency.upper() != other.currency.upper():
+        detail = f"ledger {row.currency}, provider {other.currency}"
+        found.append(anomaly(CURRENCY_MISMATCH, detail))
+    parent = row.transfer_ref
+    if row.kind == TRANSFER_REVERSAL and parent and parent != other.transfer_ref:
+        detail = f"ledger {row.transfer_ref}, provider {other.transfer_ref or '-'}"
+        found.append(anomaly(REVERSAL_PARENT_MISMATCH, detail))
+    return found
+
+
+def _ledger_only(
+    kind: str, group: list[LedgerMovement], other: ProviderMovement | None = None
+) -> Anomaly:
+    first = group[0]
+    return Anomaly(
+        kind,
+        first.ref,
+        tuple(sorted(row.entry_id for row in group)),
+        first.account_ref,
+        other.account_ref if other else "",
+        sum(_ledger_minor(row) for row in group),
+        to_minor(other.amount) if other else None,
+    )
+
+
+def _ledger_minor(row: LedgerMovement) -> int:
+    """The size of a ledger movement in cents, after checking its sign for its kind."""
+    if row.reversal_pending and row.kind != TRANSFER_REVERSAL:
+        raise ValueError(f"ledger entry {row.entry_id}: only a reversal can be pending")
+    minor = to_minor(row.amount)
+    if (row.kind == TRANSFER and minor >= 0) or (row.kind == TRANSFER_REVERSAL and minor <= 0):
+        raise ValueError(f"ledger entry {row.entry_id}: wrong sign for a {row.kind}")
+    return abs(minor)
+
+
+def _signed(row: ProviderMovement) -> int:
+    minor = to_minor(row.amount)
+    return minor if row.kind == TRANSFER else -minor
+
+
+def _index(provider: Iterable[ProviderMovement]) -> dict[str, ProviderMovement]:
+    """The provider lines by reference. A line listed twice (overlapping pages) counts once; two
+    different lines with one reference mean a broken adapter and are refused."""
+    index: dict[str, ProviderMovement] = {}
+    for row in provider:
+        if row.kind not in KINDS:
+            raise ValueError(f"provider line {row.ref}: unknown kind {row.kind!r}")
+        if not row.ref:
+            raise ValueError("a provider line has no reference")
+        if to_minor(row.amount) <= 0:
+            raise ValueError(f"provider line {row.ref}: the amount must be positive")
+        _aware(row.created_at)
+        seen = index.setdefault(row.ref, row)
+        if seen != row:
+            raise ValueError(f"provider reference {row.ref} is listed twice with different data")
+    return index
+
+
+def _aware(moment: dt.datetime) -> None:
+    if moment.tzinfo is None or moment.utcoffset() is None:
+        raise ValueError("datetimes must carry a timezone")
