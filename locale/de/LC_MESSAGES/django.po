@@ -1367,8 +1367,7 @@ msgstr "KI-Anbieter"
 #: apps/compliance/subprocessors.py
 msgid "AI provider chosen directly by the vendor (not a sub-processor of the platform)"
 msgstr ""
-"KI-Anbieter, den der Verkäufer direkt gewählt hat (kein Unterauftragsverarbeiter der "
-"Plattform)"
+"KI-Anbieter, den der Verkäufer direkt gewählt hat (kein Unterauftragsverarbeiter der Plattform)"
 
 #: themes/base/templates/components/ai_image_label.html
 msgid "AI-edited image"
@@ -2594,6 +2593,14 @@ msgid "Choose how you will confirm it is you after your password."
 msgstr "Wählen Sie, wie Sie nach Ihrem Passwort bestätigen, dass Sie es sind."
 
 #: apps/ingest/provider_services.py
+msgid "Choose one of the listed acts."
+msgstr "Wählen Sie einen der aufgeführten Schritte."
+
+#: apps/ingest/provider_services.py
+msgid "Choose one of the listed languages."
+msgstr "Wählen Sie eine der aufgeführten Sprachen."
+
+#: apps/ingest/provider_services.py
 msgid "Choose one of the listed providers."
 msgstr "Wählen Sie einen der aufgeführten Anbieter."
 
@@ -3532,8 +3539,7 @@ msgstr "Entwürfe"
 
 #: apps/compliance/subprocessors.py
 msgid "Drafts of the product texts of that vendor's own catalogue, reviewed before they show"
-msgstr ""
-"Entwürfe der Produkttexte des eigenen Katalogs dieses Verkäufers, vor der Anzeige geprüft"
+msgstr "Entwürfe der Produkttexte des eigenen Katalogs dieses Verkäufers, vor der Anzeige geprüft"
 
 #: apps/compliance/subprocessors.py
 msgid "Drafts of translations and product texts reviewed by staff"
@@ -8007,8 +8013,7 @@ msgstr "Produktkarten"
 
 #: apps/compliance/subprocessors.py
 msgid "Product data only (title, article number, attributes, supplier text); no customer data"
-msgstr ""
-"Nur Produktdaten (Titel, Artikelnummer, Attribute, Lieferantentext); keine Kundendaten"
+msgstr "Nur Produktdaten (Titel, Artikelnummer, Attribute, Lieferantentext); keine Kundendaten"
 
 #: apps/manager/event_block_forms.py
 msgid "Product grid"
@@ -11130,12 +11135,20 @@ msgstr ""
 "obersten Ebene der Liste zu platzieren."
 
 #: apps/ingest/models.py
+msgid "The key of the text the act refers to."
+msgstr "Der Schlüssel des Textes, auf den sich der Schritt bezieht."
+
+#: apps/ingest/models.py
 msgid ""
 "The kind of catalogue object this term stands for. Leave it empty when the term stands for a plain"
 " value."
 msgstr ""
 "Die Art des Katalogobjekts, für das dieser Begriff steht. Lassen Sie das Feld leer, wenn der "
 "Begriff für einen einfachen Wert steht."
+
+#: apps/ingest/models.py
+msgid "The language in which the text was shown to the vendor."
+msgstr "Die Sprache, in der dem Verkäufer der Text angezeigt wurde."
 
 #: apps/vendors/models.py
 msgid ""
@@ -13066,6 +13079,10 @@ msgstr ""
 msgid "The unit price must be an amount above zero, in cents."
 msgstr "Der Stückpreis muss ein Betrag über null sein, in Cent."
 
+#: apps/ingest/models.py
+msgid "The user that recorded the act."
+msgstr "Der Benutzer, der den Schritt erfasst hat."
+
 #: apps/cms/blocks.py
 msgid ""
 "The value that means 'done'. Leave 100 to show the value as a percentage; any other number shows "
@@ -13129,10 +13146,9 @@ msgid ""
 "The vendor is the controller and the provider acts for the vendor under its own contract. The "
 "platform only routes the calls and keeps the vendor's key, encrypted, as the vendor's processor"
 msgstr ""
-"Der Verkäufer ist Verantwortlicher, und der Anbieter handelt für den Verkäufer auf "
-"Grundlage seines eigenen Vertrags. Die Plattform leitet lediglich die Aufrufe weiter und "
-"verwahrt den Schlüssel des Verkäufers verschlüsselt, als Auftragsverarbeiter des "
-"Verkäufers"
+"Der Verkäufer ist Verantwortlicher, und der Anbieter handelt für den Verkäufer auf Grundlage "
+"seines eigenen Vertrags. Die Plattform leitet lediglich die Aufrufe weiter und verwahrt den "
+"Schlüssel des Verkäufers verschlüsselt, als Auftragsverarbeiter des Verkäufers"
 
 #: apps/vendors/models.py
 msgid "The vendor profile field that must be filled in. Required: a rule needs a field."
@@ -13151,6 +13167,10 @@ msgstr "Der Verkäufer, der diese Versandart anbietet."
 #: apps/ingest/models.py
 msgid "The vendor that owns the item."
 msgstr "Der Verkäufer, dem der Artikel gehört."
+
+#: apps/ingest/models.py
+msgid "The vendor that recorded the act."
+msgstr "Der Verkäufer, der den Schritt erfasst hat."
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -13242,6 +13262,10 @@ msgstr "Die Versionsnummer dieser Richtlinie für diesen Verkäufer: 1, 2, 3 und
 #: apps/ingest/models.py
 msgid "The version of the instructions the model was given."
 msgstr "Die Version der Anweisungen, die das Modell erhalten hat."
+
+#: apps/ingest/models.py
+msgid "The version of the legal text the vendor saw."
+msgstr "Die Version des Rechtstextes, den der Verkäufer gesehen hat."
 
 #: apps/vendors/models.py
 msgid "The version of the seller's sales terms that is in force."
@@ -15464,6 +15488,10 @@ msgid "When that state was read."
 msgstr "Wann dieser Zustand gelesen wurde."
 
 #: apps/ingest/models.py
+msgid "When the act was recorded."
+msgstr "Wann der Schritt erfasst wurde."
+
+#: apps/ingest/models.py
 msgid "When the case was decided."
 msgstr "Wann der Fall entschieden wurde."
 
@@ -15824,6 +15852,10 @@ msgstr ""
 #: apps/ingest/models.py
 msgid "Which model of the provider wrote it."
 msgstr "Welches Modell des Anbieters ihn geschrieben hat."
+
+#: apps/ingest/models.py
+msgid "Which of the two acts."
+msgstr "Welcher der beiden Schritte."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -16577,6 +16609,15 @@ msgid ""
 msgstr ""
 "Ihr eigener KI-Anbieter hat keinen Schlüssel, daher wurden keine KI-Texte geschrieben. Geben Sie "
 "auf der Seite des KI-Anbieters einen Schlüssel ein."
+
+#: apps/ingest/provider_services.py
+msgid ""
+"Your own AI provider is not active yet. Accept the vendor terms for it and approve its limitation "
+"of liability on the AI provider page."
+msgstr ""
+"Ihr eigener KI-Anbieter ist noch nicht aktiv. Akzeptieren Sie dafür die "
+"Verkäuferbedingungen und genehmigen Sie die Haftungsbeschränkung auf der Seite des "
+"KI-Anbieters."
 
 #: apps/catalog/models.py
 msgid ""

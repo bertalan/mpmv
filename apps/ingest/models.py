@@ -672,6 +672,65 @@ class VendorAIProvider(BaseModel):
         return bool(self.__dict__.get("api_key"))
 
 
+class AIProviderAct(models.TextChoices):
+    ARTICLE = "article", "Acceptance of the vendor-terms article"
+    LIABILITY = "liability", "Specific approval of the limitation of liability"
+
+
+class VendorAIProviderAct(BaseModel):
+    """One recorded act that opens the vendor-chosen AI provider (ING.14, counsel 2026-11-30).
+
+    Two separate acts exist: acceptance of the vendor-terms article with its annex, and, as its
+    own act, the specific approval of the limitation of liability (arts. 1341 and 1342 c.c.).
+    Each row keeps the key of the text, its version, the language the vendor was shown, when and
+    by whom. Append-only: a new text version adds rows, and only the current version counts.
+    """
+
+    Act = AIProviderAct
+
+    vendor_scope: ClassVar[str] = "vendor"
+
+    vendor = models.ForeignKey(
+        Vendor,
+        on_delete=models.CASCADE,
+        related_name="ai_provider_acts",
+        help_text=_("The vendor that recorded the act."),
+    )
+    act = models.CharField(
+        max_length=20, choices=AIProviderAct, help_text=_("Which of the two acts.")
+    )
+    text_key = models.CharField(
+        max_length=80, help_text=_("The key of the text the act refers to.")
+    )
+    text_version = models.CharField(
+        max_length=40, help_text=_("The version of the legal text the vendor saw.")
+    )
+    language = models.CharField(
+        max_length=8, help_text=_("The language in which the text was shown to the vendor.")
+    )
+    accepted_at = models.DateTimeField(help_text=_("When the act was recorded."))
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text=_("The user that recorded the act."),
+    )
+
+    objects = VendorScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["vendor", "act", "text_version"], name="ingest_aiprovideract_once"
+            ),
+            _in("act", AIProviderAct, "ingest_aiprovideract_act_valid"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.vendor_id} {self.act} {self.text_version}"
+
+
 class ImportRun(BaseModel):
     """One pass over a source. Starts queued and dry; the counters are totals of the pass."""
 

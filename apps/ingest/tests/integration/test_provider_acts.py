@@ -7,22 +7,33 @@ the vendor's provider, and the platform provider is never a fallback.
 """
 
 import secrets
+from dataclasses import replace
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import User
-from apps.compliance import ai_vendor_terms as terms
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog
 from apps.ingest import provider_services as svc
+from apps.ingest import provider_terms
 from apps.ingest.enrichment import FakeEnricher, ProviderError
 from apps.ingest.models import VendorAIProvider, VendorAIProviderAct
-from apps.ingest.tests.factories import VendorAIProviderFactory
+from apps.ingest.tests.factories import VendorAIProviderActFactory, VendorAIProviderFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
 
 pytestmark = pytest.mark.django_db
+TERMS = provider_terms.Terms(
+    "2026-11-30", "article-key", "liability-key", ("it", "en", "de", "fr", "es")
+)
+
+
+@pytest.fixture(autouse=True)
+def _terms(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(provider_terms, "_current", TERMS)
+
+
 CTX = AuditContext(actor_label="user:test", source="vendor", ip="127.0.0.1")
 
 
@@ -60,8 +71,8 @@ def test_an_act_stores_the_key_version_language_time_and_user() -> None:
     article(vendor, owner, "de")
     row = VendorAIProviderAct.objects.get(vendor=vendor)
     assert row.act == svc.ACT_ARTICLE
-    assert row.text_key == terms.ARTICLE_KEY
-    assert row.text_version == terms.VERSION
+    assert row.text_key == TERMS.article_key
+    assert row.text_version == TERMS.version
     assert row.language == "de"
     assert row.accepted_by == owner
     assert row.accepted_at is not None
@@ -72,7 +83,7 @@ def test_the_liability_act_stores_its_own_text_key() -> None:
     liability(vendor, owner_of(vendor))
     row = VendorAIProviderAct.objects.get(vendor=vendor)
     assert row.act == svc.ACT_LIABILITY
-    assert row.text_key == terms.LIABILITY_KEY
+    assert row.text_key == TERMS.liability_key
 
 
 def test_one_request_never_records_both_acts() -> None:
@@ -81,7 +92,7 @@ def test_one_request_never_records_both_acts() -> None:
     assert VendorAIProviderAct.objects.filter(vendor=vendor).count() == 1
     assert not svc.acts_recorded(vendor)
     with pytest.raises(ValidationError):
-        svc.record_act(  # type: ignore[call-arg]
+        svc.record_act(
             vendor,
             "both",
             language="it",
@@ -104,10 +115,11 @@ def test_both_acts_open_the_gate_and_recording_twice_keeps_one_row() -> None:
 
 def test_acts_of_an_older_text_version_do_not_count(monkeypatch: pytest.MonkeyPatch) -> None:
     vendor = VendorFactory.create()
-    owner = owner_of(vendor)
-    article(vendor, owner)
-    liability(vendor, owner)
-    monkeypatch.setattr(terms, "VERSION", "2027-01-01")
+    VendorAIProviderActFactory.create(vendor=vendor, act="article", text_version="2026-01-01")
+    VendorAIProviderActFactory.create(vendor=vendor, act="liability", text_version="2026-01-01")
+    monkeypatch.setattr(provider_terms, "_current", replace(TERMS, version="2026-01-01"))
+    assert svc.acts_recorded(vendor)
+    monkeypatch.setattr(provider_terms, "_current", replace(TERMS, version="2027-01-01"))
     assert not svc.acts_recorded(vendor)
 
 
@@ -143,7 +155,7 @@ def test_an_act_is_audited_without_the_text_and_dry_run_writes_nothing() -> None
     assert not VendorAIProviderAct.objects.exists()
     article(vendor, owner)
     entry = AuditLog.objects.get(action=svc.ACT_RECORDED)
-    assert terms.VERSION in str(entry.after)
+    assert TERMS.version in str(entry.after)
     assert "Annex" not in str(entry.after)
 
 

@@ -1351,8 +1351,7 @@ msgstr "Fornitore di IA"
 #: apps/compliance/subprocessors.py
 msgid "AI provider chosen directly by the vendor (not a sub-processor of the platform)"
 msgstr ""
-"Fornitore di IA scelto direttamente dal venditore (non è un sub-responsabile della "
-"piattaforma)"
+"Fornitore di IA scelto direttamente dal venditore (non è un sub-responsabile della piattaforma)"
 
 #: themes/base/templates/components/ai_image_label.html
 msgid "AI-edited image"
@@ -2565,6 +2564,14 @@ msgid "Choose how you will confirm it is you after your password."
 msgstr "Scelga come confermare la Sua identità dopo la password."
 
 #: apps/ingest/provider_services.py
+msgid "Choose one of the listed acts."
+msgstr "Scelga uno degli atti elencati."
+
+#: apps/ingest/provider_services.py
+msgid "Choose one of the listed languages."
+msgstr "Scelga una delle lingue elencate."
+
+#: apps/ingest/provider_services.py
 msgid "Choose one of the listed providers."
 msgstr "Scelga uno dei fornitori indicati."
 
@@ -3490,8 +3497,7 @@ msgstr "Bozze"
 #: apps/compliance/subprocessors.py
 msgid "Drafts of the product texts of that vendor's own catalogue, reviewed before they show"
 msgstr ""
-"Bozze dei testi dei prodotti del catalogo di quel venditore, verificate prima della "
-"pubblicazione"
+"Bozze dei testi dei prodotti del catalogo di quel venditore, verificate prima della pubblicazione"
 
 #: apps/compliance/subprocessors.py
 msgid "Drafts of translations and product texts reviewed by staff"
@@ -7931,8 +7937,8 @@ msgstr "Schede prodotto"
 #: apps/compliance/subprocessors.py
 msgid "Product data only (title, article number, attributes, supplier text); no customer data"
 msgstr ""
-"Solo dati di prodotto (titolo, codice articolo, attributi, testo del fornitore); nessun "
-"dato dei clienti"
+"Solo dati di prodotto (titolo, codice articolo, attributi, testo del fornitore); nessun dato dei "
+"clienti"
 
 #: apps/manager/event_block_forms.py
 msgid "Product grid"
@@ -8222,8 +8228,7 @@ msgstr "Ricevuto il"
 
 #: apps/compliance/subprocessors.py
 msgid "Recipient name, delivery address, phone number and email"
-msgstr ""
-"Nome del destinatario, indirizzo di consegna, numero di telefono ed email"
+msgstr "Nome del destinatario, indirizzo di consegna, numero di telefono ed email"
 
 #: apps/orders/amendments.py
 msgid ""
@@ -11036,12 +11041,20 @@ msgstr ""
 "dell'elenco."
 
 #: apps/ingest/models.py
+msgid "The key of the text the act refers to."
+msgstr "La chiave del testo a cui si riferisce l'atto."
+
+#: apps/ingest/models.py
 msgid ""
 "The kind of catalogue object this term stands for. Leave it empty when the term stands for a plain"
 " value."
 msgstr ""
 "Il tipo di oggetto del catalogo a cui corrisponde il termine. Lascialo vuoto quando il termine "
 "corrisponde a un valore semplice."
+
+#: apps/ingest/models.py
+msgid "The language in which the text was shown to the vendor."
+msgstr "La lingua in cui il testo è stato mostrato al venditore."
 
 #: apps/vendors/models.py
 msgid ""
@@ -12933,6 +12946,10 @@ msgstr ""
 msgid "The unit price must be an amount above zero, in cents."
 msgstr "Il prezzo unitario deve essere un importo sopra zero, in centesimi."
 
+#: apps/ingest/models.py
+msgid "The user that recorded the act."
+msgstr "L'utente che ha registrato l'atto."
+
 #: apps/cms/blocks.py
 msgid ""
 "The value that means 'done'. Leave 100 to show the value as a percentage; any other number shows "
@@ -12994,10 +13011,9 @@ msgid ""
 "The vendor is the controller and the provider acts for the vendor under its own contract. The "
 "platform only routes the calls and keeps the vendor's key, encrypted, as the vendor's processor"
 msgstr ""
-"Il venditore è il titolare del trattamento e il fornitore agisce per conto del venditore "
-"in base al proprio contratto. La piattaforma si limita a instradare le chiamate e a "
-"custodire la chiave del venditore, cifrata, in qualità di responsabile del trattamento "
-"del venditore"
+"Il venditore è il titolare del trattamento e il fornitore agisce per conto del venditore in base "
+"al proprio contratto. La piattaforma si limita a instradare le chiamate e a custodire la chiave "
+"del venditore, cifrata, in qualità di responsabile del trattamento del venditore"
 
 #: apps/vendors/models.py
 msgid "The vendor profile field that must be filled in. Required: a rule needs a field."
@@ -13016,6 +13032,10 @@ msgstr "Il venditore che offre questo modo di spedire."
 #: apps/ingest/models.py
 msgid "The vendor that owns the item."
 msgstr "Il venditore proprietario dell'articolo."
+
+#: apps/ingest/models.py
+msgid "The vendor that recorded the act."
+msgstr "Il venditore che ha registrato l'atto."
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -13107,6 +13127,10 @@ msgstr "Il numero di versione di questa politica per questo venditore: 1, 2, 3 e
 #: apps/ingest/models.py
 msgid "The version of the instructions the model was given."
 msgstr "La versione delle istruzioni date al modello."
+
+#: apps/ingest/models.py
+msgid "The version of the legal text the vendor saw."
+msgstr "La versione del testo legale visto dal venditore."
 
 #: apps/vendors/models.py
 msgid "The version of the seller's sales terms that is in force."
@@ -15276,6 +15300,10 @@ msgid "When that state was read."
 msgstr "Quando quello stato è stato letto."
 
 #: apps/ingest/models.py
+msgid "When the act was recorded."
+msgstr "Quando l'atto è stato registrato."
+
+#: apps/ingest/models.py
 msgid "When the case was decided."
 msgstr "Quando il caso è stato deciso."
 
@@ -15630,6 +15658,10 @@ msgstr ""
 #: apps/ingest/models.py
 msgid "Which model of the provider wrote it."
 msgstr "Quale modello del fornitore l'ha scritto."
+
+#: apps/ingest/models.py
+msgid "Which of the two acts."
+msgstr "Quale dei due atti."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -16377,6 +16409,14 @@ msgid ""
 msgstr ""
 "Il Suo fornitore IA non ha una chiave, quindi non è stato scritto alcun testo con l'IA. Inserisca "
 "una chiave nella pagina del fornitore IA."
+
+#: apps/ingest/provider_services.py
+msgid ""
+"Your own AI provider is not active yet. Accept the vendor terms for it and approve its limitation "
+"of liability on the AI provider page."
+msgstr ""
+"Il Suo fornitore IA non è ancora attivo. Accetti per esso le condizioni venditore e "
+"approvi specificamente la limitazione di responsabilità nella pagina del fornitore IA."
 
 #: apps/catalog/models.py
 msgid ""

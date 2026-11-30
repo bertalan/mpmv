@@ -13,7 +13,9 @@ class ManagerConfig(AppConfig):
     label = "manager"
 
     def ready(self) -> None:
+        from apps.compliance import ai_vendor_terms
         from apps.core import flags
+        from apps.ingest import provider_terms
 
         from .checks import (
             check_gate_installed,
@@ -25,6 +27,14 @@ class ManagerConfig(AppConfig):
         from .sections import register_built_in
 
         register_built_in(registry)
+        provider_terms.register(  # ING.14: ingest never imports compliance, the adapter joins them
+            provider_terms.Terms(
+                version=ai_vendor_terms.VERSION,
+                article_key=ai_vendor_terms.ARTICLE_KEY,
+                liability_key=ai_vendor_terms.LIABILITY_KEY,
+                languages=tuple(ai_vendor_terms.LANGUAGES),
+            )
+        )
         if not flags.is_registered("one_person_team"):
             flags.register(
                 flags.FlagSpec(

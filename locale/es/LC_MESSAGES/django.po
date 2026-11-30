@@ -1348,8 +1348,7 @@ msgstr "Proveedor de IA"
 #: apps/compliance/subprocessors.py
 msgid "AI provider chosen directly by the vendor (not a sub-processor of the platform)"
 msgstr ""
-"Proveedor de IA elegido directamente por el vendedor (no es un subencargado de la "
-"plataforma)"
+"Proveedor de IA elegido directamente por el vendedor (no es un subencargado de la plataforma)"
 
 #: themes/base/templates/components/ai_image_label.html
 msgid "AI-edited image"
@@ -2245,8 +2244,7 @@ msgstr "Caso"
 
 #: apps/compliance/subprocessors.py
 msgid "Catalogue and page texts; no customer account data"
-msgstr ""
-"Textos del catálogo y de las páginas; ningún dato de cuentas de clientes"
+msgstr "Textos del catálogo y de las páginas; ningún dato de cuentas de clientes"
 
 #: apps/seo/site_links.py
 msgid "Catalogue: %(taxonomy)s"
@@ -2563,6 +2561,14 @@ msgstr "Elija cómo se repite el evento. Los campos de abajo dependen de la elec
 #: apps/accounts/templates/accounts/mfa/setup.html themes/ride/templates/accounts/mfa/setup.html
 msgid "Choose how you will confirm it is you after your password."
 msgstr "Elija cómo confirmará su identidad después de la contraseña."
+
+#: apps/ingest/provider_services.py
+msgid "Choose one of the listed acts."
+msgstr "Elija uno de los actos indicados."
+
+#: apps/ingest/provider_services.py
+msgid "Choose one of the listed languages."
+msgstr "Elija uno de los idiomas indicados."
 
 #: apps/ingest/provider_services.py
 msgid "Choose one of the listed providers."
@@ -3494,13 +3500,12 @@ msgstr "Borradores"
 #: apps/compliance/subprocessors.py
 msgid "Drafts of the product texts of that vendor's own catalogue, reviewed before they show"
 msgstr ""
-"Borradores de los textos de producto del catálogo propio de ese vendedor, revisados antes "
-"de mostrarse"
+"Borradores de los textos de producto del catálogo propio de ese vendedor, revisados antes de "
+"mostrarse"
 
 #: apps/compliance/subprocessors.py
 msgid "Drafts of translations and product texts reviewed by staff"
-msgstr ""
-"Borradores de traducciones y textos de producto revisados por el personal"
+msgstr "Borradores de traducciones y textos de producto revisados por el personal"
 
 #: apps/catalog/product_pages.py
 msgid "Drop-off point"
@@ -7940,8 +7945,8 @@ msgstr "Fichas de producto"
 #: apps/compliance/subprocessors.py
 msgid "Product data only (title, article number, attributes, supplier text); no customer data"
 msgstr ""
-"Solo datos de producto (título, número de artículo, atributos, texto del proveedor); "
-"ningún dato de clientes"
+"Solo datos de producto (título, número de artículo, atributos, texto del proveedor); ningún dato "
+"de clientes"
 
 #: apps/manager/event_block_forms.py
 msgid "Product grid"
@@ -8231,8 +8236,7 @@ msgstr "Recibido el"
 
 #: apps/compliance/subprocessors.py
 msgid "Recipient name, delivery address, phone number and email"
-msgstr ""
-"Nombre del destinatario, dirección de entrega, teléfono y correo electrónico"
+msgstr "Nombre del destinatario, dirección de entrega, teléfono y correo electrónico"
 
 #: apps/orders/amendments.py
 msgid ""
@@ -9056,8 +9060,7 @@ msgstr "Título SEO"
 
 #: apps/compliance/subprocessors.py
 msgid "Servers, database, file storage and backups"
-msgstr ""
-"Servidores, base de datos, almacenamiento de archivos y copias de seguridad"
+msgstr "Servidores, base de datos, almacenamiento de archivos y copias de seguridad"
 
 #: apps/core/models.py
 msgid ""
@@ -11029,12 +11032,20 @@ msgstr ""
 "lista."
 
 #: apps/ingest/models.py
+msgid "The key of the text the act refers to."
+msgstr "La clave del texto al que se refiere el acto."
+
+#: apps/ingest/models.py
 msgid ""
 "The kind of catalogue object this term stands for. Leave it empty when the term stands for a plain"
 " value."
 msgstr ""
 "El tipo de objeto del catálogo al que corresponde el término. Déjelo vacío cuando el término "
 "corresponda a un valor simple."
+
+#: apps/ingest/models.py
+msgid "The language in which the text was shown to the vendor."
+msgstr "El idioma en el que se mostró el texto al vendedor."
 
 #: apps/vendors/models.py
 msgid ""
@@ -12940,6 +12951,10 @@ msgstr ""
 msgid "The unit price must be an amount above zero, in cents."
 msgstr "El precio unitario debe ser un importe superior a cero, en céntimos."
 
+#: apps/ingest/models.py
+msgid "The user that recorded the act."
+msgstr "El usuario que registró el acto."
+
 #: apps/cms/blocks.py
 msgid ""
 "The value that means 'done'. Leave 100 to show the value as a percentage; any other number shows "
@@ -13002,9 +13017,9 @@ msgid ""
 "The vendor is the controller and the provider acts for the vendor under its own contract. The "
 "platform only routes the calls and keeps the vendor's key, encrypted, as the vendor's processor"
 msgstr ""
-"El vendedor es el responsable del tratamiento y el proveedor actúa por cuenta del "
-"vendedor en virtud de su propio contrato. La plataforma solo encamina las llamadas y "
-"custodia la clave del vendedor, cifrada, como encargada del tratamiento del vendedor"
+"El vendedor es el responsable del tratamiento y el proveedor actúa por cuenta del vendedor en "
+"virtud de su propio contrato. La plataforma solo encamina las llamadas y custodia la clave del "
+"vendedor, cifrada, como encargada del tratamiento del vendedor"
 
 #: apps/vendors/models.py
 msgid "The vendor profile field that must be filled in. Required: a rule needs a field."
@@ -13022,6 +13037,10 @@ msgstr "El vendedor que ofrece esta forma de envío."
 #: apps/ingest/models.py
 msgid "The vendor that owns the item."
 msgstr "El vendedor propietario del artículo."
+
+#: apps/ingest/models.py
+msgid "The vendor that recorded the act."
+msgstr "El vendedor que registró el acto."
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -13113,6 +13132,10 @@ msgstr "El número de versión de esta política para este vendedor: 1, 2, 3 y a
 #: apps/ingest/models.py
 msgid "The version of the instructions the model was given."
 msgstr "La versión de las instrucciones dadas al modelo."
+
+#: apps/ingest/models.py
+msgid "The version of the legal text the vendor saw."
+msgstr "La versión del texto legal que vio el vendedor."
 
 #: apps/vendors/models.py
 msgid "The version of the seller's sales terms that is in force."
@@ -15282,6 +15305,10 @@ msgid "When that state was read."
 msgstr "Cuándo se leyó ese estado."
 
 #: apps/ingest/models.py
+msgid "When the act was recorded."
+msgstr "Cuándo se registró el acto."
+
+#: apps/ingest/models.py
 msgid "When the case was decided."
 msgstr "Cuándo se decidió el caso."
 
@@ -15639,6 +15666,10 @@ msgstr ""
 #: apps/ingest/models.py
 msgid "Which model of the provider wrote it."
 msgstr "Qué modelo del proveedor lo escribió."
+
+#: apps/ingest/models.py
+msgid "Which of the two acts."
+msgstr "Cuál de los dos actos."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -16386,6 +16417,14 @@ msgid ""
 msgstr ""
 "Su propio proveedor de IA no tiene clave, por lo que no se escribió ningún texto con IA. "
 "Introduzca una clave en la página del proveedor de IA."
+
+#: apps/ingest/provider_services.py
+msgid ""
+"Your own AI provider is not active yet. Accept the vendor terms for it and approve its limitation "
+"of liability on the AI provider page."
+msgstr ""
+"Su propio proveedor de IA aún no está activo. Acepte para él las condiciones del vendedor "
+"y apruebe su limitación de responsabilidad en la página del proveedor de IA."
 
 #: apps/catalog/models.py
 msgid ""
