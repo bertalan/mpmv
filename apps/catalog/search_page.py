@@ -139,7 +139,7 @@ def product_results(
     products = services.listing_products(
         services.NO_SCOPE, resolved.filters, request=request, keep=exact
     )
-    counts = None
+    counts = None  # a search with no match has no figure: the banner then shows none
     if order:
         position = Case(*(When(pk=pk, then=Value(i)) for i, pk in enumerate(order)))
         products = products.filter(pk__in=order).order_by(position)

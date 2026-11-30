@@ -109,12 +109,19 @@ def listing_counter(
 ) -> ListingCounts | None:
     """N of M in one aggregate over the un-narrowed products. `unknown` are the products the
     filter hides for want of data: a declaration-less product of a fitment-relevant category (or
-    an `undeclared` one), except the exact matches that stay."""
+    an `undeclared` one), except the exact matches and the `always_visible` ones, which stay."""
     profile = active_profile(request)
     if profile is None:
         return None
     no_data = Q(fitment_state__isnull=True) | Q(fitment_state__mode=engine.UNDECLARED)
-    unknown = no_data & Q(category_id__in=services.relevant_category_ids()) & ~Q(pk__in=list(keep))
+    unknown = (
+        no_data
+        & Q(category_id__in=services.relevant_category_ids())
+        & ~Q(pk__in=list(keep))
+        & ~Q(
+            fitment_state__always_visible=True
+        )  # the predicate shows these, so they are not hidden
+    )
     found = products.aggregate(
         total=Count("pk"),
         shown=Count("pk", filter=_visible(profile, keep)),

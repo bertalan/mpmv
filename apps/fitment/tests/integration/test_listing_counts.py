@@ -80,6 +80,80 @@ def test_the_count_equals_the_rows_listed(tree: Any, relevant: Any) -> None:
     assert page.counts.total == 5
 
 
+def test_the_count_equals_the_rows_listed_on_every_page(tree: Any, relevant: Any) -> None:
+    for _ in range(3):
+        _declare(relevant, tree["m1"])
+    _declare(relevant, tree["other"])
+    request = _request(ROADSTER)
+    seen = []
+    for number in (1, 2):
+        page = services.listing_page(
+            services.NO_SCOPE, ListingParams(page=number), "en", per_page=2, request=request
+        )
+        assert page.counts is not None
+        assert page.counts.shown == page.window.total == 3  # counted before the page is cut
+        assert page.counts.total == 4
+        seen.append(len(page.products))
+    assert seen == [2, 1]
+
+
+def test_the_counts_follow_a_catalog_filter(tree: Any, relevant: Any) -> None:
+    from apps.vendors.models import Vendor
+    from apps.vendors.tests.factories import VendorFactory
+
+    chosen = VendorFactory.create(status=Vendor.Status.ACTIVE)
+    _declare(relevant, tree["m1"], vendor=chosen)
+    _declare(relevant, tree["other"], vendor=chosen)
+    _declare(relevant, tree["m1"])
+    _declare(relevant, tree["m1"])
+    request = _request(ROADSTER)
+    whole = services.listing_page(services.NO_SCOPE, ListingParams(), "en", request=request)
+    narrow = services.listing_page(
+        services.NO_SCOPE, ListingParams(vendor=chosen.slug), "en", request=request
+    )
+    assert whole.counts is not None
+    assert narrow.counts is not None
+    assert (whole.counts.shown, whole.counts.total) == (3, 4)
+    assert (narrow.counts.shown, narrow.counts.total) == (1, 2)
+    assert narrow.counts.shown == narrow.window.total
+
+
+def test_an_always_visible_undeclared_product_is_shown_not_unknown(
+    tree: Any, relevant: Any
+) -> None:
+    pinned = ProductFactory.create(category=relevant)
+    ProductFitmentStateFactory.create(product=pinned, mode=engine.UNDECLARED, always_visible=True)
+    hidden = ProductFactory.create(category=relevant)
+    ProductFitmentStateFactory.create(product=hidden, mode=engine.UNDECLARED)
+    counts = listing_counts(Product.objects.all(), _request(ROADSTER), [])
+    assert counts is not None
+    assert (counts.shown, counts.total, counts.unknown) == (1, 2, 1)
+
+
+def test_the_operators_own_items_get_no_preference(tree: Any, relevant: Any) -> None:
+    """P2B art. 7 (spec 17): a product of the operator's own vendor without fitment data in a
+    relevant category is hidden and counted unknown exactly like any other vendor's."""
+    from apps.core.services import current_operator
+    from apps.vendors.models import Vendor
+    from apps.vendors.tests.factories import VendorFactory
+
+    operator = current_operator()
+    own = VendorFactory.create(
+        status=Vendor.Status.ACTIVE,
+        legal_name=operator.legal_name,
+        vat_number=operator.vat_number,
+        country=operator.country,
+    )
+    mine = ProductFactory.create(category=relevant, vendor=own)
+    theirs = ProductFactory.create(category=relevant)
+    request = _request(ROADSTER)
+    assert [p.pk for p in services.listing_products(request=request)] == []
+    counts = listing_counts(Product.objects.all(), request, [])
+    assert counts is not None
+    assert (counts.shown, counts.total, counts.unknown) == (0, 2, 2)
+    assert {mine.pk, theirs.pk} == set(Product.objects.values_list("pk", flat=True))
+
+
 def test_the_check_badge_marks_only_the_check_products(tree: Any, relevant: Any) -> None:
     made = _mixed(tree, relevant)
     universal = ProductFactory.create(category=relevant)
@@ -110,6 +184,18 @@ def test_search_counts_cover_the_matches_and_keep_the_exact_match(
     assert results.counts is not None
     assert (results.counts.shown, results.counts.total, results.counts.unknown) == (1, 1, 0)
     assert results.checks == set()
+
+
+def test_search_counts_cover_ranked_rows_the_garage_hides(tree: Any, relevant: Any) -> None:
+    _declare(relevant, tree["m1"], sku="ZQXW-1")
+    _declare(relevant, tree["other"], sku="ZQXW-2")
+    ProductFactory.create(category=relevant, sku="ZQXW-3")  # no fitment data: unknown
+    results = search_page.product_results(
+        "ZQXW", "en", ListingParams(), per_page=24, request=_request(ROADSTER)
+    )
+    assert results.counts is not None
+    assert (results.counts.shown, results.counts.total, results.counts.unknown) == (1, 3, 1)
+    assert results.counts.shown == results.window.total == len(results.products)
 
 
 def test_the_counts_have_a_constant_query_budget(tree: Any, relevant: Any) -> None:
