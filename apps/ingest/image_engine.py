@@ -7,7 +7,7 @@ services (`apps.catalog.media`), so storage, renditions and cover rules live in 
 
 import hashlib
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 ADD = "add"
@@ -53,17 +53,21 @@ class PlannedImage:
 
 
 def plan_import(
-    incoming: Sequence[IncomingImage], known: Sequence[KnownImage]
+    incoming: Sequence[IncomingImage],
+    known: Sequence[KnownImage],
+    held_hashes: Collection[str] = (),
 ) -> list[PlannedImage]:
     """One planned action per incoming photo, in order.
 
     Same reference and hash: unchanged. Same reference, other hash: replace. New reference: add.
     Bytes already in the gallery or earlier in this batch: duplicate (stored once). Cover
+    `held_hashes` are bytes the gallery holds without a source reference (a hand upload): they
+    count as already stored. Cover
     protection: a locked cover is never dropped nor taken over; an unlocked cover passes to the
     photo that replaces it; a gallery without a cover gives it to its first new photo.
     """
     by_ref = {item.source_ref: item for item in known}
-    seen = {item.source_hash for item in known}
+    seen = {item.source_hash for item in known} | set(held_hashes)
     has_cover = any(item.is_cover for item in known)
     plan: list[PlannedImage] = []
     for photo in incoming:

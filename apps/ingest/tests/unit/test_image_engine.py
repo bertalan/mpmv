@@ -68,3 +68,9 @@ def test_the_first_photo_of_a_gallery_without_cover_takes_the_cover() -> None:
 def test_a_gallery_that_has_a_cover_keeps_it_for_a_new_photo() -> None:
     plan = ie.plan_import([incoming("b", b"2")], [known("a", b"1", cover=True)])
     assert plan[0].takes_cover is False
+
+
+def test_bytes_a_person_uploaded_by_hand_are_a_duplicate_not_an_add() -> None:
+    held = {ie.sha256_hex(b"1")}
+    plan = ie.plan_import([incoming("b", b"1"), incoming("c", b"2")], [], held)
+    assert kinds(plan) == [ie.DUPLICATE, ie.ADD]

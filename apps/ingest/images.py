@@ -7,7 +7,6 @@ stores a file or renders by itself. A changed photo (same source reference, othe
 the old one; a cover a person locked is never replaced (`media.set_cover(automatic=True)`).
 """
 
-import io
 import logging
 from collections import Counter
 from collections.abc import Sequence
@@ -57,6 +56,18 @@ def known_images(product: Product) -> list[engine.KnownImage]:
     ]
 
 
+def held_hashes(product: Product) -> set[str]:
+    """Hashes of the neutral gallery's images without a source (hand uploads, `known_images`
+    leaves them out): the same bytes from a source are a duplicate, not a second upload."""
+    return set(
+        ProductImage.objects.filter(
+            product=product, variant=None, language=None, image__source_url=""
+        )
+        .exclude(source_hash="")
+        .values_list("source_hash", flat=True)
+    )
+
+
 def import_product_images(
     product: Product,
     incoming: Sequence[engine.IncomingImage],
@@ -68,10 +79,13 @@ def import_product_images(
 ) -> ImageImportResult:
     """Bring the product's source-fed gallery in line with `incoming`.
 
-    A dry run returns the plan and writes nothing. A file that fails the image checks is
-    rejected and the rest go on. Gallery changes are audited by the catalog media services.
+    A dry run returns the plan and writes nothing. A file that fails the image checks, or cannot
+    be decoded (a decompression bomb included), is rejected and the rest
+    go on. Gallery changes are audited by the catalog media services.
     """
-    result = ImageImportResult(plan=engine.plan_import(incoming, known_images(product)))
+    result = ImageImportResult(
+        plan=engine.plan_import(incoming, known_images(product), held_hashes(product))
+    )
     if dry_run:
         return result
     kept: list[engine.PlannedImage] = []
@@ -88,15 +102,24 @@ def import_product_images(
     return result
 
 
+_MAGIC = (
+    (b"\xff\xd8\xff", "jpg"),
+    (b"\x89PNG\r\n\x1a\n", "png"),
+    (b"GIF87a", "gif"),
+    (b"GIF89a", "gif"),
+)
+
+
 def _file_name(item: engine.PlannedImage) -> str:
-    """A neutral name with the extension the bytes themselves say: the upload checks (SEC.2)
-    compare the name's extension with the content, and the source's own name is never used."""
-    try:
-        with Image.open(io.BytesIO(item.incoming.data)) as probe:
-            kind = (probe.format or "").lower()
-    except (UnidentifiedImageError, OSError):
-        kind = ""
-    return f"{item.source_hash[:16]}.{ {'jpeg': 'jpg'}.get(kind, kind) or 'bin' }"
+    """A neutral name with the extension the bytes' signature says: the upload checks (SEC.2)
+    compare the name's extension with the content, and the source's own name is never used.
+    The signature is read from the first bytes, so nothing is decoded here. Formats outside
+    JPEG, PNG, GIF and WebP (SVG included) are out of scope for the import and get `.bin`."""
+    data = item.incoming.data
+    kind = next((ext for magic, ext in _MAGIC if data.startswith(magic)), "")
+    if not kind and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        kind = "webp"
+    return f"{item.source_hash[:16]}.{kind or 'bin'}"
 
 
 def _apply(
@@ -118,11 +141,21 @@ def _apply(
                 author=author,
                 source_url=photo.source_ref,
                 ctx=ctx,
+                reuse_library=False,
             )
-    except ValidationError as error:
-        logger.info("ingest image rejected: %s (%s)", photo.source_ref, error.messages)
+    except (
+        ValidationError,
+        Image.DecompressionBombError,
+        Image.DecompressionBombWarning,
+        UnidentifiedImageError,
+        OSError,
+    ) as error:
+        logger.info("ingest image rejected: %s (%s)", photo.source_ref, type(error).__name__)
         return False
-    new = ProductImage.objects.filter(product=product, source_hash=item.source_hash).latest("pk")
+    # The gallery refuses a second row with the same bytes, so this is exactly the new row.
+    new = ProductImage.objects.get(
+        product=product, variant=None, language=None, source_hash=item.source_hash
+    )
     if item.takes_cover:
         media.set_cover(new, ctx=ctx, automatic=True)
     if item.drop_old and item.replaces is not None:
