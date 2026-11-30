@@ -8,7 +8,7 @@ from apps.manager import roles
 
 # Spelled out on purpose: a change to roles.py must change this table too.
 EXPECTED = {
-    "config": {"manager.platform_config"},
+    "config": {"manager.platform_config", "core.elevate"},
     "catalog": {
         "manager.platform_catalog",
         "vendors.view_all_vendors",
@@ -40,10 +40,10 @@ def test_only_the_owner_role_holds_platform_owner() -> None:
     assert holders == ["owner"]
 
 
-def test_only_owner_support_and_finance_can_open_a_passkey_window() -> None:
-    """Owner decision 2026-11-12 (D-32): these three roles hold core.elevate, no other."""
+def test_only_owner_support_finance_and_config_can_open_a_passkey_window() -> None:
+    """Owner decisions 2026-11-12 and 2026-12-01 (D-32): these four roles hold core.elevate."""
     holders = {r.key for r in roles.ROLES if roles.ELEVATE_PERMISSION in r.permissions}
-    assert holders == {"owner", "support", "finance"}
+    assert holders == {"owner", "support", "finance", "config"}
 
 
 def test_the_configuration_role_has_no_platform_wide_vendor_read() -> None:
