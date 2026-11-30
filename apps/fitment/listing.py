@@ -45,14 +45,17 @@ def _read_active_profile(request: HttpRequest) -> engine.Profile | None:
     vehicle = services.read_garage(request).active_snapshot()
     if vehicle is None:
         return None
-    root = FitmentNode.objects.filter(
-        depth=1, normalized_name=engine.normalize_name(vehicle["make"])
-    ).first()
+    root = (
+        FitmentNode.objects.filter(depth=1, normalized_name=engine.normalize_name(vehicle["make"]))
+        .order_by("path")
+        .first()
+    )
     child = (
         None
         if root is None
         else root.get_children()
         .filter(normalized_name=engine.normalize_name(vehicle["model"]))
+        .order_by("path")
         .first()
     )
     if child is None:
