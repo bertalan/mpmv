@@ -91,7 +91,10 @@ class CmsConfig(AppConfig):
             check_video_embed_origins,
         )
         from .models import LegalPage
+        from .page_permissions import install as install_page_permissions
         from .signals import record_published_legal_page, sanitise_before_save
+
+        install_page_permissions()
 
         checks.register(check_base_url, deploy=True)
         checks.register(check_vendor_guide_url)
