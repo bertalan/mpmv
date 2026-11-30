@@ -116,7 +116,8 @@ def check_can_write(status: str) -> None:
 # --- Slug
 
 SLUG_MAX_LENGTH: Final = 80
-SLUG_FALLBACK: Final = "vendor"
+# Not a reserved word, so a name with no usable characters still gets a plain slug (no "-2").
+SLUG_FALLBACK: Final = "seller"
 
 # Words a vendor may not take as its slug (VEN.37): they would read as routes or platform pages.
 # Language codes are added at run time (`models.reserved_slugs`).
@@ -148,6 +149,22 @@ RESERVED_SLUGS: Final = frozenset(
         "maps",
         "calendar",
         "past",
+        "cart",
+        "checkout",
+        "consent",
+        "consumer-information",
+        "contact-points",
+        "cookie-settings",
+        "documents",
+        "garage",
+        "healthz",
+        "help-centre",
+        "i18n",
+        "privacy",
+        "readyz",
+        "report",
+        "webhooks",
+        "withdrawal",
     }
 )
 TAKEN_MESSAGE: Final = "This web address is already used or was used before: choose another."

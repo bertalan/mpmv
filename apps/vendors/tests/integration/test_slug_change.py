@@ -1,5 +1,7 @@
 """VEN.37 part 1: change a vendor's slug, keep the history, answer 301 from old slugs."""
 
+from typing import Any
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.test import Client
@@ -75,11 +77,33 @@ def test_any_history_row_reserves_its_slug() -> None:
     assert other.slug == "other-shop"
 
 
-def test_a_vendor_cannot_go_back_to_its_own_old_slug() -> None:
-    vendor = _active(slug="old-shop")
-    change_vendor_slug(vendor, "new-shop", ctx=CTX)
+def test_a_vendor_may_take_back_its_own_old_slug(client: Client) -> None:
+    """Lane-a decision on #1200: undo a typo. The row of the taken-back slug goes, the slug it
+    leaves redirects, and another vendor still cannot take either."""
+    vendor = _active(slug="x-shop")
+    change_vendor_slug(vendor, "y-shop", ctx=CTX)
+    change_vendor_slug(vendor, "x-shop", ctx=CTX)
+    vendor.refresh_from_db()
+    assert vendor.slug == "x-shop"
+    assert not VendorSlugHistory.objects.filter(slug="x-shop").exists()
+    assert client.get("/shop/x-shop/").status_code == 200
+    response = client.get("/shop/y-shop/")
+    assert response.status_code == 301
+    assert response["Location"] == "/shop/x-shop/"
+    assert AuditLog.objects.filter(action=SLUG_CHANGED).count() == 2
+    other = _active(slug="other-shop")
     with pytest.raises(ValidationError):
-        change_vendor_slug(vendor, "old-shop", ctx=CTX)
+        change_vendor_slug(other, "y-shop", ctx=CTX)
+
+
+def test_taking_back_an_old_slug_keeps_the_other_old_slugs_redirecting() -> None:
+    vendor = _active(slug="a-shop")
+    change_vendor_slug(vendor, "b-shop", ctx=CTX)
+    change_vendor_slug(vendor, "c-shop", ctx=CTX)
+    change_vendor_slug(vendor, "a-shop", ctx=CTX)
+    assert vendor_by_old_slug("b-shop") == vendor
+    assert vendor_by_old_slug("c-shop") == vendor
+    assert vendor_by_old_slug("a-shop") is None
 
 
 def test_a_current_slug_of_another_vendor_is_refused() -> None:
@@ -168,6 +192,39 @@ def test_an_unknown_slug_is_a_404(client: Client) -> None:
     assert client.get("/shop/never-existed/").status_code == 404
 
 
+def _top_level_words() -> set[str]:
+    """First literal path segment of every route, with and without the language prefix."""
+    import re
+
+    from django.urls import URLResolver, get_resolver
+    from django.urls.resolvers import LocalePrefixPattern
+
+    words: set[str] = set()
+
+    def walk(patterns: list[Any]) -> None:
+        for entry in patterns:
+            text = str(entry.pattern)
+            transparent = isinstance(entry.pattern, LocalePrefixPattern) or text == ""
+            if isinstance(entry, URLResolver) and transparent:
+                walk(entry.url_patterns)  # the language prefix or an unprefixed include
+                continue
+            match = re.match(r"\^?([a-z0-9][a-z0-9-]*)(?:/|\$|$)", text)
+            if match:
+                words.add(match.group(1))
+
+    walk(list(get_resolver().url_patterns))
+    return words
+
+
+def test_every_top_level_route_word_is_reserved() -> None:
+    """Derived from the URL conf, not a hand list: a new route cannot be taken as a slug."""
+    from apps.vendors.models import reserved_slugs
+
+    words = _top_level_words()
+    assert {"admin", "vendor"} <= words  # the walk finds the real routes
+    assert words - reserved_slugs() == set()
+
+
 @pytest.mark.parametrize("word", ["claim", "terms", "apply", "feed", "events", "sitemap", "it"])
 def test_route_words_and_language_codes_are_reserved(word: str) -> None:
     vendor = _active(slug="mine")
@@ -200,14 +257,26 @@ def test_a_direct_slug_change_keeps_the_old_slug_in_the_history() -> None:
     assert vendor_by_old_slug("old-shop") == vendor
 
 
-def test_a_lost_race_for_the_same_free_slug_is_a_validation_error(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from django.db import IntegrityError
+def test_a_lost_race_for_the_same_free_slug_is_a_validation_error_and_the_database_is_usable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real unique violation: the rival's row appears after the check, before the save."""
+    from apps.vendors import engine
 
     vendor = _active(slug="mine")
+    real_check = engine.slug_error
 
-    def boom(*args: object, **kwargs: object) -> None:
-        raise IntegrityError("duplicate key")
+    def check_then_lose_the_race(slug: str, taken: object, reserved: object) -> str | None:
+        error = real_check(slug, taken, reserved)  # type: ignore[arg-type]
+        _active(slug=slug)  # the rival commits first
+        return error
 
-    monkeypatch.setattr(Vendor, "save", boom)
+    monkeypatch.setattr(engine, "slug_error", check_then_lose_the_race)
     with pytest.raises(ValidationError):
         change_vendor_slug(vendor, "free-slug", ctx=CTX)
+    monkeypatch.undo()
+    vendor.refresh_from_db()  # the connection is still usable after the violation
+    assert vendor.slug == "mine"
+    assert not AuditLog.objects.filter(action=SLUG_CHANGED).exists()
+    assert not VendorSlugHistory.objects.exists()
+    change_vendor_slug(vendor, "other-free-slug", ctx=CTX)

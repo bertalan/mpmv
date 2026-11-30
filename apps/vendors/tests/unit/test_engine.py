@@ -11,6 +11,8 @@ from apps.vendors.engine import (
     APPLICANT,
     CLOSED,
     ONBOARDING,
+    RESERVED_SLUGS,
+    SLUG_FALLBACK,
     STATUSES,
     SUSPENDED,
     InvalidTransition,
@@ -97,8 +99,12 @@ def test_slug_gets_a_numeric_suffix_when_taken() -> None:
     assert unique_slug("Vendor A", taken={"vendor-a", "vendor-a-2"}) == "vendor-a-3"
 
 
+def test_the_slug_fallback_is_not_a_reserved_word() -> None:
+    assert SLUG_FALLBACK not in RESERVED_SLUGS
+
+
 def test_slug_falls_back_when_the_name_has_no_usable_characters() -> None:
-    assert unique_slug("!!!", taken=set()) == "vendor"
+    assert unique_slug("!!!", taken=set()) == "seller"
 
 
 def test_slug_respects_the_maximum_length_including_the_suffix() -> None:
