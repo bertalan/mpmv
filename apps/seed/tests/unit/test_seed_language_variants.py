@@ -16,14 +16,15 @@ from apps.seed import data, demo_home, demo_pages
 
 MODULES: tuple[ModuleType, ...] = (data, demo_home, demo_pages)
 
-# American spellings with the British form in the comment; stems end at a word boundary.
+# American-only spellings; stems end at a word boundary. Deliberately absent: -ize words
+# (valid Oxford British spelling) and "tire" (valid British as a verb). -yze stays: British
+# English only writes -yse.
 AMERICAN = re.compile(
     r"\b(colors?|colored|colorful|catalogs?|centers?|favorites?|gray|neighbors?|jewelry|"
-    r"organi[z]\w*|customi[z]\w*|honors?|flavors?|behaviors?|theaters?|labor|aluminum|"
-    r"analy[z]\w*|recogni[z]\w*|finaliz\w*|plow|tire|skeptic\w*)\b",
+    r"honors?|flavors?|behaviors?|theaters?|labor|aluminum|analy[z]\w*|plow|skeptic\w*)\b",
     re.IGNORECASE,
 )
-# Swiss spelling (ss for ß) and words that are Swiss or Austrian only.
+# Swiss spelling (ss for ß, German strings only) and words that are Swiss or Austrian only.
 SWISS_SS = re.compile(r"\w*(strasse|gross|grosse|fuss|maass)\b", re.IGNORECASE)
 REGIONAL_WORDS = re.compile(
     r"\b(velo|trottoir|jänner|paradeiser|erdäpfel|rüebli|znüni|parkieren|billett)\b",
@@ -75,11 +76,7 @@ def test_the_seeded_english_names_colour_and_catalogue_the_british_way() -> None
 
 
 def test_the_seeded_german_is_standard_german_without_swiss_spelling() -> None:
-    bad = {
-        text
-        for language, text in seed_texts()
-        if language in ("de", None) and SWISS_SS.search(text)
-    }
+    bad = {text for language, text in seed_texts() if language == "de" and SWISS_SS.search(text)}
     assert not bad, f"Swiss ss spelling (standard German writes ß): {sorted(bad)[:5]}"
 
 
