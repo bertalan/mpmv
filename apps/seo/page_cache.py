@@ -10,9 +10,11 @@ miss, never an error for the visitor.
 import logging
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 from django.core.cache import caches
 from django.core.cache.backends.base import BaseCache
+from django.core.cache.backends.filebased import FileBasedCache
 from django.http import HttpRequest, HttpResponse
 from django.http.response import HttpResponseBase
 
@@ -21,6 +23,28 @@ from apps.core.indexing import is_noindex_forced
 from .page_cache_engine import KeyParts, cache_key
 
 logger = logging.getLogger(__name__)
+
+
+class LazyFileBasedCache(FileBasedCache):
+    """A `FileBasedCache` that never creates its directory when it is built.
+
+    Django's own `check_file_based_cache_is_absolute` builds every cache, and the stock backend
+    runs `mkdir` in `__init__`, so `check` and `migrate` crashed on a read-only root. The
+    directory is now created on the first write (`set` already calls `_createdir`)."""
+
+    _building = False
+
+    def __init__(self, dir: str, params: dict[str, Any]) -> None:
+        self._building = True
+        try:
+            super().__init__(dir, params)
+        finally:
+            self._building = False
+
+    def _createdir(self) -> None:
+        if not self._building:
+            super()._createdir()
+
 
 CACHE_ALIAS = "pagecache"
 GENERATION_KEY = "mpmv:page:generation"

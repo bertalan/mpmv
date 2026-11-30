@@ -285,12 +285,28 @@ def test_the_hook_marks_only_an_unrestricted_page(rf: RequestFactory) -> None:
 
     page = StandardPageFactory.create(title="Open", parent=home())
     request = rf.get("/")
+    request._page_cache_candidate = True  # type: ignore[attr-defined]  # set by the middleware
     mark_unrestricted_page(page, request, (), {})
     assert request._page_cache_unrestricted is True  # type: ignore[attr-defined]
     PageViewRestriction.objects.create(page=page, restriction_type="login")
     request = rf.get("/")
+    request._page_cache_candidate = True  # type: ignore[attr-defined]
     mark_unrestricted_page(page, request, (), {})
     assert request._page_cache_unrestricted is False  # type: ignore[attr-defined]
+
+
+def test_the_hook_runs_no_query_for_a_request_the_cache_ignores(
+    rf: RequestFactory, django_assert_num_queries: Any
+) -> None:
+    """Cache off or request bypassed: the page route pays no extra query (a query budget test
+    on a CMS page failed by 2 when the hook ran for every request)."""
+    from apps.seo.wagtail_hooks import mark_unrestricted_page
+
+    page = StandardPageFactory.create(title="Open", parent=home())
+    request = rf.get("/")
+    with django_assert_num_queries(0):
+        mark_unrestricted_page(page, request, (), {})
+    assert not hasattr(request, "_page_cache_unrestricted")
 
 
 def test_the_key_is_computed_before_the_page_is_rendered(monkeypatch: pytest.MonkeyPatch) -> None:

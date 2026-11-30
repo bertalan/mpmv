@@ -1,6 +1,7 @@
 """Settings shared by every environment."""
 
 import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -546,14 +547,16 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 # Anonymous page cache (SEO.6, docs/dev/page-cache.md), OFF unless MPMV_PAGE_CACHE=1. Cached HTML
-# never sits in a web-served folder (MEDIA_ROOT, STATIC_ROOT): own directory `var/page-cache`
-# (git-ignored). Files are shared by every gunicorn worker and the task worker, so a global purge
+# never sits in a web-served folder (MEDIA_ROOT, STATIC_ROOT): own directory
+# `<tmp>/mpmv-page-cache` (the production root is read-only; /tmp is a tmpfs, /app is not).
+# Files are shared by every gunicorn worker and the task worker, so a global purge
 # reaches every process without Redis (ADR-0001). The production volume is part of slice 3.
 CACHES: dict[str, dict[str, Any]] = {
     "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
     "pagecache": {
-        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
-        "LOCATION": env_str("MPMV_PAGE_CACHE_DIR", "") or str(BASE_DIR / "var" / "page-cache"),
+        "BACKEND": "apps.seo.page_cache.LazyFileBasedCache",
+        "LOCATION": env_str("MPMV_PAGE_CACHE_DIR", "")
+        or str(Path(tempfile.gettempdir()) / "mpmv-page-cache"),
         "OPTIONS": {"MAX_ENTRIES": 500, "CULL_FREQUENCY": 4},
     },
 }

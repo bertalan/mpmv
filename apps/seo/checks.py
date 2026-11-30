@@ -2,10 +2,13 @@
 
 - seo.E001: `MPMV_CONSENT_PROVIDER` names no registered provider, or its class cannot be loaded.
 - seo.W001: the provider needs a script origin that `SECURE_CSP` does not allow.
+- seo.W003: the page cache is on but its directory cannot be written (a check never creates it).
 - seo.W002: the platform operator has no logo (SEO.16), so its `Organization` node has none.
 """
 
+import os
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 from django.apps import AppConfig
@@ -74,5 +77,27 @@ def check_operator_logo(
             "The platform operator has no logo, so search engines get none for the site.",
             hint="Pick one in the admin: Platform operator > Logo (from 'Logos and icons').",
             id="seo.W002",
+        )
+    ]
+
+
+def check_page_cache_writable(
+    app_configs: Iterable[AppConfig] | None, **kwargs: Any
+) -> list[checks.CheckMessage]:
+    """SEO.6: read-only (a check never creates a directory). With the cache on, warn when the
+    nearest existing parent of its directory is not writable; the cache then just misses."""
+    if not getattr(settings, "PAGE_CACHE_ENABLED", False):
+        return []
+    location = Path(str(settings.CACHES.get("pagecache", {}).get("LOCATION", "")))
+    probe = location
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    if os.access(probe, os.W_OK | os.X_OK):
+        return []
+    return [
+        checks.Warning(
+            "The page cache is on but its directory cannot be written, so every page is a miss.",
+            hint="Set MPMV_PAGE_CACHE_DIR to a writable path (docs/dev/page-cache.md).",
+            id="seo.W003",
         )
     ]

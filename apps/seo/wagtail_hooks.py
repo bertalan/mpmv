@@ -87,4 +87,6 @@ def mark_unrestricted_page(
     check, which is the `on_serve_page` wrapper that runs after every `before_serve_page` hook.
     The middleware stores only pages marked `True`; an unmarked request is not stored.
     """
+    if not getattr(request, "_page_cache_candidate", False):
+        return  # cache off or request bypassed: no extra restriction query on the page route
     request._page_cache_unrestricted = not page.get_view_restrictions().exists()  # type: ignore[attr-defined]
