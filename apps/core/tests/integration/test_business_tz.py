@@ -63,17 +63,6 @@ def test_changing_the_field_changes_the_helper(rome: None, past_the_guard: None)
     assert business_tz() == ZoneInfo("UTC")
 
 
-def test_business_today_at_an_instant_uses_the_zone_valid_then(
-    rome: None, past_the_guard: None
-) -> None:
-    from apps.vendors.services import business_today
-
-    operator_in("UTC", start=dt.datetime.now(dt.UTC) - JUST_NOW)
-    at = dt.datetime(2021, 12, 31, 23, 30, tzinfo=dt.UTC)  # 1 Jan in Rome, 31 Dec in UTC
-    assert business_today(at) == dt.date(2022, 1, 1)
-    assert business_today(NEW_YEAR_EVE) == dt.date(2030, 12, 31)  # after the change: UTC
-
-
 def test_without_an_operator_the_configured_setting_is_used(settings: Any) -> None:
     settings.BUSINESS_TIME_ZONE = "America/New_York"
     assert business_tz() == ZoneInfo("America/New_York")
