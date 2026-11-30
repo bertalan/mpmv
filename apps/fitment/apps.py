@@ -30,11 +30,17 @@ class FitmentConfig(AppConfig):
 
         # FIT.8: the active garage filters listings and search (never reorders); the catalog
         # cannot import fitment, so the predicate registers itself here.
-        from apps.catalog.listing_predicates import register_listing_predicate
+        from apps.catalog.listing_predicates import (
+            register_card_badge,
+            register_listing_counter,
+            register_listing_predicate,
+        )
 
-        from .listing import listing_predicate
+        from .listing import check_pks, listing_counter, listing_predicate
 
         register_listing_predicate("fitment", listing_predicate)
+        register_listing_counter("fitment", listing_counter)
+        register_card_badge("fitment", check_pks)
 
         # FIT.6: at sign-in the anonymous garage is staged for the merge notice (never merged).
         from django.contrib.auth.signals import user_logged_in, user_logged_out

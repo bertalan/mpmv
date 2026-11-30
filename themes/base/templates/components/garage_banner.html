@@ -3,12 +3,14 @@ The garage banner of a list (FIT.7 3/n, spec 17 §17.4.4): a labelled region abo
 names the vehicle the list is for, with *Change* (the chooser) and *Show all* (the chooser's apply
 post with `generic`). Shown only with an active vehicle, never on an error page. Neither control
 carries the page's URL, as it can hold a secret token: *Show all* returns by the Referer, checked on
-the server. The "N of M items" count waits for the filter (FIT.8).
+the server. With the filter (FIT.8 2/n) a list gives `listing_counts`: "N of M items fit" and, when some have
+no fitment information, how many (spec 17 §17.5.1).
 
 Without a vehicle the same slot shows the discreet *Add your garage* line (4/n): a plain paragraph,
 not a live region, no focus move, dismissed by a post that the server remembers in the session.
 {% endcomment %}{% garage_banner as banner %}{% if banner %}<section class="garage-banner site-messages" role="region" aria-label="{{ banner.noun }}" data-garage-banner>
   <p>{% blocktranslate with label=banner.label %}Showing items for: {{ label }}{% endblocktranslate %}</p>
+  {% if listing_counts %}<p class="garage-banner-counts" role="status">{% blocktranslate count counter=listing_counts.shown with total=listing_counts.total %}{{ counter }} of {{ total }} item fits.{% plural %}{{ counter }} of {{ total }} items fit.{% endblocktranslate %}{% if listing_counts.unknown %} {% blocktranslate count counter=listing_counts.unknown %}{{ counter }} more has no fitment information.{% plural %}{{ counter }} more have no fitment information.{% endblocktranslate %}{% endif %}</p>{% endif %}
   {% translate "Change" as change_label %}{% translate "Show all" as all_label %}{% url 'garage_choose' as choose_url %}
   {% include "components/button.html" with label=change_label url=choose_url variant="ghost" only %}
   <form method="post" action="{% url 'garage_apply' %}">
