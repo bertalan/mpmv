@@ -20,7 +20,7 @@ dependencies = [
   "segno>=1.6.6",
   "cryptography>=50.0.2",
   "wagtail>=8.1,<8.2",
-  "wagtail-localize>=1.14.5,<1.15",
+  "wagtail-localize>=1.14.5,<1.16",
   "defusedxml>=0.7.1",  # SVG logo checks (THM.12)
   # ORD.9 3/3, ADR-0010: per-vendor non-fiscal confirmation PDF. Exact pin: advisories are frequent,
   # every bump is its own Dependabot PR (docs/dev/dependency-updates.md).
@@ -54,7 +54,7 @@ dev = [
   # only on the same Hypothesis version, and Hypothesis releases several times a week. A bump
   # comes as its own Dependabot PR, so a new failing example points at the bump, not at a change
   # in our code (docs/dev/dependency-updates.md).
-  "hypothesis==6.170.15",
+  "hypothesis==6.170.17",
   "pytest-xdist>=3.6",
   # ORD.9 3/3: text extraction from the confirmation PDF in tests only (ADR-0010).
   "pypdf>=6",
