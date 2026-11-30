@@ -35,7 +35,9 @@ def test_creating_and_changing_a_product_purge(
     purges.clear()
     with django_capture_on_commit_callbacks(execute=True):
         set_product_price(product, price_net=Decimal("12.00"), ctx=CTX)
-    assert purges == ["product"]
+    # A price change saves the product and appends a price-history row; each row has its own
+    # on-commit purge (the listeners drop the whole cache, so a repeat is harmless).
+    assert set(purges) == {"product", "price history"}
 
 
 def test_a_price_dry_run_purges_nothing(

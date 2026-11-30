@@ -59,7 +59,7 @@ def ask(view: Callable[[HttpRequest], HttpResponse]) -> tuple[str, str]:
 
 
 def assert_fresh_after(
-    shown: Callable[[], object], change: Callable[[], None], commit: Commit
+    shown: Callable[[], object], change: Callable[[], object], commit: Commit
 ) -> None:
     view = serve(shown)
     assert ask(view)[0] == "MISS"
