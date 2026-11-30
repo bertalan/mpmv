@@ -9,8 +9,7 @@ the generic content pages. Names are written out here on purpose: a migration do
 from django.db import migrations
 
 from apps.manager.role_groups import sync_role_groups
-
-GROUP = "Platform: site editor"
+from apps.manager.site_editor_grant import GROUP, grant_site_editor_page_access
 
 
 def seed(apps, schema_editor):  # type: ignore[no-untyped-def]
@@ -22,17 +21,14 @@ def seed(apps, schema_editor):  # type: ignore[no-untyped-def]
         apps.get_model("contenttypes", "ContentType"),
         apps.get_model,
     )
-    root = apps.get_model("wagtailcore", "Page").objects.filter(depth=1).first()
-    change = permission_model.objects.filter(
-        content_type__app_label="wagtailcore", codename="change_page"
-    ).first()
-    if root is None or change is None:
-        # A role with no page access and no error would hide a broken seed.
-        raise RuntimeError(
-            "CORE.21 seed needs the page tree root and the wagtailcore change_page permission"
-        )
-    apps.get_model("wagtailcore", "GroupPagePermission").objects.get_or_create(
-        group=group_model.objects.get(name=GROUP), page=root, permission=change
+    # A fresh or flushed database has no page tree or permission row yet: the grant is added at
+    # `post_migrate` then (see `apps.manager.apps`). A tree with pages but no root raises.
+    grant_site_editor_page_access(
+        group_model,
+        permission_model,
+        apps.get_model("wagtailcore", "Page"),
+        apps.get_model("wagtailcore", "GroupPagePermission"),
+        apps.get_model("contenttypes", "ContentType"),
     )
 
 
@@ -45,5 +41,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("manager", "0007_rename_catalogue_group"),
         ("wagtailcore", "0098_apitoken"),
+        ("auth", "0012_alter_user_first_name_max_length"),
+        ("contenttypes", "0002_remove_content_type_name"),
     ]
     operations = [migrations.RunPython(seed, unseed)]

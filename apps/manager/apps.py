@@ -1,5 +1,34 @@
+from typing import Any
+
 from django.apps import AppConfig
 from django.core import checks
+from django.db import DEFAULT_DB_ALIAS
+from django.db.models.signals import post_migrate
+
+
+def _grant_site_editor_pages(using: str = DEFAULT_DB_ALIAS, **kwargs: Any) -> None:
+    """`post_migrate` (CORE.21): the site editor's page grant, once the page tree and the
+    permission rows exist (a fresh or flushed database gets them after migration 0008)."""
+    from django.contrib.auth.models import Group, Permission
+    from django.contrib.contenttypes.models import ContentType
+    from django.db import connections
+    from wagtail.models import GroupPagePermission, Page
+
+    from .site_editor_grant import grant_site_editor_page_access
+
+    if using != DEFAULT_DB_ALIAS:
+        return
+    tables = connections[using].introspection.table_names()
+    needed = (Group, Permission, ContentType, Page, GroupPagePermission)
+    if not all(model._meta.db_table in tables for model in needed):
+        return
+    grant_site_editor_page_access(
+        Group,
+        Permission,
+        Page,
+        GroupPagePermission,
+        ContentType,
+    )
 
 
 class ManagerConfig(AppConfig):
@@ -37,3 +66,6 @@ class ManagerConfig(AppConfig):
         checks.register(check_manager_urls, checks.Tags.urls)
         checks.register(check_roles_matrix)
         checks.register(check_role_drift, checks.Tags.database)
+        post_migrate.connect(
+            _grant_site_editor_pages, sender=self, dispatch_uid="manager.site_editor_grant"
+        )

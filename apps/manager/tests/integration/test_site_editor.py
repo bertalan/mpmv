@@ -269,14 +269,19 @@ def test_every_manager_platform_route_is_refused() -> None:
         assert client.get(path).status_code in (302, 403, 404), path
 
 
-def test_the_seed_raises_when_the_permission_is_missing_and_unseed_removes_the_grant() -> None:
+def test_unseed_removes_the_grant_and_the_seed_defers_or_raises_only_on_a_broken_tree() -> None:
     migration = importlib.import_module("apps.manager.migrations.0008_site_editor_role")
     migration.unseed(apps, None)
     assert not GroupPagePermission.objects.filter(group__name="Platform: site editor").exists()
     migration.seed(apps, None)
     assert GroupPagePermission.objects.filter(group__name="Platform: site editor").count() == 1
+    # A fresh database has no permission row until post_migrate: the seed makes it, no error.
     Permission.objects.filter(
         codename="change_page", content_type__app_label="wagtailcore"
     ).delete()
+    migration.seed(apps, None)
+    assert GroupPagePermission.objects.filter(group__name="Platform: site editor").count() == 1
+    # Pages without a root cannot be explained by migration order: that one raises.
+    Page.objects.filter(depth=1).update(depth=2)
     with pytest.raises(RuntimeError):
         migration.seed(apps, None)
