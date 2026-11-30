@@ -119,16 +119,24 @@ def _exact_identifier_pks(query: str) -> list[int]:
 
 
 def product_results(
-    query: str, language: str, params: listings.ListingParams, *, per_page: int
+    query: str,
+    language: str,
+    params: listings.ListingParams,
+    *,
+    per_page: int,
+    request: HttpRequest | None = None,
 ) -> ProductResults:
     """One page of the listed products matching `query` that pass the listing filters, best
     first: an exact GTIN or MPN, then the CAT.9 ranking. A filter value that names nothing
-    matches nothing."""
+    matches nothing. The predicates other apps registered (the garage, FIT.8) narrow the matches
+    after the ranking, never reorder them, and never remove an exact identifier match."""
     ranked = list(services.search(query, language).values_list("pk", flat=True))
     exact = _exact_identifier_pks(query)
     order = [*exact, *(pk for pk in ranked if pk not in exact)]
     resolved = services.resolve_listing_filter(params, language)
-    products = services.listing_products(services.NO_SCOPE, resolved.filters)
+    products = services.listing_products(
+        services.NO_SCOPE, resolved.filters, request=request, keep=exact
+    )
     if order:
         position = Case(*(When(pk=pk, then=Value(i)) for i, pk in enumerate(order)))
         products = products.filter(pk__in=order).order_by(position)
@@ -255,7 +263,9 @@ def search_view(request: HttpRequest) -> HttpResponseBase:
     groups_below: list[SearchGroup] = []
     if query:
         if not only:
-            results = product_results(query, language, params, per_page=services.LISTING_PER_PAGE)
+            results = product_results(
+                query, language, params, per_page=services.LISTING_PER_PAGE, request=request
+            )
             if results.window.out_of_range:
                 raise Http404("No such results page.")
         shown_groups = groups(request, query, language, only=only)
