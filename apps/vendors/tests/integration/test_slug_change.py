@@ -9,7 +9,11 @@ from apps.core.i18n import primary_language
 from apps.core.models import AuditLog, TranslationStatus
 from apps.vendors.models import Vendor, VendorSlugHistory
 from apps.vendors.services import SLUG_CHANGED, change_vendor_slug, vendor_by_old_slug
-from apps.vendors.tests.factories import VendorFactory, VendorTranslationFactory
+from apps.vendors.tests.factories import (
+    VendorFactory,
+    VendorSlugHistoryFactory,
+    VendorTranslationFactory,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -59,6 +63,15 @@ def test_another_vendor_cannot_take_an_old_slug() -> None:
             change_vendor_slug(second, "old-shop", ctx=CTX, dry_run=dry_run)
     second.refresh_from_db()
     assert second.slug == "other-shop"
+
+
+def test_any_history_row_reserves_its_slug() -> None:
+    old = VendorSlugHistoryFactory.create()
+    other = _active(slug="other-shop")
+    with pytest.raises(ValidationError):
+        change_vendor_slug(other, old.slug, ctx=CTX)
+    other.refresh_from_db()
+    assert other.slug == "other-shop"
 
 
 def test_a_vendor_cannot_go_back_to_its_own_old_slug() -> None:
