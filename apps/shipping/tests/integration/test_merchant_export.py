@@ -33,8 +33,8 @@ def test_the_entries_come_from_stored_zones_with_the_platform_country_as_origin(
 
     by_country = {e.country: e for e in result.entries}
     assert set(by_country) == {"DE", "FR"}
-    assert by_country["DE"].price == Decimal("9.90")
-    assert by_country["FR"].price == Decimal("12.50")
+    assert by_country["DE"].price_net == Decimal("9.90")
+    assert by_country["FR"].price_net == Decimal("12.50")
     assert by_country["FR"].postal_codes == ("75*",)
     assert {e.ship_from for e in result.entries} == {"AT"}
     assert {e.currency for e in result.entries} == {"EUR"}
@@ -45,7 +45,7 @@ def test_a_changed_band_price_changes_the_export() -> None:
     PlatformOperatorFactory.create(open_ended=True, valid_from=PAST)
     method = ShippingMethodFactory.create()
     band = WeightBandFactory.create(method=method, cost_net=Decimal("5.00"))
-    assert merchant_shipping_export([method.vendor]).entries[0].price == Decimal("5.00")
+    assert merchant_shipping_export([method.vendor]).entries[0].price_net == Decimal("5.00")
     band.cost_net = Decimal("6.00")
     band.save()
-    assert merchant_shipping_export([method.vendor]).entries[0].price == Decimal("6.00")
+    assert merchant_shipping_export([method.vendor]).entries[0].price_net == Decimal("6.00")

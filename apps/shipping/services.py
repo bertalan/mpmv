@@ -420,7 +420,8 @@ def closure_notice(vendor_id: int, today: dt.date) -> ClosureNotice | None:
 def merchant_shipping_export(vendors: Iterable[Vendor]) -> MerchantExport:
     """The Google Merchant `shipping` entries of `vendors` (SHP.11), read from their shipping
     tables, never typed in the feed. Shipped from the platform country (`current_operator()`).
-    Prices are net of VAT and the currency is the platform's."""
+    Prices are NET of VAT (`price_net`; `apps.seo.merchant_shipping` adds the VAT, as `shipping`
+    cannot import `tax`) and the currency is the platform's."""
     ship_from = current_operator().country
     methods = [m for vendor in vendors for m in shipping_config_snap(vendor).methods]
     return engine_merchant_shipping(methods, currency=CURRENCY, ship_from=ship_from)

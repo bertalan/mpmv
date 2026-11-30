@@ -1069,9 +1069,11 @@ def delivery_window(dispatch_on: date, min_days: int, max_days: int) -> tuple[da
 
 # Google Merchant rate export (SHP.11). The feed (SEO.3) reads these entries instead of rates of
 # its own. Left out on purpose, and reported in `MerchantExport.skipped` rather than dropped
-# silently: special-area surcharges and quote-only areas (SHP.14), the weight above the last band
-# (D-06: that is a quote, whatever the method's policy, so it has no price to export), and the
-# VAT on shipping, so prices are net like every band (TAX.4 decides the VAT).
+# silently: special-area surcharges and quote-only areas (SHP.14) and the weight above the last
+# band (D-06: that is a quote, whatever the method's policy, so it has no price to export).
+# These entries are NET, like every band: Merchant wants what the consumer pays, VAT included,
+# and that VAT is the tax engine's (D-03, TAX.17). `shipping` never imports `tax` (spec 01 graph,
+# same layer), so `apps.seo.merchant_shipping` turns these entries into the gross feed prices.
 SKIP_WORLD: Final = "world_zone"
 SKIP_PROVINCES: Final = "province_zone"
 SKIP_CARRIER_INACTIVE: Final = "carrier_inactive"
@@ -1089,13 +1091,13 @@ class MerchantShipping:
     country: str
     postal_codes: tuple[str, ...]
     service: str
-    price: Decimal
+    price_net: Decimal  # band cost plus surcharge, net of VAT; never publish it as is
     currency: str
     min_weight_kg: Decimal
     max_weight_kg: Decimal | None
     min_transit_days: int | None
     max_transit_days: int | None
-    free_above: Decimal | None
+    free_above_net: Decimal | None  # threshold on the NET goods value, as checkout compares it
     ship_from: str
 
 
@@ -1135,8 +1137,9 @@ def merchant_shipping(
 ) -> MerchantExport:
     """The Merchant `shipping` entries of `methods`: per country of the method's zone (its
     countries and its groups' members), the zone's postal-code groups for that country, and one
-    entry per weight band at the band's price (cost plus surcharge, net of VAT). `ship_from` is
-    the platform country (`current_operator()`), passed by the caller; this stays pure.
+    entry per weight band at the band's net price (cost plus surcharge, no VAT: the gross step is
+    `apps.seo.merchant_shipping`). `ship_from` is the platform country (`current_operator()`),
+    passed by the caller; this stays pure.
     Deterministic whatever the order of `methods`."""
     entries: list[MerchantShipping] = []
     skipped: list[SkippedMethod] = []
@@ -1159,13 +1162,13 @@ def merchant_shipping(
                     country=country,
                     postal_codes=codes,
                     service=method.key,
-                    price=band.price,
+                    price_net=band.price,
                     currency=currency,
                     min_weight_kg=band.from_kg,
                     max_weight_kg=band.to_kg,
                     min_transit_days=method.min_delivery_days,
                     max_transit_days=method.max_delivery_days,
-                    free_above=method.free_shipping_threshold,
+                    free_above_net=method.free_shipping_threshold,
                     ship_from=ship_from,
                 )
                 for band in sorted(method.bands, key=lambda b: b.from_kg)

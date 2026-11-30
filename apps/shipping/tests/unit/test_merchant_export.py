@@ -37,7 +37,7 @@ def export(*methods: MethodSnap) -> engine.MerchantExport:
 
 def test_one_entry_per_country_and_weight_band_with_the_band_price() -> None:
     result = export(method(zone(countries=frozenset({"IT", "FR"}))))
-    assert [(e.country, e.min_weight_kg, e.max_weight_kg, e.price) for e in result.entries] == [
+    assert [(e.country, e.min_weight_kg, e.max_weight_kg, e.price_net) for e in result.entries] == [
         ("FR", D("0"), D("5"), D("9.90")),
         ("FR", D("5"), None, D("16.00")),
         ("IT", D("0"), D("5"), D("9.90")),
@@ -46,7 +46,7 @@ def test_one_entry_per_country_and_weight_band_with_the_band_price() -> None:
     first = result.entries[0]
     assert (first.currency, first.ship_from, first.vendor_id) == ("EUR", "IT", 7)
     assert (first.service, first.min_transit_days, first.max_transit_days) == ("std", 2, 5)
-    assert all(isinstance(e.price, Decimal) for e in result.entries)
+    assert all(isinstance(e.price_net, Decimal) for e in result.entries)
 
 
 def test_group_countries_are_expanded() -> None:
@@ -74,8 +74,8 @@ def test_a_method_without_postcode_patterns_covers_the_whole_country() -> None:
 
 def test_the_free_shipping_threshold_is_carried_not_applied() -> None:
     result = export(method(zone(), free_shipping_threshold=D("120.00")))
-    assert {e.free_above for e in result.entries} == {D("120.00")}
-    assert result.entries[0].price == D("9.90")
+    assert {e.free_above_net for e in result.entries} == {D("120.00")}
+    assert result.entries[0].price_net == D("9.90")
 
 
 def test_what_cannot_be_expressed_is_reported_never_silently_dropped() -> None:
