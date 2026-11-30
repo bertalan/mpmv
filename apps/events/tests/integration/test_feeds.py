@@ -530,3 +530,23 @@ def test_the_rss_self_link_is_built_from_the_site_not_the_host_header(settings: 
     link = assert_valid_rss(response.content).find(f"{ATOM}link").get("href")
     assert "evil.example" not in link
     assert link.endswith(path)
+
+
+def test_a_vendor_feed_of_an_old_slug_answers_one_301_to_the_new_one() -> None:
+    """VEN.37: the feeds under `vendor/<slug>/` follow a slug change like the shop page."""
+    from apps.core.audit import AuditContext
+    from apps.vendors.services import change_vendor_slug
+
+    vendor = VendorFactory.create(status=Vendor.Status.ACTIVE, slug="feed-old")
+    old = vendor.slug
+    change_vendor_slug(
+        vendor,
+        "feed-new",
+        ctx=AuditContext(actor_id=1, actor_label="staff:owner", source="admin", ip="127.0.0.1"),
+    )
+    base = _index_path()
+    client = Client()
+    for name in ("feed.rss", "calendar.ics"):
+        response = client.get(f"{base}vendor/{old}/{name}")
+        assert response.status_code == 301, name
+        assert response["Location"].rstrip("/").endswith(f"vendor/feed-new/{name}"), name
