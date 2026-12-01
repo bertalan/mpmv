@@ -10,8 +10,10 @@ recomputed.
 
 Retention (spec 11, "Retention per data type"): the records live in the order snapshots, which a
 CMP.4 erasure never touches (D-29, D-30) and the retention job anonymises only after
-`tax_retention_until`, keeping amounts, countries, dates, rates and nature codes. So an erasure
-leaves the records in place and no separate copy is kept.
+`tax_retention_until`, keeping amounts, countries, dates, rates and nature codes. That date counts
+from the year of the order's latest tax date (the payment, or an amendment taxed later; orders
+migration 0025), so a record is never anonymised before 10 years from the end of the year of its
+transaction. An erasure leaves the records in place and no separate copy is kept.
 
 A vendor order is in the period when the tax date of its v1 (`versions.tax_date`: the payment
 day in the business time zone) falls in it. An export is a read: it is audited with the vendor,
@@ -59,6 +61,9 @@ def _postal_address(office: Mapping[str, Any]) -> str:
 
 
 def _supplier(sub: VendorOrder) -> engine.Supplier:
+    """The supplier as the order froze it. A snapshot without `legal_name` (a legacy order
+    written before VEN.12) falls back to its `display_name`, a trade name, then to the live
+    legal name: the only case where `supplier_name` is not the registered name."""
     frozen = sub.vendor_snapshot or {}
     vendor = sub.vendor
     office = frozen.get("registered_office")

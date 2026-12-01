@@ -3,6 +3,7 @@ service (restrict after the active phase, anonymise after year 10) may change th
 
 import datetime as dt
 import zoneinfo
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
@@ -13,10 +14,16 @@ from django.utils import timezone
 from apps.accounts.tests.factories import UserFactory
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog
-from apps.orders import engine, services
+from apps.orders import amendment_engine as am
+from apps.orders import engine, services, versions
 from apps.orders.models import Order, VendorOrder
 from apps.orders.services import LineInput, ScrubNotDue, VendorOrderInput
-from apps.orders.tests.factories import OrderFactory, VendorOrderFactory, unchecked
+from apps.orders.tests.factories import (
+    OrderAmendmentFactory,
+    OrderFactory,
+    VendorOrderFactory,
+    unchecked,
+)
 from apps.vendors.tests.factories import VendorFactory
 
 pytestmark = pytest.mark.django_db
@@ -450,6 +457,76 @@ def test_a_legacy_order_counts_the_retention_from_its_original_date() -> None:
         placed_at=dt.datetime(2014, 12, 31, 23, 30, tzinfo=dt.UTC),
     )
     assert late.tax_retention_until == dt.date(2025, 12, 31)
+
+
+# --- CMP.12: the retention year is the year of the latest tax date ----------------------------
+
+
+def test_an_order_created_on_30_december_and_paid_on_2_january_counts_from_the_payment() -> None:
+    order = place(
+        state="closed",
+        legacy_wp_order_id=902,
+        placed_at=dt.datetime(2026, 12, 30, 10, 0, tzinfo=dt.UTC),
+        paid_at=dt.datetime(2027, 1, 2, 10, 0, tzinfo=dt.UTC),
+    )
+    assert order.tax_retention_until == dt.date(2037, 12, 31)
+
+    order.tax_retention_until = dt.date(2036, 12, 31)  # a copy read before v1 was written
+    order.save()  # is never written back
+    order.refresh_from_db()
+
+    assert order.tax_retention_until == dt.date(2037, 12, 31)
+
+
+def test_a_paid_order_in_the_same_year_keeps_the_end_of_year_ten() -> None:
+    order = place(state="closed", legacy_wp_order_id=904, placed_at=PLACED, paid_at=PLACED)
+    assert order.tax_retention_until == dt.date(2037, 12, 31)
+
+
+def amend(order: Order, *, on: dt.date) -> None:
+    """v2 of the order's package with one more unit taxed on `on` (an amendment's tax date)."""
+    sub = order.vendor_orders.get()
+    v1 = sub.versions.get(number=1)
+    snapshot = am.VersionSnapshot.from_json(v1.snapshot)
+    [line] = snapshot.lines
+    extra = replace(line.portions[0], tax_on=on)
+    after = replace(snapshot, lines=(replace(line, quantity=2, portions=(*line.portions, extra)),))
+    versions.create_next_version(
+        sub,
+        after,
+        number=v1.number + 1,
+        amendment=OrderAmendmentFactory.create(vendor_order=sub, from_version=v1),
+        shipping_address=None,
+    )
+
+
+def test_an_amendment_taxed_in_a_later_year_moves_the_retention_on() -> None:
+    order = place(state="closed", legacy_wp_order_id=905, placed_at=PLACED, paid_at=PLACED)
+
+    amend(order, on=dt.date(2028, 1, 3))
+
+    order.refresh_from_db()
+    assert order.tax_retention_until == dt.date(2038, 12, 31)
+
+
+def test_an_amendment_in_the_same_year_never_shortens_the_retention() -> None:
+    order = place(
+        state="closed",
+        legacy_wp_order_id=906,
+        placed_at=dt.datetime(2026, 12, 30, 10, 0, tzinfo=dt.UTC),
+        paid_at=dt.datetime(2027, 1, 2, 10, 0, tzinfo=dt.UTC),
+    )
+
+    amend(order, on=dt.date(2027, 1, 5))
+
+    order.refresh_from_db()
+    assert order.tax_retention_until == dt.date(2037, 12, 31)
+
+
+def test_the_retention_date_cannot_be_moved_on_by_hand() -> None:
+    order = place()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Order.objects.filter(pk=order.pk).update(tax_retention_until=dt.date(2099, 12, 31))
 
 
 def test_a_new_order_starts_active() -> None:

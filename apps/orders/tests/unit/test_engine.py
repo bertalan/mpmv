@@ -204,14 +204,13 @@ def test_anonymisation_is_due_after_31_december_of_year_ten() -> None:
     import zoneinfo
 
     rome = zoneinfo.ZoneInfo("Europe/Rome")
-    created = dt.datetime(2027, 3, 15, tzinfo=dt.UTC)
+    until = engine.tax_retention_until(dt.datetime(2027, 3, 15, tzinfo=dt.UTC), rome)
     # 2037-12-31 22:30 UTC is still 31 Dec in Rome; 23:30 UTC is 00:30 on 1 Jan 2038.
-    assert not engine.anonymisation_due(
-        created, dt.datetime(2037, 12, 31, 22, 30, tzinfo=dt.UTC), rome
-    )
-    assert engine.anonymisation_due(created, dt.datetime(2037, 12, 31, 23, 30, tzinfo=dt.UTC), rome)
+    still = dt.datetime(2037, 12, 31, 22, 30, tzinfo=dt.UTC)
+    assert not engine.anonymisation_due(until, still, rome)
+    assert engine.anonymisation_due(until, dt.datetime(2037, 12, 31, 23, 30, tzinfo=dt.UTC), rome)
     # An order placed at 23:30 UTC on 31 Dec 2027 belongs to 2028 in Rome.
-    late = dt.datetime(2027, 12, 31, 23, 30, tzinfo=dt.UTC)
+    late = engine.tax_retention_until(dt.datetime(2027, 12, 31, 23, 30, tzinfo=dt.UTC), rome)
     assert not engine.anonymisation_due(late, dt.datetime(2038, 6, 1, tzinfo=dt.UTC), rome)
     assert engine.anonymisation_due(late, dt.datetime(2039, 1, 1, tzinfo=dt.UTC), rome)
 
