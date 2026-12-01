@@ -282,7 +282,7 @@ def test_a_zone_inside_two_surcharged_areas_is_priced_like_the_area_checkout_pic
     assert export(m, *reversed(areas)) == export(m, *areas)
 
 
-def test_a_zone_inside_two_areas_that_checkout_splits_is_skipped() -> None:
+def test_a_priced_area_that_partly_overlaps_the_zone_skips_the_country() -> None:
     narrow = SpecialAreaSnap("a-narrow", engine.ISLAND, frozenset({"IT"}), ("07100",))
     m = method({"isl": FIXED, "a-narrow": PERCENT}, postcode_patterns=("07100", "07200"))
     result = export(m, ISLAND, narrow)
@@ -297,3 +297,13 @@ def test_an_area_the_zone_never_reaches_never_drops_the_country() -> None:
     result = export(m, ISLAND)
     assert result.skipped == ()
     assert [(e.price_net, e.area_code) for e in result.entries] == [(D("10.00"), "")]
+
+
+def test_a_zone_prefix_shorter_than_a_range_area_takes_the_surcharge_of_the_area() -> None:
+    sicily = SpecialAreaSnap("it-sicily", engine.ISLAND, frozenset({"IT"}), ("90000..98999",))
+    plus_five = AreaTreatment(engine.SURCHARGE, engine.FIXED, D("5.00"))
+    one = (BandSnap(D("0"), D("30"), D("10.00")),)
+    m = method({"it-sicily": plus_five}, bands=one, postcode_patterns=("91*",))
+    entries = [e for e in export(m, sicily).entries if e.postal_codes == ("91*",)]
+    assert checkout_net(m, (sicily,), "91100", "1") == D("15.00")
+    assert [e.price_net for e in entries] == [D("15.00")]
