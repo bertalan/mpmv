@@ -214,6 +214,11 @@ MFA_LOGIN_URL = LOGIN_URL  # /account/login/: the django-admin login is loopback
 # its own, and Continue POSTs allowed per client IP every 15 minutes.
 ACTION_LINK_MAX_AGE = 72 * 3600  # seconds
 ACTION_LINK_RATE_LIMIT = 30
+# CORE.33: customer password reset. A link lives one hour; limits per 15 min (IP) and per hour
+# (address, silent so a real and an unknown address look alike).
+PASSWORD_RESET_TIMEOUT = 3600  # seconds
+PASSWORD_RESET_IP_LIMIT = 10
+PASSWORD_RESET_EMAIL_LIMIT = 3
 # Vendor claim (VEN.24): validity of a claim link, wrong VAT numbers or TINs before the claim
 # locks (staff then regenerate the link), and claim-page POSTs allowed per IP every 15 minutes.
 VENDOR_CLAIM_LINK_MAX_AGE = 72 * 3600  # seconds

@@ -2427,6 +2427,10 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Elija una licencia"
 
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+msgid "Choose a new password"
+msgstr "Elige una contraseña nueva"
+
 #: apps/cms/blocks.py
 msgid "Choose a page of this site to link to. Fill in this or the web address below, not both."
 msgstr ""
@@ -4792,6 +4796,11 @@ msgid ""
 msgstr ""
 "Por la presente le comunico/comunicamos (*) que desisto/desistimos (*) de mi/nuestro (*) contrato "
 "de venta del siguiente bien (*)"
+
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid "If it was not you, ignore this email: your password stays as it is."
+msgstr "Si no fuiste tú, ignora este correo: tu contraseña sigue como estaba."
 
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid ""
@@ -8502,6 +8511,10 @@ msgstr "Revendedor: compramos los productos para revenderlos"
 msgid "Reset only switches the active vehicle off. Your profiles are kept."
 msgstr "Restablecer solo desactiva el vehículo activo. Tus perfiles se conservan."
 
+#: apps/accounts/templates/email/accounts/password_reset/subject.txt
+msgid "Reset your password"
+msgstr "Restablece tu contraseña"
+
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
 msgid "Reset: show everything"
@@ -9492,6 +9505,13 @@ msgstr "Resuelve los puntos anteriores para continuar."
 #: themes/ride/templates/orders/_review_actions.html
 msgid "Solve the points above to place the order."
 msgstr "Resuelve los puntos anteriores para confirmar el pedido."
+
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid ""
+"Someone asked to reset the password of your account. If it was you, open the link below within "
+"%(expires_minutes)s minutes and choose a new one."
+msgstr "Alguien ha pedido restablecer la contraseña de tu cuenta. Si fuiste tú, abre el enlace de abajo en los próximos %(expires_minutes)s minutos y elige una nueva."
 
 #: apps/vendors/templates/email/vendors/application_exists/body.html
 #: apps/vendors/templates/email/vendors/application_exists/body.txt
