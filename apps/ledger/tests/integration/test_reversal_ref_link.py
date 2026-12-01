@@ -115,9 +115,28 @@ def test_a_successful_retry_links_the_reversal_line_to_the_provider_reference(
     assert EntryExternalRef.objects.count() == 1
 
 
-def test_the_link_is_written_in_the_transaction_that_clears_the_pending_flag(
+def reversal_calls(stripe: FakeStripeClient) -> int:
+    return stripe.calls.count("create_transfer_reversal")
+
+
+def age_the_call(hours: int) -> None:
+    """Move the first reversal call of the (only) refund `hours` into the past."""
+    started = dt.datetime.now(dt.UTC) - dt.timedelta(hours=hours)
+    Refund.objects.update(reversal_call_started_at=started)
+
+
+def test_the_failed_first_attempt_opens_the_provider_key_window(stripe: FakeStripeClient) -> None:
+    pending_refund(stripe)
+    refund = Refund.objects.get()
+    assert refund.reversal_call_started_at is not None
+    assert not refund.reversal_record_pending
+
+
+def test_a_reversal_the_provider_confirmed_is_never_called_again_when_its_record_fails(
     stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The provider reversed: that fact is committed before the done audit and the link, so a
+    # failure there never brings the provider call back, even past the key window.
     sub = pending_refund(stripe)
     audit_changes = core_services.audit_changes
 
@@ -128,15 +147,74 @@ def test_the_link_is_written_in_the_transaction_that_clears_the_pending_flag(
 
     monkeypatch.setattr(refunds, "audit_changes", broken)
     assert refunds.retry_pending_reversals() == 0
-    # all or nothing: the flag, the link and the audit entries stay as they were
-    assert Refund.objects.get().reversal_pending
+    calls = reversal_calls(stripe)
+    refund = Refund.objects.get()
+    assert not refund.reversal_pending
+    assert refund.reversal_record_pending
+    assert refund.reversal_call_started_at is None
+    assert refund.reversal_refs[0].startswith("trr_")
+    # the record is all or nothing: no link without its done audit entry
     assert not EntryExternalRef.objects.exists()
     assert not AuditLog.objects.filter(action=services.REF_LINKED).exists()
-    assert services.effective_external_ref(reversal_line(sub)) == ""
-    # and the failure itself is audited, with the error's type only
     failed = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_RETRY_FAILED).after
     assert failed is not None
     assert failed["error"] == "RuntimeError"
+    # later sweeps, even a day later, repair the record only: no provider call
+    age_the_call(30)
+    assert refunds.retry_pending_reversals() == 0
+    monkeypatch.setattr(refunds, "audit_changes", audit_changes)
+    assert refunds.retry_pending_reversals() == 1
+    assert reversal_calls(stripe) == calls
+    refund = Refund.objects.get()
+    assert not refund.reversal_record_pending
+    assert services.effective_external_ref(reversal_line(sub)) == refund.reversal_refs[0]
+    done = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_DONE).after
+    assert done is not None
+    assert done["reversal_refs"] == refund.reversal_refs
+    assert refunds.retry_pending_reversals() == 0
+    assert reversal_calls(stripe) == calls
+
+
+def test_a_lost_answer_is_replayed_under_the_same_key_inside_the_window(
+    stripe: FakeStripeClient,
+) -> None:
+    sub = pending_refund(stripe)
+    stripe.lose_reversal_answers = 1  # the provider reverses, the answer never comes back
+    assert refunds.retry_pending_reversals() == 0
+    assert Refund.objects.get().reversal_call_started_at is not None  # the call may have reversed
+    assert refunds.retry_pending_reversals() == 1
+    assert len(stripe.reversals) == 1  # replayed under the key: one reversal at the provider
+    assert services.effective_external_ref(reversal_line(sub)).startswith("trr_")
+
+
+def test_a_call_in_flight_past_the_key_window_goes_to_staff_never_to_the_provider(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sub = pending_refund(stripe)
+    alerts: list[Alert] = []
+    monkeypatch.setattr(refunds, "raise_alert", lambda alert, **kwargs: alerts.append(alert))
+    age_the_call(21)
+    calls = reversal_calls(stripe)
+    for _ in range(2):
+        assert refunds.retry_pending_reversals() == 0
+    assert reversal_calls(stripe) == calls
+    refund = Refund.objects.get()
+    assert refund.reversal_pending
+    assert services.effective_external_ref(reversal_line(sub)) == ""
+    stale = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_STALE)  # audited once
+    assert stale.target_key == str(refund.public_id)
+    assert [alert.key for alert in alerts] == [f"refund-reversal-stale:{refund.public_id}"] * 2
+
+
+def test_the_migration_marks_pending_refunds_with_their_first_call(
+    stripe: FakeStripeClient,
+) -> None:
+    pending_refund(stripe)
+    Refund.objects.update(reversal_call_started_at=None)
+    module = importlib.import_module("apps.ledger.migrations.0010_refund_reversal_progress")
+    module.mark_pending_calls(django_apps, None)
+    refund = Refund.objects.get()
+    assert refund.reversal_call_started_at == refund.created_at
 
 
 def test_an_unexpected_error_on_one_refund_does_not_stop_the_sweep(
@@ -153,8 +231,9 @@ def test_an_unexpected_error_on_one_refund_does_not_stop_the_sweep(
 
     monkeypatch.setattr(services, "link_external_ref", broken)
     assert refunds.retry_pending_reversals() == 1
-    # the broken one rolled back alone: still pending, no link, retried by the next sweep
-    assert Refund.objects.get(vendor_order=bad).reversal_pending
+    # the broken record rolled back alone: no link, repaired by the next sweep (the provider
+    # reversal itself is committed)
+    assert Refund.objects.get(vendor_order=bad).reversal_record_pending
     assert services.effective_external_ref(reversal_line(bad)) == ""
     assert not Refund.objects.get(vendor_order=good).reversal_pending
     assert services.effective_external_ref(reversal_line(good)).startswith("trr_")

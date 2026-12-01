@@ -202,6 +202,16 @@ class Refund(models.Model):
     # The provider refunded the buyer but taking the vendor's share back failed: the sweep retries
     # the reversal under the same key until it clears (changed after the insert, like the next).
     reversal_pending = models.BooleanField(default=False)
+    # PAY.8: when a call that may have reversed under this refund's provider key was first made
+    # and not yet confirmed (the failed first attempt, or a retry committed as "in flight" before
+    # the provider call). The provider keeps a key about 24 hours: past `RETRY_WINDOW` the sweep
+    # never calls again, it alerts staff, so a lost answer can never become a second reversal.
+    reversal_call_started_at = models.DateTimeField(null=True, blank=True)
+    # PAY.8: the provider confirmed the retried reversal (its references are kept here, committed
+    # right after the call) but its ledger record (the done audit entry, the reference link) is
+    # still to write: a ledger-side repair that never calls the provider again.
+    reversal_refs = models.JSONField(default=list, blank=True)
+    reversal_record_pending = models.BooleanField(default=False)
     # The refund and its lines are recorded but the order states were not rolled forward (a
     # deadlock, a refused transition): the sweep or a replay applies them.
     states_pending = models.BooleanField(default=False)
