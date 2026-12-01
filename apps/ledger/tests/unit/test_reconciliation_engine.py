@@ -211,6 +211,45 @@ def test_a_reversal_still_pending_at_the_provider_is_labelled_as_such() -> None:
     assert result.anomalies[0].ledger_minor == 1000
 
 
+def test_a_reversal_pending_since_an_earlier_night_is_reported_every_night() -> None:
+    # PAY.4 alerts once; the report keeps showing the gap for as long as the retry is pending,
+    # not only on the night the reversal was posted. The service passes every pending row.
+    posted = START - dt.timedelta(days=3)
+    row = ledger("", "10.00", kind=REVERSAL, at=posted, transfer_ref="tr_1", reversal_pending=True)
+    assert kinds(run([row], [])) == [rec.REVERSAL_PENDING_AT_PROVIDER]
+    # one with a reference too (it does not happen today, but it is no less pending)
+    with_ref = ledger("trr_1", "10.00", kind=REVERSAL, at=posted, reversal_pending=True)
+    assert kinds(run([with_ref], [])) == [rec.REVERSAL_PENDING_AT_PROVIDER]
+    # one posted after the window is the next run's
+    late = ledger("", "10.00", kind=REVERSAL, at=END, reversal_pending=True)
+    assert run([late], []).clean
+    assert run([late], []).pending == 1
+
+
+def test_a_retried_reversal_without_its_late_reference_is_missing_in_the_ledger() -> None:
+    # PAY.4: the first reversal failed, so the line was posted without a reference; the retry
+    # succeeded later and the provider reports the reversal tonight. Without the reference the
+    # retry linked (PAY.8, `services.effective_external_ref`), the pair cannot be matched.
+    posted = START - dt.timedelta(days=1)
+    line = ledger("", "10.00", kind=REVERSAL, at=posted, transfer_ref="tr_1")
+    reversal = provider("trr_1", "10.00", kind=REVERSAL, transfer_ref="tr_1")
+    result = run([line], [reversal])
+    assert kinds(result) == [rec.MISSING_IN_LEDGER]
+    assert result.anomalies[0].ref == "trr_1"
+    # posted inside the window, the line is unreferenced as well
+    inside = ledger("", "10.00", kind=REVERSAL, transfer_ref="tr_1")
+    assert kinds(run([inside], [reversal])) == [rec.MISSING_IN_LEDGER, rec.UNREFERENCED_IN_LEDGER]
+
+
+def test_a_retried_reversal_with_its_late_reference_matches() -> None:
+    # Slice 3 fills `ref` with `services.effective_external_ref` (PAY.8): the linked reference.
+    posted = START - dt.timedelta(days=1)
+    line = ledger("trr_1", "10.00", kind=REVERSAL, at=posted, transfer_ref="tr_1")
+    result = run([line], [provider("trr_1", "10.00", kind=REVERSAL, transfer_ref="tr_1")])
+    assert result.clean
+    assert result.matched == 1
+
+
 def test_the_pending_label_applies_to_reversals_only() -> None:
     with pytest.raises(ValueError, match="pending"):
         run([ledger("", "-50.99", reversal_pending=True)], [])
@@ -225,6 +264,27 @@ def test_the_same_provider_reference_twice_in_the_ledger() -> None:
     assert result.anomalies[0].ledger_entries == ("le-a", "le-b")
     assert result.anomalies[0].ledger_minor == 10198
     assert result.matched == 0
+
+
+def test_a_reference_posted_again_tonight_is_a_duplicate_even_if_first_posted_before() -> None:
+    # The service passes earlier ledger rows (the lookback): a second posting inside the window
+    # of a reference first posted before it is a duplicate, with or without the provider line.
+    first = ledger("tr_1", "-50.99", at=START - dt.timedelta(days=2), entry="le-a")
+    again = ledger("tr_1", "-50.99", entry="le-b")
+    for provider_rows in ([], [provider("tr_1", "50.99", at=START - dt.timedelta(days=2))]):
+        result = run([first, again], provider_rows)
+        assert kinds(result) == [rec.DUPLICATE_IN_LEDGER]
+        assert result.anomalies[0].ledger_entries == ("le-a", "le-b")
+
+
+def test_a_duplicate_is_reported_on_the_night_its_second_posting_falls_in() -> None:
+    first = ledger("tr_1", "-50.99", at=START - dt.timedelta(days=2), entry="le-a")
+    both_before = ledger("tr_1", "-50.99", at=START - dt.timedelta(days=1), entry="le-b")
+    assert run([first, both_before], []).clean  # an earlier night reported it
+    after = ledger("tr_1", "-50.99", at=END, entry="le-b")
+    result = run([first, after], [])
+    assert result.clean
+    assert result.pending == 1  # the next night reports it
 
 
 # -- the window: only what is settled inside it can be missing
@@ -247,6 +307,24 @@ def test_rows_from_the_window_end_on_are_pending_not_missing() -> None:
     assert result.pending == 2
 
 
+def test_rows_just_across_the_window_end_match_when_both_lists_run_past_it() -> None:
+    # The service's contract: both lists run a little past `window_end`, as the provider list
+    # starts a little before `window_start`, so a movement made at end-1s and recorded at
+    # end+1s (or the other way round) still matches.
+    just_before, just_after = END - dt.timedelta(seconds=1), END + dt.timedelta(seconds=1)
+    result = run(
+        [ledger("tr_1", "-50.99", at=just_after), ledger("tr_2", "-12.00", at=just_before)],
+        [provider("tr_1", "50.99", at=just_before), provider("tr_2", "12.00", at=just_after)],
+    )
+    assert result.clean
+    assert result.matched == 2
+    # a list cut at `window_end` would report them missing
+    cut = run(
+        [ledger("tr_2", "-12.00", at=just_before)], [provider("tr_1", "50.99", at=just_before)]
+    )
+    assert kinds(cut) == [rec.MISSING_IN_LEDGER, rec.MISSING_AT_PROVIDER]
+
+
 def test_a_ledger_row_before_the_window_is_not_reported_missing() -> None:
     early = START - dt.timedelta(days=2)
     assert run([ledger("tr_1", "-50.99", at=early)], []).clean
@@ -256,6 +334,52 @@ def test_a_mismatch_is_reported_even_when_one_side_is_outside_the_window() -> No
     early = START - dt.timedelta(minutes=5)
     result = run([ledger("tr_1", "-50.99")], [provider("tr_1", "50.00", at=early)])
     assert kinds(result) == [rec.AMOUNT_MISMATCH]
+
+
+# -- a transfer is never taken back beyond what it sent
+
+
+def test_reversals_beyond_their_transfer_in_the_ledger() -> None:
+    early = START - dt.timedelta(days=2)
+    rows = [
+        ledger("tr_1", "-50.00", at=early),
+        ledger("trr_1", "30.00", kind=REVERSAL, at=early, transfer_ref="tr_1", entry="le-r1"),
+        ledger("trr_2", "20.01", kind=REVERSAL, transfer_ref="tr_1", entry="le-r2"),
+    ]
+    lines = [
+        provider("trr_1", "30.00", kind=REVERSAL, at=early, transfer_ref="tr_1"),
+        provider("trr_2", "20.01", kind=REVERSAL, transfer_ref="tr_1"),
+    ]
+    result = run(rows, lines)
+    assert kinds(result) == [rec.REVERSED_OVER_TRANSFER]
+    over = result.anomalies[0]
+    assert (over.ref, over.ledger_entries, over.ledger_minor) == ("tr_1", ("le-r1", "le-r2"), 5001)
+    assert over.detail == "ledger: reversals 5001 > transfer 5000"
+    # exactly the transfer is fine
+    rows[2] = ledger("trr_2", "20.00", kind=REVERSAL, transfer_ref="tr_1", entry="le-r2")
+    lines[1] = provider("trr_2", "20.00", kind=REVERSAL, transfer_ref="tr_1")
+    assert run(rows, lines).clean
+
+
+def test_reversals_beyond_their_transfer_at_the_provider() -> None:
+    early = START - dt.timedelta(days=2)
+    result = run(
+        [],
+        [
+            provider("tr_1", "50.00", at=early),
+            provider("trr_1", "50.01", kind=REVERSAL, at=early, transfer_ref="tr_1"),
+            provider("trr_2", "1.00", kind=REVERSAL, at=early, transfer_ref="tr_1"),
+        ],
+    )
+    assert result.clean  # all before the window: an earlier night reported it
+    result = run(
+        [],
+        [provider("tr_1", "50.00"), provider("trr_1", "50.01", kind=REVERSAL, transfer_ref="tr_1")],
+    )
+    assert rec.REVERSED_OVER_TRANSFER in kinds(result)
+    over = next(a for a in result.anomalies if a.kind == rec.REVERSED_OVER_TRANSFER)
+    assert (over.ref, over.provider_minor) == ("tr_1", 5001)
+    assert over.detail == "provider: reversals 5001 > transfer 5000"
 
 
 # -- the report is stable and the inputs are checked

@@ -16,10 +16,21 @@ may be missing only when it falls inside the window. The provider list may start
 the window, so that a transfer made just before the start and recorded in the ledger just after it
 still matches; such an early row is never reported on its own. Rows from `window_end` on are
 `pending`: they are still being settled and the next run looks at them.
+
+The caller's contract (the service of slice 3):
+- Both lists run a little past `window_end` too, so a movement made just before the end and
+  recorded just after it (on either side) still matches.
+- The ledger list holds the earlier rows of the lookback as well, so a reference posted again
+  inside the window is a duplicate even when its first posting was before the window.
+- Every reversal still pending at the provider (`reversal_pending`) is passed, whatever its date:
+  it is reported every run until the retry succeeds, not only on the night it was posted.
+- A ledger row's `ref` is `services.effective_external_ref` (PAY.8): the entry's own provider
+  reference, else the one a later successful retry linked to it. Without it, a retried reversal
+  shows as `missing_in_ledger` (and `unreferenced_in_ledger` on the night it was posted).
 """
 
 import datetime as dt
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final
@@ -36,6 +47,9 @@ ACCOUNT_MISMATCH: Final = "account_mismatch"  # another payout account than the 
 CURRENCY_MISMATCH: Final = "currency_mismatch"
 KIND_MISMATCH: Final = "kind_mismatch"  # a transfer on one side, a reversal on the other
 REVERSAL_PARENT_MISMATCH: Final = "reversal_parent_mismatch"  # taken back from another transfer
+# One side takes back from a transfer more than the transfer sent (the rows passed, so a sum
+# over part of the reversals: never a false alarm, but it may miss reversals not passed).
+REVERSED_OVER_TRANSFER: Final = "reversed_over_transfer"
 DUPLICATE_IN_LEDGER: Final = "duplicate_in_ledger"  # one provider reference on several entries
 UNREFERENCED_IN_LEDGER: Final = "unreferenced_in_ledger"  # an entry with no provider reference
 # PAY.4: the buyer was refunded but taking the vendor's share back failed and is being retried
@@ -50,6 +64,7 @@ ANOMALY_KINDS: Final = (
     CURRENCY_MISMATCH,
     KIND_MISMATCH,
     REVERSAL_PARENT_MISMATCH,
+    REVERSED_OVER_TRANSFER,
     DUPLICATE_IN_LEDGER,
     UNREFERENCED_IN_LEDGER,
     REVERSAL_PENDING_AT_PROVIDER,
@@ -169,14 +184,19 @@ def reconcile(
     matched = pending = 0
     for row in unreferenced:
         where = place(row.recorded_at)
-        if where == _INSIDE:
-            kind = REVERSAL_PENDING_AT_PROVIDER if row.reversal_pending else UNREFERENCED_IN_LEDGER
-            anomalies.append(_ledger_only(kind, [row]))
+        if row.reversal_pending and where != _AFTER:  # every run while the retry is pending
+            anomalies.append(_ledger_only(REVERSAL_PENDING_AT_PROVIDER, [row]))
+        elif where == _INSIDE:
+            anomalies.append(_ledger_only(UNREFERENCED_IN_LEDGER, [row]))
         pending += where == _AFTER
+    anomalies.extend(_over_reversed_in_ledger(rows, place))
+    anomalies.extend(_over_reversed_at_provider(remaining.values(), place))
     for ref, group in by_ref.items():
         other = remaining.pop(ref, None)
-        where = place(min(row.recorded_at for row in group))
-        if other is None and where != _INSIDE:
+        # a second posting inside the window counts, even when the first was before it
+        where = _group_place([place(row.recorded_at) for row in group])
+        still_pending = other is None and any(row.reversal_pending for row in group)
+        if other is None and where != _INSIDE and not (still_pending and where == _BEFORE):
             pending += where == _AFTER
             continue
         if len(group) > 1:
@@ -203,6 +223,67 @@ def reconcile(
 
     anomalies.sort(key=lambda a: (ANOMALY_KINDS.index(a.kind), a.ref, a.ledger_entries))
     return Reconciliation(matched, pending, tuple(anomalies), ledger_net, provider_net)
+
+
+def _group_place(places: list[str]) -> str:
+    """Inside the window when any row is, else after it when any row is, else before it."""
+    for where in (_INSIDE, _AFTER):
+        if where in places:
+            return where
+    return _BEFORE
+
+
+def _over_reversed_in_ledger(
+    rows: list[LedgerMovement], place: Callable[[dt.datetime], str]
+) -> list[Anomaly]:
+    sent = {row.ref: _ledger_minor(row) for row in rows if row.kind == TRANSFER and row.ref}
+    taken: dict[str, list[LedgerMovement]] = {}
+    for row in rows:
+        if row.kind == TRANSFER_REVERSAL and row.transfer_ref in sent:
+            taken.setdefault(row.transfer_ref, []).append(row)
+    found = []
+    for parent, reversals in taken.items():
+        total = sum(_ledger_minor(row) for row in reversals)
+        tonight = any(place(row.recorded_at) == _INSIDE for row in reversals)
+        if total > sent[parent] and tonight:
+            first = reversals[0]
+            found.append(
+                Anomaly(
+                    REVERSED_OVER_TRANSFER,
+                    parent,
+                    tuple(sorted(row.entry_id for row in reversals)),
+                    account_ref=first.account_ref,
+                    ledger_minor=total,
+                    detail=f"ledger: reversals {total} > transfer {sent[parent]}",
+                )
+            )
+    return found
+
+
+def _over_reversed_at_provider(
+    lines: Iterable[ProviderMovement], place: Callable[[dt.datetime], str]
+) -> list[Anomaly]:
+    rows = list(lines)
+    sent = {row.ref: to_minor(row.amount) for row in rows if row.kind == TRANSFER}
+    taken: dict[str, list[ProviderMovement]] = {}
+    for row in rows:
+        if row.kind == TRANSFER_REVERSAL and row.transfer_ref in sent:
+            taken.setdefault(row.transfer_ref, []).append(row)
+    found = []
+    for parent, reversals in taken.items():
+        total = sum(to_minor(row.amount) for row in reversals)
+        tonight = any(place(row.created_at) == _INSIDE for row in reversals)
+        if total > sent[parent] and tonight:
+            found.append(
+                Anomaly(
+                    REVERSED_OVER_TRANSFER,
+                    parent,
+                    provider_account_ref=reversals[0].account_ref,
+                    provider_minor=total,
+                    detail=f"provider: reversals {total} > transfer {sent[parent]}",
+                )
+            )
+    return found
 
 
 def _compare(row: LedgerMovement, other: ProviderMovement) -> list[Anomaly]:
