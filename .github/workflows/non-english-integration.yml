@@ -52,6 +52,10 @@ jobs:
           uv run pytest -n auto --dist loadgroup -m integration
           -p no:cacheprovider -rf --tb=line --junitxml=itde-junit.xml
           2>&1 | tee itde.log
+      # I18N.26: the pytest step above stays informational; only this ratchet decides pass/fail.
+      - name: Ratchet (I18N.26)
+        if: always()
+        run: python3 -I tools/itde_ratchet.py itde-junit.xml tests/i18n_itde_baseline.txt
       - name: Failure list
         if: always()
         run: |
