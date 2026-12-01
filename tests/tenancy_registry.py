@@ -545,6 +545,11 @@ ENDPOINTS: dict[str, Access] = {
         "no tenant data.",
         kwargs={"language": "xx", "kind": "pages", "part": "0"},
     ),
+    "google_feed": NoVendorData(
+        "Google Merchant product feed of one language (SEO.3): public product data only, the "
+        "same for every visitor (published products of active vendors), no tenant data.",
+        kwargs={"language": "xx"},
+    ),
     "llms_txt": NoVendorData("llms.txt (SEO.2): public page titles and URLs only, no tenant data."),
     "llms_language": NoVendorData(
         "llms.txt of one language (SEO.2): public page titles and URLs only, no tenant data.",
