@@ -64,6 +64,7 @@ class PageCacheMiddleware:
             if reason not in ("private area", "authorization"):  # no hint about private routes
                 response["X-Page-Cache"] = "BYPASS"
             return response
+        request._page_cache_candidate = True  # type: ignore[attr-defined]
         key = page_cache.try_key(request)  # before the render: see `page_cache.try_key`
         if key is None:
             return self.get_response(request)
