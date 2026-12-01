@@ -162,6 +162,30 @@ def test_redaction_stays_linear_on_hostile_header_values(run: str) -> None:
     assert time.perf_counter() - started < 1.0
 
 
+BIG = 100_000
+HOSTILE_100KB = (
+    "a" * BIG + " %",
+    "a" * BIG + " %25",
+    "/" * BIG,
+    "%2f" * (BIG // 3),
+    "%" * BIG,
+    "%25" * (BIG // 3),
+    "/account/" * (BIG // 9),
+    "/account/password/reset/" * (BIG // 24),
+    "/account/password/reset/" + "a" * BIG,
+    "a%" * (BIG // 2),
+    "a " * (BIG // 2),
+)
+
+
+@pytest.mark.parametrize("text", HOSTILE_100KB, ids=range(len(HOSTILE_100KB)))
+def test_one_pass_over_100kb_of_hostile_text_is_under_50ms(text: str) -> None:
+    """The long word before ` %` made the old per-word pattern quadratic (19 s, CORE.33)."""
+    started = time.perf_counter()
+    redact_secret_paths(text)
+    assert time.perf_counter() - started < 0.05
+
+
 def test_the_gunicorn_atoms_stay_fast_with_many_slash_headers() -> None:
     value = "/" * 8190
     headers = [(f"X-H{i}", value) for i in range(100)]
