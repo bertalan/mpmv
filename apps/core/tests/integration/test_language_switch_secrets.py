@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
+from pytest_django.fixtures import Settings
 
 pytestmark = pytest.mark.django_db
 
@@ -69,3 +70,44 @@ def test_every_view_with_a_secret_in_its_url_opts_out_of_the_language_switch() -
             missing.append(route)
     assert seen >= 5  # the walk really finds the known secret URLs
     assert missing == [], f"add @language_switch_home (or an ALLOWED reason): {missing}"
+
+
+# CORE.34: a mistyped secret URL answers the generic 404, which runs no view and so cannot opt
+# out with `language_switch_home`. The secret path patterns of the log redaction (CORE.15) send
+# its switcher home instead of echoing the path, token included, in every `next`.
+TYPO_PATHS = (
+    "/it/account/link/{key}/",  # the account routes have no language prefix
+    "/account/link/{key}/typo/",
+    "/de/account/cart-draft/{key}/",
+)
+HOMES = ("/", "/it/", "/de/", "/fr/", "/es/")
+
+
+def _next_values(html: str) -> list[str]:
+    return re.findall(r'name="next" value="([^"]*)"', html)
+
+
+@pytest.mark.parametrize("theme", ["base", "ride"])
+@pytest.mark.parametrize("path", TYPO_PATHS)
+def test_a_404_on_a_secret_path_never_echoes_the_token(
+    client: Client, settings: Settings, theme: str, path: str
+) -> None:
+    settings.MPMV_THEME_DEFAULT = theme
+    key = secrets.token_urlsafe(32)
+    response = client.get(path.format(key=key))
+    assert response.status_code == 404
+    html = response.content.decode()
+    assert key not in html
+    values = _next_values(html)
+    assert values  # the switcher is there, it just goes home
+    assert all(value in HOMES for value in values), values
+
+
+@pytest.mark.parametrize("theme", ["base", "ride"])
+def test_a_normal_404_keeps_its_own_path_in_the_switcher(
+    client: Client, settings: Settings, theme: str
+) -> None:
+    settings.MPMV_THEME_DEFAULT = theme
+    response = client.get("/it/no-such-page/")
+    assert response.status_code == 404
+    assert any("/no-such-page/" in value for value in _next_values(response.content.decode()))

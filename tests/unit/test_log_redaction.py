@@ -16,7 +16,7 @@ from typing import Any
 from django.conf import settings
 
 from mpmv.gunicorn_logging import RedactingLogger
-from mpmv.log_redaction import REDACTED, RedactSecretPaths, redact_secret_paths
+from mpmv.log_redaction import REDACTED, RedactSecretPaths, has_secret_path, redact_secret_paths
 
 ROOT = Path(__file__).resolve().parents[2]
 ENTRYPOINT = ROOT / "deploy" / "container" / "entrypoint.sh"
@@ -98,3 +98,17 @@ def test_the_web_role_runs_gunicorn_with_the_redacting_logger(tmp_path: Path) ->
     assert result.returncode == 0, result.stderr
     assert "--logger-class mpmv.gunicorn_logging.RedactingLogger" in result.stdout
     assert "--access-logfile -" in result.stdout
+
+
+def test_has_secret_path_matches_what_the_redaction_rewrites() -> None:
+    """CORE.34: the 404 page's switcher uses the same patterns as the logs."""
+    token = fake_token()
+    for path in (
+        f"/account/link/{token}/",
+        f"/it/account/link/{token}/x",
+        f"/account/cart-draft/{token}/",
+    ):
+        assert has_secret_path(path)
+        assert token not in redact_secret_paths(path)
+    for path in ("/account/link/continue/", "/account/cart-draft/continue/", "/it/no-such-page/"):
+        assert not has_secret_path(path)

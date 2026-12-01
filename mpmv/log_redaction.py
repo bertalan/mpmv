@@ -3,6 +3,10 @@
 A secure action link carries its token in the path (`/account/link/<token>/`), and request logs
 write paths: Django's `django.request` warnings (a 404 or 405 on the link) and gunicorn's access
 log (`mpmv.gunicorn_logging`). Both pass their text through `redact_secret_paths`.
+
+The same patterns keep such a path out of the HTML of a page that runs no view, such as the
+generic 404 of a mistyped link (`has_secret_path`, CORE.34). A new token-bearing route outside a
+view marked `language_switch_home` belongs in `_SECRET_PATH`: the logs and the pages follow.
 """
 
 import logging
@@ -15,6 +19,12 @@ REDACTED: Final = "[redacted]"
 _SECRET_PATH: Final = re.compile(
     r"(/account/(?:link|cart-draft)/)(?!continue(?:[/?#\s\"']|$))[^/?#\s\"']+"
 )
+
+
+def has_secret_path(path: str) -> bool:
+    """Whether `path` holds the secret segment of an action link, anywhere in it (a language
+    prefix or a trailing typo still counts)."""
+    return _SECRET_PATH.search(path) is not None
 
 
 def redact_secret_paths(text: str) -> str:
