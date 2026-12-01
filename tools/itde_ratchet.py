@@ -22,20 +22,28 @@ def read_baseline(path: Path) -> int:
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
-            return int(line)
+            value = int(line)
+            if value < 0:
+                raise ValueError(f"negative baseline in {path}")
+            return value
     raise ValueError(f"no baseline number in {path}")
 
 
-def count_problems(path: Path) -> tuple[int, int]:
-    """Return (failures, errors) summed over every testcase in the junit xml."""
+def count_problems(path: Path) -> tuple[int, int, int]:
+    """Return (testcases, failures, errors) summed over every testcase in the junit xml."""
     root = ET.parse(path).getroot()  # noqa: S314 - our own CI artifact
-    failures = errors = 0
+    if root.tag not in ("testsuite", "testsuites"):
+        raise ValueError(f"unexpected root <{root.tag}> in {path}")
+    testcases = failures = errors = 0
     for case in root.iter("testcase"):
+        testcases += 1
         if case.find("failure") is not None:
             failures += 1
         if case.find("error") is not None:
             errors += 1
-    return failures, errors
+    if testcases == 0:
+        raise ValueError(f"no testcases in {path}")
+    return testcases, failures, errors
 
 
 def main(argv: list[str]) -> int:
@@ -43,12 +51,14 @@ def main(argv: list[str]) -> int:
     baseline_path = Path(argv[2]) if len(argv) > 2 else DEFAULT_BASELINE
     try:
         baseline = read_baseline(baseline_path)
-        failures, errors = count_problems(junit)
+        testcases, failures, errors = count_problems(junit)
     except (OSError, ValueError, ET.ParseError) as exc:
-        print(f"itde ratchet: cannot compare ({exc}); failing closed")
+        print(f"itde ratchet: cannot compare {junit}: {exc}; failing closed")
         return 1
     total = failures + errors
-    print(f"itde ratchet: failed={failures} errors={errors} total={total} baseline={baseline}")
+    print(
+        f"itde ratchet: testcases={testcases} failed={failures} errors={errors} total={total} baseline={baseline}"
+    )
     if total > baseline:
         print(f"itde ratchet: FAIL, {total - baseline} more than the baseline")
         return 1

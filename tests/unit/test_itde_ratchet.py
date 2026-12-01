@@ -72,4 +72,53 @@ def test_garbage_junit_fails_closed(tmp_path: Path) -> None:
 
 def test_committed_baseline_is_readable() -> None:
     root = Path(__file__).resolve().parents[2]
-    assert ratchet.read_baseline(root / "tests" / "i18n_itde_baseline.txt") >= 0
+    assert ratchet.read_baseline(root / "tests" / "i18n_itde_baseline.txt") > 0
+
+
+def test_zero_testcases_fails_closed(tmp_path: Path) -> None:
+    empty = tmp_path / "j.xml"
+    empty.write_text("<testsuites/>")
+    assert _run(empty, _baseline(tmp_path / "b.txt", 5)) == 1
+
+
+def test_nested_and_several_suites_are_summed(tmp_path: Path) -> None:
+    junit = tmp_path / "j.xml"
+    junit.write_text(
+        "<testsuites>"
+        '<testsuite name="a"><testsuite name="inner">'
+        '<testcase name="x"><failure message="x"/></testcase></testsuite></testsuite>'
+        '<testsuite name="b"><testcase name="y"><failure message="x"/></testcase>'
+        '<testcase name="z"><error message="x"/></testcase></testsuite>'
+        "</testsuites>"
+    )
+    assert _run(junit, _baseline(tmp_path / "b.txt", 2)) == 1
+    assert _run(junit, _baseline(tmp_path / "b2.txt", 3)) == 0
+
+
+def test_errors_alone_count(tmp_path: Path) -> None:
+    assert _run(_junit(tmp_path / "j.xml", 0, 6), _baseline(tmp_path / "b.txt", 5)) == 1
+
+
+def test_skipped_is_not_counted(tmp_path: Path) -> None:
+    junit = tmp_path / "j.xml"
+    junit.write_text(
+        '<testsuite><testcase name="a"><skipped message="x"/></testcase>'
+        '<testcase name="b"/></testsuite>'
+    )
+    assert _run(junit, _baseline(tmp_path / "b.txt", 0)) == 0
+
+
+def test_baseline_without_number_fails_closed(tmp_path: Path) -> None:
+    base = tmp_path / "b.txt"
+    base.write_text("# only a comment\n")
+    assert _run(_junit(tmp_path / "j.xml", 0, 0), base) == 1
+
+
+def test_baseline_with_trailing_comment_fails_closed(tmp_path: Path) -> None:
+    base = tmp_path / "b.txt"
+    base.write_text("554 # x\n")
+    assert _run(_junit(tmp_path / "j.xml", 0, 0), base) == 1
+
+
+def test_negative_baseline_fails_closed(tmp_path: Path) -> None:
+    assert _run(_junit(tmp_path / "j.xml", 0, 0), _baseline(tmp_path / "b.txt", -1)) == 1
