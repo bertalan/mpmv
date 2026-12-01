@@ -1547,15 +1547,16 @@ def _check_at_provider(refund: Refund, outcome: str, ref: str) -> bool:
     )
 
     def may_be_this_refunds(r: ReversalRecord) -> bool:
-        """Tagged with this refund (every call sends `metadata[refund]`); an untagged one (made
-        before the tag, or by hand on the dashboard) of the refund's amount and currency, made
-        no earlier than the refund. Blocking a re-arm, an untagged one counts whatever its
-        date after the refund: the safe side."""
+        """Blocking a re-arm: tagged with this refund (every call sends `metadata[refund]`), or
+        an untagged one (made before the tag, or by hand on the dashboard) of the refund's
+        amount and currency, whatever its date. No date bound here: the first call of a
+        direct refund reaches the provider before the refund row exists, so its reversal can
+        be older than `refund.created_at`."""
         if r.currency.upper() != currency:
             return False
         if r.refund_ref:
             return r.refund_ref == mine
-        return r.amount == amount and r.created_at >= refund.created_at
+        return r.amount == amount
 
     if outcome == STALE_REVERSED:
         match = next((r for r in shown if r.ref == ref), None)
@@ -1584,6 +1585,11 @@ def _check_at_provider(refund: Refund, outcome: str, ref: str) -> bool:
 # each environment when the deploy ran it (before the new code serves), is the cutoff of the
 # untagged fallback: a reversal made after it carries the tag.
 TAG_MIGRATION = ("ledger", "0011_refund_reversal_rearms")
+# How much older than its refund row a refund's own reversal can be: a direct refund calls the
+# provider (the refund, then the reversal, each up to the client's 20 s timeout) before it saves
+# the row, the provider's `created` is cut to whole seconds, and the two clocks may differ a
+# little. Two minutes covers all of it with room; a deferred refund saves its row first.
+CLAIM_MARGIN = dt.timedelta(minutes=2)
 
 
 def _tag_cutoff() -> dt.datetime | None:
@@ -1597,23 +1603,23 @@ def _tag_cutoff() -> dt.datetime | None:
 def _check_untagged_claim(refund: Refund, reversal: ReversalRecord) -> None:
     """Staff claim an untagged reversal for `refund`: only one made before the tag was deployed
     (`_tag_cutoff`; after it every call is tagged, so an untagged one is a hand-made dashboard
-    reversal), no earlier than the refund itself, and one that no other refund still pending on
-    the same transfer, for the same amount and created no later than it, could own. Two stale
-    refunds A and B of one amount would otherwise let staff give A's reversal to B, and A's
-    re-arm would then reverse again."""
+    reversal), no earlier than `CLAIM_MARGIN` before the refund row, and one that no other
+    refund still pending on the same transfer, for the same amount and created no later than
+    `CLAIM_MARGIN` after it, could own. Two stale refunds A and B of one amount would otherwise
+    let staff give A's reversal to B, and A's re-arm would then reverse again."""
     cutoff = _tag_cutoff()
     if cutoff is None or reversal.created_at >= cutoff:
         raise RefundRefused(
             "this reversal carries no refund tag and was made after the tag was deployed: "
             "it cannot be tied to this refund; reconcile it by hand"
         )
-    if reversal.created_at < refund.created_at:
-        raise RefundRefused("the provider made this reversal before the refund existed")
+    if reversal.created_at < refund.created_at - CLAIM_MARGIN:
+        raise RefundRefused("the provider made this reversal before the refund was asked for")
     rivals = Refund.objects.filter(
         vendor_order=refund.vendor_order,
         reversal_pending=True,
         transfer_reversed=refund.transfer_reversed,
-        created_at__lte=reversal.created_at,
+        created_at__lte=reversal.created_at + CLAIM_MARGIN,
     ).exclude(pk=refund.pk)
     if rivals.exists():
         raise RefundRefused(

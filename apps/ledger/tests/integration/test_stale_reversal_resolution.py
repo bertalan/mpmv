@@ -19,6 +19,7 @@ import pytest
 from django.core.exceptions import PermissionDenied
 from django.core.management import CommandError, call_command
 from django.db import connections
+from django.db.migrations.recorder import MigrationRecorder
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -629,19 +630,67 @@ def test_an_untagged_reversal_made_after_the_tag_cannot_be_claimed(
     assert resolved_entries() == []
 
 
-def test_an_untagged_reversal_older_than_the_refund_is_not_its(
+def untagged_reversal_at(
+    stripe: FakeStripeClient, sub: VendorOrder, refund: Refund, at: dt.datetime
+) -> str:
+    """An untagged reversal of the refund's amount that the provider dates `at`."""
+    ref = dashboard_reversal(stripe, sub, refund, tag="")
+    transfer, made = stripe.reversal_records[-1]
+    stripe.reversal_records[-1] = (transfer, dataclasses.replace(made, created=at))
+    return ref
+
+
+def test_a_lost_pre_tag_first_reversal_older_than_the_refund_row_blocks_a_rearm(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Lane-b's case: a direct refund calls the provider before it saves the refund row, so the
+    # first call's reversal (made before the tag, its answer lost) is older than the row. It
+    # must still block a re-arm, or the transfer is reversed twice; and it can be claimed.
+    sub, refund = stale_refund(stripe)
+    first_call = untagged_reversal_at(
+        stripe, sub, refund, refund.created_at - dt.timedelta(seconds=5)
+    )
+    tag_deployed(monkeypatch, hours_from_now=1)
+    with pytest.raises(refunds.RefundRefused, match="provider shows a reversal"):
+        resolve(refund, NOT_REVERSED)
+    resolve(refund, REVERSED, provider_ref=first_call)  # inside `CLAIM_MARGIN`
+    assert services.effective_external_ref(base.reversal_line(sub)) == first_call
+
+
+def test_an_untagged_reversal_far_older_than_the_refund_is_not_claimed_but_blocks(
     stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sub, refund = stale_refund(stripe)
-    older = dashboard_reversal(stripe, sub, refund, tag="")
-    transfer, made = stripe.reversal_records[-1]
-    earlier = refund.created_at - dt.timedelta(minutes=1)
-    stripe.reversal_records[-1] = (transfer, dataclasses.replace(made, created=earlier))
+    earlier = refund.created_at - refunds.CLAIM_MARGIN - dt.timedelta(seconds=1)
+    older = untagged_reversal_at(stripe, sub, refund, earlier)
     tag_deployed(monkeypatch, hours_from_now=1)
     with pytest.raises(refunds.RefundRefused, match="before the refund"):
         resolve(refund, REVERSED, provider_ref=older)
-    resolve(refund, NOT_REVERSED)  # and it does not block this refund's re-arm
-    assert [entry["outcome"] for entry in resolved_entries()] == [NOT_REVERSED]
+    with pytest.raises(refunds.RefundRefused, match="provider shows a reversal"):
+        resolve(refund, NOT_REVERSED)  # no date bound when blocking a re-arm
+    assert resolved_entries() == []
+
+
+def test_the_tag_cutoff_is_read_from_the_applied_migration() -> None:
+    app, name = refunds.TAG_MIGRATION
+    applied = MigrationRecorder.Migration.objects.get(app=app, name=name).applied
+    assert applied is not None
+    assert refunds._tag_cutoff() == applied
+
+
+def test_without_a_recorded_cutoff_no_untagged_reversal_is_claimed(
+    stripe: FakeStripeClient,
+) -> None:
+    sub, refund = stale_refund(stripe)
+    legacy = dashboard_reversal(stripe, sub, refund, tag="")
+    app, name = refunds.TAG_MIGRATION
+    MigrationRecorder.Migration.objects.filter(app=app, name=name).delete()
+    assert refunds._tag_cutoff() is None
+    with pytest.raises(refunds.RefundRefused, match="after the tag"):
+        resolve(refund, REVERSED, provider_ref=legacy)
+    with pytest.raises(refunds.RefundRefused, match="provider shows a reversal"):
+        resolve(refund, NOT_REVERSED)
+    assert resolved_entries() == []
 
 
 def test_two_stale_refunds_of_one_amount_cannot_trade_an_untagged_reversal(
