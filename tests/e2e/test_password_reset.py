@@ -53,7 +53,8 @@ def test_a_customer_resets_the_password_from_the_emailed_link(
     shot(f"{theme}-request")
     page.get_by_label(translated("Email")).fill(user.email)
     page.get_by_role("button", name=translated("Send me the link")).click()
-    expect(page).to_have_url(re.compile(r"/account/password/reset/sent/$"))
+    page.wait_for_load_state("load")
+    assert page.url.endswith("/reset/sent/"), page.inner_text("main")
     clean(page)
     shot(f"{theme}-sent")
 
