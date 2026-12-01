@@ -178,3 +178,23 @@ def test_the_gunicorn_atoms_stay_fast_with_many_slash_headers() -> None:
     started = time.perf_counter()
     logger.atoms(resp, req, environ, dt.timedelta(seconds=1))
     assert time.perf_counter() - started < 1.0
+
+
+def test_encoded_newlines_never_become_real_newlines() -> None:
+    """A decoded `%0d%0a` must not forge a log line; the rest of the line stays as written."""
+    token = fake_token()
+    line = f"GET /x%0d%0aFORGED /acc%6Funt/link/{token}/ HTTP/1.1 tail%0a"
+    out = redact_secret_paths(line)
+    assert token not in out
+    assert "\n" not in out
+    assert "\r" not in out
+    assert out.startswith("GET /x%0d%0aFORGED ")
+    assert out.endswith(" HTTP/1.1 tail%0a")
+    assert REDACTED in out
+
+
+def test_encoded_newline_inside_the_secret_token_is_not_decoded() -> None:
+    token = fake_token()
+    out = redact_secret_paths(f"/account/link/%0a{token}/")
+    assert "\n" not in out
+    assert token not in out
