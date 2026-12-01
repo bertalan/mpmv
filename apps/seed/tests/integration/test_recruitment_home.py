@@ -7,6 +7,7 @@ where the English text is the primary home's placeholder copy (ARC.38).
 
 import datetime as dt
 import re
+from decimal import Decimal
 
 import pytest
 from django.apps import apps
@@ -14,6 +15,7 @@ from django.core.cache import cache
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import number_format
 from wagtail.models import Locale, Site
 
 from apps.cms.models import HomePage, StandardPage
@@ -25,6 +27,16 @@ from apps.vendors.models import CommissionRule
 from tests.i18n import language_prefix, other_language
 
 pytestmark = pytest.mark.django_db
+
+FEES_BLOCK = re.compile(r'<(dl|p) class="block block-commission-terms">.*?</\1>', re.DOTALL)
+
+
+def fees_block(client: Client) -> str:
+    """The rendered `commission_terms` block of the home, found by its CSS class (any language)."""
+    match = FEES_BLOCK.search(client.get("/").content.decode())
+    assert match, "no commission_terms block on the home"
+    return match.group(0)
+
 
 HREFLANG = re.compile(r'hreflang="([^"]+)"')
 SECTIONS = (
@@ -94,7 +106,7 @@ def test_the_fees_section_shows_the_seeded_default_rule_not_the_placeholder(
 ) -> None:
     """The seed home uses the live `commission_terms` block (CMS.19): the demo default rule's
     figures come from the rule, none from the seed copy."""
-    fees = client.get("/").content.decode().split("<h2>Fees</h2>", 1)[1].split("</dl>", 1)[0]
+    fees = fees_block(client)
     assert "block-commission-terms" in fees
     assert "Example fee, set by the operator" not in fees
     assert not re.search(r"\d", data.LANDING_FEES.replace("<h2>", "").replace("</h2>", ""))
@@ -104,12 +116,9 @@ def test_a_rule_change_between_two_requests_shows_on_the_seeded_home(
     demo_seed: ChangeSet, client: Client
 ) -> None:
     """No memo leaks across requests: the second visit shows the rule that replaced the first."""
-    from decimal import Decimal
-
-    from django.utils.formats import number_format
 
     def fees() -> str:
-        return client.get("/").content.decode().split("<h2>Fees</h2>", 1)[1].split("</dl>", 1)[0]
+        return fees_block(client)
 
     old = CommissionRule.objects.get(vendor__isnull=True, plan__isnull=True, valid_to__isnull=True)
     before = fees()
@@ -137,7 +146,7 @@ def test_the_fees_section_is_the_placeholder_once_no_default_rule_is_in_force(
     CommissionRule.objects.filter(vendor__isnull=True, plan__isnull=True).update(
         valid_to=timezone.now() - dt.timedelta(seconds=1)
     )
-    fees = client.get("/").content.decode().split("<h2>Fees</h2>", 1)[1].split("</p>", 1)[0]
+    fees = fees_block(client)
     assert "block-commission-terms" in fees
     assert not re.search(r"\d", fees)
 
