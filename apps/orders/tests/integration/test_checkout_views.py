@@ -28,9 +28,10 @@ from apps.core.audit import AuditContext
 from apps.core.models import AuditLog, FeatureFlag
 from apps.core.services import FLAG_CACHE, save_flag
 from apps.core.tests.factories import PlatformOperatorFactory, utc
-from apps.orders import checkout
+from apps.orders import checkout, engine
 from apps.orders.models import Order
 from apps.orders.ui import state, views
+from apps.orders.ui.forms import address_digest
 from apps.shipping.tests.factories import (
     ShippingMethodFactory,
     ShippingMethodTranslationFactory,
@@ -578,24 +579,41 @@ def test_the_cart_updates_have_a_per_ip_budget(
 # --- ORD.42: the province never overrides the postcode
 
 
+# Structure, not words: these run in every configured language (MPMV_LANGUAGES).
+
+
 def test_a_contradicting_province_is_refused_and_offers_the_confirmation(client: Client) -> None:
     cart = with_cart(client)
     add(cart, vendor(), "10.00")
     assert 'name="address_confirmed"' not in client.get(reverse("orders:checkout")).content.decode()
     bad = sign_off_details(client, postcode="20100", city="Milano", state="SS")
     assert bad.status_code == 200
+    assert list(bad.context["form"].errors) == ["state"]
     html = bad.content.decode()
-    assert "This province does not match the postcode" in html
     assert 'name="address_confirmed"' in html
+    digest = address_digest("IT", "20100", "SS")
+    assert f'name="confirmed_for" value="{digest}"' in html
 
 
 def test_a_confirmed_address_goes_on_and_the_review_asks_for_a_quote(client: Client) -> None:
     cart = with_cart(client)
     add(cart, vendor(), "10.00")
-    ok = sign_off_details(
-        client, postcode="20100", city="Milano", state="SS", address_confirmed="on"
-    )
+    shown_for = address_digest("IT", "20100", "SS")
+    where = {"postcode": "20100", "city": "Milano", "state": "SS"}
+    ok = sign_off_details(client, **where, address_confirmed="on", confirmed_for=shown_for)
     assert ok.status_code == 302
     assert ok["Location"] == reverse("orders:review")
-    html = client.get(reverse("orders:review")).content.decode()
-    assert "needs a quote from the vendor" in html
+    review = client.get(reverse("orders:review"))
+    assert [p.state for p in review.context["packages"]] == [engine.QUOTE]
+    assert review.context["packages"][0].quote_url
+    assert not review.context["placeable"]
+
+
+def test_an_edited_address_needs_a_new_confirmation(client: Client) -> None:
+    cart = with_cart(client)
+    add(cart, vendor(), "10.00")
+    shown_for = address_digest("IT", "20100", "SS")
+    where = {"postcode": "20100", "city": "Milano", "state": "NU"}  # edited after the tick
+    bad = sign_off_details(client, **where, address_confirmed="on", confirmed_for=shown_for)
+    assert bad.status_code == 200
+    assert list(bad.context["form"].errors) == ["state"]

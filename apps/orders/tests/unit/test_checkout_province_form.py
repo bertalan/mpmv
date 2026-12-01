@@ -11,7 +11,7 @@ from django.utils import translation
 
 from apps.orders import engine
 from apps.orders.ui import present
-from apps.orders.ui.forms import CheckoutDetailsForm
+from apps.orders.ui.forms import CONFIRMED_FOR, CheckoutDetailsForm, address_digest
 
 
 def details(**fields: str) -> dict[str, str]:
@@ -51,16 +51,47 @@ def test_an_agreeing_or_unchecked_province_passes(country: str, postcode: str, s
     assert form.cleaned_data["address_confirmed"] is False
 
 
+def confirmed(postcode: str, state: str, *, shown_for: str) -> dict[str, str]:
+    """The box ticked, with the digest of the address it was shown for."""
+    return {
+        **details(postcode=postcode, state=state),
+        "address_confirmed": "on",
+        CONFIRMED_FOR: shown_for,
+    }
+
+
 def test_the_customer_can_confirm_an_address_the_table_does_not_know() -> None:
-    form = CheckoutDetailsForm(details(postcode="20100", state="SS", address_confirmed="on"))
+    shown = CheckoutDetailsForm(details(postcode="20100", state="SS"))
+    assert not shown.is_valid()
+    assert shown.mismatch_digest == address_digest("IT", "20100", "SS")
+    form = CheckoutDetailsForm(confirmed("20100", "SS", shown_for=shown.mismatch_digest))
     assert form.is_valid(), form.errors
     assert form.cleaned_data["address_confirmed"] is True
+    assert form.mismatch_digest == shown.mismatch_digest
+
+
+def test_a_tick_without_the_address_it_was_shown_for_does_not_count() -> None:
+    form = CheckoutDetailsForm({**details(postcode="20100", state="SS"), "address_confirmed": "on"})
+    assert not form.is_valid()
+    assert list(form.errors) == ["state"]
+
+
+def test_a_tick_given_for_another_address_does_not_count() -> None:
+    # Confirmed for 20100 + SS, then the address was edited to 20100 + NU: confirm again.
+    form = CheckoutDetailsForm(
+        confirmed("20100", "NU", shown_for=address_digest("IT", "20100", "SS"))
+    )
+    assert not form.is_valid()
+    assert list(form.errors) == ["state"]
+    assert form.mismatch_digest == address_digest("IT", "20100", "NU")
 
 
 def test_a_confirmation_without_a_mismatch_is_not_kept() -> None:
-    form = CheckoutDetailsForm(details(postcode="20121", state="MI", address_confirmed="on"))
+    shown_for = address_digest("IT", "20121", "MI")
+    form = CheckoutDetailsForm(confirmed("20121", "MI", shown_for=shown_for))
     assert form.is_valid(), form.errors
     assert form.cleaned_data["address_confirmed"] is False
+    assert form.mismatch_digest == ""
 
 
 # The formal register in each language: pronouns and formal imperatives.

@@ -414,6 +414,18 @@ def test_a_confirmed_mismatch_goes_the_quote_way_and_is_never_priced() -> None:
     assert not result.placeable
 
 
+def test_a_confirmed_mismatch_is_blocked_when_quotes_are_off() -> None:
+    cart = CartFactory.create()
+    add(cart, vendor(), "10.00")
+    address = {**ADDRESS, "postcode": "20100", "city": "Milano", "state": "SS"}
+    result = preview(cart, address, province_confirmed=True, quotes_enabled=False)
+    (package,) = result.packages
+    assert package.state == engine.BLOCKED
+    assert package.totals is None
+    assert [b.code for b in package.blocks] == [engine.SHIPPING_BLOCKED]
+    assert not result.placeable
+
+
 def test_a_confirmation_without_a_mismatch_changes_nothing() -> None:
     cart = CartFactory.create()
     add(cart, vendor(), "10.00")

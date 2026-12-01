@@ -6,6 +6,7 @@ Business fields are required only when "I am buying for a business" is ticked; t
 shows them with that checkbox, and without JavaScript they are simply always visible.
 """
 
+import hashlib
 from typing import Any
 
 from django import forms
@@ -18,6 +19,23 @@ from apps.vendors.forms import COUNTRY_NAMES
 
 MAX_BODY_BYTES = 16 * 1024
 
+# ORD.42: the hidden input that names the address the "my address is correct" box was shown for.
+CONFIRMED_FOR = "confirmed_for"
+
+
+def address_digest(country: str, postcode: str, state: str) -> str:
+    """A short fingerprint of where an address goes (country, postcode, province), so a
+    confirmation holds for that address only: an edited address needs a new one (ORD.42). Not a
+    secret: forging it only sends the order to a seller's quote."""
+    where = "|".join(
+        (
+            country.strip().upper(),
+            "".join(postcode.split()).upper(),
+            provinces.province_code(country, state),
+        )
+    )
+    return hashlib.sha256(where.encode()).hexdigest()[:16]
+
 
 def _autocomplete(token: str) -> dict[str, str]:
     return {"autocomplete": token}
@@ -26,6 +44,8 @@ def _autocomplete(token: str) -> dict[str, str]:
 class CheckoutDetailsForm(NFCFormMixin, forms.Form):
     # Names and the address are stored in NFC (I18N.10); the email and VAT id stay as typed.
     nfc_exact_fields = ("email", "vat_id")
+    # ORD.42: set by `clean` when the province contradicts the postcode (the address's digest).
+    mismatch_digest: str = ""
 
     email = forms.EmailField(
         label=_("Email address"),
@@ -124,7 +144,11 @@ class CheckoutDetailsForm(NFCFormMixin, forms.Form):
         where = (str(data.get(name) or "") for name in ("country", "postcode", "state"))
         country, postcode, state = where
         mismatch = provinces.contradicts(country, postcode, state)
-        if mismatch and not data.get("address_confirmed"):
+        digest = address_digest(country, postcode, state)
+        # The box counts only for the address it was shown for (the hidden `confirmed_for`).
+        confirmed = bool(data.get("address_confirmed")) and self.data.get(CONFIRMED_FOR) == digest
+        self.mismatch_digest = digest if mismatch else ""
+        if mismatch and not confirmed:
             self.add_error(
                 "state",
                 _(
@@ -134,7 +158,7 @@ class CheckoutDetailsForm(NFCFormMixin, forms.Form):
                 ),
             )
         # Kept only for a mismatch: it sends the order the quote way (ORD.42).
-        data["address_confirmed"] = bool(mismatch and data.get("address_confirmed"))
+        data["address_confirmed"] = mismatch and confirmed
         if data.get("is_business"):
             for name in ("company", "vat_id"):
                 if not str(data.get(name) or "").strip():

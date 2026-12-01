@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.http import Http404
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from apps.catalog.models import Product
 from apps.catalog.tests.factories import ProductFactory
@@ -1074,9 +1074,10 @@ def test_an_address_change_whose_province_contradicts_the_postcode_is_refused() 
         },
         requested_by_customer=True,
     )
-    with pytest.raises(amendments.AmendmentRefused, match="province") as refused:
+    # Checked in English: the nightly job runs the suite in other languages (MPMV_LANGUAGES).
+    with translation.override("en"), pytest.raises(amendments.AmendmentRefused) as refused:
         draft(sub, change, customer_request=CUSTOMER_ASKED)
-    assert "postcode" in str(refused.value)
+    assert "province of the new address does not match its postcode" in str(refused.value)
     assert not OrderAmendment.objects.exists()
 
 

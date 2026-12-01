@@ -67,7 +67,7 @@ from apps.vendors import services as vendor_services
 from apps.vendors.models import Vendor
 
 from . import present, state
-from .forms import MAX_BODY_BYTES, CheckoutDetailsForm, vat_country
+from .forms import MAX_BODY_BYTES, CheckoutDetailsForm, address_digest, vat_country
 
 RATE_WINDOW = dt.timedelta(hours=1)
 CART_LIMIT = 600  # cart and shipping updates per address and hour
@@ -150,8 +150,17 @@ def _preview(request: HttpRequest, cart: Cart, data: dict[str, Any]) -> Checkout
         shipping_choices=state.shipping_choices(data),
         commission_snapshots=snapshots,
         prices=cart_services.price_check(request),  # before the address: the shop's estimate
-        province_confirmed=bool(data.get("province_confirmed")),
+        province_confirmed=_province_confirmed(data),
     )
+
+
+def _province_confirmed(data: dict[str, Any]) -> bool:
+    """ORD.42: the customer confirmed this very address (its digest), not an earlier one."""
+    address = data.get("address")
+    if not isinstance(address, dict) or not data.get("province_confirmed"):
+        return False
+    where = (str(address.get(name) or "") for name in ("country", "postcode", "state"))
+    return bool(data["province_confirmed"] == address_digest(*where))
 
 
 def _ordering_open(preview: CheckoutPreview) -> bool:
@@ -412,7 +421,6 @@ def _initial(request: HttpRequest, data: dict[str, Any]) -> dict[str, Any]:
         "city": address.get("city", ""),
         "state": address.get("state", ""),
         "country": address.get("country", ""),
-        "address_confirmed": bool(data.get("province_confirmed")),
         "is_business": bool(data.get("business")),
         "company": address.get("company", ""),
         "vat_id": data.get("vat_id", ""),
@@ -469,7 +477,7 @@ def checkout_page(request: HttpRequest) -> HttpResponse:
         request,
         email=cleaned["email"],
         address=form.address(),
-        province_confirmed=bool(cleaned["address_confirmed"]),
+        province_confirmed=form.mismatch_digest if cleaned["address_confirmed"] else "",
         business=bool(cleaned["is_business"]),
         vat_id=cleaned["vat_id"],
         vat_validation=validation.pk if validation is not None else None,
