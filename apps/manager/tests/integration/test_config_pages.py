@@ -10,6 +10,7 @@ import datetime as dt
 from typing import Any
 
 import pytest
+from django.db import connection
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -87,6 +88,32 @@ def test_the_overview_without_an_operator_says_so() -> None:
     response = login("config").get(reverse(OVERVIEW))
     assert response.status_code == 200
     assert "No operator version" in response.text
+
+
+def test_the_overview_warns_about_overlapping_versions(current: PlatformOperator) -> None:
+    with connection.cursor() as cursor:  # the database refuses overlaps: stand for a broken history
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")  # run the fixture's deferred checks
+        cursor.execute(
+            "ALTER TABLE core_platformoperator DROP CONSTRAINT core_platformoperator_no_overlap"
+        )
+    PlatformOperatorFactory.create(
+        legal_name="Overlapping Ltd",
+        valid_from=timezone.now() - dt.timedelta(days=1),
+        open_ended=True,
+    )
+    body = login("config").get(reverse(OVERVIEW)).text
+    assert "data-config-overlap" in body
+    assert "More than one version is in force now" in body
+    assert "No version is in force now" not in body
+    assert body.count("<strong>Overlapping</strong>") == 2
+
+
+def test_the_overview_has_no_overlap_warning_for_a_sound_history(
+    current: PlatformOperator,
+) -> None:
+    body = login("config").get(reverse(OVERVIEW)).text
+    assert "data-config-overlap" not in body
+    assert "<strong>In force</strong>" in body
 
 
 def test_only_the_configuration_role_gets_the_edit_link(current: PlatformOperator) -> None:

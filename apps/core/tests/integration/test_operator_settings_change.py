@@ -9,6 +9,7 @@ import datetime as dt
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.utils import timezone
 
 from apps.core.audit import AuditContext
@@ -17,6 +18,7 @@ from apps.core.services import (
     OPERATOR_SETTINGS_CHANGED,
     NoPlatformOperator,
     change_operator_settings,
+    overlapping_operators,
 )
 from apps.core.tests.factories import PlatformOperatorFactory
 
@@ -119,3 +121,28 @@ def test_a_start_before_the_latest_version_is_refused(current: PlatformOperator)
 def test_without_an_operator_there_is_nothing_to_change() -> None:
     with pytest.raises(NoPlatformOperator):
         change_operator_settings({"legal_name": "New Name Ltd"}, valid_from=later(), ctx=CTX)
+
+
+def allow_overlapping_versions() -> None:
+    """The database refuses overlapping periods; drop that guard for this test only (rolled back
+    with the test transaction) to stand for a broken history."""
+    with connection.cursor() as cursor:
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")  # run the fixture's deferred checks
+        cursor.execute(
+            "ALTER TABLE core_platformoperator DROP CONSTRAINT core_platformoperator_no_overlap"
+        )
+
+
+def test_overlapping_operators_is_empty_for_a_sound_history(current: PlatformOperator) -> None:
+    assert overlapping_operators() == []
+
+
+def test_overlapping_operators_lists_every_version_in_force_at_once(
+    current: PlatformOperator,
+) -> None:
+    allow_overlapping_versions()
+    second = PlatformOperatorFactory.create(
+        valid_from=timezone.now() - dt.timedelta(days=1), open_ended=True
+    )
+    assert overlapping_operators() == [current, second]
+    assert overlapping_operators(timezone.now() - dt.timedelta(days=10)) == []

@@ -5812,6 +5812,16 @@ msgstr "Weitere Hilfe"
 msgid "More items exist than are shown."
 msgstr "Es gibt mehr Einträge als angezeigt werden."
 
+#: apps/manager/templates/manager/platform/config.html
+msgid ""
+"More than one version is in force now, which must never happen: everything that needs the operator"
+" (checkout, invoices, tax) stops with an error until the overlap is fixed. These are the values of"
+" the latest version; the overlapping versions are marked below."
+msgstr ""
+"Derzeit ist mehr als eine Version gültig, was nie vorkommen darf: Alles, was den Betreiber braucht"
+" (Checkout, Rechnungen, Steuern), bricht mit einem Fehler ab, bis die Überschneidung behoben ist. "
+"Dies sind die Werte der neuesten Version; die überschneidenden Versionen sind unten markiert."
+
 #: apps/manager/templates/manager/shop/_event_blocks.html
 msgid "Move down"
 msgstr "Nach unten verschieben"
@@ -7276,6 +7286,10 @@ msgstr "Veraltet"
 #: apps/compliance/templates/email/compliance/safety_case_overdue/subject.txt
 msgid "Overdue GPSR safety case: %(kind)s %(reference)s"
 msgstr "Überfälliger GPSR-Sicherheitsfall: %(kind)s %(reference)s"
+
+#: apps/manager/templates/manager/platform/config.html
+msgid "Overlapping"
+msgstr "Überschneidend"
 
 #: apps/core/models.py
 msgid "Own work"

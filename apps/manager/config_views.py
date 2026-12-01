@@ -102,10 +102,14 @@ class ConfigOverviewView(BusinessZoneView):
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
+        overlapping: list[PlatformOperator] = []
         try:
             in_force: PlatformOperator | None = services.current_operator()
-        except (services.NoPlatformOperator, services.OverlappingPlatformOperators):
+        except services.NoPlatformOperator:
             in_force = None
+        except services.OverlappingPlatformOperators:
+            in_force = None
+            overlapping = services.overlapping_operators()
         operator = in_force or services.latest_operator()
         can_edit = writer(SECTION)(self.manager)
         groups = []
@@ -117,6 +121,7 @@ class ConfigOverviewView(BusinessZoneView):
         context.update(
             operator=operator,
             in_force=in_force,
+            overlapping={version.pk for version in overlapping},
             groups=groups,
             versions=PlatformOperator.objects.order_by("-valid_from"),
         )

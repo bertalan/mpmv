@@ -159,12 +159,16 @@ def operator_snapshot(op: PlatformOperator) -> dict[str, Any]:
     return {name: getattr(op, name) for name in OPERATOR_FIELDS}
 
 
+def _operators_valid_at(at: dt.datetime) -> QuerySet[PlatformOperator]:
+    return PlatformOperator.objects.filter(valid_from__lte=at).filter(
+        Q(valid_to__isnull=True) | Q(valid_to__gt=at)
+    )
+
+
 def current_operator(at: dt.datetime | None = None) -> PlatformOperator:
     """The PlatformOperator valid at `at` (default: now); a clear error if none or ambiguous."""
     at = at or timezone.now()
-    rows = PlatformOperator.objects.filter(valid_from__lte=at).filter(
-        Q(valid_to__isnull=True) | Q(valid_to__gt=at)
-    )
+    rows = _operators_valid_at(at)
     try:
         return pick_valid(rows, at, what="PlatformOperator")
     except OverlappingValidity as exc:
@@ -247,6 +251,15 @@ def register_business_zone_guard(guard: ZoneGuard) -> None:
 def business_zone_refusals(name: str) -> list[str]:
     """Why the registered apps refuse the business time zone `name` (empty: it is accepted)."""
     return [refusal for guard in _ZONE_GUARDS if (refusal := guard(name)) is not None]
+
+
+def overlapping_operators(at: dt.datetime | None = None) -> list[PlatformOperator]:
+    """The PlatformOperator versions that overlap at `at` (default: now), oldest first; empty
+    when at most one is valid. The database refuses overlapping periods, so a non-empty list
+    means a broken history: `current_operator` raises for it, and every reader of the operator
+    stops with an error until it is fixed. The Manager overview shows it as a warning (ARC.24)."""
+    rows = list(_operators_valid_at(at or timezone.now()).order_by("valid_from", "pk"))
+    return rows if len(rows) > 1 else []
 
 
 def latest_operator() -> PlatformOperator | None:
