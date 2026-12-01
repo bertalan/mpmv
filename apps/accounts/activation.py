@@ -176,10 +176,11 @@ def prepare_batch(
     """Create a batch of the eligible accounts in `users`; the rest are left out.
 
     Needs the `platform.activation` write section. Within `ACTIVATION_SUPPORT_LIMIT` recipients
-    (counting what the same actor prepared in the last 24 hours, so a big batch cannot be cut
-    in small ones) the batch is approved at once, and then the actor must have passed an MFA
-    step-up (`step_up_verified`). A bigger batch waits for `approve_batch`. The returned batch is
-    unsaved on a dry run.
+    the batch is approved at once, and then the actor must have passed an MFA step-up
+    (`step_up_verified`). The limit counts every batch approved on preparation in the last 24
+    hours, by any preparer and the owner's own small batches included, so a big batch cannot be
+    cut in small ones. A bigger batch waits for `approve_batch`. The returned batch is unsaved
+    on a dry run.
     """
     _check_section(actor)
     now = now or timezone.now()

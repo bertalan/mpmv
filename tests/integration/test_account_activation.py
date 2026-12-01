@@ -46,6 +46,14 @@ def owner() -> User:
     return UserFactory.create(platform_role="owner", permissions=["core.platform_owner"])
 
 
+@pytest.fixture
+def role_groups() -> None:
+    """Seed the role groups again. A transactional test flushes the database when it ends, which
+    drops the groups the data migrations seeded, so a transactional test that runs after
+    another one would find none. Each transactional test asks for this, whatever the order."""
+    sync_role_groups(Group, Permission, ContentType, django_apps.get_model)
+
+
 def customers(count: int) -> list[User]:
     """Accounts with no usable password, as the migration loads them."""
     tag = secrets.token_hex(4)
@@ -344,6 +352,7 @@ def test_the_support_cap_is_shared_by_all_support_staff() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("role_groups")
 def test_two_concurrent_support_batches_cannot_both_pass_the_cap() -> None:
     actors = [UserFactory.create(platform_role="support") for _ in range(2)]
     groups = [customers(20), customers(20)]
@@ -439,9 +448,8 @@ def test_the_owner_may_approve_their_own_batch_and_it_is_audited_as_such(owner: 
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("role_groups")
 def test_cancel_waits_for_a_send_in_progress_and_nothing_is_sent_after_it() -> None:
-    # The transactional test before this one flushed the role groups: restore them.
-    sync_role_groups(Group, Permission, ContentType, django_apps.get_model)
     owner = UserFactory.create(platform_role="owner", permissions=["core.platform_owner"])
     batch = prepare(owner, customers(3))
     done = threading.Event()
