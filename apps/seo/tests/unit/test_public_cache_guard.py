@@ -46,28 +46,34 @@ def _accessors(models: set[type[Model]]) -> set[str]:
 
 BULK_METHODS = {"update", "bulk_create", "bulk_update"}
 # Receivers that name no model but still reach the rows of one.
-INDIRECT = r"family\(\)|_base_manager|_default_manager"
+INDIRECT = r"family\(\)|_base_manager|_default_manager|\bmodel\.objects\b"
+# Not seen, on purpose: a queryset received as a parameter (`def f(rows): rows.update(...)`) has no
+# model name to match. Pass the model or write the update where the queryset is built.
 
-# "path::function": why this bulk write needs no purge of its own.
+# "path::qualified.name" (outer.inner, Class.method): why this bulk write needs no purge of its own.
 ALLOWED: dict[str, str] = {
-    "apps/core/models.py::mark_stale_translations": (
+    "apps/core/models.py::TranslationModel.mark_stale_translations": (
         "runs inside the source row's save(), whose post_save purge commits with it"
     ),
-    "apps/catalog/models.py::mark_stale_translations": (
+    "apps/catalog/models.py::ProductTranslation.mark_stale_translations": (
         "same: called by the source row's save(), whose post_save purge commits with it"
     ),
     "apps/core/services.py::rotate_field_keys": (
         "rewrites ciphertext only; the plaintext a page shows is unchanged"
     ),
-    "apps/core/services.py::apply": "the inner step of rotate_field_keys, same reason",
-    "apps/events/models.py::_bump_sequence": (
+    "apps/core/services.py::rotate_field_keys.apply": (
+        "the inner step of rotate_field_keys, same reason"
+    ),
+    "apps/events/models.py::EventPage._bump_sequence": (
         "the ICS sequence and change time are not on a page; runs in the publish, which purges"
     ),
     "apps/events/services.py::sync_event_status": (
         "its callers purge: signals.sync_status_of_workflow, the publish signals and the service "
         "paths (a dry run must purge nothing, so not here)"
     ),
-    "apps/fitment/references.py::move": "generic fitment reference of the owning app, none purged",
+    "apps/fitment/references.py::register_node_reference.move": (
+        "generic fitment reference of the owning app, none purged"
+    ),
     "apps/fitment/references.py::register_node_reference": "same: the nested move()",
 }
 
@@ -87,12 +93,27 @@ def _is_purge_call(node: ast.AST) -> bool:
     return isinstance(node, ast.Call) and name == "purge_public_pages"
 
 
+def _functions(
+    node: ast.AST, prefix: str = ""
+) -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
+    """Every function with its nesting: `outer.inner`, `Class.method`."""
+    found: list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]] = []
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+            name = f"{prefix}{child.name}"
+            found.append((name, child))
+            found += _functions(child, f"{name}.")
+        elif isinstance(child, ast.ClassDef):
+            found += _functions(child, f"{prefix}{child.name}.")
+        else:
+            found += _functions(child, prefix)
+    return found
+
+
 def _bulk_writes(source: str) -> list[tuple[str, int, str]]:
     found: list[tuple[str, int, str]] = []
     pattern = _receiver_pattern()
-    for function in ast.walk(ast.parse(source)):
-        if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
-            continue
+    for qualname, function in _functions(ast.parse(source)):
         purges = any(_is_purge_call(node) for node in ast.walk(function))
         # A queryset kept in a variable: `rows = Product.objects.filter(...)` then `rows.update()`.
         tainted = {
@@ -111,7 +132,7 @@ def _bulk_writes(source: str) -> list[tuple[str, int, str]]:
             match = pattern.search(receiver)
             variable = {n.id for n in ast.walk(node.func.value) if isinstance(n, ast.Name)}
             if (match or variable & tainted) and not purges:
-                found.append((function.name, node.lineno, match.group(0) if match else receiver))
+                found.append((qualname, node.lineno, match.group(0) if match else receiver))
     return found
 
 
@@ -135,7 +156,10 @@ def test_the_guard_sees_a_write_not_made_through_model_objects() -> None:
     base = "def f(model):\n    model._base_manager.filter(pk=1).update(a=1)\n"
     related = "def f(product):\n    product.images.update(position=0)\n"
     variable = "def f():\n    rows = Brand.objects.filter(pk=1)\n    rows.update(name='x')\n"
-    for source in (family, base, related, variable):
+    model_var = (
+        "def f():\n    for model in (A, B):\n        model.objects.filter(pk=1).update(a=1)\n"
+    )
+    for source in (family, base, related, variable, model_var):
         assert len(_bulk_writes(source)) == 1, source
 
 
@@ -163,3 +187,13 @@ def test_every_bulk_write_on_a_purged_model_purges_the_public_pages() -> None:
             if f"{relative}::{function}" not in ALLOWED:
                 missing.append(f"{relative}:{line} {function}() writes {model} in bulk")
     assert not missing, "bulk write without purge_public_pages:\n" + "\n".join(missing)
+
+
+def test_a_nested_function_is_named_by_its_nesting() -> None:
+    source = "def outer():\n    def apply():\n        Product.objects.update(a=1)\n    apply()\n"
+    assert {w[0] for w in _bulk_writes(source)} == {"outer", "outer.apply"}
+
+
+def test_a_queryset_received_as_a_parameter_is_not_seen() -> None:
+    """The documented limit: nothing names a model there, so the guard stays silent."""
+    assert _bulk_writes("def f(rows):\n    rows.update(a=1)\n") == []
