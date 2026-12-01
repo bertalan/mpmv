@@ -34,21 +34,41 @@ def admin_open(settings: Any) -> None:
 
 
 @pytest.fixture
-def default_languages(settings: Any) -> None:
+def default_languages(settings: Any) -> "Iterator[None]":
     """I18N.15: pins the default language set (English primary, then it, de, fr, es) for tests
     whose subject is exactly that set. The suite also runs with another `MPMV_LANGUAGES` (CI job
-    `it,de`), so a test must not read the default from the environment it runs in."""
+    `it,de`), so a test must not read the default from the environment it runs in.
+
+    The URL resolver keeps one reverse table per language, built with the language prefix of the
+    primary language of that moment, and a change of `LANGUAGE_CODE` does not reset it: the URL
+    caches are cleared on both sides, or `/it/cart/` reverses to `/cart/` after an `it,de` test.
+    """
+    from django.urls import clear_url_caches
+
     from mpmv.settings.languages import ALL_LANGUAGE_CODES, language_settings
 
     settings.LANGUAGE_CODE, settings.LANGUAGES = language_settings(ALL_LANGUAGE_CODES)
     settings.WAGTAIL_CONTENT_LANGUAGES = settings.LANGUAGES
+    clear_url_caches()
+    yield
+    clear_url_caches()
 
 
 @pytest.fixture
-def english_interface(default_languages: None) -> "Iterator[None]":
-    """Renders in English: for tests that assert the English msgids of the interface."""
+def english_interface(default_languages: None, request: pytest.FixtureRequest) -> "Iterator[None]":
+    """Renders in English: for tests that assert the English msgids of the interface.
+
+    The database was migrated under the job's own primary language (`it` in the `it,de` job), so
+    a database test also gets the Wagtail locale of the pinned one: without it the header menu's
+    `Locale.get_active()` fails and every full page answers 500.
+    """
+    from django.conf import settings as django_settings
     from django.utils import translation
 
+    if request.node.get_closest_marker("django_db"):
+        from wagtail.models import Locale
+
+        Locale.objects.get_or_create(language_code=django_settings.LANGUAGE_CODE)
     with translation.override("en"):
         yield
 
