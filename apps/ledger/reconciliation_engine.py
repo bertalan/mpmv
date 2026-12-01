@@ -22,13 +22,23 @@ The caller's contract (the service of slice 3):
   recorded just after it (on either side) still matches.
 - The ledger list holds the earlier rows of the lookback as well, so a reference posted again
   inside the window is a duplicate even when its first posting was before the window.
+- Whatever their date, the ledger list also holds every row whose (effective) reference appears
+  in the provider list, and every row linked in the window (`EntryExternalRef.recorded_at`): a
+  retry can succeed days after its line was posted, older than the lookback, and a reference
+  posted again after the lookback must still meet its first posting.
 - Every reversal still pending at the provider (`reversal_pending`) is passed, whatever its date:
   it is reported every run until the retry succeeds, not only on the night it was posted.
 - A ledger row's `ref` is `services.effective_external_ref` (PAY.8): the entry's own provider
   reference, else the one a later successful retry linked to it. Without it, a retried reversal
   shows as `missing_in_ledger` (and `unreferenced_in_ledger` on the night it was posted).
+
+A duplicate in the ledger that also has a provider line is reported once, as
+`duplicate_in_ledger`, with the provider's figures; the per-field checks (amount, account,
+currency, kind, parent) are not reported as anomalies of their own then, but each of them that
+fails for any row of the group is named in the anomaly's `detail`, so nothing hides behind it.
 """
 
+import dataclasses
 import datetime as dt
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -200,7 +210,7 @@ def reconcile(
             pending += where == _AFTER
             continue
         if len(group) > 1:
-            anomalies.append(_ledger_only(DUPLICATE_IN_LEDGER, group, other))
+            anomalies.append(_duplicate(group, other))
         elif other is None:
             missing = REVERSAL_PENDING_AT_PROVIDER if group[0].reversal_pending else None
             anomalies.append(_ledger_only(missing or MISSING_AT_PROVIDER, group))
@@ -316,6 +326,17 @@ def _compare(row: LedgerMovement, other: ProviderMovement) -> list[Anomaly]:
         detail = f"ledger {row.transfer_ref}, provider {other.transfer_ref or '-'}"
         found.append(anomaly(REVERSAL_PARENT_MISMATCH, detail))
     return found
+
+
+def _duplicate(group: list[LedgerMovement], other: ProviderMovement | None) -> Anomaly:
+    found = _ledger_only(DUPLICATE_IN_LEDGER, group, other)
+    if other is None:
+        return found
+    failed = {difference.kind for row in group for difference in _compare(row, other)}
+    if not failed:
+        return found
+    named = ", ".join(kind for kind in ANOMALY_KINDS if kind in failed)
+    return dataclasses.replace(found, detail=f"also differs from the provider line: {named}")
 
 
 def _ledger_only(

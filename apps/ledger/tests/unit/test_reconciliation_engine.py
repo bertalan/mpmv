@@ -277,6 +277,27 @@ def test_a_reference_posted_again_tonight_is_a_duplicate_even_if_first_posted_be
         assert result.anomalies[0].ledger_entries == ("le-a", "le-b")
 
 
+def test_a_duplicate_with_a_provider_line_names_what_else_differs() -> None:
+    # Reported once as a duplicate; a mismatch with the provider line is named in the detail.
+    rows = [
+        ledger("tr_1", "-50.99", entry="le-a"),
+        ledger("tr_1", "-50.00", account="acct_v2", entry="le-b"),
+    ]
+    result = run(rows, [provider("tr_1", "50.99")])
+    assert kinds(result) == [rec.DUPLICATE_IN_LEDGER]
+    duplicate = result.anomalies[0]
+    assert (duplicate.provider_account_ref, duplicate.provider_minor) == ("acct_v1", 5099)
+    assert (
+        duplicate.detail == "also differs from the provider line: amount_mismatch, account_mismatch"
+    )
+    # identical postings: nothing else to name
+    same = run(
+        [ledger("tr_1", "-50.99", entry="le-a"), ledger("tr_1", "-50.99", entry="le-b")],
+        [provider("tr_1", "50.99")],
+    )
+    assert same.anomalies[0].detail == ""
+
+
 def test_a_duplicate_is_reported_on_the_night_its_second_posting_falls_in() -> None:
     first = ledger("tr_1", "-50.99", at=START - dt.timedelta(days=2), entry="le-a")
     both_before = ledger("tr_1", "-50.99", at=START - dt.timedelta(days=1), entry="le-b")
