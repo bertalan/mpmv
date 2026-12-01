@@ -8,12 +8,14 @@ miss, never an error for the visitor.
 """
 
 import logging
+import os
+import stat
 import uuid
 from dataclasses import dataclass
 from typing import Any
 
 from django.core.cache import caches
-from django.core.cache.backends.base import BaseCache
+from django.core.cache.backends.base import DEFAULT_TIMEOUT, BaseCache
 from django.core.cache.backends.filebased import FileBasedCache
 from django.http import HttpRequest, HttpResponse
 from django.http.response import HttpResponseBase
@@ -33,6 +35,8 @@ class LazyFileBasedCache(FileBasedCache):
     directory is now created on the first write (`set` already calls `_createdir`)."""
 
     _building = False
+    _safe: bool | None = None
+    _dir: str
 
     def __init__(self, dir: str, params: dict[str, Any]) -> None:
         self._building = True
@@ -43,8 +47,47 @@ class LazyFileBasedCache(FileBasedCache):
 
     def _createdir(self) -> None:
         if not self._building:
-            # exists at runtime (FileBasedCache.set calls it) but django-stubs omits it
-            super()._createdir()  # type: ignore[misc]
+            os.makedirs(self._dir, 0o700, exist_ok=True)  # private, unlike Django's 0o777 & umask
+
+    def _directory_is_ours(self) -> bool:
+        """FileBasedCache unpickles its files, so a directory another user can write to is code
+        execution. Checked once per process, while the directory exists: owned by this user and
+        closed to group and others. A missing directory is fine (we create it 0o700)."""
+        if self._safe:
+            return True
+        try:
+            info = os.stat(self._dir)
+        except FileNotFoundError:
+            return True  # not cached: the first write creates it, then the next call checks
+        except OSError:
+            return False
+        ours = stat.S_ISDIR(info.st_mode) and info.st_uid == os.geteuid()
+        ours = ours and info.st_mode & 0o077 == 0
+        self._safe = ours
+        return ours
+
+    def get(self, key: Any, default: Any = None, version: Any = None) -> Any:
+        return super().get(key, default, version) if self._directory_is_ours() else default
+
+    def has_key(self, key: Any, version: Any = None) -> bool:
+        return super().has_key(key, version) if self._directory_is_ours() else False
+
+    def touch(self, key: Any, timeout: Any = DEFAULT_TIMEOUT, version: Any = None) -> bool:
+        return super().touch(key, timeout, version) if self._directory_is_ours() else False
+
+    def add(
+        self, key: Any, value: Any, timeout: Any = DEFAULT_TIMEOUT, version: Any = None
+    ) -> bool:
+        if not self._directory_is_ours():
+            return False
+        return super().add(key, value, timeout, version)
+
+    def set(
+        self, key: Any, value: Any, timeout: Any = DEFAULT_TIMEOUT, version: Any = None
+    ) -> None:
+        if self._directory_is_ours():
+            super().set(key, value, timeout, version)
+            self._directory_is_ours()  # a directory we just created is checked now
 
 
 CACHE_ALIAS = "pagecache"
@@ -78,16 +121,29 @@ def _generation() -> str:
     generation = cache.get(GENERATION_KEY)
     if generation is None:
         cache.add(GENERATION_KEY, uuid.uuid4().hex, None)  # a concurrent worker may win: re-read
-        generation = cache.get(GENERATION_KEY) or "0"
+        generation = cache.get(GENERATION_KEY) or uuid.uuid4().hex  # a miss, never a reuse
     return str(generation)
 
 
 def invalidate() -> None:
     """Drop every cached page, in every process (publish, unpublish, move, settings changes)."""
+    cache = _cache()
     try:
-        _cache().set(GENERATION_KEY, uuid.uuid4().hex, None)
+        cache.set(GENERATION_KEY, uuid.uuid4().hex, None)
+        return
     except Exception:
-        logger.warning("page cache: could not invalidate", exc_info=True)
+        logger.warning("page cache: could not write a new generation", exc_info=True)
+    # A full tmpfs must not leave the old pages readable: an unlink needs no space, and the next
+    # `_generation()` then makes a new key (or fails, which is a miss). Last resort: clear.
+    try:
+        cache.delete(GENERATION_KEY)
+        return
+    except Exception:
+        logger.warning("page cache: could not delete the generation", exc_info=True)
+    try:
+        cache.clear()
+    except Exception:
+        logger.error("page cache: could not invalidate at all", exc_info=True)
 
 
 def key_for(request: HttpRequest) -> str:
