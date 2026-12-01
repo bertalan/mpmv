@@ -1,10 +1,10 @@
 """SEO middleware: forced noindex (SEO.8) and the anonymous page cache (SEO.6)."""
 
 import datetime as dt
+import logging
 from collections.abc import Callable
 
 from django.conf import settings
-from django.db import DatabaseError
 from django.http import HttpRequest
 from django.http.response import HttpResponseBase
 from django.middleware.csp import get_nonce
@@ -15,6 +15,8 @@ from apps.core.public_cache import next_boundary
 
 from . import page_cache
 from . import page_cache_engine as engine
+
+logger = logging.getLogger(__name__)
 
 
 def _now() -> dt.datetime:
@@ -143,7 +145,8 @@ class PageCacheMiddleware:
         # page rendered is seen, and a page rendered across it is not stored.
         try:
             boundary = next_boundary(started)
-        except DatabaseError:
+        except Exception:  # a provider bug or a database error: fail closed, never a 500
+            logger.warning("page cache: boundary provider failed, page not stored", exc_info=True)
             return False  # cannot tell when a price flips: do not keep this page
         if boundary is not None and boundary <= now:
             return False

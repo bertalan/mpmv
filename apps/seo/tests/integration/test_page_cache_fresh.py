@@ -20,7 +20,7 @@ from apps.catalog.services import next_sale_boundary, set_product_price
 from apps.catalog.tests.factories import ProductFactory
 from apps.core import public_cache
 from apps.core.audit import AuditContext
-from apps.core.tests.factories import utc
+from apps.core.tests.factories import PlatformOperatorFactory, utc
 from apps.seo import page_cache
 from apps.seo import page_cache_engine as engine
 from apps.seo.tests.integration.test_page_cache import make_middleware, page_request
@@ -148,7 +148,8 @@ def test_a_failing_listener_does_not_break_the_save(
 def test_the_page_lifetime_stops_at_the_next_sale_boundary() -> None:
     now = utc(2027, 3, 1)
     assert engine.cap_to_boundary(300, now + dt.timedelta(seconds=45), now) == 45
-    assert engine.cap_to_boundary(300, now + dt.timedelta(seconds=0, milliseconds=200), now) == 1
+    assert engine.cap_to_boundary(300, now + dt.timedelta(seconds=0, milliseconds=200), now) == 0
+    assert engine.cap_to_boundary(300, now + dt.timedelta(seconds=45, milliseconds=900), now) == 45
     assert engine.cap_to_boundary(30, now + dt.timedelta(hours=1), now) == 30
     assert engine.cap_to_boundary(300, None, now) == 300
     assert engine.cap_to_boundary(300, now - dt.timedelta(seconds=5), now) == 300
@@ -244,3 +245,36 @@ def test_a_page_rendered_across_a_boundary_is_not_stored(monkeypatch: pytest.Mon
     monkeypatch.setattr(middleware, "_now", lambda: next(readings))
     assert ask(serve(lambda: "old gross price"))[0] == "MISS"
     assert ask(serve(lambda: "old gross price"))[0] == "MISS"  # nothing was kept
+
+
+def test_a_stored_page_expires_before_the_operator_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The operator's country decides the anonymous price: its start date is a boundary."""
+    now = dt.datetime.now(dt.UTC)
+    PlatformOperatorFactory.create(
+        valid_from=now - dt.timedelta(days=1), valid_to=now + dt.timedelta(seconds=120)
+    )
+    PlatformOperatorFactory.create(
+        country="DE", valid_from=now + dt.timedelta(seconds=120), valid_to=None
+    )
+    lifetimes: list[int] = []
+    real = page_cache.store
+
+    def spy(request: HttpRequest, response: HttpResponse, **kwargs: Any) -> None:
+        lifetimes.append(kwargs["timeout"])
+        real(request, response, **kwargs)
+
+    monkeypatch.setattr(page_cache, "store", spy)
+    ask(serve(lambda: "gross price"))
+    assert 110 <= lifetimes[0] <= 120
+
+
+def test_a_failing_boundary_provider_gives_a_miss_not_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken(now: dt.datetime) -> dt.datetime | None:
+        raise ValueError("naive and aware datetimes")
+
+    monkeypatch.setattr(public_cache, "_boundaries", [broken])
+    view = serve(lambda: "page")
+    assert ask(view)[0] == "MISS"
+    assert ask(view)[0] == "MISS"  # not stored
