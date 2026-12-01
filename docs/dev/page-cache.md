@@ -107,6 +107,11 @@ unpickled and a pre-created directory in a shared `/tmp` would run code. `seo.W0
 missing, unwritable, non-directory or non-private path. A failed purge (cache write fails on a full
 tmpfs) falls back to deleting the generation key, then to `clear()`, so old pages are never served.
 
+The check runs on every call (one `os.stat`). A missing directory is a miss for reads; only `set` and
+`add` create it (0o700) and verify it before writing. Residual: a few microseconds remain between the
+`stat` and the `open` that follows. Closing them fully needs a directory fd; it is not worth it because
+STAGE and LIVE run with a private tmpfs that no other user can reach.
+
 | Setting | Env | Default |
 |---|---|---|
 | `PAGE_CACHE_ENABLED` | `MPMV_PAGE_CACHE` | off |
