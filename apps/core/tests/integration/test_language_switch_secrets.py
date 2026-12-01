@@ -74,11 +74,23 @@ def test_every_view_with_a_secret_in_its_url_opts_out_of_the_language_switch() -
 
 # CORE.34: a mistyped secret URL answers the generic 404, which runs no view and so cannot opt
 # out with `language_switch_home`. The secret path patterns of the log redaction (CORE.15) send
-# its switcher home instead of echoing the path, token included, in every `next`.
+# its switcher home instead of echoing the path, token included, in every `next`. The vendor
+# routes are in those patterns too, so a mistyped vendor link is covered the same way.
+# A language prefix, a query string and a trailing typo on each family of secret routes, picked
+# so that no route resolves: the generic 404 answers every one. A path without its trailing slash
+# never renders a page: CommonMiddleware redirects it to the slashed path (covered here), and the
+# log redaction covers that shape on its own (tests/unit/test_log_redaction.py).
 TYPO_PATHS = (
-    "/it/account/link/{key}/",  # the account routes have no language prefix
+    "/it/account/link/{key}/",  # the account and vendor claim/terms routes have no prefix
     "/account/link/{key}/typo/",
-    "/de/account/cart-draft/{key}/",
+    "/de/account/cart-draft/{key}/?utm_source=mail",
+    "/it/vendor/claim/{key}/",
+    "/es/vendor/claim/{key}/typo/",
+    "/vendor/claim/{key}/typo/?utm_source=mail",
+    "/de/vendor/terms/{key}/pdf/",
+    "/vendor/terms/{key}/typo/",
+    "/it/vendor/apply/confirm/{key}/typo/",  # the application routes are language-prefixed
+    "/vendor/apply/cancel/{key}/typo/?utm_source=mail",
 )
 HOMES = ("/", "/it/", "/de/", "/fr/", "/es/")
 

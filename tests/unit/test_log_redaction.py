@@ -9,10 +9,12 @@ import logging
 import os
 import secrets
 import subprocess
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from django.conf import settings
 
 from mpmv.gunicorn_logging import RedactingLogger
@@ -100,15 +102,75 @@ def test_the_web_role_runs_gunicorn_with_the_redacting_logger(tmp_path: Path) ->
     assert "--access-logfile -" in result.stdout
 
 
-def test_has_secret_path_matches_what_the_redaction_rewrites() -> None:
-    """CORE.34: the 404 page's switcher uses the same patterns as the logs."""
+# Every route whose path carries a secret, as `{key}` (CORE.15, ORD.32, VEN.22, VEN.24, VEN.35).
+SECRET_ROUTES = (
+    "/account/link/{key}/",
+    "/account/cart-draft/{key}/",
+    "/vendor/claim/{key}/",
+    "/vendor/terms/{key}/",
+    "/vendor/terms/{key}/pdf/",
+    "/vendor/apply/confirm/{key}/",
+    "/vendor/apply/cancel/{key}/",
+)
+# The shapes a mistyped or relayed link takes: a language prefix, no trailing slash, a query
+# string, a trailing typo.
+SHAPES = ("/it{path}", "{path_no_slash}", "{path}?utm_source=mail", "{path}typo/")
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("route", SECRET_ROUTES)
+def test_every_secret_route_is_redacted_in_every_shape(route: str, shape: str) -> None:
+    """CORE.34: the logs and the 404 page's switcher share these patterns."""
     token = fake_token()
-    for path in (
-        f"/account/link/{token}/",
-        f"/it/account/link/{token}/x",
-        f"/account/cart-draft/{token}/",
-    ):
-        assert has_secret_path(path)
-        assert token not in redact_secret_paths(path)
-    for path in ("/account/link/continue/", "/account/cart-draft/continue/", "/it/no-such-page/"):
-        assert not has_secret_path(path)
+    path = route.format(key=token)
+    text = shape.format(path=path, path_no_slash=path.rstrip("/"))
+    assert has_secret_path(text)
+    redacted = redact_secret_paths(f'GET {text} HTTP/1.1 "https://example.com{text}"')
+    assert token not in redacted
+    assert redacted.count(REDACTED) == 2
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/account/link/continue/",
+        "/account/cart-draft/continue/",
+        "/it/no-such-page/",
+        "/vendor/apply/",
+        "/vendor/apply/sent/",
+        "/it/vendor/apply/",
+        "/vendor/terms/",
+        "/vendor/claims/",
+        "/en/shop/link/abc/",
+    ],
+)
+def test_paths_without_a_secret_are_kept(path: str) -> None:
+    assert not has_secret_path(path)
+    assert redact_secret_paths(path) == path
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "/" * 100_000,
+        "/account/" * 12_000,
+        "/vendor/apply/" * 8_000,
+        "/vendor/terms/" * 8_000,
+        "/account/link/continue" * 5_000,
+        "/vendor/claim/" + "a" * 100_000 + "\x00",
+        "GET /" + "x/" * 50_000 + " HTTP/1.1",
+    ],
+)
+def test_the_redaction_is_linear_on_long_hostile_text(text: str) -> None:
+    """A request line or header is attacker-controlled and the filter runs on every log record:
+    one pass over 100 KB must stay far below 50 ms (no nested or adjacent unbounded quantifiers
+    over the same characters)."""
+    best = min(_duration(text) for _ in range(3))
+    assert best < 0.05, f"{best * 1000:.1f} ms"
+
+
+def _duration(text: str) -> float:
+    start = time.perf_counter()
+    redact_secret_paths(text)
+    has_secret_path(text)
+    return time.perf_counter() - start

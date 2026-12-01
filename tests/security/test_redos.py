@@ -1,8 +1,8 @@
 """SEC.5 attack scenarios, category "Resource abuse": ReDoS (owner security wave, item 10, 2b).
 
-Every regular expression under `apps/` (and every routed URL pattern) runs against pumped,
-never-matching inputs in a worker process with a time budget (`tests.security.redos`). The fast
-sweep runs on every PR; the 100 KB sweep is marked `security_slow` and runs nightly
+Every regular expression under `apps/` and `mpmv/` (and every routed URL pattern) runs against
+pumped, never-matching inputs in a worker process with a time budget (`tests.security.redos`). The
+fast sweep runs on every PR; the 100 KB sweep is marked `security_slow` and runs nightly
 (`make test-security-nightly`). A new regex is swept automatically: nothing needs listing unless
 its input is bounded before it reaches the pattern (INPUT_LIMITS, with the reason).
 """
@@ -124,7 +124,21 @@ def test_the_sweep_finds_every_regex_call_site() -> None:
     # Sanity: the scan reaches literals, module-level patterns, validators and routes.
     assert "urlconf" in places
     assert any(place.startswith("apps/") for place in places)
+    assert "mpmv/log_redaction.py" in places  # CORE.34: the project package is swept too
     assert redos.model_validator_scan()
+
+
+@pytest.mark.security
+def test_the_skipped_project_modules_run_no_regex() -> None:
+    """The settings and entry points under mpmv/ are not imported by the sweep: none of them may
+    use `re` or a regex validator, or it would escape the sweep."""
+    skipped = list(redos.skipped_files())
+    assert skipped  # the skip list names real files
+    for path in skipped:
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(
+            r"^\s*(?:import re\b|from re import)|RegexValidator|re_path", text, re.M
+        ), path
 
 
 @pytest.mark.security
