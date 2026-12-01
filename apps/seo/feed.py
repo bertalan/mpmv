@@ -6,7 +6,11 @@ A language lists the products with a published text of their own in it (the site
 primary language every product, Italian the ones with a published Italian text, the migrated
 ones included (D-18 bis). The price is the one a buyer in the operator's country pays
 (`current_operator()`); when the tax engine cannot decide, the product is left out, never listed
-net. The sale price is not published yet: the regular price is never below checkout.
+net. The sale price (`g:sale_price`, `g:sale_price_effective_date`) is the sale's net price through
+the same tax path, so it is gross; a variant with its own price override never gets the product's
+sale (owner decision Q1). It is published only while the checkout applies sales
+(`SALE_APPLIED_AT_CHECKOUT`, off today: the cart still charges the regular price), because a
+shown price is never below checkout.
 
 Which products a language shows is the sitemap's own predicate (`public_product_texts`). A
 simple product is one item; a variable product is one item per variant (`item_group_id` = the
@@ -15,15 +19,33 @@ or material as the Google attributes. A variable product without variants is not
 `image_link` is the absolute URL (`SITE_BASE_URL`) of the cover rendition, then up to ten
 `additional_image_link`; a product without an image is left out (Merchant rejects it). Images,
 variants and their options are prefetched: the query count does not grow with the products.
+
+Known limit: `not_deliverable_postal_codes` (shipping exclusions) are not in the item XML, because
+`g:shipping` has no exclusion attribute (lane-a decision, 2026-12-01). The operator sets them in the
+Merchant Center account's shipping settings (docs/dev/merchant-feed.md).
+
+The route (`feed_views`) serves `cached_feed_xml`: a cache keyed by language and a fingerprint of
+the catalogue (the sitemap version, the products and variants count and latest change) that a
+product or variant save moves, so a price, stock or status change purges it. A tax or shipping
+table change waits for the TTL (`CACHE_SECONDS`), which never outlives the next sale boundary, so a
+sale starts and ends on time (the edges are absolute datetimes, so no time-zone conversion is
+needed). The cache is per worker process (the project has no shared cache backend): each worker
+builds its own copy, once at a time. Images and texts are in the fingerprint; a new rendition
+file alone waits for the TTL. Follow-up: hook the SEO.6 purge when that lands.
 """
 
+import datetime as dt
+import hashlib
 import logging
+import time
+import uuid
 from collections import Counter
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from django.db.models import Prefetch, QuerySet
-from django.utils import translation
+from django.core.cache import cache
+from django.db.models import Count, Max, Min, Prefetch, Q, QuerySet
+from django.utils import timezone, translation
 from django.utils.html import strip_tags
 from django.utils.translation import gettext as _
 
@@ -35,6 +57,7 @@ from apps.core.images import prefetch_renditions, rendition_or_original
 from apps.core.money import CURRENCY
 from apps.core.services import current_operator
 from apps.core.site_url import absolute_url, site_root_url
+from apps.core.sitemap_version import sitemap_version
 from apps.shipping.engine import SkippedMethod
 from apps.tax.prices import PriceTables, PriceUnavailable, consumer_price, load_tables
 
@@ -134,6 +157,10 @@ def feed_report(language: str) -> FeedReport:
 
 
 IMAGE_FILTER = "width-1200"  # a rendition the image job makes (core.images.EXTRA_OPERATIONS)
+SALE_APPLIED_AT_CHECKOUT = False  # flip with the checkout (ORD.3) charging the sale price
+CACHE_SECONDS = 900
+BUILD_LOCK_SECONDS = 60  # a crashed builder's lock expires
+BUILD_WAIT_SECONDS = 10  # how long a request waits for the builder before building itself
 GOOGLE_ATTRIBUTES = ("size", "color", "material")  # attribute codes with a Google name
 
 
@@ -170,6 +197,18 @@ def _attributes(variant: Variant, language: str) -> tuple[tuple[str, str], ...]:
     return tuple(found)
 
 
+def _sale(
+    product: Product, override: Decimal | None, country: str, tables: PriceTables | None
+) -> tuple[Decimal | None, dt.datetime | None, dt.datetime | None]:
+    if not SALE_APPLIED_AT_CHECKOUT or override is not None or product.sale_price_net is None:
+        return None, None, None
+    return (
+        _gross(product.sale_price_net, product, country, tables),
+        product.sale_from,
+        product.sale_to,
+    )
+
+
 def _snapshots(
     row: ProductTranslation,
     language: str,
@@ -200,6 +239,8 @@ def _snapshots(
         weight_kg=product.weight_kg,
         shipping=tuple(shipping.get(product.vendor_id, ())),
     )
+    sale_gross, sale_from, sale_to = _sale(product, None, country, tables)
+    base = replace(base, sale_price_gross=sale_gross, sale_from=sale_from, sale_to=sale_to)
     shared = catalog_engine.gallery_selection(gallery, language)
     if product.kind != Product.Kind.VARIABLE:
         link, more = _images(shared)
@@ -215,6 +256,7 @@ def _snapshots(
         shown = catalog_engine.variant_gallery(own, gallery, cover, language) or shared
         link, more = _images(shown)
         net = catalog_engine.public_variant_price(product, variant)
+        sale_gross, sale_from, sale_to = _sale(product, variant.price_net_override, country, tables)
         items.append(
             replace(
                 base,
@@ -223,6 +265,9 @@ def _snapshots(
                 legacy_id=None,  # given below to the main variant that is listed
                 stock_status=variant.stock_status,
                 price_gross=_gross(net, product, country, tables),
+                sale_price_gross=sale_gross,
+                sale_from=sale_from,
+                sale_to=sale_to,
                 gtin=variant.gtin,
                 mpn=variant.mpn,
                 weight_kg=product.weight_kg
@@ -240,8 +285,96 @@ def _snapshots(
     return items
 
 
-def google_feed_xml(language: str, *, title: str = "") -> str:
-    items = engine.build_items(feed_products(language))
+def render_feed(report: FeedReport, language: str, *, title: str = "") -> str:
+    items = engine.build_items(report.products, timezone.now())
     with translation.override(language):
         channel_title = title or str(_("Products"))
     return engine.feed_xml(items, title=channel_title, link=site_root_url(), language=language)
+
+
+def google_feed_xml(language: str, *, title: str = "") -> str:
+    return render_feed(feed_report(language), language, title=title)
+
+
+def cache_seconds(now: dt.datetime) -> int:
+    """The TTL: `CACHE_SECONDS`, cut at the next sale start or end so no sale is shown late."""
+    edges = Product.objects.filter(sale_price_net__isnull=False).aggregate(
+        start=Min("sale_from", filter=Q(sale_from__gt=now)),
+        end=Min("sale_to", filter=Q(sale_to__gt=now)),
+    )
+    waits = [int((edge - now).total_seconds()) + 1 for edge in edges.values() if edge]
+    return max(1, min([CACHE_SECONDS, *waits]))
+
+
+def _fingerprint(language: str) -> str:
+    """What the cache key follows: the sitemap version, and the count and latest change of the
+    products, their variants, their images and the texts of `language` (an Italian text published
+    later adds the product to the `it` feed). A new rendition file is not here: a cover that
+    changes without a `ProductImage` save shows after the TTL."""
+    parts = [f"v{sitemap_version()}"]
+    for model, rows in (
+        ("p", Product.objects.all()),
+        ("v", Variant.objects.all()),
+        ("i", ProductImage.objects.all()),
+        ("t", ProductTranslation.objects.filter(language=language)),
+    ):
+        found = rows.aggregate(n=Count("pk"), last=Max("updated_at"))
+        parts.append(f"{model}{found['n']}:{found['last']}")
+    return ":".join(parts)
+
+
+def skipped_key(language: str) -> str:
+    return f"seo:feed:skipped:{language}"
+
+
+def feed_skipped_countries(language: str) -> dict[str, int]:
+    """Per country, how many shipping methods the last feed build of `language` left out, so
+    staff see why a country has no shipping in the feed (also logged on every rebuild). Built
+    on demand when no feed was built yet in this process (the cache is per worker)."""
+    found: dict[str, int] | None = cache.get(skipped_key(language))
+    return found if found is not None else feed_report(language).skipped_countries()
+
+
+def _build(language: str, key: str) -> str:
+    now = timezone.now()
+    report = feed_report(language)
+    xml = render_feed(report, language)
+    ttl = cache_seconds(now)
+    cache.set(key, xml, ttl)
+    cache.set(skipped_key(language), report.skipped_countries(), ttl)
+    return xml
+
+
+def feed_cache_key(language: str) -> str:
+    """The cache key of the feed of `language` as it is now (follows `_fingerprint`)."""
+    return "seo:feed:" + hashlib.sha256(f"{language}:{_fingerprint(language)}".encode()).hexdigest()
+
+
+def cached_feed_xml(language: str) -> str:
+    """The feed of `language`, cached per worker process (there is no shared cache backend; the
+    key is `feed_cache_key`). On a miss one builder runs per process (`cache.add` lock holding a
+    token of its own: a builder that outlives the lock never releases another's); concurrent
+    requests wait for its copy instead of rebuilding the whole feed.
+
+    A failed build releases the lock at once, but waiters do not learn of the failure: each waits
+    up to `BUILD_WAIT_SECONDS`, then builds for itself (a failure marker would let them fail fast;
+    not needed while the build is rare and read only)."""
+    key = feed_cache_key(language)
+    xml: str | None = cache.get(key)
+    if xml is not None:
+        return xml
+    lock = key + ":lock"
+    token = uuid.uuid4().hex
+    if cache.add(lock, token, BUILD_LOCK_SECONDS):
+        try:
+            return _build(language, key)
+        finally:
+            if cache.get(lock) == token:
+                cache.delete(lock)
+    deadline = time.monotonic() + BUILD_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        time.sleep(0.05)
+        xml = cache.get(key)
+        if xml is not None:
+            return xml
+    return _build(language, key)  # the builder failed or is slow: build rather than fail
