@@ -6,6 +6,7 @@ same number format, and never match English UI text.
 """
 
 import datetime as dt
+import logging
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
@@ -149,6 +150,22 @@ def test_two_blocks_on_one_page_share_one_query(django_assert_num_queries: Any) 
             block.render(block.to_python(None), context={"request": request})
 
 
+def test_the_memo_never_leaks_from_one_request_to_the_next() -> None:
+    """The memo lives on the request object: a rule change between two requests is seen."""
+    old = _open_rule(percent=Decimal("20.00"))
+    block = CommissionTermsBlock()
+    first = str(block.render(block.to_python(None), context={"request": SimpleNamespace()}))
+    assert f">{_percent('20')}% " in first
+    now = timezone.now()
+    CommissionRule.objects.filter(pk=old.pk).update(valid_to=now)
+    CommissionRuleFactory.create(
+        percent=Decimal("15.00"), version=old.version + 1, valid_from=now, valid_to=None
+    )
+    second = str(block.render(block.to_python(None), context={"request": SimpleNamespace()}))
+    assert f">{_percent('15')}% " in second
+    assert f">{_percent('20')}% " not in second
+
+
 def test_an_unknown_base_or_fee_base_is_not_worded() -> None:
     rule = _open_rule()
     for field in ("base", "fee_base"):
@@ -164,10 +181,12 @@ def test_an_unknown_base_or_fee_base_is_not_worded() -> None:
         assert services._commission_terms_from(stub) is None
 
 
-def test_a_promo_default_shows_its_label_and_the_known_one_is_translated() -> None:
+@pytest.mark.parametrize("language", ["it", "de", "fr", "es"])
+def test_a_promo_default_shows_its_label_and_the_known_one_is_translated(language: str) -> None:
     _open_rule(percent=Decimal("0.00"), promo_label="Launch promo")
-    with translation.override("it"):
+    with translation.override(language):
         translated = gettext("Launch promo")
+        assert translated.strip()
         assert translated != "Launch promo"
         assert f"({translated})" in _html()
 
@@ -178,7 +197,7 @@ def test_another_promo_label_is_shown_as_written() -> None:
 
 
 def test_overlapping_default_rules_show_the_placeholder_not_an_error(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The database refuses overlaps; if one ever existed, the public page keeps rendering."""
     _open_rule()
@@ -187,7 +206,12 @@ def test_overlapping_default_rules_show_the_placeholder_not_an_error(
         raise vendors_engine.OverlappingCommissionRules("two rules")
 
     monkeypatch.setattr(vendors_engine, "select_rule", _overlap)
-    assert services.default_commission_terms() is None
+    with caplog.at_level(logging.ERROR, logger="apps.vendors.services"):
+        assert services.default_commission_terms() is None
+    assert any(
+        r.levelno == logging.ERROR and "Overlapping default commission rules" in r.getMessage()
+        for r in caplog.records
+    )
     assert "<dl" not in _html()
 
 
@@ -200,17 +224,21 @@ def test_the_block_texts_are_translated_in_every_language(language: str) -> None
         "of the goods, net of VAT",
         "of the goods and shipping, net of VAT",
         "Payment fee",
+        "Launch promo",
+        "Commission",
     )
     with translation.override(language):
         placeholder = _html()
-        _open_rule()
+        _open_rule(promo_label="Launch promo")
         live = _html()
         for msgid in msgids:
             assert gettext(msgid).strip()
-            assert gettext(msgid) != msgid
+            if (language, msgid) != ("fr", "Commission"):  # the same word in French
+                assert gettext(msgid) != msgid
     assert gettext_in(language, "Example fee, set by the operator.") in placeholder
     assert gettext_in(language, "of the goods, net of VAT") in live
     assert gettext_in(language, "Payment fee") in live
+    assert f"({gettext_in(language, 'Launch promo')})" in live
 
 
 def gettext_in(language: str, msgid: str) -> str:

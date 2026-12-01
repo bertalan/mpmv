@@ -100,6 +100,36 @@ def test_the_fees_section_shows_the_seeded_default_rule_not_the_placeholder(
     assert not re.search(r"\d", data.LANDING_FEES.replace("<h2>", "").replace("</h2>", ""))
 
 
+def test_a_rule_change_between_two_requests_shows_on_the_seeded_home(
+    demo_seed: ChangeSet, client: Client
+) -> None:
+    """No memo leaks across requests: the second visit shows the rule that replaced the first."""
+    from decimal import Decimal
+
+    from django.utils.formats import number_format
+
+    def fees() -> str:
+        return client.get("/").content.decode().split("<h2>Fees</h2>", 1)[1].split("</dl>", 1)[0]
+
+    old = CommissionRule.objects.get(vendor__isnull=True, plan__isnull=True, valid_to__isnull=True)
+    before = fees()
+    now = timezone.now()
+    CommissionRule.objects.filter(pk=old.pk).update(valid_to=now)
+    CommissionRule.objects.create(
+        percent=Decimal("17.00"),
+        base=old.base,
+        fee_percent=old.fee_percent,
+        fee_fixed=old.fee_fixed,
+        fee_base=old.fee_base,
+        version=old.version + 1,
+        valid_from=now,
+        valid_to=None,
+    )
+    after = fees()
+    assert after != before
+    assert f">{number_format(Decimal('17'), decimal_pos=0, use_l10n=True)}% " in after
+
+
 def test_the_fees_section_is_the_placeholder_once_no_default_rule_is_in_force(
     demo_seed: ChangeSet, client: Client
 ) -> None:
