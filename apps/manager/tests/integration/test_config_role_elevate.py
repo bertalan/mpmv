@@ -10,7 +10,7 @@ import datetime as dt
 from typing import Any
 
 import pytest
-from django.test import Client
+from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
@@ -26,11 +26,12 @@ pytestmark = pytest.mark.django_db
 NEW = "manager:platform:trust_rule_new"
 
 
-def login_with_role_only(role: str) -> Client:
+def login_with_role_only(role: str, level: str = levels.PASSKEY_WINDOW) -> Client:
     user = UserFactory.create(platform_role=role)
     PasskeyDeviceFactory.create(user=user)
     client = Client()
-    verified_login(client, user, elevate=False)  # no direct core.elevate: the role must give it
+    # No direct core.elevate: the role must give it.
+    verified_login(client, user, elevate=False, level=level)
     return client
 
 
@@ -85,3 +86,22 @@ def test_a_catalog_user_cannot_pass_the_step_up_or_confirm(current: TrustRules) 
     client = login_with_role_only("catalog")
     assert client.post(reverse(NEW), payload()).status_code == 404  # not the Configuration section
     assert TrustRules.objects.count() == 1
+
+
+def test_a_configuration_user_without_a_window_is_refused_until_the_step_up(
+    current: TrustRules,
+) -> None:
+    """The role gives the right to step up, not the step-up itself: with no passkey window and
+    no single grant the confirmation writes nothing; one grant lets exactly that POST through."""
+    client = login_with_role_only("config", level=levels.NO_WINDOW)
+    url = reverse(NEW)
+    refused = client.post(url, payload())
+    assert refused.status_code != 302
+    assert TrustRules.objects.count() == 1
+
+    request = RequestFactory().post(url, payload())
+    request.session = client.session
+    request.user = UserFactory._meta.model.objects.get(pk=client.session["_auth_user_id"])
+    levels.grant_single(request, "operator_config", levels.params_digest(request))
+    assert client.post(url, payload()).status_code == 302
+    assert TrustRules.objects.filter(version=2).exists()

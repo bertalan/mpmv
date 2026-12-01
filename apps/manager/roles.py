@@ -30,7 +30,7 @@ REVERT_PROFILE_PERMISSION: Final = "vendors.revert_storefront_profile"  # CORE.9
 # lane-a on #86) hold it, so the Help item and the "Help texts" snippet are reachable.
 EDITORS_ADMIN_PERMISSION: Final = "wagtailadmin.access_admin"
 # Opens a passkey window (CORE.25). Owner decisions (D-32): 2026-11-12 owner, support and finance;
-# 2026-12-01 also configuration and tax.
+# 2026-12-01 also the Configuration and tax role.
 ELEVATE_PERMISSION: Final = "core.elevate"
 REVIEW_NOTICES_PERMISSION: Final = "compliance.review_notices"  # CMP.5, Catalogue and moderation
 
