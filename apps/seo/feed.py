@@ -220,6 +220,7 @@ def _snapshots(
                 base,
                 public_id=str(variant.public_id),
                 item_group_id=str(product.public_id),
+                legacy_id=None,  # given below to the main variant that is listed
                 stock_status=variant.stock_status,
                 price_gross=_gross(net, product, country, tables),
                 gtin=variant.gtin,

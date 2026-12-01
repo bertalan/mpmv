@@ -425,13 +425,20 @@ def test_the_default_variant_keeps_the_legacy_id_before_the_position(vendor: Ven
 
 
 def test_the_legacy_id_passes_to_the_next_variant_when_the_first_is_not_listed(
-    vendor: Vendor,
+    vendor: Vendor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from apps.catalog import engine as catalog_engine
+
     item = _variable(vendor)
     Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
-    item.variants.filter(mpn="MPN-s").update(price_net_override=D("0.00"))  # no price: dropped
+    real = catalog_engine.public_variant_price
+
+    def without_price_for_small(product: Any, variant: Any) -> Any:
+        return None if variant.mpn == "MPN-s" else real(product, variant)
+
+    monkeypatch.setattr(catalog_engine, "public_variant_price", without_price_for_small)
     ids = _ids_by_mpn()
-    assert set(ids) == {"MPN-l"}
+    assert set(ids) == {"MPN-l"}  # the first variant has no price: it is not listed
     assert ids["MPN-l"] == "4412"
 
 
