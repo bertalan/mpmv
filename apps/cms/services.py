@@ -54,6 +54,7 @@ from apps.core.i18n import configured_languages, hreflang_alternates, primary_la
 from apps.core.image_licences import Credit
 from apps.core.money import CURRENCY
 from apps.core.nfc_forms import nfc_stream_value
+from apps.core.public_cache import purge_public_pages
 from apps.core.services import business_tz, run_mutation
 from apps.core.site_url import absolute_url
 from apps.core.text import nfc_deep
@@ -91,6 +92,8 @@ def sync_locales(using: str = DEFAULT_DB_ALIAS) -> list[str]:
     existing = set(locales.values_list("language_code", flat=True))
     missing = [code for code in configured_languages() if code not in existing]
     locales.bulk_create([Locale(language_code=code) for code in missing])
+    if missing:
+        purge_public_pages("locale")  # a bulk create sends no signal (SEO.6 2c)
     return missing
 
 
