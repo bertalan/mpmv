@@ -212,6 +212,9 @@ class Refund(models.Model):
     # still to write: a ledger-side repair that never calls the provider again.
     reversal_refs = models.JSONField(default=list, blank=True)
     reversal_record_pending = models.BooleanField(default=False)
+    # PAY.9: how many times staff re-armed a stale reversal the provider did not make; each
+    # re-arm gives the retry a new provider key (`refunds.reversal_key`), never the expired one.
+    reversal_rearms = models.PositiveSmallIntegerField(default=0)
     # The refund and its lines are recorded but the order states were not rolled forward (a
     # deadlock, a refused transition): the sweep or a replay applies them.
     states_pending = models.BooleanField(default=False)

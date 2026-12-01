@@ -39,6 +39,7 @@ leaves `states_pending`, and the sweep or a replay of the request finishes them.
 """
 
 import datetime as dt
+import hashlib
 import logging
 import re
 from collections.abc import Mapping, Sequence
@@ -47,6 +48,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q, QuerySet, Sum
@@ -58,7 +60,7 @@ from apps.core.changeset import ChangeSet
 from apps.core.models import PLATFORM_ERROR, PLATFORM_REFUND_CASES, AuditLog
 from apps.core.money import round_line
 from apps.core.opschecks import Alert
-from apps.core.services import audit_changes, business_tz, current_operator
+from apps.core.services import audit_changes, business_tz, current_operator, holds_permission
 from apps.orders import amendment_engine as am
 from apps.orders import amendments as orders_amendments
 from apps.orders import services as orders_services
@@ -90,7 +92,7 @@ from apps.vendors.refund_fee import (
 from apps.vendors.services import has_vendor_permission
 
 from . import engine, refund_engine, services, settlement
-from .models import FeeExclusionReason, LedgerEntry, Refund, RefundChannel
+from .models import EntryExternalRef, FeeExclusionReason, LedgerEntry, Refund, RefundChannel
 from .refund_engine import InvalidRefundRequest, LineFigures, RefundSelection
 
 logger = logging.getLogger(__name__)
@@ -105,6 +107,7 @@ REFUND_STATES_PENDING = "ledger.refund_states_pending"
 REFUND_REVERSAL_RETRY_FAILED = "ledger.refund_reversal_retry_failed"
 REFUND_REVERSAL_LINK_REFUSED = "ledger.refund_reversal_link_refused"
 REFUND_REVERSAL_STALE = "ledger.refund_reversal_stale"
+REFUND_REVERSAL_RESOLVED = "ledger.refund_reversal_resolved"
 ZERO = Decimal("0.00")
 MOVED = (RefundChannel.THROUGH_PLATFORM, RefundChannel.PLATFORM_INITIATED)
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_.-]{8,64}")
@@ -1187,11 +1190,10 @@ def _retry_reversal(key: str, ctx: AuditContext, *, now: dt.datetime | None = No
         refund = _locked_refund(key)
         if not refund.reversal_pending:
             return True
-        started = refund.reversal_call_started_at
-        if started is not None and moment - started > RETRY_WINDOW:
+        if _is_stale(refund, moment):
             _flag_stale_reversal(refund, ctx)
             return False
-        if started is None:
+        if refund.reversal_call_started_at is None:
             refund.reversal_call_started_at = moment
             refund.save(update_fields=["reversal_call_started_at"])
     sub = refund.vendor_order
@@ -1199,7 +1201,7 @@ def _retry_reversal(key: str, ctx: AuditContext, *, now: dt.datetime | None = No
     try:
         payment = _payment_of(sub.order)
         refs = registry.get_provider(payment.provider).reverse_transfers(
-            idempotency_key=key,
+            idempotency_key=reversal_key(refund),
             currency=payment.currency,
             reversals=((TransferReversal(transfer, refund.transfer_reversed),))
             if transfer and refund.transfer_reversed > 0
@@ -1251,11 +1253,17 @@ def _record_reversal(key: str, ctx: AuditContext) -> bool:
 
 def _flag_stale_reversal(refund: Refund, ctx: AuditContext) -> None:
     """A reversal still pending past the provider's key window: never called again. Audited
-    once, alerted (the e-mail once per repeat window); staff check the provider."""
+    once per call that went stale (a staff re-arm starts a new one, PAY.9), alerted (the e-mail
+    once per repeat window); staff check the provider and resolve it (`resolve_stale_reversal`)."""
     started = refund.reversal_call_started_at
-    if not AuditLog.objects.filter(
-        action=REFUND_REVERSAL_STALE, target_model=REFUND_MODEL, target_key=str(refund.public_id)
-    ).exists():
+    entries = AuditLog.objects.filter(target_model=REFUND_MODEL, target_key=str(refund.public_id))
+    last_rearm = (
+        entries.filter(action=REFUND_REVERSAL_RESOLVED).order_by("-id").values("id").first()
+    )
+    flagged = entries.filter(action=REFUND_REVERSAL_STALE)
+    if last_rearm is not None:
+        flagged = flagged.filter(id__gt=last_rearm["id"])
+    if not flagged.exists():
         stale = ChangeSet()
         stale.create(
             REFUND_MODEL,
@@ -1275,6 +1283,149 @@ def _flag_stale_reversal(refund: Refund, ctx: AuditContext) -> None:
             {"refund": str(refund.public_id), "order": refund.vendor_order.order.number},
         )
     )
+
+
+def _is_stale(refund: Refund, moment: dt.datetime) -> bool:
+    """A reversal still pending whose call that may have reversed is older than `RETRY_WINDOW`:
+    the provider's key may have expired, so only staff decide what happens next."""
+    started = refund.reversal_call_started_at
+    return refund.reversal_pending and started is not None and moment - started > RETRY_WINDOW
+
+
+def reversal_key(refund: Refund) -> str:
+    """The provider key the reversal of `refund` is sent under: the refund's own key, or after
+    the n-th staff re-arm of a stale reversal (PAY.9) `<key>:rearm-<n>`, never an expired one."""
+    if refund.reversal_rearms == 0:
+        return refund.idempotency_key
+    return f"{refund.idempotency_key}:rearm-{refund.reversal_rearms}"
+
+
+# --- PAY.9: staff resolve a stale transfer reversal ------------------------------------------
+
+STALE_REVERSED = "reversed"  # the provider dashboard shows the reversal: record its reference
+STALE_NOT_REVERSED = "not_reversed"  # it shows none: re-arm the retry under a new key
+STALE_OUTCOMES = (STALE_REVERSED, STALE_NOT_REVERSED)
+# CORE.18: refunds and reconciliation are the Finance and payments role's edit cell.
+FINANCE_PERMISSION = "manager.platform_finance"
+
+
+class FinanceRequired(PermissionDenied):
+    """Only an active member of the Finance and payments role resolves a stale reversal."""
+
+
+class StepUpRequired(PermissionDenied):
+    """Resolving a stale reversal moves (or settles) money: it needs a fresh second factor."""
+
+
+def resolve_stale_reversal(
+    refund: Refund,
+    outcome: str,
+    *,
+    actor: AbstractBaseUser,
+    stepped_up: bool,
+    ctx: AuditContext,
+    reason: str,
+    provider_ref: str = "",
+    dry_run: bool = False,
+    now: dt.datetime | None = None,
+) -> ChangeSet:
+    """Staff, after checking the provider dashboard, settle a transfer reversal left in flight
+    past the provider's key window (`ledger.refund_reversal_stale`) with one outcome:
+
+    - `STALE_REVERSED` with the reversal's `provider_ref`: the refund finishes exactly as a
+      retry the provider confirmed (the references committed, then the link and the
+      `ledger.refund_reversal_done` entry); the provider is not called.
+    - `STALE_NOT_REVERSED`: the retry is re-armed under a new provider key (`reversal_key`) and
+      its call time cleared, so the next sweep calls the provider once.
+
+    Audited as `ledger.refund_reversal_resolved`: the outcome, the reference or the old and new
+    keys, the role, and the reason's length and SHA-256 only (it may name the buyer; the audit
+    table is append-only). After it the sweep no longer flags or alerts the refund.
+
+    Refused (`RefundRefused`, nothing written) unless the reversal is stale under the refund
+    lock, so a second resolution is refused too; for a blank reason; and, for `STALE_REVERSED`,
+    for a reference the ledger already holds or links elsewhere or a refund without an
+    unreferenced reversal line to tie it to. `FinanceRequired` unless the actor is an active
+    Finance and payments member (never `has_perm`: a superuser without the role is refused);
+    `StepUpRequired` without a fresh second factor. The adapter states the step-up; the
+    service never sees the factor."""
+    if not holds_permission(actor, FINANCE_PERMISSION):
+        raise FinanceRequired("Only the Finance and payments role resolves a stale reversal.")
+    if not stepped_up:
+        raise StepUpRequired("Resolving a stale reversal needs a fresh second-factor check.")
+    ref = provider_ref.strip()
+    _check_outcome(outcome, ref)
+    note = " ".join(reason.split())
+    if not note or len(note) > REASON_MAX:
+        raise RefundRefused(f"give the reason (what the dashboard shows), {REASON_MAX} max")
+    with transaction.atomic():
+        locked = _locked_refund(refund.idempotency_key)
+        if not _is_stale(locked, now or timezone.now()):
+            raise RefundRefused("the transfer reversal of this refund is not stale")
+        after: dict[str, object] = {
+            VENDOR_FIELD: str(locked.vendor.public_id),
+            "outcome": outcome,
+            "role": "finance",
+            "reason_length": len(note),
+            "reason_sha256": hashlib.sha256(note.encode()).hexdigest(),
+            "reversal_call_started_at": locked.reversal_call_started_at,
+            "transfer_reversed": locked.transfer_reversed,
+        }
+        if outcome == STALE_REVERSED:
+            _refuse_ref_held(locked, ref)
+            after["reversal_ref"] = ref
+        else:
+            after["old_key"] = reversal_key(locked)
+            locked.reversal_rearms += 1
+            after["new_key"] = reversal_key(locked)
+        changes = ChangeSet()
+        changes.create(REFUND_MODEL, str(locked.public_id), after)
+        if dry_run:
+            return changes
+        if outcome == STALE_REVERSED:  # step 3 of the retry: the provider's answer, committed
+            locked.reversal_pending = False
+            locked.reversal_refs = [ref]
+            locked.reversal_record_pending = True
+        locked.reversal_call_started_at = None
+        locked.save(
+            update_fields=[
+                "reversal_pending",
+                "reversal_refs",
+                "reversal_record_pending",
+                "reversal_call_started_at",
+                "reversal_rearms",
+            ]
+        )
+        audit_changes(changes, ctx=ctx, action=REFUND_REVERSAL_RESOLVED)
+        if outcome == STALE_REVERSED:  # step 4: the link and the done entry, as the sweep does
+            _record_reversal(locked.idempotency_key, ctx)
+    return changes
+
+
+def _check_outcome(outcome: str, ref: str) -> None:
+    if outcome not in STALE_OUTCOMES:
+        raise RefundRefused(f"unknown outcome {outcome!r}; use one of {STALE_OUTCOMES}")
+    if outcome == STALE_REVERSED and not 0 < len(ref) <= services.EXTERNAL_REF_MAX:
+        raise RefundRefused("a reversal the provider made needs its reference (1-128 characters)")
+    if outcome == STALE_NOT_REVERSED and ref:
+        raise RefundRefused("a reversal the provider did not make has no reference")
+
+
+def _refuse_ref_held(refund: Refund, ref: str) -> None:
+    """The reference must be able to finish THIS refund: its reversal line exists, has no
+    reference of its own and no link yet. One provider reversal answers one reversal line, so a
+    reference the ledger already holds on an entry (the transfer's own included) or links to one
+    is refused too, before anything is written."""
+    line = LedgerEntry.objects.filter(
+        idempotency_key=_line_key(refund, engine.TRANSFER_REVERSAL)
+    ).first()
+    if line is None or line.external_ref or EntryExternalRef.objects.filter(entry=line).exists():
+        raise RefundRefused("this refund has no reversal line waiting for a provider reference")
+    if (
+        LedgerEntry.objects.filter(external_ref=ref).exists()
+        or EntryExternalRef.objects.filter(external_ref=ref).exists()
+    ):
+        raise RefundRefused("this provider reference is already recorded in the ledger")
 
 
 def _line_key(refund: Refund, kind: str) -> str:
@@ -1600,19 +1751,23 @@ def mark_refunded_outside(
 
 
 __all__ = [
+    "FinanceRequired",
     "InvalidRefundRequest",
     "RefundChangeSet",
     "RefundFailed",
     "RefundRefused",
     "RefundSelection",
     "StaffRequired",
+    "StepUpRequired",
     "alert_refunds_near_due",
     "mark_refunded_outside",
     "refund_amendment",
     "refund_by_platform",
     "refund_rest_of_package",
     "refund_through_platform",
+    "resolve_stale_reversal",
     "retry_pending_reversals",
+    "reversal_key",
     "submit_pending_refund",
     "submit_pending_refunds",
 ]
