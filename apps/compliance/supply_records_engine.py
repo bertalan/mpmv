@@ -96,7 +96,8 @@ class Platform:
 # VEN.12 profile of the import day, not of the order day); or the VEN.12 profile at export time
 # for an older order, whose snapshot is never rewritten. An anonymised order has none: its
 # retention is over, the anonymisation dropped the frozen contact, and today's profile would be a
-# different (and unretained) record, so the two cells are empty and say so.
+# different (and unretained) record, so the two cells are empty and say so, and so are the tax
+# code and the bank account, which are only ever read live.
 CONTACT_FROM_ORDER: Final = "order"
 CONTACT_FROM_IMPORT: Final = "vendor_profile_at_import"
 CONTACT_FROM_PROFILE: Final = "vendor_profile_at_export"

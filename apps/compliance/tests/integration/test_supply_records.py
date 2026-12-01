@@ -256,7 +256,10 @@ def test_an_anonymised_order_exports_no_supplier_contact_not_todays_profile(
 ) -> None:
     """Past its retention the order is anonymised and its frozen contact dropped (orders 0026).
     The export must not fill the gap with today's VEN.12 profile, whatever shape the snapshot
-    had: both cells are empty and the source says why."""
+    had: the address, e-mail, tax code and IBAN cells are empty and the source says why."""
+    # Today's values exist, so an empty cell below is a choice.
+    assert vendor.tax_code
+    assert vendor.iban
     if not frozen_contact:
         without_contact_freeze(monkeypatch)
     paid = dt.datetime(2014, 3, 14, 10, 0, tzinfo=dt.UTC)  # retention ended 31 Dec 2024
@@ -275,6 +278,8 @@ def test_an_anonymised_order_exports_no_supplier_contact_not_todays_profile(
         assert row["supplier_contact_source"] == engine.CONTACT_ERASED
         assert row["supplier_postal_address"] == ""
         assert row["supplier_electronic_address"] == ""
+        assert row["supplier_tax_number"] == ""  # read live only: today's, so never here
+        assert row["supplier_bank_account"] == ""
         assert row["supplier_vat_number"] == vendor.vat_number  # the business identity stays
 
 

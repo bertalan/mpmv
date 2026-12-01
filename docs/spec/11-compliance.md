@@ -659,7 +659,7 @@ Seed obligations (first checklist version; staff can add more):
   only for the tax retention: anonymising the order after `tax_retention_until` drops both from
   `vendor_snapshot` (the database allows only that change, and only on an anonymised order),
   keeping the name, VAT number and country. An anonymised order exports both cells empty
-  (`erased_at_anonymisation`), never today's VEN.12 profile. The tax code and the IBAN are never
+  (`erased_at_anonymisation`), and its tax code and IBAN too, never today's VEN.12 profile. The tax code and the IBAN are never
   copied into the order (encrypted at rest, SEC.3): the export reads them from VEN.12.
 
 ### Deemed-supplier rules: decision D-21

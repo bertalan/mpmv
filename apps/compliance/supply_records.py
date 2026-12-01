@@ -5,8 +5,8 @@ recorded (`supply_records_engine`): the current version of each paid vendor orde
 identity frozen in the order (`vendor_snapshot`: name, VAT number, country and, since CMP.12 2a,
 registered office and contact e-mail; for an older order these two are read from VEN.12 at export
 time, an imported legacy order froze them on the import day, an anonymised order has them
-dropped and exports both empty, never today's profile, and the rows say which in
-`supplier_contact_source`). The tax code and the IBAN are never
+dropped and exports both empty, with its tax code and IBAN, never today's profile, and the rows
+say which in `supplier_contact_source`). The tax code and the IBAN are never
 copied into the order (encrypted at rest, SEC.3): they are read from VEN.12. Nothing is
 recomputed.
 
@@ -71,8 +71,10 @@ def _supplier(sub: VendorOrder) -> engine.Supplier:
     frozen = sub.vendor_snapshot or {}
     vendor = sub.vendor
     office = frozen.get("registered_office")
-    if sub.order.privacy_status == PrivacyStatus.ANONYMIZED:
-        # The retention is over and the contact was dropped (orders 0026): never today's profile.
+    anonymised = sub.order.privacy_status == PrivacyStatus.ANONYMIZED
+    if anonymised:
+        # The retention is over and the contact was dropped (orders 0026): never today's profile,
+        # and so neither today's tax code nor IBAN (below).
         office, email, source = {}, "", engine.CONTACT_ERASED
     elif isinstance(office, Mapping) and "contact_email" in frozen:
         email = str(frozen["contact_email"] or "")
@@ -88,9 +90,9 @@ def _supplier(sub: VendorOrder) -> engine.Supplier:
         postal_address=_postal_address(office),
         electronic_address=email,
         vat_number=str(frozen.get("vat_number") or ""),
-        tax_number=vendor.tax_code or "",
+        tax_number="" if anonymised else vendor.tax_code or "",
         country=str(frozen.get("country") or ""),
-        bank_account=vendor.iban or "",
+        bank_account="" if anonymised else vendor.iban or "",
         contact_source=source,
     )
 
