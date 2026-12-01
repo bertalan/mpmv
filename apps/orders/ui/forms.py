@@ -12,6 +12,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.nfc_forms import NFCFormMixin
+from apps.shipping import provinces
 from apps.tax import engine as tax_engine
 from apps.vendors.forms import COUNTRY_NAMES
 
@@ -111,6 +112,17 @@ class CheckoutDetailsForm(NFCFormMixin, forms.Form):
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or {}
+        # ORD.42: the postcode decides the shipping, so a province against it must be corrected.
+        where = (str(data.get(name) or "") for name in ("country", "postcode", "state"))
+        country, postcode, state = where
+        if provinces.contradicts(country, postcode, state):
+            self.add_error(
+                "state",
+                _(
+                    "This province does not match the postcode. Check both: the postcode "
+                    "decides the shipping."
+                ),
+            )
         if data.get("is_business"):
             for name in ("company", "vat_id"):
                 if not str(data.get(name) or "").strip():

@@ -167,12 +167,15 @@ def _cart_context(request: HttpRequest, cart: Cart | None, status: str = "") -> 
         return context
     preview = _preview(request, cart, state.load(request))
     packages = present.package_views(preview, cart, _vendors(cart), request=request)
-    cart_messages = present.cart_blocks(preview, hide=(engine.ADDRESS_MISSING,))
+    # The address is fixed on the details step (ORD.42: a contradicting province too), so the
+    # cart page neither shows nor stops on it.
+    address_codes = (engine.ADDRESS_MISSING, engine.ADDRESS_MISMATCH)
+    cart_messages = present.cart_blocks(preview, hide=address_codes)
     context.update(
         empty=False,
         packages=packages,
         cart_messages=cart_messages,
-        address_known=not any(b.code == engine.ADDRESS_MISSING for b in preview.blocks),
+        address_known=not any(b.code in address_codes for b in preview.blocks),
         order=present.order_totals(preview, request=request),
         can_continue=not cart_messages
         and not any(

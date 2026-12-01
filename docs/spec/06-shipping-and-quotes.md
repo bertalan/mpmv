@@ -213,6 +213,9 @@ postcode-defined island (Capri in NA), or a country covered by broad prefixes (`
 extra-VAT territory always gets the default unless the method sets a treatment. A treatment row
 always wins. Areas match `CC:`-qualified postcodes and provinces in their own country only, like
 zones.
+The postcode rules (ORD.42, spec 07): an area with postcode patterns for the address's country
+decides on the postcode alone when the address has one, and neither areas nor zones match by a
+province the postcode contradicts (`apps.shipping.provinces`, Italy in slice 1).
 
 ### Configuration file format (SHP.13)
 

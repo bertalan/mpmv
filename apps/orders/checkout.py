@@ -28,6 +28,7 @@ from apps.core.countries import InvalidCountry
 from apps.core.money import round_line
 from apps.core.services import flag_enabled
 from apps.shipping import engine as shipping_engine
+from apps.shipping import provinces
 from apps.shipping.services import closure_outlooks, quote_shipping
 from apps.tax import engine as tax_engine
 from apps.tax import prices as tax_prices
@@ -209,6 +210,20 @@ def build_checkout(
             )
         except InvalidCountry:
             missing = ["country"]
+    if destination is not None and provinces.contradicts(
+        destination.country, destination.postcode, destination.state
+    ):
+        # ORD.42: the postcode says where the parcel goes; a province against it is corrected
+        # by the customer, never priced (neither as the province nor as the postcode).
+        destination = None
+        blocks.append(
+            _block(
+                engine.ADDRESS_MISMATCH,
+                "The province does not match the postcode: correct one of them.",
+                None,
+                fields=("state",),
+            )
+        )
     if missing:
         blocks.append(
             _block(

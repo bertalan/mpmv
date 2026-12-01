@@ -12143,6 +12143,10 @@ msgstr "No se pudo duplicar el perfil."
 msgid "The profile is deleted for good. This cannot be undone."
 msgstr "El perfil se elimina para siempre. No se puede deshacer."
 
+#: apps/orders/ui/present.py
+msgid "The province does not match the postcode of the delivery address. Correct one of them."
+msgstr "La provincia no coincide con el código postal de la dirección de entrega. Corrige uno de los dos."
+
 #: apps/orders/ui/forms.py
 msgid "The province or state, where your country uses one. Optional."
 msgstr "La provincia o el estado, si tu país utiliza uno. Opcional."
@@ -13623,6 +13627,10 @@ msgstr ""
 #: apps/catalog/templates/catalog/product.html themes/ride/templates/catalog/product.html
 msgid "This product is no longer available."
 msgstr "Este producto ya no está disponible."
+
+#: apps/orders/ui/forms.py
+msgid "This province does not match the postcode. Check both: the postcode decides the shipping."
+msgstr "Esta provincia no coincide con el código postal. Revisa ambos: el código postal decide el envío."
 
 #: apps/orders/ui/present.py
 msgid ""

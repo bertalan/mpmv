@@ -28,6 +28,7 @@ from apps.core.postcodes import (
     parse_postcode_pattern,
     split_country_qualifier,
 )
+from apps.shipping import provinces
 
 # "Rest of the world" in `ShippingZone.countries`: only alone, and only as a last resort.
 WORLD: Final = "*"
@@ -214,7 +215,7 @@ def zone_match(zone: ZoneSnap, dest: Destination) -> Specificity | None:
             for pattern in zone.parsed_patterns
         ):
             return Specificity.POSTCODE
-        if dest.state and any(
+        if _province_usable(dest) and any(
             country in ("", dest.country) and state == dest.state
             for country, state in zone.parsed_states
         ):
@@ -448,19 +449,27 @@ class SpecialAreaDecision:
 
 
 def area_match(area: SpecialAreaSnap, dest: Destination) -> Specificity | None:
-    """POSTCODE or PROVINCE when `dest` is in `area`, None otherwise. Same rule as a narrowed
-    zone (`zone_match`): an address without a postcode matches only by its province, and a
-    qualified entry (`PT:9000..9999`, `IT:SS`) applies to its own country only."""
+    """POSTCODE or PROVINCE when `dest` is in `area`, None otherwise. A qualified entry
+    (`PT:9000..9999`, `IT:SS`) applies to its own country only. The postcode rules (ORD.42): an
+    area with postcode patterns for `dest`'s country decides on the postcode alone when the
+    address has one; otherwise the province matches, unless the postcode contradicts it."""
     if dest.country not in area.countries:
         return None
     code = normalize_postcode(dest.postcode)
-    if code and any(
-        pattern.matches_normalized(code) for pattern in _patterns_for(area.parsed_patterns, dest)
-    ):
-        return Specificity.POSTCODE
-    if dest.state and dest.state in _states_for(area.parsed_states, dest):
+    patterns = _patterns_for(area.parsed_patterns, dest)
+    if code and patterns:
+        if any(pattern.matches_normalized(code) for pattern in patterns):
+            return Specificity.POSTCODE
+        return None
+    if _province_usable(dest) and dest.state in _states_for(area.parsed_states, dest):
         return Specificity.PROVINCE
     return None
+
+
+def _province_usable(dest: Destination) -> bool:
+    """True when `dest` has a province its postcode does not contradict (ORD.42): the shipping
+    price follows where the parcel goes, never a province typed against the postcode."""
+    return bool(dest.state) and not provinces.contradicts(dest.country, dest.postcode, dest.state)
 
 
 def _patterns_for(patterns: Iterable[PostcodePattern], dest: Destination) -> list[PostcodePattern]:
