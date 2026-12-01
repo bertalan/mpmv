@@ -3,6 +3,7 @@
 reads the order snapshots and the VEN.12 identity, never a live price."""
 
 import datetime as dt
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -12,11 +13,14 @@ from apps.accounts.tests.factories import UserFactory
 from apps.compliance import gdpr, supply_records
 from apps.compliance import supply_records_engine as engine
 from apps.core.audit import AuditContext
-from apps.core.models import AuditLog
+from apps.core.models import AuditLog, PlatformOperator
 from apps.core.tests.factories import PlatformOperatorFactory
+from apps.orders import amendment_engine as am
 from apps.orders import services as order_services
+from apps.orders import versions
 from apps.orders.models import Order
 from apps.orders.services import LineInput, VendorOrderInput
+from apps.orders.tests.factories import OrderAmendmentFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory
 from tests.i18n import other_language
@@ -57,6 +61,8 @@ def place(
     *,
     paid_at: dt.datetime | None = dt.datetime(2027, 3, 15, 10, 0, tzinfo=dt.UTC),
     user: User | None = None,
+    state: str = "closed",
+    package_state: str = "completed",
 ) -> Order:
     sub = VendorOrderInput(
         vendor=vendor,
@@ -77,7 +83,7 @@ def place(
         shipping_tax_reason="domestic_vendor_country",
         shipping_choice={"key": "std", "label": "Courier"},
         commission_snapshot=COMMISSION,
-        state="completed" if paid_at else "pending",
+        state=package_state if paid_at else "pending",
     )
     placed = paid_at or dt.datetime(2027, 3, 15, 10, 0, tzinfo=dt.UTC)
     order, _ = order_services.create_order(
@@ -91,7 +97,7 @@ def place(
         customer_name="Mario Rossi",
         vendor_orders=[sub],
         ctx=CTX,
-        state="closed" if paid_at else "checkout",
+        state=state if paid_at else "checkout",
         legacy_wp_order_id=9000 + Order.objects.count() if paid_at else None,
         paid_at=paid_at,
         now=placed,
@@ -191,3 +197,77 @@ def test_an_export_is_audited_without_the_record_contents(vendor: Vendor) -> Non
 def test_a_reversed_period_is_refused(vendor: Vendor) -> None:
     with pytest.raises(ValueError, match="period"):
         supply_records.export_supply_records(vendor, MARCH[1], MARCH[0], ctx=CTX)
+
+
+def test_the_period_start_follows_the_business_time_zone_too(vendor: Vendor) -> None:
+    # 23:30 UTC on 28 February is 1 March in Rome: the March period, not February.
+    early = place(vendor, paid_at=dt.datetime(2027, 2, 28, 23, 30, tzinfo=dt.UTC))
+
+    march = supply_records.export_supply_records(vendor, *MARCH, ctx=CTX)
+    february = supply_records.export_supply_records(
+        vendor, dt.date(2027, 2, 1), dt.date(2027, 2, 28), ctx=CTX
+    )
+
+    assert {row["order_number"] for row in march} == {early.number}
+    assert {row["time_of_supply"] for row in march} == {"2027-03-01"}
+    assert february == []
+
+
+def amend(order: Order, *, extra_on: dt.date) -> None:
+    """v2 of the order's package: one more unit of the goods line, taxed on `extra_on`."""
+    sub = order.vendor_orders.get()
+    v1 = sub.versions.get(number=1)
+    snapshot = am.VersionSnapshot.from_json(v1.snapshot)
+    [line] = snapshot.lines
+    extra = replace(line.portions[0], net=Decimal("10.00"), tax=Decimal("2.20"), tax_on=extra_on)
+    after = replace(snapshot, lines=(replace(line, quantity=3, portions=(*line.portions, extra)),))
+    versions.create_next_version(
+        sub,
+        after,
+        number=2,
+        amendment=OrderAmendmentFactory.create(vendor_order=sub, from_version=v1),
+        shipping_address=None,
+    )
+
+
+def test_an_amended_order_exports_its_current_version_in_the_period_of_v1(vendor: Vendor) -> None:
+    order = place(vendor)
+    amend(order, extra_on=dt.date(2027, 4, 3))
+
+    march = supply_records.export_supply_records(vendor, *MARCH, ctx=CTX)
+    april = supply_records.export_supply_records(
+        vendor, dt.date(2027, 4, 1), dt.date(2027, 4, 30), ctx=CTX
+    )
+
+    goods = [row for row in march if row["line_kind"] == "goods"]
+    assert {row["package_version"] for row in march} == {"2"}
+    assert [(row["quantity"], row["value_net"], row["time_of_supply"]) for row in goods] == [
+        ("3", "20.00", "2027-03-15"),
+        ("3", "10.00", "2027-04-03"),
+    ]
+    assert april == []
+
+
+def test_a_paid_then_cancelled_or_refunded_order_stays_with_its_state(vendor: Vendor) -> None:
+    cancelled = place(vendor, state="cancelled", package_state="cancelled")
+    refunded = place(vendor, state="refunded", package_state="refunded")
+
+    rows = supply_records.export_supply_records(vendor, *MARCH, ctx=CTX)
+
+    states = {(row["order_number"], row["package_state"]) for row in rows}
+    assert states == {(cancelled.number, "cancelled"), (refunded.number, "refunded")}
+
+
+def test_a_supply_paid_before_the_first_operator_uses_todays_operator(vendor: Vendor) -> None:
+    paid = dt.datetime(2025, 6, 1, 10, 0, tzinfo=dt.UTC)
+    assert not PlatformOperator.objects.filter(valid_from__lte=paid).exists()
+    place(vendor, paid_at=paid)
+
+    rows = supply_records.export_supply_records(
+        vendor, dt.date(2025, 6, 1), dt.date(2025, 6, 30), ctx=CTX
+    )
+
+    assert rows
+    assert {(row["platform_name"], row["platform_vat_number"]) for row in rows} == {
+        ("Platform Operator GmbH", "ATU99999999")
+    }

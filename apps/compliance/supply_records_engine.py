@@ -19,7 +19,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from apps.core.money import CURRENCY
+from apps.core.money import CURRENCY, round_line
 from apps.ledger.engine import csv_safe
 from apps.orders.amendment_engine import VersionPortion, VersionSnapshot
 
@@ -58,6 +58,11 @@ COLUMNS: Final = (
     "arrival_country",
     "arrival_postcode",
     "arrival_city",
+)
+# Numbers stay numbers in the CSV: written by this module from Decimals and ints, never through
+# `csv_safe`, which would turn a negative amount such as -5.00 into the text '-5.00.
+NUMERIC_COLUMNS: Final = frozenset(
+    {"package_version", "quantity", "value_net", "vat_rate", "vat", "value_gross"}
 )
 
 # Article 54c(2) item -> the columns that hold it (a test checks every item has its columns).
@@ -141,10 +146,10 @@ def _row(
         "description": item["description"],
         "quantity": item["quantity"],
         "currency": CURRENCY,
-        "value_net": f"{portion.net:.2f}",
+        "value_net": str(round_line(portion.net)),
         "vat_rate": f"{portion.rate.normalize():f}",
-        "vat": f"{portion.tax:.2f}",
-        "value_gross": f"{portion.net + portion.tax:.2f}",
+        "vat": str(round_line(portion.tax)),
+        "value_gross": str(round_line(portion.net + portion.tax)),
         "vat_nature_code": portion.nature_code or "",
         "time_of_supply": portion.tax_on.isoformat(),
         "shipped_at": supply.shipped_at.isoformat() if supply.shipped_at else "",
@@ -186,10 +191,16 @@ def rows(supplies: Iterable[Supply]) -> list[dict[str, str]]:
 
 
 def to_csv(records: Iterable[Mapping[str, str]]) -> str:
-    """The rows as CSV, header first; every text cell is formula-safe (SEC.5)."""
+    """The rows as CSV, header first; every text cell is formula-safe (SEC.5), the numeric ones
+    are written as they are."""
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(COLUMNS)
     for record in records:
-        writer.writerow([csv_safe(record[column]) for column in COLUMNS])
+        writer.writerow(
+            [
+                record[column] if column in NUMERIC_COLUMNS else csv_safe(record[column])
+                for column in COLUMNS
+            ]
+        )
     return buffer.getvalue()

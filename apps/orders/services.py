@@ -423,6 +423,7 @@ def create_order(
                 line.save()
             if order.paid_at is not None:  # a legacy paid order; others get v1 when paid
                 versions.create_version_one(sub, lines)
+        order.refresh_from_db(fields=["tax_retention_until"])  # v1's tax date (CMP.12)
         changeset = changes()
         audit_changes(changeset, ctx=ctx, action="orders.create")
     return order, changeset
@@ -446,6 +447,7 @@ def _write_version_one(order: Order, changeset: ChangeSet) -> None:
         changeset.create(
             "orders.vendororderversion", str(version.public_id), versions.audit_snapshot(version)
         )
+    order.refresh_from_db(fields=["tax_retention_until"])  # v1's tax date moved it (CMP.12)
 
 
 def transition_order(

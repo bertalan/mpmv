@@ -167,5 +167,38 @@ def test_the_csv_has_the_header_and_formula_safe_text() -> None:
     assert reader[2][engine.COLUMNS.index("value_net")] == "5.00"
 
 
+def test_the_csv_keeps_numbers_as_numbers_and_guards_only_text() -> None:
+    refund = {
+        **SNAPSHOT,
+        "lines": [
+            {
+                **SNAPSHOT["lines"][0],
+                "title": "-cmd",
+                "portions": [portion("-5.00", "-1.10", "22")],
+            }
+        ],
+        "shipping": {"net": "0.00", "portions": []},
+    }
+    text = engine.to_csv(engine.rows([supply(snapshot=refund)]))
+    [header, goods] = list(csv.reader(io.StringIO(text)))
+
+    cell = dict(zip(header, goods, strict=True))
+    assert (cell["value_net"], cell["vat"], cell["value_gross"]) == ("-5.00", "-1.10", "-6.10")
+    assert (cell["vat_rate"], cell["quantity"], cell["package_version"]) == ("22", "2", "1")
+    assert cell["description"] == "'-cmd - Front"
+    assert set(engine.COLUMNS) >= engine.NUMERIC_COLUMNS
+
+
+def test_amounts_are_rounded_half_up_to_the_cent() -> None:
+    half = {
+        **SNAPSHOT,
+        "lines": [{**SNAPSHOT["lines"][0], "portions": [portion("0.125", "0.025", "20")]}],
+        "shipping": {"net": "0.00", "portions": []},
+    }
+    [goods] = engine.rows([supply(snapshot=half)])
+
+    assert (goods["value_net"], goods["vat"], goods["value_gross"]) == ("0.13", "0.03", "0.15")
+
+
 def test_no_supply_gives_a_header_only_csv() -> None:
     assert engine.to_csv([]).strip() == ",".join(engine.COLUMNS)
