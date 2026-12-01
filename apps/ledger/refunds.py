@@ -1191,17 +1191,24 @@ def _retry_reversal(key: str, ctx: AuditContext, *, now: dt.datetime | None = No
        references, `reversal_record_pending`) before anything else is written. If the process
        dies before it, the next run replays under the same key inside the window."""
     moment = now or timezone.now()
+    stale = False
+    alert: Alert | None = None
     with transaction.atomic(durable=True):
         refund = _locked_refund(key)
         if not refund.reversal_pending:
             return True
         if _is_stale(refund, moment):
-            _flag_stale_reversal(refund, ctx, now=moment)
-            return False
-        if refund.reversal_call_started_at is None:
-            refund.reversal_call_started_at = moment
-        refund.reversal_last_call_at = moment  # PAY.9: staff wait for this call to settle
-        refund.save(update_fields=["reversal_call_started_at", "reversal_last_call_at"])
+            stale = True
+            alert = _flag_stale_reversal(refund, ctx, now=moment)
+        else:
+            if refund.reversal_call_started_at is None:
+                refund.reversal_call_started_at = moment
+            refund.reversal_last_call_at = moment  # PAY.9: staff wait for this call to settle
+            refund.save(update_fields=["reversal_call_started_at", "reversal_last_call_at"])
+    if stale:
+        if alert is not None:  # after the commit: a failing alert never undoes the audit
+            raise_alert(alert, now=moment)
+        return False
     sub = refund.vendor_order
     transfer = _transfer_ref(sub)
     try:
@@ -1219,16 +1226,19 @@ def _retry_reversal(key: str, ctx: AuditContext, *, now: dt.datetime | None = No
         return False
     with transaction.atomic(durable=True):
         refund = _locked_refund(key)
-        _commit_confirmed_reversal(refund, list(refs), ctx)
+        alert = _commit_confirmed_reversal(refund, list(refs), ctx)
+    if alert is not None:  # after the commit: a failing alert never undoes the audit
+        raise_alert(alert)
     return True
 
 
-def _commit_confirmed_reversal(refund: Refund, refs: list[str], ctx: AuditContext) -> None:
+def _commit_confirmed_reversal(refund: Refund, refs: list[str], ctx: AuditContext) -> Alert | None:
     """Step 3, on the locked refund: keep the provider's confirmed reversal, audited as
     `ledger.refund_reversal_confirmed` in the same transaction, so the confirmation is recorded
     before the ledger record (step 4) is written. When a concurrent run (a request replay beside
     the sweep) committed first, the same references are a no-op; different ones are kept as they
-    were, audited as `ledger.refund_reversal_refs_differ` and alerted: never dropped silently."""
+    were, audited as `ledger.refund_reversal_refs_differ` and alerted: never dropped silently.
+    Returns the alert to raise once the transaction has committed."""
     if not refund.reversal_pending:
         if [str(ref) for ref in refund.reversal_refs] != refs:
             differ = ChangeSet()
@@ -1242,15 +1252,13 @@ def _commit_confirmed_reversal(refund: Refund, refs: list[str], ctx: AuditContex
                 },
             )
             audit_changes(differ, ctx=ctx, action=REFUND_REVERSAL_REFS_DIFFER)
-            raise_alert(
-                Alert(
-                    f"refund-reversal-refs:{refund.public_id}",
-                    "The provider answered a transfer reversal with other references than the "
-                    "ones already recorded; staff must check the provider",
-                    {"refund": str(refund.public_id), "order": refund.vendor_order.order.number},
-                )
+            return Alert(
+                f"refund-reversal-refs:{refund.public_id}",
+                "The provider answered a transfer reversal with other references than the "
+                "ones already recorded; staff must check the provider",
+                {"refund": str(refund.public_id), "order": refund.vendor_order.order.number},
             )
-        return
+        return None
     refund.reversal_pending = False
     refund.reversal_call_started_at = None
     refund.reversal_refs = refs
@@ -1270,6 +1278,7 @@ def _commit_confirmed_reversal(refund: Refund, refs: list[str], ctx: AuditContex
         {VENDOR_FIELD: str(refund.vendor.public_id), "reversal_refs": refs},
     )
     audit_changes(confirmed, ctx=ctx, action=REFUND_REVERSAL_CONFIRMED)
+    return None
 
 
 def _record_reversal(key: str, ctx: AuditContext, *, strict: bool = False) -> bool:
@@ -1298,12 +1307,13 @@ def _record_reversal(key: str, ctx: AuditContext, *, strict: bool = False) -> bo
 
 def _flag_stale_reversal(
     refund: Refund, ctx: AuditContext, *, now: dt.datetime | None = None
-) -> None:
+) -> Alert | None:
     """A reversal still pending past the provider's key window: never called again. Audited
     once per call that went stale (a staff re-arm starts a new one, PAY.9), alerted once per
     alert repeat window (`OPS_ALERT_REPEAT_HOURS`, as the other ops alerts;
     `reversal_stale_alerted_at`), not on every sweep; staff check the provider and resolve it
-    (`resolve_stale_reversal`)."""
+    (`resolve_stale_reversal`). Returns the alert for the caller to raise once its transaction
+    has committed (None inside the window)."""
     started = refund.reversal_call_started_at
     entries = AuditLog.objects.filter(target_model=REFUND_MODEL, target_key=str(refund.public_id))
     last_rearm = (
@@ -1327,17 +1337,14 @@ def _flag_stale_reversal(
     moment = now or timezone.now()
     last = refund.reversal_stale_alerted_at
     if last is not None and moment - last < _alert_window():
-        return
+        return None
     refund.reversal_stale_alerted_at = moment
     refund.save(update_fields=["reversal_stale_alerted_at"])
-    raise_alert(
-        Alert(
-            f"refund-reversal-stale:{refund.public_id}",
-            "A transfer reversal is still pending past the provider's key window; it is not "
-            "retried: check the provider before anything else",
-            {"refund": str(refund.public_id), "order": refund.vendor_order.order.number},
-        ),
-        now=moment,
+    return Alert(
+        f"refund-reversal-stale:{refund.public_id}",
+        "A transfer reversal is still pending past the provider's key window; it is not "
+        "retried: check the provider before anything else",
+        {"refund": str(refund.public_id), "order": refund.vendor_order.order.number},
     )
 
 
