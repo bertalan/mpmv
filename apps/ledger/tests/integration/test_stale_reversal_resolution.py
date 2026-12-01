@@ -8,16 +8,21 @@ call), or it did not (the retry is re-armed under a new provider key, so the nex
 provider once).
 """
 
+import datetime as dt
 import io
 import secrets
+import threading
 from typing import Any
 
 import pytest
 from django.core.exceptions import PermissionDenied
 from django.core.management import CommandError, call_command
+from django.db import connections
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.accounts.tests.factories import UserFactory
+from apps.core import session_policy
 from apps.core.audit import AuditContext, user_context
 from apps.core.models import AuditLog
 from apps.core.opschecks import Alert
@@ -27,6 +32,8 @@ from apps.ledger.tests.factories import EntryExternalRefFactory
 from apps.ledger.tests.integration import test_refunds as refund_tests
 from apps.ledger.tests.integration import test_reversal_ref_link as base
 from apps.orders.models import VendorOrder
+from apps.payments.engine import ProviderError
+from apps.payments.stripe_provider import StripePaymentProvider
 from apps.payments.tests.fake_stripe import FakeStripeClient
 
 pytestmark = pytest.mark.django_db
@@ -61,13 +68,31 @@ def keys_used(stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch) -> list
     return keys
 
 
+def age_the_last_call(minutes: int) -> None:
+    """Move the latest provider call of the (only) refund `minutes` into the past."""
+    last = timezone.now() - dt.timedelta(minutes=minutes)
+    Refund.objects.update(reversal_last_call_at=last)
+
+
 def stale_refund(stripe: FakeStripeClient) -> tuple[VendorOrder, Refund]:
     """A refund whose reversal failed, now in flight past the key window: the sweep flagged it."""
     sub = base.pending_refund(stripe)
     base.age_the_call(21)
+    age_the_last_call(21 * 60)
     assert refunds.retry_pending_reversals() == 0
     assert AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_STALE).count() == 1
     return sub, Refund.objects.get()
+
+
+def dashboard_reversal(stripe: FakeStripeClient, sub: VendorOrder, refund: Refund) -> str:
+    """The reversal the provider made for `refund` whose answer never came back: what the
+    dashboard (and the read-back) shows. Returns its reference."""
+    transfer = LedgerEntry.objects.get(vendor_order=sub, kind=engine.TRANSFER).external_ref
+    return stripe.create_transfer_reversal(
+        transfer_id=transfer,
+        amount_minor=int(refund.transfer_reversed * 100),
+        idempotency_key=f"lost-answer-{refund.public_id}",
+    )
 
 
 def resolve(refund: Refund, outcome: str, **kwargs: Any) -> Any:
@@ -77,7 +102,7 @@ def resolve(refund: Refund, outcome: str, **kwargs: Any) -> Any:
         outcome,
         actor=actor,
         ctx=kwargs.pop("ctx", None) or ctx_of(actor),
-        stepped_up=kwargs.pop("stepped_up", True),
+        step_up=kwargs.pop("step_up", refunds.StepUp.PASSKEY),
         reason=kwargs.pop("reason", REASON),
         **kwargs,
     )
@@ -95,23 +120,26 @@ def test_reversed_records_the_reference_and_finishes_without_a_provider_call(
     stripe: FakeStripeClient,
 ) -> None:
     sub, refund = stale_refund(stripe)
+    shown = dashboard_reversal(stripe, sub, refund)
     calls = base.reversal_calls(stripe)
     actor = finance()
-    resolve(refund, REVERSED, provider_ref="trr_dashboard1", actor=actor)
+    resolve(refund, REVERSED, provider_ref=shown, actor=actor)
     assert base.reversal_calls(stripe) == calls
     refund.refresh_from_db()
     assert not refund.reversal_pending
     assert not refund.reversal_record_pending
     assert refund.reversal_call_started_at is None
-    assert refund.reversal_refs == ["trr_dashboard1"]
+    assert refund.reversal_refs == [shown]
     # finished exactly like a confirmed retry: the link and the done audit entry
-    assert services.effective_external_ref(base.reversal_line(sub)) == "trr_dashboard1"
+    assert services.effective_external_ref(base.reversal_line(sub)) == shown
     done = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_DONE).after
     assert done is not None
-    assert done["reversal_refs"] == ["trr_dashboard1"]
+    assert done["reversal_refs"] == [shown]
     [entry] = resolved_entries()
     assert entry["outcome"] == REVERSED
-    assert entry["reversal_ref"] == "trr_dashboard1"
+    assert entry["reversal_ref"] == shown
+    assert entry["provider_checked"] is True  # the read-back showed it, for that amount
+    assert entry["step_up"] == refunds.StepUp.PASSKEY
     row = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_RESOLVED)
     assert (row.actor_id, row.target_key) == (actor.pk, str(refund.public_id))
     assert entry["role"] == "finance"
@@ -161,8 +189,8 @@ def test_reversed_refuses_a_refund_whose_reversal_line_is_already_linked(
 def test_after_a_resolution_the_sweep_no_longer_alerts(
     stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, refund = stale_refund(stripe)
-    resolve(refund, REVERSED, provider_ref="trr_dash")
+    sub, refund = stale_refund(stripe)
+    resolve(refund, REVERSED, provider_ref=dashboard_reversal(stripe, sub, refund))
     alerts: list[Alert] = []
     monkeypatch.setattr(refunds, "raise_alert", lambda alert, **kwargs: alerts.append(alert))
     refunds.retry_pending_reversals()
@@ -205,6 +233,7 @@ def test_a_rearmed_call_that_goes_stale_again_is_audited_again(
     stripe.fail_reversals = 1
     assert refunds.retry_pending_reversals() == 0  # the re-armed call fails: in flight again
     base.age_the_call(21)
+    age_the_last_call(21 * 60)
     assert refunds.retry_pending_reversals() == 0
     assert AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_STALE).count() == 2
     resolve(Refund.objects.get(), NOT_REVERSED)  # a second re-arm gets yet another key
@@ -231,8 +260,9 @@ def test_a_refund_that_is_not_stale_is_refused(stripe: FakeStripeClient, outcome
 @pytest.mark.parametrize("first", [REVERSED, NOT_REVERSED])
 @pytest.mark.parametrize("second", [REVERSED, NOT_REVERSED])
 def test_a_second_resolution_is_refused(stripe: FakeStripeClient, first: str, second: str) -> None:
-    _, refund = stale_refund(stripe)
-    resolve(refund, first, provider_ref="trr_one" if first == REVERSED else "")
+    sub, refund = stale_refund(stripe)
+    shown = dashboard_reversal(stripe, sub, refund) if first == REVERSED else ""
+    resolve(refund, first, provider_ref=shown)
     with pytest.raises(refunds.RefundRefused):
         resolve(refund, second, provider_ref="trr_two" if second == REVERSED else "")
     assert len(resolved_entries()) == 1
@@ -260,23 +290,35 @@ def test_only_an_active_finance_member_resolves(
     assert Refund.objects.get().reversal_pending
 
 
-def test_a_resolution_needs_a_fresh_step_up(stripe: FakeStripeClient) -> None:
+def test_a_resolution_needs_a_step_up_and_the_actor_s_own_context(
+    stripe: FakeStripeClient,
+) -> None:
     _, refund = stale_refund(stripe)
     with pytest.raises(refunds.StepUpRequired):
-        resolve(refund, NOT_REVERSED, stepped_up=False)
+        resolve(refund, NOT_REVERSED, step_up=None)
+    actor, other = finance(), finance()
+    with pytest.raises(PermissionDenied):  # the audited actor is the one who acts
+        resolve(refund, NOT_REVERSED, actor=actor, ctx=ctx_of(other))
     assert resolved_entries() == []
+
+
+def test_the_resolution_is_a_critical_session_action_on_the_floor() -> None:
+    action = refunds.STALE_REVERSAL_ACTION
+    assert session_policy.DEFAULT_POLICY.group_of(action) == session_policy.GROUP_CRITICAL
+    assert action in session_policy.FLOOR_CRITICAL_ACTIONS
+    with pytest.raises(ValueError, match="cannot be relaxed"):
+        session_policy.parse_policy({"actions": {"sensitive": [action]}})
 
 
 @pytest.mark.parametrize("outcome", [REVERSED, NOT_REVERSED])
 def test_a_dry_run_reports_the_change_and_writes_nothing(
     stripe: FakeStripeClient, outcome: str
 ) -> None:
-    _, refund = stale_refund(stripe)
+    sub, refund = stale_refund(stripe)
+    shown = dashboard_reversal(stripe, sub, refund) if outcome == REVERSED else ""
     before = Refund.objects.values().get()
     audits = AuditLog.objects.count()
-    changes = resolve(
-        refund, outcome, provider_ref="trr_dash" if outcome == REVERSED else "", dry_run=True
-    )
+    changes = resolve(refund, outcome, provider_ref=shown, dry_run=True)
     [change] = changes.changes
     assert change.after is not None
     assert change.after["outcome"] == outcome
@@ -290,9 +332,10 @@ def test_a_dry_run_reports_the_change_and_writes_nothing(
 
 def test_the_command_resolves_as_the_named_finance_member(stripe: FakeStripeClient) -> None:
     sub, refund = stale_refund(stripe)
+    shown = dashboard_reversal(stripe, sub, refund)
     actor = finance()
     out = io.StringIO()
-    args = ["resolve_stale_reversal", str(refund.public_id), REVERSED, "--ref", "trr_cli"]
+    args = ["resolve_stale_reversal", str(refund.public_id), REVERSED, "--ref", shown]
     args += ["--reason", REASON]
     call_command(*args, "--actor", actor.email, "--dry-run", stdout=out)
     assert "would" in out.getvalue()
@@ -300,7 +343,8 @@ def test_the_command_resolves_as_the_named_finance_member(stripe: FakeStripeClie
     call_command(*args, "--actor", actor.email, stdout=out)
     row = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_RESOLVED)
     assert (row.actor_id, row.source) == (actor.pk, AuditLog.Source.COMMAND)
-    assert services.effective_external_ref(base.reversal_line(sub)) == "trr_cli"
+    assert (row.after or {})["step_up"] == refunds.StepUp.SERVER_SHELL
+    assert services.effective_external_ref(base.reversal_line(sub)) == shown
 
 
 def test_the_command_refuses_an_unknown_actor_or_refund(stripe: FakeStripeClient) -> None:
@@ -317,3 +361,155 @@ def test_the_command_refuses_an_unknown_actor_or_refund(stripe: FakeStripeClient
                 "resolve_stale_reversal", refund_id, NOT_REVERSED, "--actor", email, "--reason", "x"
             )
     assert resolved_entries() == []
+
+
+# --- the provider read-back (PAY.9 follow-up) --------------------------------------------------
+
+
+def test_not_reversed_is_refused_while_the_provider_shows_an_unrecorded_reversal_of_that_amount(
+    stripe: FakeStripeClient,
+) -> None:
+    # The call reversed at the provider and its answer was lost: a re-arm would reverse twice.
+    sub, refund = stale_refund(stripe)
+    shown = dashboard_reversal(stripe, sub, refund)
+    with pytest.raises(refunds.RefundRefused, match="provider shows a reversal"):
+        resolve(refund, NOT_REVERSED)
+    assert resolved_entries() == []
+    assert refunds.reversal_key(Refund.objects.get()) == refund.idempotency_key
+    resolve(refund, REVERSED, provider_ref=shown)  # the way out: record what it shows
+    assert services.effective_external_ref(base.reversal_line(sub)) == shown
+
+
+def test_not_reversed_ignores_a_reversal_of_another_amount(stripe: FakeStripeClient) -> None:
+    sub, refund = stale_refund(stripe)
+    transfer = LedgerEntry.objects.get(vendor_order=sub, kind=engine.TRANSFER).external_ref
+    stripe.create_transfer_reversal(transfer_id=transfer, amount_minor=1, idempotency_key="other")
+    resolve(refund, NOT_REVERSED)
+    assert [entry["provider_checked"] for entry in resolved_entries()] == [True]
+
+
+def test_reversed_is_refused_unless_the_provider_shows_that_reference_for_that_amount(
+    stripe: FakeStripeClient,
+) -> None:
+    sub, refund = stale_refund(stripe)
+    with pytest.raises(refunds.RefundRefused, match="does not show"):
+        resolve(refund, REVERSED, provider_ref="trr_typed_by_hand")
+    transfer = LedgerEntry.objects.get(vendor_order=sub, kind=engine.TRANSFER).external_ref
+    smaller = stripe.create_transfer_reversal(
+        transfer_id=transfer, amount_minor=1, idempotency_key="smaller"
+    )
+    with pytest.raises(refunds.RefundRefused, match="amount"):
+        resolve(refund, REVERSED, provider_ref=smaller)
+    assert resolved_entries() == []
+    assert Refund.objects.get().reversal_pending
+
+
+def test_without_a_read_back_a_rearm_is_refused_and_a_reference_is_taken_on_trust(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delattr(StripePaymentProvider, "list_transfer_reversals")
+    sub, refund = stale_refund(stripe)
+    with pytest.raises(refunds.RefundRefused, match="cannot read back"):
+        resolve(refund, NOT_REVERSED)
+    resolve(refund, REVERSED, provider_ref="trr_attested")
+    [entry] = resolved_entries()
+    assert entry["provider_checked"] is False
+    assert services.effective_external_ref(base.reversal_line(sub)) == "trr_attested"
+
+
+@pytest.mark.parametrize("outcome", [REVERSED, NOT_REVERSED])
+def test_a_read_back_that_fails_refuses_the_resolution(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    sub, refund = stale_refund(stripe)
+    shown = dashboard_reversal(stripe, sub, refund) if outcome == REVERSED else ""
+
+    def down(self: Any, **kwargs: Any) -> Any:
+        raise ProviderError("Stripe is unavailable")
+
+    monkeypatch.setattr(StripePaymentProvider, "list_transfer_reversals", down)
+    with pytest.raises(refunds.RefundRefused, match="read back"):
+        resolve(refund, outcome, provider_ref=shown)
+    assert resolved_entries() == []
+
+
+# --- a provider call that may still be in flight ----------------------------------------------
+
+
+@pytest.mark.parametrize("outcome", [REVERSED, NOT_REVERSED])
+def test_a_resolution_waits_for_the_latest_provider_call_to_settle(
+    stripe: FakeStripeClient, outcome: str
+) -> None:
+    sub, refund = stale_refund(stripe)
+    shown = dashboard_reversal(stripe, sub, refund) if outcome == REVERSED else ""
+    margin = int(refunds.CALL_SETTLE_MARGIN.total_seconds() // 60)
+    age_the_last_call(margin - 1)
+    with pytest.raises(refunds.RefundRefused, match="in flight"):
+        resolve(refund, outcome, provider_ref=shown)
+    age_the_last_call(margin + 1)
+    resolve(refund, outcome, provider_ref=shown)
+    assert len(resolved_entries()) == 1
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_a_rearm_beside_a_sweep_call_still_in_flight_is_refused(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The sweep passed step 1 just inside the key window and is at its provider call when the
+    # window closes and staff resolve on another connection: the re-arm must not happen, or the
+    # next sweep could reverse again under the new key.
+    sub = base.pending_refund(stripe)
+    just_inside = timezone.now() - refunds.RETRY_WINDOW + dt.timedelta(minutes=1)
+    Refund.objects.update(reversal_call_started_at=just_inside)
+    refund = Refund.objects.get()
+    outcomes: list[str] = []
+    create = stripe.create_transfer_reversal
+
+    def staff_resolve() -> None:
+        try:
+            resolve(refund, NOT_REVERSED, now=timezone.now() + dt.timedelta(minutes=2))
+            outcomes.append("resolved")
+        except refunds.RefundRefused as error:
+            outcomes.append(str(error))
+        finally:
+            connections.close_all()
+
+    def racing(**kwargs: Any) -> str:
+        if not outcomes:
+            worker = threading.Thread(target=staff_resolve)
+            worker.start()
+            worker.join()
+        return create(**kwargs)
+
+    monkeypatch.setattr(stripe, "create_transfer_reversal", racing)
+    assert refunds.retry_pending_reversals() == 1
+    [outcome] = outcomes
+    assert "in flight" in outcome
+    assert resolved_entries() == []
+    refund = Refund.objects.get()
+    assert refund.reversal_rearms == 0
+    assert len(stripe.reversals) == 1
+    assert services.effective_external_ref(base.reversal_line(sub)).startswith("trr_")
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_a_staff_reference_that_races_into_the_ledger_rolls_the_resolution_back(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The ledger check passed, then another writer linked the same reference before the link:
+    # a reference typed by staff is refused and nothing of the resolution stays (unlike a
+    # provider-confirmed reference, whose refusal is only flagged).
+    sub, refund = stale_refund(stripe)
+    shown = dashboard_reversal(stripe, sub, refund)
+    other = base.pending_refund_of_another_order(stripe)
+    monkeypatch.setattr(refunds, "_refuse_ref_held", lambda refund, ref: None)
+    services.link_external_ref(base.reversal_line(other.vendor_order), shown, ctx=base.SYSTEM_CTX)
+    with pytest.raises(refunds.RefundRefused, match="already"):
+        resolve(refund, REVERSED, provider_ref=shown)
+    refund.refresh_from_db()
+    assert refund.reversal_pending
+    assert refund.reversal_refs == []
+    assert resolved_entries() == []
+    assert not AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_DONE).exists()
+    assert not AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_LINK_REFUSED).exists()
+    assert services.effective_external_ref(base.reversal_line(sub)) == ""

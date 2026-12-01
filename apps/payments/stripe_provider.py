@@ -31,6 +31,7 @@ from .engine import (
     ProviderError,
     RefundRequest,
     RefundResult,
+    ReversalRecord,
     TransferConflict,
     TransferRequest,
     TransferResult,
@@ -289,6 +290,23 @@ class StripePaymentProvider:
                     # closed (idempotency_error), never become a second reversal (review of #477).
                     idempotency_key=f"{request.idempotency_key}:reverse:{transfer.id}",
                 )
+
+    def list_transfer_reversals(self, *, transfer_ref: str) -> Sequence[ReversalRecord]:
+        """PAY.9 read-back: the reversals Stripe holds on one transfer (a read, no key)."""
+        try:
+            found = self._client.list_transfer_reversals(transfer_ref)
+        except StripeError as error:
+            raise ProviderError(str(error)) from error
+        return [
+            ReversalRecord(
+                ref=r.id,
+                transfer_ref=transfer_ref,
+                amount=stripe_engine.from_minor(r.amount_minor, r.currency),
+                currency=r.currency,
+                created_at=r.created,
+            )
+            for r in found
+        ]
 
     # -- Capability 3: payout reconciliation
 

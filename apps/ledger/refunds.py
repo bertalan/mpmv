@@ -45,6 +45,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from enum import StrEnum
 from typing import Any
 
 from django.conf import settings
@@ -76,6 +77,7 @@ from apps.payments import settlement as payments_settlement
 from apps.payments.engine import (
     ProviderError,
     RefundRequest,
+    ReversalRecord,
     TransferReversal,
     TransferReversalFailed,
 )
@@ -608,6 +610,7 @@ def _send(
     refund.reversal_pending = pending
     # PAY.8: the failed first reversal rode on this call: it opens the provider key's window
     refund.reversal_call_started_at = (now or timezone.now()) if pending else None
+    refund.reversal_last_call_at = refund.reversal_call_started_at
     refund.submission_pending = False
     refund.provider_status = answer.status[:24]
     refund.succeeded_at = (now or timezone.now()) if answer.status == SUCCEEDED else None
@@ -1197,7 +1200,8 @@ def _retry_reversal(key: str, ctx: AuditContext, *, now: dt.datetime | None = No
             return False
         if refund.reversal_call_started_at is None:
             refund.reversal_call_started_at = moment
-            refund.save(update_fields=["reversal_call_started_at"])
+        refund.reversal_last_call_at = moment  # PAY.9: staff wait for this call to settle
+        refund.save(update_fields=["reversal_call_started_at", "reversal_last_call_at"])
     sub = refund.vendor_order
     transfer = _transfer_ref(sub)
     try:
@@ -1268,16 +1272,18 @@ def _commit_confirmed_reversal(refund: Refund, refs: list[str], ctx: AuditContex
     audit_changes(confirmed, ctx=ctx, action=REFUND_REVERSAL_CONFIRMED)
 
 
-def _record_reversal(key: str, ctx: AuditContext) -> bool:
+def _record_reversal(key: str, ctx: AuditContext, *, strict: bool = False) -> bool:
     """The ledger record of a reversal the provider confirmed: the reference link and the
     `ledger.refund_reversal_done` audit entry, in one transaction. It never calls the provider:
-    if it fails, the sweep audits and alerts it and writes the record again on its next run."""
+    if it fails, the sweep audits and alerts it and writes the record again on its next run.
+    `strict` (a reference typed by staff, PAY.9): a link the ledger refuses raises
+    `RefundRefused`, so the caller's transaction rolls back instead of finishing unlinked."""
     with transaction.atomic():
         refund = _locked_refund(key)
         if not refund.reversal_record_pending:
             return True
         refs = [str(ref) for ref in refund.reversal_refs]
-        _link_reversal_ref(refund, refs, ctx)
+        _link_reversal_ref(refund, refs, ctx, strict=strict)
         refund.reversal_record_pending = False
         refund.save(update_fields=["reversal_record_pending"])
         done = ChangeSet()
@@ -1371,12 +1377,31 @@ class StepUpRequired(PermissionDenied):
     """Resolving a stale reversal moves (or settles) money: it needs a fresh second factor."""
 
 
+# D-32 (CORE.25): the session action of a resolution, critical and on the floor.
+STALE_REVERSAL_ACTION = "stale_reversal_resolve"
+# A provider call lasts at most the client timeout (20 s); a resolution waits this long after
+# the latest call that may have reversed, so it never overlaps a call still in flight.
+CALL_SETTLE_MARGIN = dt.timedelta(minutes=15)
+
+
+class StepUp(StrEnum):
+    """How the caller met the critical level of `STALE_REVERSAL_ACTION`. The service never
+    sees the factor: each adapter states its route, and the audit entry records it."""
+
+    # A Manager view gated by `requires_level(STALE_REVERSAL_ACTION)`: a fresh passkey with
+    # user verification, each time (the screen is a later slice).
+    PASSKEY = "passkey"
+    # `manage.py resolve_stale_reversal`: shell access on the deployment, outside any browser
+    # session, like `bootstrap_platform_owner` (the control is who may open a shell there).
+    SERVER_SHELL = "server_shell"
+
+
 def resolve_stale_reversal(
     refund: Refund,
     outcome: str,
     *,
     actor: AbstractBaseUser,
-    stepped_up: bool,
+    step_up: StepUp | None,
     ctx: AuditContext,
     reason: str,
     provider_ref: str = "",
@@ -1405,21 +1430,36 @@ def resolve_stale_reversal(
     service never sees the factor."""
     if not holds_permission(actor, FINANCE_PERMISSION):
         raise FinanceRequired("Only the Finance and payments role resolves a stale reversal.")
-    if not stepped_up:
+    if step_up is None:
         raise StepUpRequired("Resolving a stale reversal needs a fresh second-factor check.")
+    if ctx.actor_id != actor.pk:
+        raise PermissionDenied("The audit context must be the acting staff member's own.")
     ref = provider_ref.strip()
     _check_outcome(outcome, ref)
     note = " ".join(reason.split())
     if not note or len(note) > REASON_MAX:
         raise RefundRefused(f"give the reason (what the dashboard shows), {REASON_MAX} max")
+    moment = now or timezone.now()
+    # The read-back is a network call: made before the locks, never under them. While the
+    # refund is stale the sweep makes no call, so nothing can reverse between it and the lock;
+    # a call made just before it went stale is caught by `CALL_SETTLE_MARGIN` below.
+    checked = _check_at_provider(refund, outcome, ref)
     with transaction.atomic():
         locked = _locked_refund(refund.idempotency_key)
-        if not _is_stale(locked, now or timezone.now()):
+        if not _is_stale(locked, moment):
             raise RefundRefused("the transfer reversal of this refund is not stale")
+        last_call = locked.reversal_last_call_at
+        if last_call is not None and moment - last_call < CALL_SETTLE_MARGIN:
+            raise RefundRefused(
+                "a provider call for this reversal may still be in flight; try again in "
+                f"{int(CALL_SETTLE_MARGIN.total_seconds() // 60)} minutes"
+            )
         after: dict[str, object] = {
             VENDOR_FIELD: str(locked.vendor.public_id),
             "outcome": outcome,
             "role": "finance",
+            "step_up": str(step_up),
+            "provider_checked": checked,
             "reason_length": len(note),
             "reason_sha256": hashlib.sha256(note.encode()).hexdigest(),
             "reversal_call_started_at": locked.reversal_call_started_at,
@@ -1454,8 +1494,70 @@ def resolve_stale_reversal(
         )
         audit_changes(changes, ctx=ctx, action=REFUND_REVERSAL_RESOLVED)
         if outcome == STALE_REVERSED:  # step 4: the link and the done entry, as the sweep does
-            _record_reversal(locked.idempotency_key, ctx)
+            # strict: a reference typed by staff that the ledger refuses (a race past the check
+            # above) rolls the whole resolution back instead of finishing it unlinked
+            _record_reversal(locked.idempotency_key, ctx, strict=True)
     return changes
+
+
+def _check_at_provider(refund: Refund, outcome: str, ref: str) -> bool:
+    """The provider read-back of the refund's transfer (PAY.9). True when it was checked.
+
+    - `STALE_NOT_REVERSED` is refused when the provider cannot be read back (it lacks the
+      optional `ReversalReader` capability, or the read fails), and when it shows a reversal of
+      the refund's amount that the ledger does not hold: the lost answer of a call that did
+      reverse. A re-arm then would reverse a second time.
+    - `STALE_REVERSED` is refused when the read-back does not show `ref` on the transfer for the
+      refund's amount; without a reader the reference is taken on the staff member's word (and
+      audited as unchecked); a failed read is refused."""
+    if outcome not in STALE_OUTCOMES:
+        return False
+    transfer = _transfer_ref(refund.vendor_order)
+    try:
+        provider = registry.get_provider(_payment_of(refund.vendor_order.order).provider)
+    except (registry.UnknownProvider, RefundRefused) as error:
+        raise RefundRefused("the payment provider of this refund is not available") from error
+    reader = getattr(provider, "list_transfer_reversals", None)
+    if not transfer or not callable(reader):
+        if outcome == STALE_NOT_REVERSED:
+            raise RefundRefused(
+                "the provider cannot read back the reversals of this transfer, so a re-arm "
+                "cannot be shown safe: record the reversal it shows, or reconcile by hand"
+            )
+        return False
+    try:
+        shown: Sequence[ReversalRecord] = reader(transfer_ref=transfer)
+    except ProviderError as error:
+        raise RefundRefused("could not read back the reversals from the provider") from error
+    amount = refund.transfer_reversed
+    if outcome == STALE_REVERSED:
+        match = next((r for r in shown if r.ref == ref), None)
+        if match is None:
+            raise RefundRefused("the provider does not show this reversal on the transfer")
+        if match.amount != amount:
+            raise RefundRefused(
+                f"the provider shows this reversal for another amount ({match.amount}, "
+                f"the refund took back {amount})"
+            )
+        return True
+    recorded = _recorded_refs({r.ref for r in shown})
+    if any(r.amount == amount and r.ref not in recorded for r in shown):
+        raise RefundRefused(
+            "the provider shows a reversal of this amount that the ledger does not hold: "
+            "record it as reversed instead of re-arming"
+        )
+    return True
+
+
+def _recorded_refs(refs: set[str]) -> set[str]:
+    """The ones of `refs` the ledger or a refund already holds (an entry's own reference, a
+    link, or a confirmed answer still waiting for its record)."""
+    entries = LedgerEntry.objects.filter(external_ref__in=refs)
+    links = EntryExternalRef.objects.filter(external_ref__in=refs)
+    held = set(entries.values_list("external_ref", flat=True))
+    held |= set(links.values_list("external_ref", flat=True))
+    held |= {ref for ref in refs if Refund.objects.filter(reversal_refs__contains=[ref]).exists()}
+    return held
 
 
 def _check_outcome(outcome: str, ref: str) -> None:
@@ -1488,7 +1590,9 @@ def _line_key(refund: Refund, kind: str) -> str:
     return f"refund:{refund.public_id}:{kind}"
 
 
-def _link_reversal_ref(refund: Refund, refs: Sequence[str], ctx: AuditContext) -> None:
+def _link_reversal_ref(
+    refund: Refund, refs: Sequence[str], ctx: AuditContext, *, strict: bool = False
+) -> None:
     """PAY.8: the reversal line was posted without a reference when the first reversal failed;
     tie it to the reference the retry got (the first, as `_write_lines` stores it). The line is
     append-only, so it is linked, never edited.
@@ -1506,6 +1610,10 @@ def _link_reversal_ref(refund: Refund, refs: Sequence[str], ctx: AuditContext) -
         with transaction.atomic():
             services.link_external_ref(line, refs[0], ctx=ctx)
     except (engine.IdempotencyConflict, engine.InvalidEntry) as error:
+        if strict:
+            raise RefundRefused(
+                "this provider reference is already linked in the ledger"
+            ) from error
         refused = ChangeSet()
         refused.create(
             REFUND_MODEL,

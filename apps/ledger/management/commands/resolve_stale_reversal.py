@@ -3,8 +3,11 @@
 A Finance and payments member checks the provider dashboard first, then records what it shows:
 `reversed --ref <reversal reference>` finishes the refund without calling the provider;
 `not_reversed` re-arms the retry under a new provider key, so the next sweep calls it once.
-The shell on the server stands for the step-up (it is reached with a key, not a password);
-the named member is the audited actor and must hold the role.
+The session action `stale_reversal_resolve` is critical (D-32, on the floor), but a command runs
+with shell access on the server, outside any browser session: as for `bootstrap_platform_owner`,
+the control is who may open a shell on the deployment, and the audit entry records the route as
+`step_up: server_shell`. The named member is the audited actor and must hold the role. Both
+outcomes are checked against the provider's own list of the transfer's reversals first.
 """
 
 import uuid
@@ -55,7 +58,7 @@ class Command(BaseCommand):
                 refund,
                 options["outcome"],
                 actor=actor,
-                stepped_up=True,
+                step_up=refunds.StepUp.SERVER_SHELL,
                 ctx=ctx,
                 reason=options["reason"],
                 provider_ref=options["ref"],

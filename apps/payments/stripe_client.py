@@ -105,6 +105,14 @@ class StripeTransfer:
 
 
 @dataclass(frozen=True)
+class StripeReversal:
+    id: str
+    amount_minor: int
+    currency: str
+    created: datetime
+
+
+@dataclass(frozen=True)
 class StripeRefund:
     id: str
     amount_minor: int
@@ -191,6 +199,8 @@ class StripeClient(Protocol):
     def create_transfer_reversal(
         self, *, transfer_id: str, amount_minor: int, idempotency_key: str
     ) -> str: ...
+
+    def list_transfer_reversals(self, transfer_id: str) -> Sequence[StripeReversal]: ...
 
     def create_account(
         self,
@@ -410,6 +420,26 @@ class HttpStripeClient:
             idempotency_key,
         )
         return str(data["id"])
+
+    def list_transfer_reversals(self, transfer_id: str) -> Sequence[StripeReversal]:
+        """Every reversal of one transfer (a read: no idempotency key), page by page."""
+        params: dict[str, Any] = {"limit": 100}
+        found: list[StripeReversal] = []
+        while True:
+            page = self._call("GET", f"/transfers/{transfer_id}/reversals", params)
+            rows = page.get("data", [])
+            found.extend(
+                StripeReversal(
+                    id=str(row["id"]),
+                    amount_minor=int(row["amount"]),
+                    currency=str(row["currency"]).upper(),
+                    created=datetime.fromtimestamp(int(row["created"]), tz=UTC),
+                )
+                for row in rows
+            )
+            if not page.get("has_more") or not rows:
+                return found
+            params["starting_after"] = rows[-1]["id"]
 
     def create_account(
         self,

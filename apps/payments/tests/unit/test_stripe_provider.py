@@ -21,6 +21,8 @@ from apps.payments.engine import (
     PaymentStatus,
     ProviderError,
     RefundRequest,
+    ReversalReader,
+    ReversalRecord,
     TransferReversal,
     VendorShare,
 )
@@ -145,6 +147,35 @@ def test_a_reversal_above_what_the_transfer_holds_is_refused_by_the_provider() -
                 reversals=(TransferReversal(transfer.id, too_much),),
             )
         )
+
+
+def test_the_reversals_of_a_transfer_are_read_back_with_their_amounts() -> None:
+    """PAY.9: staff resolving a stale reversal check the provider's own list of a transfer's
+    reversals (a read, never a new reversal)."""
+    harness = Harness()
+    harness.provider.create_payment(request())
+    transfer = next(iter(harness.client.transfers.values()))
+    assert isinstance(harness.provider, ReversalReader)
+    assert harness.provider.list_transfer_reversals(transfer_ref=transfer.id) == []
+    refs = harness.provider.reverse_transfers(
+        idempotency_key="rf-read",
+        currency="EUR",
+        reversals=(TransferReversal(transfer.id, Decimal("1.25")),),
+    )
+    [record] = harness.provider.list_transfer_reversals(transfer_ref=transfer.id)
+    assert record == ReversalRecord(
+        ref=refs[0],
+        transfer_ref=transfer.id,
+        amount=Decimal("1.25"),
+        currency=transfer.currency,
+        created_at=record.created_at,
+    )
+
+
+def test_a_failed_read_back_is_a_provider_error() -> None:
+    harness = Harness()
+    with pytest.raises(ProviderError):
+        harness.provider.list_transfer_reversals(transfer_ref="tr_missing")
 
 
 def test_an_empty_reversal_list_reverses_nothing_even_with_the_default_flag() -> None:
@@ -325,6 +356,35 @@ def test_http_client_sends_form_encoded_calls_with_an_idempotency_key() -> None:
     assert b"transfer_group=order-1" in data
     assert b"payment_method_types%5B%5D=card" in data
     assert b"metadata%5Border_ref%5D=order-1" in data
+
+
+def test_http_client_lists_a_transfers_reversals_page_by_page() -> None:
+    pages = [
+        {
+            "data": [{"id": "trr_1", "amount": 125, "currency": "eur", "created": 1_800_000_000}],
+            "has_more": True,
+        },
+        {
+            "data": [{"id": "trr_2", "amount": 50, "currency": "eur", "created": 1_800_000_100}],
+            "has_more": False,
+        },
+    ]
+    seen: list[urllib.request.Request] = []
+
+    def transport(req: urllib.request.Request) -> bytes:
+        seen.append(req)
+        return json.dumps(pages[len(seen) - 1]).encode()
+
+    client = HttpStripeClient(secrets.token_urlsafe(16), transport=transport)
+    found = client.list_transfer_reversals("tr_1")
+    assert [(r.id, r.amount_minor, r.currency) for r in found] == [
+        ("trr_1", 125, "EUR"),
+        ("trr_2", 50, "EUR"),
+    ]
+    assert all(req.get_method() == "GET" for req in seen)
+    assert seen[0].full_url.endswith("/transfers/tr_1/reversals?limit=100")
+    assert "starting_after=trr_1" in seen[1].full_url
+    assert all(req.get_header("Idempotency-key") is None for req in seen)
 
 
 def test_http_client_without_a_key_refuses_before_any_request() -> None:
