@@ -2739,7 +2739,7 @@ msgstr "selector de color"
 msgid "Comment"
 msgstr "Comentario"
 
-#: apps/manager/money_views.py
+#: apps/cms/templates/cms/blocks/commission_terms.html apps/manager/money_views.py
 msgid "Commission"
 msgstr "Comisión"
 
@@ -3847,6 +3847,10 @@ msgstr "Cada año."
 #: apps/manager/templates/manager/platform/notice_detail.html
 msgid "Exact location"
 msgstr "Ubicación exacta"
+
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "Example fee, set by the operator."
+msgstr "Comisión de ejemplo, fijada por el operador."
 
 #: apps/orders/ui/present.py apps/tax/prices.py
 msgid "excl. VAT"
@@ -5244,6 +5248,10 @@ msgstr "Cuenta atrás del lanzamiento"
 msgid "Launch date and time"
 msgstr "Fecha y hora del lanzamiento"
 
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "Launch promo"
+msgstr "Promoción de lanzamiento"
+
 #: apps/manager/event_block_forms.py
 msgid "Layout"
 msgstr "Disposición"
@@ -6348,6 +6356,14 @@ msgstr "Número de productos"
 msgid "Number of times"
 msgstr "Número de veces"
 
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "of the goods and shipping, net of VAT"
+msgstr "sobre la mercancía y el envío, sin IVA"
+
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "of the goods, net of VAT"
+msgstr "sobre la mercancía, sin IVA"
+
 #: apps/orders/ui/present.py
 msgid "Of which VAT"
 msgstr "De los cuales IVA"
@@ -7301,7 +7317,7 @@ msgstr "Pausar la cuenta atrás"
 msgid "Pay now"
 msgstr "Pagar ahora"
 
-#: apps/manager/money_views.py
+#: apps/cms/templates/cms/blocks/commission_terms.html apps/manager/money_views.py
 msgid "Payment fee"
 msgstr "Coste de cobro"
 
@@ -11680,6 +11696,14 @@ msgid ""
 msgstr ""
 "La apertura de la página, construida con bloques: explique por qué un vendedor debería unirse a "
 "ustedes. Si no añade ninguno, la página empieza con los planes."
+
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid ""
+"The operator of this marketplace sets the commission on each sale and any plan fee. The figures "
+"that apply to you are in the contract you accept before you start selling."
+msgstr ""
+"El operador de este marketplace fija la comisión de cada venta y la cuota del plan, si la hay. Las"
+" cifras que se aplican a ti figuran en el contrato que aceptas antes de empezar a vender."
 
 #: apps/orders/amendment_engine.py
 msgid "The order already has a line %(key)r."
