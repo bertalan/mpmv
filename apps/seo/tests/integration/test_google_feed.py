@@ -18,6 +18,7 @@ from apps.catalog.tests.factories import (
     VariantOptionFactory,
     clothing_attributes,
 )
+from apps.core.i18n import primary_language
 from apps.core.site_url import site_root_url
 from apps.core.tests.factories import PlatformOperatorFactory, utc
 from apps.seo.feed import google_feed_xml
@@ -103,13 +104,18 @@ def test_a_product_not_sold_online_is_not_in_the_feed(vendor: Vendor, mode: str)
 
 
 def test_italian_lists_only_products_with_a_published_italian_text(vendor: Vendor) -> None:
-    both = _product(vendor, ("en", "it"), legacy_wp_id_it=991)
-    _product(vendor, ("en",))
-    draft = _product(vendor, ("en",))
-    ProductTranslationFactory.create(product=draft, language="it", slug="bozza", status="machine")
-    assert len(_items("en")) == 3
-    (italian,) = _items("it")
-    assert italian.findtext("g:id", namespaces=NS) == "991"
+    main = primary_language()  # the primary language lists every product (`it` under it,de)
+    both = _product(vendor, tuple(dict.fromkeys((main, "it"))), legacy_wp_id_it=991)
+    _product(vendor, (main,))
+    draft = _product(vendor, (main,))
+    if main != "it":
+        ProductTranslationFactory.create(
+            product=draft, language="it", slug="bozza", status="machine"
+        )
+    assert len(_items(main)) == 3
+    italian = _items("it")
+    assert len(italian) == (3 if main == "it" else 1)
+    assert "991" in [e.findtext("g:id", namespaces=NS) for e in italian]
     assert ProductTranslation.objects.filter(product=both, language="it").exists()
 
 
