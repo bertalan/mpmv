@@ -9,8 +9,16 @@ from defusedxml import ElementTree
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from apps.catalog.models import Product, ProductTranslation
-from apps.catalog.tests.factories import ProductFactory, ProductTranslationFactory
+from apps.catalog.models import Attribute, Product, ProductTranslation
+from apps.catalog.tests.factories import (
+    ProductFactory,
+    ProductImageFactory,
+    ProductTranslationFactory,
+    VariantFactory,
+    VariantOptionFactory,
+    clothing_attributes,
+)
+from apps.core.site_url import site_root_url
 from apps.core.tests.factories import PlatformOperatorFactory, utc
 from apps.seo.feed import google_feed_xml
 from apps.shipping.tests.factories import (
@@ -43,9 +51,17 @@ def vendor() -> Vendor:
     return found
 
 
-def _product(vendor: Vendor, languages: tuple[str, ...] = ("en",), **kwargs: object) -> Product:
+def _product(
+    vendor: Vendor,
+    languages: tuple[str, ...] = ("en",),
+    *,
+    image: bool = True,
+    **kwargs: object,
+) -> Product:
     kwargs.setdefault("status", Product.Status.PUBLISHED)
     item = ProductFactory.create(vendor=vendor, **kwargs)
+    if image:
+        ProductImageFactory.create(product=item, is_cover=True)
     for language in languages:
         ProductTranslationFactory.create(
             product=item, language=language, slug=f"p-{language}-{item.pk}", status="published"
@@ -152,3 +168,84 @@ def test_the_feed_reads_the_tax_tables_once_not_per_product(vendor: Vendor) -> N
         return len(ctx)
 
     assert count(8) == count(2)
+
+
+def test_the_image_link_is_the_absolute_cover_url_and_the_rest_are_additional(
+    vendor: Vendor,
+) -> None:
+    item = _product(vendor, image=False)
+    ProductImageFactory.create(product=item, position=2)
+    cover = ProductImageFactory.create(product=item, position=5, is_cover=True)
+    ProductImageFactory.create(product=item, position=1)
+    (found,) = _items("en")
+    link = str(found.findtext("g:image_link", namespaces=NS))
+    assert link.startswith(site_root_url() + "/")
+    assert cover.image.file.name.rsplit("/", 1)[-1].split(".")[0] in link
+    assert len(found.findall("g:additional_image_link", NS)) == 2
+    assert str(item.pk) not in link.removeprefix(site_root_url())
+
+
+def test_a_product_without_an_image_is_left_out(vendor: Vendor) -> None:
+    _product(vendor, image=False)
+    assert _items("en") == []
+
+
+def _variable(vendor: Vendor) -> Product:
+    item = _product(vendor, kind=Product.Kind.VARIABLE, price_net=D("10.00"), gtin="")
+    axis = Attribute.objects.filter(code="size").first() or clothing_attributes()["size"]
+    for sku, size, override, stock, gtin in (
+        ("V-S", "s", None, "in_stock", "4006381333931"),
+        ("V-L", "l", D("20.00"), "out_of_stock", ""),
+    ):
+        variant = VariantFactory.create(
+            product=item,
+            sku=f"{sku}-{item.pk}",
+            price_net_override=override,
+            stock_status=stock,
+            gtin=gtin,
+            mpn=f"MPN-{size}",
+        )
+        value = axis.values.get(value=size)
+        VariantOptionFactory.create(variant=variant, value=value)
+    return item
+
+
+def test_a_variable_product_is_one_item_per_variant_with_its_own_price_and_stock(
+    vendor: Vendor,
+) -> None:
+    item = _variable(vendor)
+    found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
+    assert set(found) == {"MPN-s", "MPN-l"}
+    small, large = found["MPN-s"], found["MPN-l"]
+    assert small.findtext("g:price", namespaces=NS) == "12.20 EUR"  # the product's price
+    assert large.findtext("g:price", namespaces=NS) == "24.40 EUR"  # the override, with VAT
+    assert small.findtext("g:availability", namespaces=NS) == "in_stock"
+    assert large.findtext("g:availability", namespaces=NS) == "out_of_stock"
+    assert small.findtext("g:gtin", namespaces=NS) == "4006381333931"
+    assert large.find("g:gtin", NS) is None  # the product's barcode is never reused
+    assert small.findtext("g:size", namespaces=NS) == "S"
+    assert large.findtext("g:size", namespaces=NS) == "L"
+    for entry in found.values():
+        assert entry.findtext("g:item_group_id", namespaces=NS) == str(item.public_id)
+        assert str(entry.findtext("g:id", namespaces=NS)).startswith("mpmv-")
+    assert len({e.findtext("g:id", namespaces=NS) for e in found.values()}) == 2
+
+
+def test_a_variable_product_without_variants_is_not_listed(vendor: Vendor) -> None:
+    _product(vendor, kind=Product.Kind.VARIABLE, price_net=D("10.00"))
+    assert _items("en") == []
+
+
+def test_the_feed_query_count_does_not_grow_with_products_variants_or_images(
+    vendor: Vendor,
+) -> None:
+    def count(n: int) -> int:
+        Product.objects.all().delete()
+        for _i in range(n):
+            item = _variable(vendor)
+            ProductImageFactory.create(product=item, position=9)
+        with CaptureQueriesContext(connection) as ctx:
+            google_feed_xml("en")
+        return len(ctx)
+
+    assert count(4) == count(1)
