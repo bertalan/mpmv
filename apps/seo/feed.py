@@ -28,12 +28,18 @@ The route (`feed_views`) serves `cached_feed_xml`: a cache keyed by language and
 the catalogue (the sitemap version, the products and variants count and latest change) that a
 product or variant save moves, so a price, stock or status change purges it. A tax or shipping
 table change waits for the TTL (`CACHE_SECONDS`), which never outlives the next sale boundary, so a
-sale starts and ends on time. Follow-up: hook the SEO.6 purge when that lands.
+sale starts and ends on time (the edges are absolute datetimes, so no time-zone conversion is
+needed). The cache is per worker process (the project has no shared cache backend): each worker
+builds its own copy, once at a time. Images and texts are in the fingerprint; a new rendition
+file alone waits for the TTL. Follow-up: hook the SEO.6 purge when that lands.
 """
 
 import datetime as dt
 import hashlib
-from dataclasses import replace
+import logging
+import time
+from collections import Counter
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from django.core.cache import cache
@@ -51,15 +57,36 @@ from apps.core.money import CURRENCY
 from apps.core.services import current_operator
 from apps.core.site_url import absolute_url, site_root_url
 from apps.core.sitemap_version import sitemap_version
+from apps.shipping.engine import SkippedMethod
 from apps.tax.prices import PriceTables, PriceUnavailable, consumer_price, load_tables
 
 from . import feed_engine as engine
 from .merchant_shipping import merchant_shipping_gross
 from .sitemaps import public_product_texts
 
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class FeedReport:
+    """The candidates of a language and what the shipping export left out (SHP.11): a country
+    skipped for a vendor's method has no shipping entry, so staff must see why it disappeared."""
+
+    products: list[engine.FeedProduct]
+    skipped: tuple[SkippedMethod, ...] = ()
+
+    def skipped_countries(self) -> dict[str, int]:
+        """Per country, how many methods were skipped (the empty key is a method-wide skip)."""
+        return dict(sorted(Counter(item.country for item in self.skipped).items()))
+
 
 def feed_products(language: str) -> list[engine.FeedProduct]:
-    """The snapshots of the language's candidates; the engine decides what is listed."""
+    return feed_report(language).products
+
+
+def feed_report(language: str) -> FeedReport:
+    """The snapshots of the language's candidates (the engine decides what is listed) and the
+    shipping skips, each logged with vendor, method, country and reason."""
     country = str(current_operator().country)
     images = Prefetch("product__images", queryset=ProductImage.objects.select_related("image"))
     variants = Prefetch(
@@ -79,7 +106,17 @@ def feed_products(language: str) -> list[engine.FeedProduct]:
     prefetch_renditions(img.image for row in rows for img in row.product.images.all())
     vendors = {row.product.vendor_id: row.product.vendor for row in rows}
     shipping: dict[int, list[engine.FeedShipping]] = {}
-    for gross in merchant_shipping_gross(vendors.values()).entries:
+    export = merchant_shipping_gross(vendors.values())
+    for item in export.skipped:
+        logger.warning(
+            "Merchant feed %s: shipping skipped for vendor %s, method %s, country %s: %s",
+            language,
+            item.vendor_id,
+            item.method_key,
+            item.country or "-",
+            item.reason,
+        )
+    for gross in export.entries:
         entry = gross.entry
         shipping.setdefault(entry.vendor_id, []).append(
             engine.FeedShipping(
@@ -99,12 +136,14 @@ def feed_products(language: str) -> list[engine.FeedProduct]:
     out: list[engine.FeedProduct] = []
     for row in rows:
         out.extend(_snapshots(row, language, country, shipping, tables))
-    return out
+    return FeedReport(out, tuple(export.skipped))
 
 
 IMAGE_FILTER = "width-1200"  # a rendition the image job makes (core.images.EXTRA_OPERATIONS)
 SALE_APPLIED_AT_CHECKOUT = False  # flip with the checkout (ORD.3) charging the sale price
 CACHE_SECONDS = 900
+BUILD_LOCK_SECONDS = 60  # a crashed builder's lock expires
+BUILD_WAIT_SECONDS = 10  # how long a request waits for the builder before building itself
 GOOGLE_ATTRIBUTES = ("size", "color", "material")  # attribute codes with a Google name
 
 
@@ -190,7 +229,10 @@ def _snapshots(
         link, more = _images(shared)
         return [replace(base, image_link=link, additional_images=more)]
     items = []
-    for variant in product.variants.all():
+    # A migrated variable product was one item whose id was the legacy post id: the first
+    # variant (the one the product page selects) keeps it, so Merchant history follows.
+    variants = sorted(product.variants.all(), key=lambda v: (v.position, v.pk))
+    for index, variant in enumerate(variants):
         own = [r for r in product.images.all() if r.variant_id == variant.pk]
         cover = next((r for r in product.images.all() if r.pk == variant.cover_image_id), None)
         shown = catalog_engine.variant_gallery(own, gallery, cover, language) or shared
@@ -202,7 +244,7 @@ def _snapshots(
                 base,
                 public_id=str(variant.public_id),
                 item_group_id=str(product.public_id),
-                legacy_id=None,
+                legacy_id=legacy if index == 0 else None,
                 stock_status=variant.stock_status,
                 price_gross=_gross(net, product, country, tables),
                 sale_price_gross=sale_gross,
@@ -210,7 +252,9 @@ def _snapshots(
                 sale_to=sale_to,
                 gtin=variant.gtin,
                 mpn=variant.mpn,
-                weight_kg=variant.weight_kg_override or product.weight_kg,
+                weight_kg=product.weight_kg
+                if variant.weight_kg_override is None
+                else variant.weight_kg_override,
                 image_link=link,
                 additional_images=more,
                 attributes=_attributes(variant, language),
@@ -219,11 +263,15 @@ def _snapshots(
     return items
 
 
-def google_feed_xml(language: str, *, title: str = "") -> str:
-    items = engine.build_items(feed_products(language), timezone.now())
+def render_feed(report: FeedReport, language: str, *, title: str = "") -> str:
+    items = engine.build_items(report.products, timezone.now())
     with translation.override(language):
         channel_title = title or str(_("Products"))
     return engine.feed_xml(items, title=channel_title, link=site_root_url(), language=language)
+
+
+def google_feed_xml(language: str, *, title: str = "") -> str:
+    return render_feed(feed_report(language), language, title=title)
 
 
 def cache_seconds(now: dt.datetime) -> int:
@@ -236,18 +284,63 @@ def cache_seconds(now: dt.datetime) -> int:
     return max(1, min([CACHE_SECONDS, *waits]))
 
 
-def _fingerprint() -> str:
-    products = Product.objects.aggregate(n=Count("pk"), last=Max("updated_at"))
-    variants = Variant.objects.aggregate(n=Count("pk"), last=Max("updated_at"))
-    head = f"v{sitemap_version()}:{products['n']}:{products['last']}"
-    return f"{head}:{variants['n']}:{variants['last']}"
+def _fingerprint(language: str) -> str:
+    """What the cache key follows: the sitemap version, and the count and latest change of the
+    products, their variants, their images and the texts of `language` (an Italian text published
+    later adds the product to the `it` feed). A new rendition file is not here: a cover that
+    changes without a `ProductImage` save shows after the TTL."""
+    parts = [f"v{sitemap_version()}"]
+    for model, rows in (
+        ("p", Product.objects.all()),
+        ("v", Variant.objects.all()),
+        ("i", ProductImage.objects.all()),
+        ("t", ProductTranslation.objects.filter(language=language)),
+    ):
+        found = rows.aggregate(n=Count("pk"), last=Max("updated_at"))
+        parts.append(f"{model}{found['n']}:{found['last']}")
+    return ":".join(parts)
+
+
+def skipped_key(language: str) -> str:
+    return f"seo:feed:skipped:{language}"
+
+
+def feed_skipped_countries(language: str) -> dict[str, int]:
+    """Per country, how many shipping methods the last feed build of `language` left out, so
+    staff see why a country has no shipping in the feed (also logged on every rebuild). Built
+    on demand when no feed was built yet in this process (the cache is per worker)."""
+    found: dict[str, int] | None = cache.get(skipped_key(language))
+    return found if found is not None else feed_report(language).skipped_countries()
+
+
+def _build(language: str, key: str) -> str:
+    now = timezone.now()
+    report = feed_report(language)
+    xml = render_feed(report, language)
+    ttl = cache_seconds(now)
+    cache.set(key, xml, ttl)
+    cache.set(skipped_key(language), report.skipped_countries(), ttl)
+    return xml
 
 
 def cached_feed_xml(language: str) -> str:
-    key = "seo:feed:" + hashlib.sha256(f"{language}:{_fingerprint()}".encode()).hexdigest()
+    """The feed of `language`, cached per worker process (there is no shared cache backend; the
+    key follows `_fingerprint`). On a miss one builder runs per process (`cache.add` lock);
+    concurrent requests wait for its copy instead of rebuilding the whole feed."""
+    key = "seo:feed:" + hashlib.sha256(f"{language}:{_fingerprint(language)}".encode()).hexdigest()
     xml: str | None = cache.get(key)
-    if xml is None:
-        now = timezone.now()
-        xml = google_feed_xml(language)
-        cache.set(key, xml, cache_seconds(now))
-    return xml
+    if xml is not None:
+        return xml
+    lock = key + ":lock"
+    if cache.add(lock, 1, BUILD_LOCK_SECONDS):
+        try:
+            return _build(language, key)
+        finally:
+            cache.delete(lock)
+    deadline = time.monotonic() + BUILD_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        time.sleep(0.05)
+        xml = cache.get(key)
+        if xml is not None:
+            return xml
+    return _build(language, key)  # the builder failed or is slow: build rather than fail

@@ -71,7 +71,29 @@ def test_the_route_is_rate_limited_per_address(
 ) -> None:
     monkeypatch.setattr(feed_views, "RATE_LIMIT", 2)
     assert [_get().status_code for _ in range(3)] == [200, 200, 429]
-    assert _get().get("Retry-After")
+    blocked = _get()
+    assert blocked.get("Retry-After")
+    assert "noindex" in blocked["X-Robots-Tag"]
+    # a second address has its own counter
+    assert _get(REMOTE_ADDR="198.51.100.7").status_code == 200
+
+
+def test_the_limit_is_the_shared_core_counter_not_the_cache(
+    vendor: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.core.models import Throttle
+
+    monkeypatch.setattr(feed_views, "RATE_LIMIT", 1)
+    _get()
+    cache.clear()  # another worker has another cache: the count must survive
+    assert _get().status_code == 429
+    assert Throttle.objects.filter(key__startswith="seo-feed:ip:").exists()
+
+
+def test_the_feed_is_cacheable_for_a_short_time(vendor: Any) -> None:  # noqa: F811
+    response = _get()
+    assert response["Cache-Control"] == "public, max-age=300"
 
 
 def test_a_second_request_is_served_from_the_cache(vendor: Any) -> None:  # noqa: F811
@@ -139,3 +161,166 @@ def test_a_variant_with_its_own_price_never_gets_the_product_sale(vendor: Any) -
     VariantFactory.create(product=item, price_net_override=D("9.00"))
     (found,) = _items(_get())
     assert found.find("g:sale_price", NS) is None
+
+
+def _price(language: str = LANG) -> list[str]:
+    return [str(i.findtext("g:price", namespaces=NS)) for i in _items(_get(language))]
+
+
+def test_a_variant_change_purges_the_cache(vendor: Any) -> None:  # noqa: F811
+    from apps.catalog.tests.factories import VariantFactory
+
+    item = _product(vendor, (LANG,), price_net=D("10.00"), kind="variable")
+    variant = VariantFactory.create(product=item, price_net_override=D("9.00"))
+    assert _price() == ["10.98 EUR"]
+    variant.price_net_override = D("20.00")
+    variant.save()
+    assert _price() == ["24.40 EUR"]
+
+
+def test_a_vendor_status_change_through_the_service_purges_the_cache(
+    vendor: Any,  # noqa: F811
+    django_capture_on_commit_callbacks: Any,
+) -> None:
+    from apps.core.audit import AuditContext
+    from apps.vendors.models import Vendor
+    from apps.vendors.services import change_status
+
+    _product(vendor, (LANG,), price_net=D("10.00"))
+    assert len(_price()) == 1
+    ctx = AuditContext(actor_label="system:test", source="system")
+    with django_capture_on_commit_callbacks(execute=True):
+        change_status(vendor, Vendor.Status.SUSPENDED, ctx=ctx)
+    assert _price() == []
+
+
+def test_publishing_a_translation_adds_the_product_to_that_languages_feed(
+    vendor: Any,  # noqa: F811
+) -> None:
+    from apps.catalog.tests.factories import ProductTranslationFactory
+
+    other = next(code for code in ("it", "de") if code != primary_language())
+    item = _product(vendor, (primary_language(),), price_net=D("10.00"))
+    assert _price(other) == []
+    ProductTranslationFactory.create(
+        product=item, language=other, slug=f"t-{item.pk}", status="published"
+    )
+    assert len(_price(other)) == 1
+
+
+def test_a_new_cover_image_purges_the_cache(vendor: Any) -> None:  # noqa: F811
+    from apps.catalog.tests.factories import ProductImageFactory
+
+    item = _product(vendor, (LANG,), price_net=D("10.00"))
+    before = _get().content
+    ProductImageFactory.create(product=item, position=9)
+    assert _get().content != before
+
+
+def test_a_burst_of_misses_builds_the_feed_once(
+    vendor: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _product(vendor, (LANG,), price_net=D("10.00"))
+    calls = []
+    real = feed.feed_report
+
+    def counting(language: str) -> Any:
+        calls.append(language)
+        return real(language)
+
+    monkeypatch.setattr(feed, "feed_report", counting)
+    key = (
+        "seo:feed:"
+        + __import__("hashlib").sha256(f"{LANG}:{feed._fingerprint(LANG)}".encode()).hexdigest()
+    )
+    first = feed.cached_feed_xml(LANG)
+    assert feed.cached_feed_xml(LANG) == first
+    assert calls == [LANG]
+    # a builder holds the lock and has not stored the copy yet: the request waits, then builds
+    cache.delete(key)
+    cache.add(key + ":lock", 1, 60)
+    monkeypatch.setattr(feed, "BUILD_WAIT_SECONDS", 0.1)
+    assert feed.cached_feed_xml(LANG) == first
+    assert calls == [LANG, LANG]
+
+
+def _sale_product(vendor: Any, **sale: Any) -> None:  # noqa: F811
+    _product(vendor, (LANG,), price_net=D("10.00"), sale_price_net=D("8.00"), **sale)
+
+
+def test_the_ttl_is_the_default_without_a_sale_or_after_its_end(vendor: Any) -> None:  # noqa: F811
+    now = timezone.now()
+    assert feed.cache_seconds(now) == feed.CACHE_SECONDS
+    _sale_product(
+        vendor, sale_from=now - dt.timedelta(days=2), sale_to=now - dt.timedelta(seconds=5)
+    )
+    assert feed.cache_seconds(now) == feed.CACHE_SECONDS  # past: no wait
+
+
+def test_the_ttl_stops_at_a_future_sale_start(vendor: Any) -> None:  # noqa: F811
+    now = timezone.now()
+    _sale_product(
+        vendor, sale_from=now + dt.timedelta(seconds=40), sale_to=now + dt.timedelta(days=2)
+    )
+    assert feed.cache_seconds(now) == 41
+
+
+def test_with_both_edges_the_nearest_one_wins(vendor: Any) -> None:  # noqa: F811
+    now = timezone.now()
+    _sale_product(
+        vendor, sale_from=now + dt.timedelta(seconds=30), sale_to=now + dt.timedelta(seconds=500)
+    )
+    assert feed.cache_seconds(now) == 31  # the start comes before the end
+    _sale_product(
+        vendor, sale_from=now - dt.timedelta(hours=1), sale_to=now + dt.timedelta(seconds=20)
+    )
+    assert feed.cache_seconds(now) == 21  # another sale ends sooner
+
+
+def test_the_ttl_is_still_bounded_with_the_flag_as_it_ships(
+    vendor: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(feed, "SALE_APPLIED_AT_CHECKOUT", False)
+    now = timezone.now()
+    _sale_product(
+        vendor, sale_from=now - dt.timedelta(hours=1), sale_to=now + dt.timedelta(seconds=90)
+    )
+    assert 0 < feed.cache_seconds(now) <= 91
+
+
+def test_a_dated_active_sale_is_held_back_while_the_flag_is_false(
+    vendor: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(feed, "SALE_APPLIED_AT_CHECKOUT", False)
+    now = timezone.now()
+    _sale_product(vendor, sale_from=now - dt.timedelta(hours=1), sale_to=now + dt.timedelta(days=1))
+    (found,) = _items(_get())
+    assert found.find("g:sale_price", NS) is None
+    assert found.find("g:sale_price_effective_date", NS) is None
+    assert found.findtext("g:price", namespaces=NS) == "12.20 EUR"
+
+
+def test_skipped_countries_are_reported_for_staff_and_logged_on_a_rebuild(
+    vendor: Any,  # noqa: F811
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from apps.shipping.tests.factories import (
+        ShippingMethodFactory,
+        ShippingZoneFactory,
+        SpecialAreaFactory,
+        WeightBandFactory,
+    )
+
+    _product(vendor, (LANG,), price_net=D("10.00"))
+    method = ShippingMethodFactory.create(
+        vendor=vendor, zone=ShippingZoneFactory.create(countries=["IT"])
+    )
+    WeightBandFactory.create(method=method, cost_net=D("9.90"))
+    SpecialAreaFactory.create(postcode_patterns=[], states=["NU"])  # province-only: skips IT
+    with caplog.at_level("WARNING", logger="apps.seo.feed"):
+        assert _get().status_code == 200
+    assert feed.feed_skipped_countries(LANG) == {"IT": 1}
+    assert any("country IT" in r.getMessage() for r in caplog.records)
