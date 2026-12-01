@@ -18,7 +18,8 @@ from django.db.models import ProtectedError, Q
 from apps.core.audit import VENDOR_FIELD, AuditContext
 from apps.core.changeset import ChangeSet
 from apps.core.models import TranslationStatus
-from apps.core.services import run_mutation, save_audited
+from apps.core.money import CURRENCY
+from apps.core.services import current_operator, run_mutation, save_audited
 from apps.core.translations import source_language
 from apps.vendors.models import Vendor, VendorClosure
 
@@ -30,6 +31,7 @@ from .engine import (
     ClosureOutlook,
     ClosureRule,
     Destination,
+    MerchantExport,
     MethodSnap,
     PickupSnap,
     ShippingConfigSnap,
@@ -41,6 +43,7 @@ from .engine import (
     closure_outlook,
     expand_closures,
 )
+from .engine import merchant_shipping as engine_merchant_shipping
 from .engine import quote_shipping as engine_quote_shipping
 from .engine import special_area_treatment as resolve_area_treatment
 from .models import (
@@ -419,3 +422,16 @@ def closure_notices(vendor_ids: Iterable[int], today: dt.date) -> dict[int, Clos
 def closure_notice(vendor_id: int, today: dt.date) -> ClosureNotice | None:
     """The neutral notice of one vendor on `today`, or None (see `closure_notices`)."""
     return closure_notices([vendor_id], today)[vendor_id]
+
+
+def merchant_shipping_export(vendors: Iterable[Vendor]) -> MerchantExport:
+    """The Google Merchant `shipping` entries of `vendors` (SHP.11), read from their shipping
+    tables, never typed in the feed. Shipped from the platform country (`current_operator()`).
+    Prices are NET of VAT (`price_net`; `apps.seo.merchant_shipping` adds the VAT, as `shipping`
+    cannot import `tax`) and the currency is the platform's. The platform's special areas
+    complete the entries (surcharged areas, areas not offered), as checkout does."""
+    ship_from = current_operator().country
+    methods = [m for vendor in vendors for m in shipping_config_snap(vendor).methods]
+    return engine_merchant_shipping(
+        methods, currency=CURRENCY, ship_from=ship_from, areas=special_area_snaps()
+    )
