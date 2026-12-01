@@ -487,8 +487,8 @@ def test_a_seeded_area_without_treatments_is_never_published_below_checkout(code
     real = _real_checkout(vendor, country, postcode)
     result = merchant_shipping_gross([vendor])
     entries = _published(result, country)
-    if not entries:
-        return  # the country is skipped: nothing is published
+    # No seeded area overlaps another and none is province-only: nothing is skipped.
+    assert entries, f"{country} was dropped from the feed: {result.skipped}"
     if real is None:
         assert _not_deliverable(entries, postcode), "a quote at checkout, a price in the feed"
         assert all(not e.entry.area_code or not _covers(e, postcode) for e in entries)
@@ -580,3 +580,51 @@ def test_a_priced_area_under_a_quote_area_that_wins_is_not_published() -> None:
     assert all(not e.entry.area_code for e in result.entries)
     entries = _published(result, "IT")
     assert not entries or _not_deliverable(entries, "07100")
+
+
+MAINLAND = {
+    "IT": "00100",
+    "GB": "SW1A 1AA",
+    "ES": "28001",
+    "FR": "75001",
+    "GR": "10431",
+    "PT": "1000-001",
+    "DE": "10115",
+    "FI": "00100",
+}
+
+
+@pytest.mark.parametrize("country", sorted(MAINLAND))
+def test_a_mainland_postcode_of_every_country_is_published_at_the_checkout_price(
+    country: str,
+) -> None:
+    _all_standard_rates()
+    vendor = _vendor("standard")
+    _default_method(vendor, "10.00", ZONES)
+    entries = _published(merchant_shipping_gross([vendor]), country)
+    assert entries, f"{country} was dropped from the feed"
+    real = _real_checkout(vendor, country, MAINLAND[country])
+    assert real is not None
+    published = _published_price(entries, MAINLAND[country])
+    assert published is not None
+    if country == "PT":
+        # The country entry also covers Madeira (22% against 20%): above checkout, never below.
+        assert published >= real
+    else:
+        assert published == real
+
+
+def test_a_tax_territory_with_a_higher_rate_never_leaves_the_country_entry_below_checkout() -> None:
+    """Madeira keeps its own 22% while the country is at 20%, and the shipping area is gone:
+    the country entry must cover the territory, as the feed has no other entry for it."""
+    _rate("PT", "standard", "20")
+    vendor = _vendor("standard")
+    _default_method(vendor, "10.00", ("IT", "PT"))
+    SpecialArea.objects.filter(code="pt-madeira").delete()
+    real = _real_checkout(vendor, "PT", "9000-001")
+    assert real == D("12.20")
+    country = [
+        e for e in _published(merchant_shipping_gross([vendor]), "PT") if not e.entry.area_code
+    ]
+    assert country
+    assert max(e.price for e in country) >= real

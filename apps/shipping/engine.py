@@ -1211,12 +1211,22 @@ def _area_plan(
 ) -> _AreaPlan:
     not_deliverable: list[PostcodePattern] = []
     priced: list[_AreaEntry] = []
-    whole: AreaTreatment | None = None
+    whole_areas: dict[str, AreaTreatment] = {}  # surcharged areas that hold the whole zone
+    inside_areas: list[SpecialAreaSnap] = []  # every area that holds the whole zone
     for area in sorted(areas, key=lambda a: a.code):
         if country not in area.countries:
             continue
         patterns = tuple(p for p in area.parsed_patterns if p.country in ("", country))
         inside = bool(zone_patterns) and all(_pattern_within(p, patterns) for p in zone_patterns)
+        if (
+            zone_patterns
+            and patterns
+            and not inside
+            and not patterns_may_overlap(zone_patterns, patterns)
+        ):
+            continue  # the zone never reaches this area: it cannot change the country's entries
+        if inside:
+            inside_areas.append(area)
         treatment = method.treatments.get(area.code)
         if treatment is None:
             if inside and area.kind != EXTRA_VAT:
@@ -1238,13 +1248,23 @@ def _area_plan(
         if not patterns:
             return _AreaPlan(reason=SKIP_AREA_PROVINCE)
         if zone_patterns and not inside:
-            if patterns_may_overlap(zone_patterns, patterns):
-                return _AreaPlan(reason=SKIP_AREA_OVERLAP)
-            continue
+            return _AreaPlan(reason=SKIP_AREA_OVERLAP)  # disjoint areas were skipped above
         if inside:
-            whole = treatment
+            whole_areas[area.code] = treatment
             continue
         priced.append(_AreaEntry(area, treatment, patterns))
+    whole: AreaTreatment | None = None
+    if whole_areas:
+        # Checkout gives a postcode to one area (`resolve_special_area`): resolve the zone's own
+        # postcodes the same way, and publish one price only when they all land in one area.
+        winners = {
+            resolve_special_area(inside_areas, Destination(country, pattern.low))
+            for pattern in zone_patterns
+        }
+        if len(winners) != 1:
+            return _AreaPlan(reason=SKIP_AREA_OVERLAP)
+        winner = next(iter(winners))
+        whole = whole_areas.get(winner.code) if winner else None
     for entry in priced:
         # Checkout gives a postcode to one area (`resolve_special_area`), whatever its treatment:
         # a priced area that shares postcodes with any other area of the country is not faithful.

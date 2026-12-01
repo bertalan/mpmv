@@ -30,7 +30,7 @@ what checkout compares, so the feed never promises free shipping before checkout
 """
 
 import datetime as dt
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -38,8 +38,9 @@ from apps.catalog.models import Product, ProductStatus, SalesMode
 from apps.core.postcodes import PostcodePattern, match_postcode
 from apps.shipping.engine import MerchantShipping, SkippedMethod
 from apps.shipping.services import merchant_shipping_export
-from apps.tax.engine import gross_amount
+from apps.tax.engine import POSTCODE_LENGTH, gross_amount
 from apps.tax.prices import ConsumerPrice, PriceUnavailable, consumer_price
+from apps.tax.services import territory_rules
 from apps.vendors.models import Vendor
 
 SKIP_NO_GOODS = "no_goods_to_follow"  # shipping follows the goods: a vendor without any has no VAT
@@ -140,13 +141,35 @@ def _ni_split(entry: MerchantShipping, net: Iterable[MerchantShipping]) -> bool:
     )
 
 
-def _groups(entry: MerchantShipping, *, ni_split: bool = True) -> list[_Group]:
-    """The postal-code groups to price for one net entry (Northern Ireland apart in GB)."""
+def _territory_probes() -> dict[str, tuple[str, ...]]:
+    """A postcode in every tax territory with postcodes, by country (the tax app's rules): the
+    bare country price is not the highest when a territory has its own, higher, rate."""
+    probes: dict[str, list[str]] = {}
+    for rule in territory_rules():
+        for pattern in rule.patterns:
+            if pattern.kind == "prefix":
+                length = POSTCODE_LENGTH.get(rule.country, len(pattern.low))
+                found = (pattern.low.ljust(length, "0"),)
+            else:
+                found = (pattern.low,) if pattern.kind == "exact" else (pattern.low, pattern.high)
+            probes.setdefault(rule.country, []).extend(found)
+    return {country: tuple(dict.fromkeys(values)) for country, values in probes.items()}
+
+
+def _groups(
+    entry: MerchantShipping,
+    *,
+    ni_split: bool = True,
+    territories: Mapping[str, tuple[str, ...]] | None = None,
+) -> list[_Group]:
+    """The postal-code groups to price for one net entry (Northern Ireland apart in GB). A
+    country entry without postal codes is also priced in every tax territory of the country."""
     pairs = list(zip(entry.postal_codes, entry.patterns, strict=True))
+    extra = (territories or {}).get(entry.country, ())
     if entry.country != "GB":
-        return [_group(pairs)] if pairs else [_Group((), ("",))]
+        return [_group(pairs)] if pairs else [_Group((), ("", *extra))]
     if not pairs:
-        country = _Group((), ("",))
+        country = _Group((), ("", *extra))
         return [country, _Group(NORTHERN_IRELAND_CODES, (NORTHERN_IRELAND_PROBE,))][
             : 2 if ni_split else 1
         ]
@@ -163,6 +186,7 @@ def merchant_shipping_gross(
     by_id = {vendor.pk: vendor for vendor in vendor_list}
     categories = {vendor.pk: _categories(vendor) for vendor in vendor_list}
     net = merchant_shipping_export(vendor_list)
+    territories = _territory_probes()
     entries: list[GrossMerchantShipping] = []
     skipped = list(net.skipped)
     seen: set[tuple[int, str, str, str]] = set()
@@ -193,7 +217,7 @@ def merchant_shipping_gross(
             skip(entry, SKIP_NO_GOODS)
             continue
         try:
-            groups = _groups(entry, ni_split=_ni_split(entry, net.entries))
+            groups = _groups(entry, ni_split=_ni_split(entry, net.entries), territories=territories)
             priced = [(group, worst_price(entry, group.probes)) for group in groups]
         except PriceUnavailable:
             skip(entry, SKIP_TAX_UNAVAILABLE)
