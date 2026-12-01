@@ -8,11 +8,15 @@ log (`mpmv.gunicorn_logging`). Both pass their text through `redact_secret_paths
 The same patterns keep such a path out of the HTML of a page that runs no view, such as the
 generic 404 of a mistyped link (`has_secret_path`, CORE.34). Every new token-bearing
 route belongs in `_SECRET_PATH`: the logs and the pages follow.
+
+Only shapes that route or answer the generic 404 are guaranteed. A `;x` parameter in a fixed
+segment or a backslash for a slash is not matched; the link is not live there.
 """
 
 import logging
 import re
 from typing import Final
+from urllib.parse import unquote
 
 REDACTED: Final = "[redacted]"
 # The secret segment of every route that carries one in its path, under any language prefix:
@@ -20,27 +24,65 @@ REDACTED: Final = "[redacted]"
 #   fixed Continue route, which holds no secret;
 # - /vendor/claim/<key>/ (VEN.24), /vendor/terms/<token>/ and its /pdf/ (VEN.35), and
 #   /vendor/apply/confirm|cancel/<key>/ (VEN.22).
-# A new token-bearing route is one more literal branch here. Keep the pattern linear on hostile
-# text (it runs, unanchored, on every request log line): literal prefixes only, then a single
-# greedy run of the segment's characters with nothing after it to backtrack into. No unbounded
-# quantifier may precede the literals or repeat next to another over the same characters
-# (tests/security/test_redos.py sweeps this file; tests/unit/test_log_redaction.py times it).
+# A new token-bearing route is one more alternative in its group: an /account/ route goes in
+# `_ACCOUNT_ROUTES` (the customer password reset of CORE.33 adds `password{_SLASH}+reset{_SLASH}+`
+# with its own `(?!(?:set|sent)...)` exclusion), a /vendor/ route in `_VENDOR_ROUTES`.
+# Matching is tolerant, as a hand-edited link still routes or answers the 404: any case, repeated
+# slashes and `%2F` (the WSGI layer decodes it; an access log line keeps it raw). Percent-encoded
+# letters are caught by decoding (`has_secret_path`, `_redact_encoded_word`).
+# Keep it linear on hostile text (it runs, unanchored, on every log line and request header):
+# every branch opens with a literal, `{_SLASH}+` only follows a literal, and the segment is one
+# greedy run with nothing after it. Nothing unbounded before `account` or `vendor`: a leading
+# `{_SLASH}+` retried at every slash of a long run is quadratic. `//account` still matches from
+# its last slash. (tests/security/test_redos.py sweeps this file; the unit tests time it.)
+_SLASH: Final = r"(?:/|%2f)"
+_END: Final = r"(?:[/?#\s\"']|%2f|$)"
+_ACCOUNT_ROUTES: Final = rf"(?:link|cart-draft){_SLASH}+(?!continue{_END})"
+_VENDOR_ROUTES: Final = rf"(?:claim|terms|apply{_SLASH}+(?:confirm|cancel)){_SLASH}+"
 _SECRET_PATH: Final = re.compile(
-    r"(/account/(?:link|cart-draft)/(?!continue(?:[/?#\s\"']|$))"
-    r"|/vendor/(?:claim|terms|apply/(?:confirm|cancel))/)"
-    r"[^/?#\s\"']+"
+    rf"({_SLASH}account{_SLASH}+(?:{_ACCOUNT_ROUTES})|{_SLASH}vendor{_SLASH}+(?:{_VENDOR_ROUTES}))"
+    r"(?:(?!%2f)[^/?#\s\"'])+",
+    re.IGNORECASE,
 )
+# One whitespace- and quote-free word of a log line: a greedy run with nothing after it.
+_WORD: Final = re.compile(r"[^\s\"']+")
+_DECODE_PASSES: Final = 3  # `%25` nested twice still routes after the server's own decoding
 
 
 def has_secret_path(path: str) -> bool:
-    """Whether `path` holds the secret segment of a token-bearing route, anywhere in it (a
-    language prefix, a missing slash, a query string or a trailing typo still count)."""
-    return _SECRET_PATH.search(path) is not None
+    """Whether `path` holds the secret segment of a token-bearing route, anywhere in it: under a
+    language prefix, in a query string, in any case, with repeated or encoded slashes, with a
+    trailing typo, or with percent-encoded letters (decoded up to three times)."""
+    for _ in range(_DECODE_PASSES + 1):
+        if _SECRET_PATH.search(path):
+            return True
+        decoded = unquote(path)
+        if decoded == path:
+            return False
+        path = decoded
+    return False
+
+
+def _redact_encoded_word(match: re.Match[str]) -> str:
+    """The marker for a word whose decoded form names a secret path, else the word as is.
+
+    Decoding only decides: the original text (or the marker) is returned, never the decoded one,
+    which could turn `%0a` into a real line break in the log (log forging). The markers the first
+    pass already put in are left out of the test, so the rest of such a word is kept.
+    """
+    word = match.group(0)
+    if "%" not in word:
+        return word
+    return REDACTED if has_secret_path(word.replace(REDACTED, "")) else word
 
 
 def redact_secret_paths(text: str) -> str:
-    """`text` with the secret segment of every token-bearing path replaced by `REDACTED`."""
-    return _SECRET_PATH.sub(rf"\g<1>{REDACTED}", text)
+    """`text` with the secret segment of every token-bearing path replaced by `REDACTED`; a word
+    that names one only once percent-decoded (`acc%6Funt`) is replaced whole."""
+    text = _SECRET_PATH.sub(rf"\g<1>{REDACTED}", text)
+    if "%" in text:
+        text = _WORD.sub(_redact_encoded_word, text)
+    return text
 
 
 class RedactSecretPaths(logging.Filter):

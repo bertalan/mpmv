@@ -23,6 +23,7 @@ from apps.core.i18n import (
     translate_path,
 )
 from apps.core.image_licences import Credit
+from mpmv.log_redaction import has_secret_path
 
 from .. import engine, services
 from ..footer_cache import FOOTER_CACHE_SECONDS, footer_cache_key
@@ -194,7 +195,8 @@ def language_links(context: dict[str, Any]) -> list[LanguageLink]:
     request: HttpRequest | None = context.get("request")
     current = translation.get_language()
     query = request.META.get("QUERY_STRING", "") if request is not None else ""
-    suffix = f"?{query}" if query else ""
+    # A query naming a secret path (a relayed action link) is dropped, never echoed (CORE.34).
+    suffix = f"?{query}" if query and not has_secret_path(query) else ""
     urls: Mapping[str, str] | None = context.get("language_urls")
     if urls is not None:  # the catalog's objects always fall back to the primary language
         return switcher_links(urls, current, _home, _stay(urls, current, fallback=True))

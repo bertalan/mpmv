@@ -10,6 +10,7 @@ import os
 import secrets
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -102,32 +103,75 @@ def test_the_web_role_runs_gunicorn_with_the_redacting_logger(tmp_path: Path) ->
     assert "--access-logfile -" in result.stdout
 
 
-# Every route whose path carries a secret, as `{key}` (CORE.15, ORD.32, VEN.22, VEN.24, VEN.35).
-SECRET_ROUTES = (
-    "/account/link/{key}/",
-    "/account/cart-draft/{key}/",
-    "/vendor/claim/{key}/",
-    "/vendor/terms/{key}/",
-    "/vendor/terms/{key}/pdf/",
-    "/vendor/apply/confirm/{key}/",
-    "/vendor/apply/cancel/{key}/",
+# Every route whose path carries a secret, up to the secret segment (CORE.15, ORD.32, VEN.22,
+# VEN.24, VEN.35).
+SECRET_PREFIXES = (
+    "/account/link/",
+    "/account/cart-draft/",
+    "/vendor/claim/",
+    "/vendor/terms/",
+    "/vendor/apply/confirm/",
+    "/vendor/apply/cancel/",
 )
-# The shapes a mistyped or relayed link takes: a language prefix, no trailing slash, a query
-# string, a trailing typo.
-SHAPES = ("/it{path}", "{path_no_slash}", "{path}?utm_source=mail", "{path}typo/")
+# How a mistyped, relayed or hand-edited link spells the fixed part. Each one still routes, or
+# answers the generic 404, so each must be caught (CORE.34). Every prefix has an "o" to encode.
+PREFIX_SHAPES: dict[str, Callable[[str], str]] = {
+    "as is": lambda prefix: prefix,
+    "language prefix": lambda prefix: "/it" + prefix,
+    "upper case": str.upper,
+    "repeated slashes": lambda prefix: prefix.replace("/", "//"),
+    "encoded slashes": lambda prefix: prefix.replace("/", "%2F"),
+    "encoded letter": lambda prefix: prefix.replace("o", "%6F", 1),
+    "double-encoded letter": lambda prefix: prefix.replace("o", "%256F", 1),
+}
+# What follows the secret: the slash, nothing, a query string, a trailing typo, the terms PDF.
+TAILS = ("/", "", "/?utm_source=mail", "/typo/", "/pdf/")
 
 
-@pytest.mark.parametrize("shape", SHAPES)
-@pytest.mark.parametrize("route", SECRET_ROUTES)
-def test_every_secret_route_is_redacted_in_every_shape(route: str, shape: str) -> None:
+@pytest.mark.parametrize("tail", TAILS)
+@pytest.mark.parametrize("shape", PREFIX_SHAPES)
+@pytest.mark.parametrize("prefix", SECRET_PREFIXES)
+def test_every_secret_route_is_redacted_in_every_shape(prefix: str, shape: str, tail: str) -> None:
     """CORE.34: the logs and the 404 page's switcher share these patterns."""
     token = fake_token()
-    path = route.format(key=token)
-    text = shape.format(path=path, path_no_slash=path.rstrip("/"))
+    text = PREFIX_SHAPES[shape](prefix) + token + tail
     assert has_secret_path(text)
-    redacted = redact_secret_paths(f'GET {text} HTTP/1.1 "https://example.com{text}"')
+    line = f'GET {text} HTTP/1.1 "https://example.com{text}"'
+    redacted = redact_secret_paths(line)
     assert token not in redacted
     assert redacted.count(REDACTED) == 2
+    assert redacted.startswith("GET ")
+    assert redacted.endswith('"')
+
+
+def test_a_secret_path_in_a_query_string_is_found() -> None:
+    token = fake_token()
+    for query in (
+        f"/?next=/account/link/{token}/",
+        f"/?next=%2Faccount%2Flink%2F{token}",
+        f"/?next=%252Facc%25256Funt%252Flink%252F{token}",
+    ):
+        assert has_secret_path(query)
+        assert token not in redact_secret_paths(query)
+
+
+def test_redaction_never_returns_decoded_text() -> None:
+    """Decoding only decides: `%0d%0a` must not become a real line break (log forging), and the
+    text around the secret is kept byte for byte."""
+    token = fake_token()
+    line = f"GET /acc%6Funt/link/{token}%0d%0aFORGED HTTP/1.1 /search/?q=%0a%25 /plain/"
+    redacted = redact_secret_paths(line)
+    assert token not in redacted
+    assert "\n" not in redacted
+    assert "\r" not in redacted
+    assert "FORGED" not in redacted  # the whole encoded word goes
+    assert redacted == f"GET {REDACTED} HTTP/1.1 /search/?q=%0a%25 /plain/"
+
+
+def test_a_word_already_redacted_keeps_its_other_parts() -> None:
+    token = fake_token()
+    line = f"GET /account/link/{token}/?q=%20x HTTP/1.1"
+    assert redact_secret_paths(line) == f"GET /account/link/{REDACTED}/?q=%20x HTTP/1.1"
 
 
 @pytest.mark.parametrize(
@@ -142,6 +186,11 @@ def test_every_secret_route_is_redacted_in_every_shape(route: str, shape: str) -
         "/vendor/terms/",
         "/vendor/claims/",
         "/en/shop/link/abc/",
+        "/ACCOUNT/LINK/CONTINUE/",
+        "/account%2Flink%2Fcontinue",
+        "/acc%6Funt/link/continue/",
+        "/search/?q=%0a%0d%25",
+        "/account//vendor/",
     ],
 )
 def test_paths_without_a_secret_are_kept(path: str) -> None:
@@ -159,6 +208,15 @@ def test_paths_without_a_secret_are_kept(path: str) -> None:
         "/account/link/continue" * 5_000,
         "/vendor/claim/" + "a" * 100_000 + "\x00",
         "GET /" + "x/" * 50_000 + " HTTP/1.1",
+        "/ACCOUNT/" * 12_000,
+        "/account" + "/" * 100_000 + "x",
+        "%2faccount" + "%2f" * 33_000 + "x",
+        "/vendor" + "%2F/" * 25_000 + "x",
+        "a" * 100_000 + " %",
+        "%" * 100_000,
+        "%25" * 33_000,
+        "/acc%6Funt" * 10_000,
+        "/account/link/" + "%2" * 33_000,
     ],
 )
 def test_the_redaction_is_linear_on_long_hostile_text(text: str) -> None:

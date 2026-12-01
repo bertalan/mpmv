@@ -91,6 +91,12 @@ TYPO_PATHS = (
     "/vendor/terms/{key}/typo/",
     "/it/vendor/apply/confirm/{key}/typo/",  # the application routes are language-prefixed
     "/vendor/apply/cancel/{key}/typo/?utm_source=mail",
+    "/ACCOUNT/LINK/{key}/",  # routes are case-sensitive: a 404
+    "/account//link/{key}/",
+    "/it/vendor/claim%2F{key}/",
+    "/acc%256Funt/link/{key}/",  # decoded once by the server: `/acc%6Funt/...`
+    "/no-such-page/?next=/account/link/{key}/",  # in the query string
+    "/no-such-page/?next=%2Faccount%2Flink%2F{key}%2F",
 )
 HOMES = ("/", "/it/", "/de/", "/fr/", "/es/")
 

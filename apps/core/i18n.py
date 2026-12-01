@@ -135,12 +135,13 @@ def language_switch_home[V: Callable[..., Any]](view: V) -> V:
 
 def switch_goes_home(request: HttpRequest | None) -> bool:
     """Whether the language switch goes to the home page instead of the page's own path: the view
-    is marked `language_switch_home`, or the path matches a secret path pattern of the logs
-    (CORE.34; a 404 on a mistyped action link runs no view and would echo its token)."""
+    is marked `language_switch_home`, or the full path, query string included, matches a secret
+    path pattern of the logs (CORE.34; a 404 on a mistyped action link runs no view and would
+    echo its token, and a relayed link can carry one in its query)."""
     if request is None:
         return False
     return bool(getattr(request, "language_switch_home", False)) or has_secret_path(
-        request.path_info
+        request.get_full_path()
     )
 
 
