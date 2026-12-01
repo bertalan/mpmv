@@ -28,6 +28,7 @@ from apps.core.changeset import ChangeSet
 from apps.core.fields import image_limits, read_upload
 from apps.core.i18n import configured_languages
 from apps.core.models import AuditLog, ImageLicence, MediaImage, TranslationStatus
+from apps.core.public_cache import purge_public_pages
 from apps.core.services import audit_changes
 from apps.vendors.engine import vendor_collection_name
 from apps.vendors.models import Vendor
@@ -258,7 +259,9 @@ def set_cover(
             return changes
         if current is not None:
             ProductImage.objects.filter(pk=current.pk).update(is_cover=False, cover_locked=False)
+            purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         ProductImage.objects.filter(pk=stored.pk).update(is_cover=True, cover_locked=not automatic)
+        purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_COVER_SET)
     return changes
 
@@ -279,6 +282,7 @@ def lock_cover(
         if dry_run or changes.is_empty:
             return changes
         ProductImage.objects.filter(pk=stored.pk).update(cover_locked=locked)
+        purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_COVER_LOCK_CHANGED)
     return changes
 
@@ -320,6 +324,7 @@ def set_language(
         ProductImage.objects.filter(pk=stored.pk).update(
             language=language, is_cover=after["is_cover"], cover_locked=after["cover_locked"]
         )
+        purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_LANGUAGE_SET)
     return changes
 
@@ -344,6 +349,7 @@ def set_ai_origin(
         if dry_run or changes.is_empty:
             return changes
         ProductImage.objects.filter(pk=stored.pk).update(ai_origin=ai_origin)
+        purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_AI_ORIGIN_SET)
     return changes
 
@@ -376,6 +382,7 @@ def reorder(
             return changes
         for position, pk in enumerate(ids):
             ProductImage.objects.filter(pk=pk).update(position=position)
+        purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_REORDERED)
     return changes
 
@@ -411,6 +418,7 @@ def delete_image(row: ProductImage, *, ctx: AuditContext, dry_run: bool = False)
         stored.delete()
         if heir is not None:
             ProductImage.objects.filter(pk=heir.pk).update(is_cover=True, cover_locked=False)
+            purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_DELETED)
     return changes
 
