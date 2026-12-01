@@ -167,6 +167,8 @@ def check_shipping_portions(
 CHECKOUT_OFF = "checkout_disabled"
 EMPTY_CART = "empty_cart"
 ADDRESS_MISSING = "address_missing"
+# ORD.42: a province the postcode contradicts; the customer corrects it, nothing is priced.
+ADDRESS_MISMATCH = "address_mismatch"
 NOT_FOR_SALE = "not_for_sale"
 ON_REQUEST = "on_request"
 OUT_OF_STOCK = "out_of_stock"
@@ -187,7 +189,7 @@ REQUIRED_ADDRESS_FIELDS = ("line1", "city", "postcode", "country")
 @dataclass(frozen=True)
 class Block:
     """Why the checkout cannot go on (or must take the quote way), for one vendor package or the
-    whole cart (`vendor_id` None). `fields` names the missing address fields."""
+    whole cart (`vendor_id` None). `fields` names the address fields to fill in or correct."""
 
     code: str
     message: str
