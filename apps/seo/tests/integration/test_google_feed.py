@@ -187,3 +187,24 @@ def test_the_feed_reads_the_tax_tables_once_not_per_product(vendor: Vendor) -> N
         return len(ctx)
 
     assert count(8) == count(2)
+
+
+def test_a_country_skipped_by_the_shipping_export_is_logged_and_reported(
+    vendor: Vendor, caplog: pytest.LogCaptureFixture
+) -> None:
+    from apps.seo.feed import feed_report
+    from apps.shipping.tests.factories import SpecialAreaFactory
+
+    _product(vendor, weight_kg=D("0.500"))
+    zone = ShippingZoneFactory.create(countries=["IT"])
+    method = ShippingMethodFactory.create(vendor=vendor, zone=zone)
+    WeightBandFactory.create(method=method, cost_net=D("9.90"))
+    # A province-only area cannot be shown in the feed: the country is skipped, with the reason.
+    SpecialAreaFactory.create(postcode_patterns=[], states=["NU"])
+    with caplog.at_level("WARNING", logger="apps.seo.feed"):
+        report = feed_report("en")
+    assert report.skipped_countries() == {"IT": 1}
+    assert [(s.vendor_id, s.country) for s in report.skipped] == [(vendor.pk, "IT")]
+    assert any("country IT" in r.getMessage() for r in caplog.records)
+    (found,) = _items("en")
+    assert found.find("g:shipping", NS) is None

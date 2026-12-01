@@ -13,6 +13,10 @@ per product, with no `image_link` and no variants yet: both come in SEO.3 2/n (t
 and one item per variant with `item_group_id` are a second query set and their own tests).
 """
 
+import logging
+from collections import Counter
+from dataclasses import dataclass
+
 from django.utils import translation
 from django.utils.html import strip_tags
 from django.utils.translation import gettext as _
@@ -23,15 +27,36 @@ from apps.core.i18n import primary_language
 from apps.core.money import CURRENCY
 from apps.core.services import current_operator
 from apps.core.site_url import absolute_url, site_root_url
+from apps.shipping.engine import SkippedMethod
 from apps.tax.prices import PriceTables, PriceUnavailable, consumer_price, load_tables
 
 from . import feed_engine as engine
 from .merchant_shipping import merchant_shipping_gross
 from .sitemaps import public_product_texts
 
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class FeedReport:
+    """The candidates of a language and what the shipping export left out (SHP.11): a country
+    skipped for a vendor's method has no shipping entry, so staff must see why it disappeared."""
+
+    products: list[engine.FeedProduct]
+    skipped: tuple[SkippedMethod, ...] = ()
+
+    def skipped_countries(self) -> dict[str, int]:
+        """Per country, how many methods were skipped (the empty key is a method-wide skip)."""
+        return dict(sorted(Counter(item.country for item in self.skipped).items()))
+
 
 def feed_products(language: str) -> list[engine.FeedProduct]:
-    """The snapshots of the language's candidates; the engine decides what is listed."""
+    return feed_report(language).products
+
+
+def feed_report(language: str) -> FeedReport:
+    """The snapshots of the language's candidates (the engine decides what is listed) and the
+    shipping skips, each logged with vendor, method, country and reason."""
     country = str(current_operator().country)
     rows = list(
         public_product_texts(language)
@@ -40,7 +65,17 @@ def feed_products(language: str) -> list[engine.FeedProduct]:
     )
     vendors = {row.product.vendor_id: row.product.vendor for row in rows}
     shipping: dict[int, list[engine.FeedShipping]] = {}
-    for gross in merchant_shipping_gross(vendors.values()).entries:
+    export = merchant_shipping_gross(vendors.values())
+    for item in export.skipped:
+        logger.warning(
+            "Merchant feed %s: shipping skipped for vendor %s, method %s, country %s: %s",
+            language,
+            item.vendor_id,
+            item.method_key,
+            item.country or "-",
+            item.reason,
+        )
+    for gross in export.entries:
         entry = gross.entry
         shipping.setdefault(entry.vendor_id, []).append(
             engine.FeedShipping(
@@ -57,7 +92,10 @@ def feed_products(language: str) -> list[engine.FeedProduct]:
         tables = load_tables()  # once per feed, not per product
     except PriceUnavailable:
         tables = None
-    return [_snapshot(row, language, country, shipping, tables) for row in rows]
+    return FeedReport(
+        [_snapshot(row, language, country, shipping, tables) for row in rows],
+        tuple(export.skipped),
+    )
 
 
 def _snapshot(
