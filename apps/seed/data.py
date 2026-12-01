@@ -1376,13 +1376,9 @@ LANDING_STEPS: Final = (
     "<li><b>Set up.</b> Once approved, add your products and your shipping rates.</li>"
     "<li><b>Sell.</b> Customers find you, order and pay; you pack and ship.</li></ol>"
 )
-# No fee is invented: the operator's configuration has no published fee terms, so the section
-# says so and points to the plans and the contract.
-LANDING_FEES: Final = (
-    "<h2>Fees</h2><p><b>Example fee, set by the operator.</b> The operator of this marketplace "
-    "sets the commission on each sale and any plan fee. The figures that apply to you are in "
-    "the contract you accept before you start selling.</p>"
-)
+# No fee is invented: the terms come from the default commission rule through the
+# `commission_terms` block, which shows its own marked placeholder when no rule is in force.
+LANDING_FEES: Final = "<h2>Fees</h2>"
 LANDING_QUOTES_HEADING: Final = "What our sellers say"
 LANDING_QUOTES: Final = (
     # (quote, author, role): invented sellers named by the demo vendors' pseudonyms

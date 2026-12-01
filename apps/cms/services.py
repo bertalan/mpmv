@@ -18,6 +18,7 @@ import hashlib
 import json
 from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
+from decimal import Decimal
 from html import unescape
 from typing import Any
 
@@ -30,9 +31,11 @@ from django.http import HttpRequest
 from django.template.loader import render_to_string
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
+from django.utils.formats import number_format
 from django.utils.html import strip_tags
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from wagtail import blocks
 from wagtail.fields import RichTextField, StreamField
 from wagtail.images.blocks import ImageChooserBlock
@@ -57,6 +60,7 @@ from apps.core.nfc_forms import nfc_stream_value
 from apps.core.services import business_tz, run_mutation
 from apps.core.site_url import absolute_url
 from apps.core.text import nfc_deep
+from apps.vendors import services as vendors_services
 from apps.vendors.models import Vendor
 from apps.vendors.seller_name import public_name
 
@@ -1334,3 +1338,48 @@ def live_snippet_copy(snippet: Any, language: str, *, memo: Any = None) -> Any:
     if store is not None:
         store[cache_key] = found
     return found
+
+
+# --- The operator's default commission terms on a page (CMS.19, VEN.2)
+
+
+@dataclass(frozen=True)
+class CommissionTerms:
+    """The default rule's figures as text in the visitor's number format (Decimal only)."""
+
+    percent: str
+    base: str
+    fee_percent: str
+    fee_fixed: str
+    promo_label: str
+
+
+_COMMISSION_BASE_LABELS = {
+    "net_goods": pgettext_lazy("commission base", "of the goods, net of VAT"),
+    "net_goods_and_shipping": pgettext_lazy(
+        "commission base", "of the goods and shipping, net of VAT"
+    ),
+}
+
+
+def _plain_number(value: Decimal) -> str:
+    """`20` for 20.00 and `4.5` for 4.50, grouped and separated as the language asks."""
+    shown = value.quantize(Decimal(1)) if value == value.to_integral_value() else value.normalize()
+    return number_format(shown, decimal_pos=max(0, -int(shown.as_tuple().exponent)), use_l10n=True)
+
+
+def default_commission_terms(*, at: dt.datetime | None = None) -> CommissionTerms | None:
+    """The default `CommissionRule` in force now as display text, or None with no rule (the
+    block then shows its placeholder). Read per call: a new rule shows on the next request."""
+    rule = vendors_services.default_commission_rule(at=at or timezone.now())
+    if rule is None:
+        return None
+    sign = "\u20ac" if CURRENCY == "EUR" else CURRENCY
+    fixed = number_format(rule.fee_fixed, decimal_pos=2, use_l10n=True, force_grouping=True)
+    return CommissionTerms(
+        percent=_plain_number(rule.percent),
+        base=str(_COMMISSION_BASE_LABELS.get(rule.base, "")),
+        fee_percent=_plain_number(rule.fee_percent),
+        fee_fixed=f"{sign}\N{NO-BREAK SPACE}{fixed}",
+        promo_label=rule.promo_label,
+    )
