@@ -43,7 +43,8 @@ class LazyFileBasedCache(FileBasedCache):
 
     def _createdir(self) -> None:
         if not self._building:
-            super()._createdir()
+            # exists at runtime (FileBasedCache.set calls it) but django-stubs omits it
+            super()._createdir()  # type: ignore[misc]
 
 
 CACHE_ALIAS = "pagecache"
