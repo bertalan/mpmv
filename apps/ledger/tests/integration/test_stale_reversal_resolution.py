@@ -721,3 +721,32 @@ def test_two_stale_refunds_of_one_amount_cannot_trade_an_untagged_reversal(
             resolve(refund, NOT_REVERSED)
     assert resolved_entries() == []
     assert len(stripe.reversals) == 1
+
+
+def test_a_refund_saved_just_after_an_untagged_reversal_is_a_rival_for_it(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Refund B's row is saved after its provider calls, so B's own untagged reversal can be up
+    # to `CLAIM_MARGIN` older than B's row. Claiming that reversal for an older refund A must
+    # be refused, or B's re-arm would later reverse a second time. Pins the margin on the rival
+    # query: without it B (saved after the reversal) would not count.
+    sub = base.pay(stripe, refund_tests.place_409())
+    stripe.fail_reversals = 2
+    refund_tests.refund_through(sub, base.HALF)
+    refund_tests.refund_through(sub, base.HALF)
+    a, b = Refund.objects.filter(vendor_order=sub).order_by("id")
+    now = timezone.now()
+    Refund.objects.filter(pk=a.pk).update(created_at=now - dt.timedelta(minutes=10))
+    Refund.objects.filter(pk=b.pk).update(created_at=now)
+    base.age_the_call(21)
+    age_the_last_call(21 * 60)
+    refunds.retry_pending_reversals()  # both go stale
+    a.refresh_from_db()
+    b.refresh_from_db()
+    within = b.created_at - refunds.CLAIM_MARGIN + dt.timedelta(seconds=30)
+    for_b = untagged_reversal_at(stripe, sub, b, within)
+    tag_deployed(monkeypatch, hours_from_now=1)
+    with pytest.raises(refunds.RefundRefused, match="another pending refund"):
+        resolve(a, REVERSED, provider_ref=for_b)
+    assert resolved_entries() == []
+    assert a.reversal_pending
