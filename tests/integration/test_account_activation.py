@@ -5,14 +5,18 @@ Real PostgreSQL, the ARC.16 outbox only (no mail leaves the process).
 
 import datetime as dt
 import secrets
+import threading
 
 import pytest
+from django.conf import settings
+from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied
+from django.db import connection
 from pytest_django.fixtures import Settings
 
-from apps.accounts import activation
+from apps.accounts import activation, services
 from apps.accounts.activation import ActivationRefused
-from apps.accounts.models import ActivationBatch, ActivationRecipient, User
+from apps.accounts.models import ActionLinkUse, ActivationBatch, ActivationRecipient, User
 from apps.accounts.tests.factories import UserFactory
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog, OutboxEmail
@@ -269,3 +273,163 @@ def test_resending_the_same_run_queues_nothing_twice(owner: User) -> None:
     activation.send_due(ctx=CTX, now=T0)
     activation.send_due(ctx=CTX, now=T0 + dt.timedelta(hours=2))
     assert len(mails()) == 3
+
+
+# --- review fixes (lane-b, #1230)
+
+
+def link_token(mail: OutboxEmail) -> str:
+    url = next(w for w in mail.text_body.split() if w.startswith(settings.SITE_BASE_URL))
+    return str(url.rstrip("/").rsplit("/", 1)[-1])
+
+
+def test_privileged_accounts_are_never_selected_or_mailed() -> None:
+    plain, perm_holder, group_holder, owner_like = customers(4)
+    perm_holder.user_permissions.add(Permission.objects.get(codename="platform_owner"))
+    group_holder.groups.add(Group.objects.create(name="some-role"))
+    owner_like.user_permissions.add(Permission.objects.get(codename="view_all_vendors"))
+    assert activation.select_users(only=[plain, perm_holder, group_holder, owner_like]) == [plain]
+    with pytest.raises(ActivationRefused):
+        prepare(UserFactory.create(platform_role="support"), [perm_holder, group_holder])
+
+
+def test_a_mailed_link_validates_for_its_recipient_and_nobody_else() -> None:
+    owner = UserFactory.create(platform_role="owner", permissions=["core.platform_owner"])
+    target, other = member(), member()
+    prepare(owner, [target])
+    activation.send_due(ctx=CTX, now=T0)
+    mail = next(m for m in mails() if m.recipient == target.email)
+    check = services.check_action_token(link_token(mail))
+    assert check.refusal is None
+    assert check.user == target
+    # The same token opened by another account is refused.
+    stranger = services.redeem_action_token(link_token(mail), session_user=other, ctx=CTX)
+    assert stranger.refusal == "wrong_recipient"
+
+
+def test_the_link_alone_never_gives_a_vendor_member_a_session() -> None:
+    owner = UserFactory.create(platform_role="owner", permissions=["core.platform_owner"])
+    target = member()
+    prepare(owner, [target])
+    activation.send_due(ctx=CTX, now=T0)
+    token = link_token(mails()[0])
+    result = services.redeem_action_token(token, session_user=None, ctx=CTX)
+    assert result.refusal == "no_second_factor"
+    assert not ActionLinkUse.objects.exists()
+
+
+def test_an_account_in_two_batches_gets_one_message(owner: User) -> None:
+    users = customers(3)
+    prepare(owner, users[:2])
+    batch, changes = activation.prepare_batch(
+        users[1:], actor=owner, ctx=CTX, step_up_verified=True
+    )
+    assert list(batch.recipients.values_list("user_id", flat=True)) == [users[2].pk]
+    created = next(iter(changes.changes)).after
+    assert created is not None
+    assert created["left_out_already_open"] == 1
+    with pytest.raises(ActivationRefused):
+        prepare(owner, [users[0]])
+    activation.send_due(ctx=CTX, now=T0)
+    assert len(mails()) == 3
+
+
+def test_the_support_cap_is_shared_by_all_support_staff() -> None:
+    first, second = (UserFactory.create(platform_role="support") for _ in range(2))
+    assert prepare(first, customers(11)).status == ActivationBatch.Status.APPROVED
+    assert prepare(second, customers(11)).status == ActivationBatch.Status.PENDING_APPROVAL
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_concurrent_support_batches_cannot_both_pass_the_cap() -> None:
+    actors = [UserFactory.create(platform_role="support") for _ in range(2)]
+    groups = [customers(20), customers(20)]
+    barrier = threading.Barrier(2)
+
+    def run(actor: User, users: list[User]) -> None:
+        try:
+            barrier.wait(timeout=10)
+            prepare(actor, users)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=run, args=args) for args in zip(actors, groups, strict=True)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=60)
+    statuses = sorted(ActivationBatch.objects.values_list("status", flat=True))
+    assert statuses == ["approved", "pending_approval"]
+
+
+def test_cancelling_stops_unsent_messages_and_revokes_sent_links(owner: User) -> None:
+    sent_to, waiting = member(), member()
+    batch = prepare(owner, [sent_to])
+    activation.send_due(ctx=CTX, now=T0)
+    token = link_token(mails()[0])
+    assert services.check_action_token(token).refusal is None
+    later = prepare(owner, [waiting])
+    changes = activation.cancel_batch(batch, actor=owner, ctx=CTX, dry_run=True)
+    batch.refresh_from_db()
+    assert batch.status == "approved"
+    assert changes.summary()["update"] == 1
+    activation.cancel_batch(batch, actor=owner, ctx=CTX)
+    activation.cancel_batch(later, actor=owner, ctx=CTX)
+    assert services.check_action_token(token).refusal == "revoked"
+    assert set(later.recipients.values_list("status", flat=True)) == {"cancelled"}
+    activation.send_due(ctx=CTX, now=T0 + dt.timedelta(days=8))  # no reminder either
+    assert len(mails()) == 1
+    assert AuditLog.objects.filter(action=activation.BATCH_CANCELLED).count() == 2
+    with pytest.raises(ActivationRefused):
+        activation.cancel_batch(batch, actor=owner, ctx=CTX)
+
+
+def test_only_the_owner_or_the_preparer_cancels(owner: User, support: User) -> None:
+    batch = prepare(owner, customers(2))
+    with pytest.raises(PermissionDenied):
+        activation.cancel_batch(batch, actor=support, ctx=CTX)
+    mine = prepare(support, customers(2))
+    activation.cancel_batch(mine, actor=support, ctx=CTX)
+
+
+def test_an_invalid_address_is_skipped_with_an_audit_entry(owner: User) -> None:
+    good, bad = customers(2)
+    User.objects.filter(pk=bad.pk).update(email="not an address")
+    prepare(owner, [good, bad])
+    changes = activation.send_due(ctx=CTX, now=T0)
+    assert len(mails()) == 1
+    skipped = AuditLog.objects.get(action=activation.MESSAGE_SKIPPED)
+    assert skipped.after is not None
+    assert skipped.after["reason"] == "bad_address"
+    assert any(c.after and c.after.get("reason") == "bad_address" for c in changes.changes)
+    assert ActivationRecipient.objects.filter(status="skipped").count() == 1
+
+
+def test_a_configuration_error_raises_instead_of_skipping(owner: User) -> None:
+    prepare(owner, [member()])
+    services._ACTION_PURPOSES.pop(activation.PURPOSE)
+    try:
+        with pytest.raises(ValueError, match="unknown action link purpose"):
+            activation.send_due(ctx=CTX, now=T0)
+    finally:
+        activation.register_activation_purpose()
+    assert set(ActivationRecipient.objects.values_list("status", flat=True)) == {"pending"}
+
+
+def test_a_reminder_waits_when_the_hour_is_full(owner: User) -> None:
+    prepare(owner, [member()])
+    activation.send_due(ctx=CTX, now=T0)
+    due = T0 + dt.timedelta(days=7)
+    filler = prepare(owner, customers(2))
+    activation.send_due(ctx=CTX, now=due, limit=2)  # the two notices use the hour
+    assert filler.recipients.filter(status="sent").count() == 2
+    assert len(mails()) == 3
+    activation.send_due(ctx=CTX, now=due + dt.timedelta(hours=1, minutes=1), limit=2)
+    assert len(mails()) == 4  # the reminder, once the hour has passed
+
+
+def test_the_owner_may_approve_their_own_batch_and_it_is_audited_as_such(owner: User) -> None:
+    batch = prepare(owner, customers(21))
+    activation.approve_batch(batch, approver=owner, ctx=CTX, step_up_verified=True)
+    assert AuditLog.objects.filter(action=activation.BATCH_SELF_APPROVED).count() == 1
+    assert not AuditLog.objects.filter(action=activation.BATCH_APPROVED).exists()

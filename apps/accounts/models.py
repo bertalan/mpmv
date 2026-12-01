@@ -327,7 +327,8 @@ class ActivationRecipient(BaseModel):
     class Status(models.TextChoices):
         PENDING = "pending", "Not sent yet"
         SENT = "sent", "Sent"
-        SKIPPED = "skipped", "Skipped: no longer eligible"
+        SKIPPED = "skipped", "Skipped: no longer eligible or no valid address"
+        CANCELLED = "cancelled", "Cancelled with its batch"
 
     batch = models.ForeignKey(ActivationBatch, on_delete=models.CASCADE, related_name="recipients")
     user = models.ForeignKey(
@@ -344,7 +345,7 @@ class ActivationRecipient(BaseModel):
             models.UniqueConstraint(fields=["batch", "user"], name="accounts_activation_once"),
             models.CheckConstraint(
                 condition=models.Q(kind__in=["link", "notice"])
-                & models.Q(status__in=["pending", "sent", "skipped"]),
+                & models.Q(status__in=["pending", "sent", "skipped", "cancelled"]),
                 name="accounts_activationrecipient_values_valid",
             ),
         ]
