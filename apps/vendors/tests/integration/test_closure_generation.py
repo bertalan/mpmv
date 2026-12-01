@@ -11,7 +11,7 @@ from django.db import transaction
 from apps.core.audit import AuditContext
 from apps.vendors.closure_cache import generation
 from apps.vendors.models import Vendor, VendorClosure
-from apps.vendors.services import add_closure, delete_closure
+from apps.vendors.services import add_closure, delete_closure, save_vendor
 from apps.vendors.tests.factories import VendorFactory
 
 pytestmark = pytest.mark.django_db
@@ -59,3 +59,28 @@ def test_a_rolled_back_closure_change_leaves_the_generation_alone() -> None:
 
 def test_an_unknown_vendor_has_generation_zero() -> None:
     assert generation(10**9) == 0
+
+
+def test_a_save_of_a_stale_vendor_keeps_the_bump() -> None:
+    """A vendor loaded before a closure change and saved after it never writes the old number
+    back (lane-b review of #1250): neither through the service nor through a plain save."""
+    vendor = VendorFactory.create()
+    stale = Vendor.objects.get(pk=vendor.pk)
+    other_stale = Vendor.objects.get(pk=vendor.pk)
+    add_closure(vendor, D(2027, 8, 1), D(2027, 8, 15), ctx=CTX, today=TODAY)
+    bumped = generation(vendor.pk)
+    stale.display_name = "Renamed shop"
+    save_vendor(stale, ctx=CTX)
+    assert generation(vendor.pk) == bumped
+    assert Vendor.objects.get(pk=vendor.pk).display_name == "Renamed shop"
+    other_stale.save()
+    assert generation(vendor.pk) == bumped
+
+
+def test_a_full_save_still_writes_every_other_field_and_a_new_vendor_inserts() -> None:
+    vendor = VendorFactory.build()
+    vendor.save()
+    assert Vendor.objects.filter(pk=vendor.pk).exists()
+    vendor.display_name = "Another name"
+    vendor.save()
+    assert Vendor.objects.get(pk=vendor.pk).display_name == "Another name"

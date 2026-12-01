@@ -11,14 +11,16 @@ from contextlib import contextmanager
 import pytest
 from django.core.cache import cache
 from django.test import Client, override_settings
+from wagtail.models import Page
 
+from apps.cms import footer_cache, snippet_cache
 from apps.cms import help as help_lookup
-from apps.cms import snippet_cache
 from apps.cms.tests.factories import (
     ContentSnippetFactory,
     FooterColumnFactory,
     FooterSettingsFactory,
     HelpEntryFactory,
+    StandardPageFactory,
 )
 from apps.core import cache_generations
 from apps.core.i18n import primary_language
@@ -101,3 +103,28 @@ def test_a_snippet_unpublished_in_one_process_moves_the_key_in_another() -> None
         snippet.unpublish()
     with process("a"):
         assert snippet_cache.fragment_key(7, primary_language()) != key
+
+
+# --- Pages leaving or moving (lane-b review of #1247): the footer links them by title and URL
+
+
+def test_deleting_a_live_page_starts_a_new_footer_generation() -> None:
+    page = StandardPageFactory.create()
+    before = cache_generations.generation(footer_cache.GENERATION)
+    page.delete()
+    assert cache_generations.generation(footer_cache.GENERATION) > before
+
+
+def test_deleting_a_page_through_its_base_row_starts_a_new_footer_generation() -> None:
+    page = StandardPageFactory.create()
+    before = cache_generations.generation(footer_cache.GENERATION)
+    Page.objects.get(pk=page.pk).delete()
+    assert cache_generations.generation(footer_cache.GENERATION) > before
+
+
+def test_moving_a_page_starts_a_new_footer_generation() -> None:
+    page = StandardPageFactory.create()
+    other = StandardPageFactory.create()
+    before = cache_generations.generation(footer_cache.GENERATION)
+    page.move(other, pos="last-child")
+    assert cache_generations.generation(footer_cache.GENERATION) > before
