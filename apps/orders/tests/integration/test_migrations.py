@@ -24,8 +24,14 @@ BEFORE_SPLIT = "0020_ord20_order_events"
 # current model writes, so the test lends the 0020 table that column while it creates the order.
 # 0025 (CMP.12) replaces the order guard and adds a version trigger: no column.
 CHECKED_LEAF = "0025_cmp12_retention_from_tax_date"
-# CMP.12: renumbered (and `_guard_before` composed) if ORD.41's 0025 merges first (docstring).
-RETENTION = "0025_cmp12_retention_from_tax_date"
+# The orders migrations that rewrite `orders_order_guard`, found by name so that neither test
+# below needs an edit whichever number each gets (CMP.12 #1225 and ORD.41 #1133 both started as
+# 0025), and the clause each one must leave in the guard while it is applied.
+RETENTION = "cmp12_retention_from_tax_date"
+GUARD_CLAUSES = {
+    RETENTION: "pg_trigger_depth() < 2",
+    "ord41_trigger_time_zone": "business_time_zone_at(",
+}
 LATER_COLUMN = "expected_dispatch_on"
 TOTALS = (
     "SELECT goods_net, shipping_net, tax_total, gross_total, shipping_tax_rate,"
@@ -152,11 +158,33 @@ def test_the_split_shipping_migration_keeps_an_existing_order_exactly() -> None:
 CTX = AuditContext(actor_label="system:test", source=AuditLog.Source.SYSTEM)
 
 
-def _retention_parent() -> str:
-    """The orders migration the retention migration starts from (0024, or ORD.41's 0025)."""
+def _orders_chain() -> list[str]:
+    """The orders migrations from the leaf back to the first, following the orders parent."""
     graph = MigrationLoader(connection).graph
-    [parent] = [p for p in graph.node_map[("orders", RETENTION)].parents if p[0] == "orders"]
-    return str(parent[1])
+    chain: list[str] = []
+    node: tuple[str, str] | None = ("orders", _orders_leaf())
+    while node is not None:
+        chain.append(node[1])
+        parents = [p.key for p in graph.node_map[node].parents if p.key[0] == "orders"]
+        assert len(parents) <= 1, f"orders {node[1]} has several orders parents: {parents}"
+        node = parents[0] if parents else None
+    return chain
+
+
+def _named(suffix: str) -> str | None:
+    return next((name for name in _orders_chain() if name.endswith(suffix)), None)
+
+
+def _retention() -> str:
+    name = _named(RETENTION)
+    assert name is not None
+    return name
+
+
+def _retention_parent() -> str:
+    """The orders migration the retention migration starts from (0024, or ORD.41's)."""
+    chain = _orders_chain()
+    return chain[chain.index(_retention()) + 1]
 
 
 def _guard_definition() -> str:
@@ -243,7 +271,7 @@ def test_the_retention_migration_moves_existing_orders_to_their_latest_tax_year(
         assert _retention_until(moved) == dt.date(2036, 12, 31)
         assert _retention_until(same_year) == dt.date(2037, 12, 31)
 
-        migrate(RETENTION)
+        migrate(_retention())
 
         assert _version_trigger_exists()
         assert _retention_until(moved) == dt.date(2037, 12, 31)
@@ -254,22 +282,32 @@ def test_the_retention_migration_moves_existing_orders_to_their_latest_tax_year(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_the_retention_migration_reverse_restores_exactly_the_guard_it_found() -> None:
-    """Whichever of CMP.12 and ORD.41 (#1133) lands second, its reverse must put back the other's
-    guard (time-zone rewrites included), not the 0010 text: compare the whole definition."""
-    latest = _orders_leaf()
+def test_every_order_guard_rewrite_survives_every_reverse_step_in_either_merge_order() -> None:
+    """CMP.12 and ORD.41 (#1133) both rewrite `orders_order_guard`; whichever lands second must
+    compose, forward and reverse. Walk back from the actual leaf one migration at a time to the
+    parent of the first of them, then forward again one at a time. At every step the guard holds
+    each rewrite's clause exactly while that migration is applied (and the version trigger exists
+    exactly while CMP.12 is), and each forward step installs exactly what the reverse of the next
+    one restored. So a reverse that drops the other's clause fails here in either merge order,
+    with no constant to update."""
+    chain = _orders_chain()
+    present = {s: n for s in GUARD_CLAUSES if (n := _named(s)) is not None}
+    assert RETENTION in present
+    steps = chain[: max(chain.index(n) for n in present.values()) + 2]
+    seen: dict[str, str] = {}
     try:
-        migrate(_retention_parent())
-        found = _guard_definition()
-
-        migrate(RETENTION)
-        installed = _guard_definition()
-        assert "pg_trigger_depth() < 2" in installed
-        assert "search_path" in installed
-        assert installed.count("AT TIME ZONE") == found.count("AT TIME ZONE")
-
-        migrate(_retention_parent())
-        assert _guard_definition() == found
-        assert not _version_trigger_exists()
+        for i, target in enumerate(steps):
+            migrate(target)
+            applied = set(chain[i:])
+            definition = _guard_definition()
+            for suffix, name in present.items():
+                assert (GUARD_CLAUSES[suffix] in definition) == (name in applied), (
+                    f"at {target}: the guard and {name} disagree on {GUARD_CLAUSES[suffix]!r}"
+                )
+            assert _version_trigger_exists() == (present[RETENTION] in applied), target
+            seen[target] = definition
+        for target in reversed(steps[:-1]):
+            migrate(target)
+            assert _guard_definition() == seen[target], f"{target} forward != its child's reverse"
     finally:
-        migrate(latest)
+        migrate(chain[0])
