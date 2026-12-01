@@ -86,8 +86,11 @@ def test_accepted_plugins_are_neither_listed_nor_counted(zap_report: Path, tmp_p
     )
     assert _tool("zap-counts", zap_report, rules).split() == ["0", "0", "2"]
     listing = _tool("zap-list", zap_report, rules)
-    assert "10038" not in listing
-    assert "10020" in listing
+    assert "ZAP alert: plugin 10038" not in listing
+    assert "accepted: plugin 10038 Content Security Policy Header Not Set (medium)" in listing
+    assert "ZAP alert: plugin 10020" in listing
+    assert "accepted: plugin 10020" not in listing
+    assert SECRET_HOST not in listing
 
 
 def test_repository_rules_file_accepts_csrf_but_not_other_mediums(tmp_path: Path) -> None:

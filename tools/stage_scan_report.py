@@ -144,6 +144,11 @@ def main(argv: list[str]) -> int:
     elif command == "zap-list":
         for plugin, risk, name in zap_alerts_or_none(path, rules):
             print(f"ZAP alert: plugin {plugin}, risk {risk}, {name}")
+        # Accepts stay visible in the log, but are not alerts and are not counted.
+        ignored = ignored_plugins(rules)
+        for plugin, risk, name in zap_alerts_or_none(path):
+            if plugin in ignored:
+                print(f"accepted: plugin {plugin} {name} ({risk})")
     elif command == "zap-counts":
         risks = [risk for _, risk, _ in zap_alerts_or_none(path, rules)]
         print(*(risks.count(r) for r in ("high", "medium", "low")))
