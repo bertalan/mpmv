@@ -1173,12 +1173,26 @@ def _next_generation(purpose: str, object_key: str, user: User, *, dry_run: bool
     return issue.generation
 
 
-def revoke_action_links(purpose: str, object_key: str, user: User) -> None:
+def revoke_action_links(
+    purpose: str, object_key: str, user: User, *, dry_run: bool = False
+) -> ChangeSet:
     """Revoke every link already issued for (purpose, object, user): they fail as REVOKED.
 
-    Moves the link generation, like issuing a new link does, without sending one.
+    Moves the link generation, like issuing a new link does, without sending one. The caller
+    audits (it knows why); a dry run only reports the generation change.
     """
-    _next_generation(purpose, object_key, user, dry_run=False)
+    before = (
+        ActionLinkIssue.objects.filter(purpose=purpose, object_key=object_key, user=user)
+        .values_list("generation", flat=True)
+        .first()
+        or 0
+    )
+    after = _next_generation(purpose, object_key, user, dry_run=dry_run)
+    changes = ChangeSet()
+    changes.update(
+        ACTION_LINK_MODEL, f"{purpose}:{object_key}", {"generation": before}, {"generation": after}
+    )
+    return changes
 
 
 def _current_generation(claims: engine.ActionClaims, user: User) -> int:
