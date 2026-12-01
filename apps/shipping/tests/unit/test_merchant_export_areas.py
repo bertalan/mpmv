@@ -223,6 +223,20 @@ def test_a_zone_inside_an_extra_vat_area_without_a_treatment_is_not_exported() -
     assert [s.reason for s in result.skipped] == [engine.SKIP_AREA_NOT_OFFERED]
 
 
+def test_a_mixed_zone_with_an_untreated_extra_vat_area_publishes_the_rest_not_the_area() -> None:
+    campione = SpecialAreaSnap("cam", engine.EXTRA_VAT, frozenset({"IT"}), ("22060",))
+    m = method({}, postcode_patterns=("22060", "20*"))
+    result = export(m, campione)
+    assert result.skipped == ()
+    shown = [(e.price_net, e.postal_codes, e.not_deliverable_postal_codes) for e in result.entries]
+    assert shown == [
+        (D("10.00"), ("22060", "20*"), ("22060",)),
+        (D("15.00"), ("22060", "20*"), ("22060",)),
+    ]
+    assert checkout_net(m, (campione,), "20100", "1") == D("10.00")
+    assert not isinstance(quote_outcome(m, (campione,), "22060"), engine.Rates)
+
+
 def test_a_province_only_area_without_a_treatment_skips_the_country() -> None:
     result = export(method({}), BY_PROVINCE)
     assert result.entries == ()
@@ -252,6 +266,7 @@ def test_a_priced_area_under_a_quote_area_that_wins_at_checkout_is_skipped() -> 
     assert result.entries == ()
     assert [(s.reason, s.country) for s in result.skipped] == [(engine.SKIP_AREA_OVERLAP, "IT")]
     assert quote_outcome(m, (ISLAND, OVERLAP), "08150") is not None
+    assert not isinstance(quote_outcome(m, (ISLAND, OVERLAP), "08100"), engine.Rates)
     assert not isinstance(quote_outcome(m, (ISLAND, OVERLAP), "08150"), engine.Rates)
 
 
