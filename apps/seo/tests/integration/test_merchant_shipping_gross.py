@@ -449,7 +449,8 @@ def _all_standard_rates() -> None:
 
 
 def _covers(entry: GrossMerchantShipping, postcode: str) -> bool:
-    return any(pattern.matches(postcode) for pattern in entry.entry.patterns)
+    """The published codes of the gross entry (`BT*` for the Northern Ireland split lives here)."""
+    return any(_pattern(code).matches(postcode) for code in entry.postal_codes)
 
 
 def _pattern(code: str) -> Any:
@@ -468,9 +469,9 @@ def _published_price(entries: Sequence[GrossMerchantShipping], postcode: str) ->
     """What Merchant would show for `postcode`: the most specific entry, the area before the
     country."""
     areas = [e for e in entries if e.entry.area_code and _covers(e, postcode)]
-    groups = [e for e in entries if e.entry.postal_codes and not e.entry.area_code]
+    groups = [e for e in entries if e.postal_codes and not e.entry.area_code]
     pool = areas or [e for e in groups if _covers(e, postcode)]
-    pool = pool or [e for e in entries if not e.entry.postal_codes]
+    pool = pool or [e for e in entries if not e.postal_codes]
     return max((e.price for e in pool), default=None)
 
 
@@ -628,3 +629,73 @@ def test_a_tax_territory_with_a_higher_rate_never_leaves_the_country_entry_below
     ]
     assert country
     assert max(e.price for e in country) >= real
+
+
+def _surcharge(method: ShippingMethod, code: str, amount: str) -> None:
+    SpecialAreaTreatmentFactory.create(
+        method=method,
+        area=SpecialArea.objects.get(code=code),
+        mode=shipping_engine.SURCHARGE,
+        surcharge_type="fixed",
+        surcharge=D(amount),
+    )
+
+
+def _zone_postcodes(method: ShippingMethod, *patterns: str) -> None:
+    method.zone.postcode_patterns = list(patterns)
+    method.zone.save()
+
+
+def test_a_zone_prefix_shorter_than_a_surcharged_range_area_is_priced_like_checkout() -> None:
+    vendor = _vendor("standard")
+    method = _default_method(vendor, "10.00", ("IT",))
+    _surcharge(method, "it-sicily", "5.00")  # 90000..98999
+    _zone_postcodes(method, "91*")
+    (entry,) = _published(merchant_shipping_gross([vendor]), "IT")
+    assert entry.price == _real_checkout(vendor, "IT", "91100") == D("18.30")
+
+
+def test_a_zone_prefix_inside_madeira_is_priced_like_checkout() -> None:
+    _rate("PT", "standard", "23")
+    vendor = _vendor("standard")
+    method = _default_method(vendor, "10.00", ("PT",))
+    _surcharge(method, "pt-madeira", "5.00")  # 9000..9499
+    _zone_postcodes(method, "90*")
+    real = _real_checkout(vendor, "PT", "9000-001")
+    assert real == D("18.30")
+    assert max(e.price for e in _published(merchant_shipping_gross([vendor]), "PT")) >= real
+
+
+def test_a_zone_prefix_inside_a_range_that_is_as_wide_still_works() -> None:
+    _rate("GR", "standard", "20")
+    vendor = _vendor("standard")
+    method = _default_method(vendor, "10.00", ("GR",))
+    _surcharge(method, "gr-crete", "5.00")  # 70..74
+    _zone_postcodes(method, "71*")
+    (entry,) = _published(merchant_shipping_gross([vendor]), "GR")
+    assert entry.price == _real_checkout(vendor, "GR", "71201") == D("18.00")
+
+
+@pytest.mark.parametrize(
+    ("zone", "postcode", "azores", "expected"),
+    [
+        ("9*", "9000-001", None, "12.20"),
+        ("90*", "9000-001", None, "12.20"),
+        ("95*", "9500-001", "25", "12.50"),
+        ("9000..9499", "9000-001", None, "12.20"),
+    ],
+)
+def test_a_postal_code_group_reaches_the_tax_territories_its_patterns_hold(
+    zone: str, postcode: str, azores: str | None, expected: str
+) -> None:
+    _rate("PT", "standard", "20")
+    if azores:
+        TaxRate.objects.filter(territory__code="PT-AZ").update(rate=D(azores))
+    vendor = _vendor("standard")
+    method = _default_method(vendor, "10.00", ("PT",))
+    SpecialArea.objects.filter(code__in=("pt-madeira", "pt-azores")).delete()
+    _zone_postcodes(method, zone)
+    real = _real_checkout(vendor, "PT", postcode)
+    assert real == D(expected)
+    entries = _published(merchant_shipping_gross([vendor]), "PT")
+    assert max(e.price for e in entries) >= real

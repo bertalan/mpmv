@@ -74,6 +74,8 @@ class FeedReport:
 
     products: list[engine.FeedProduct]
     skipped: tuple[SkippedMethod, ...] = ()
+    unpriced: int = 0  # products for sale left without a price (tax engine could not decide)
+    no_tax_table: bool = False  # no tax table at all: every product is unpriced
 
     def skipped_countries(self) -> dict[str, int]:
         """Per country, how many methods were skipped (the empty key is a method-wide skip)."""
@@ -133,10 +135,24 @@ def feed_report(language: str) -> FeedReport:
         tables = load_tables()  # once per feed, not per product
     except PriceUnavailable:
         tables = None
+        logger.warning("Merchant feed %s: no tax table, no product can be priced", language)
     out: list[engine.FeedProduct] = []
+    unpriced = 0
     for row in rows:
-        out.extend(_snapshots(row, language, country, shipping, tables))
-    return FeedReport(out, tuple(export.skipped))
+        items = _snapshots(row, language, country, shipping, tables)
+        out.extend(items)
+        product = row.product
+        if (
+            product.sales_mode == engine.BUY
+            and product.price_net is not None
+            and any(item.price_gross is None for item in items)
+        ):
+            unpriced += 1  # a product with a price the tax engine could not turn into a gross one
+    if unpriced and tables is not None:
+        logger.warning(
+            "Merchant feed %s: %s products left unpriced by the tax engine", language, unpriced
+        )
+    return FeedReport(out, tuple(export.skipped), unpriced, tables is None)
 
 
 IMAGE_FILTER = "width-1200"  # a rendition the image job makes (core.images.EXTRA_OPERATIONS)
@@ -229,10 +245,11 @@ def _snapshots(
         link, more = _images(shared)
         return [replace(base, image_link=link, additional_images=more)]
     items = []
-    # A migrated variable product was one item whose id was the legacy post id: the first
-    # variant (the one the product page selects) keeps it, so Merchant history follows.
-    variants = sorted(product.variants.all(), key=lambda v: (v.position, v.pk))
-    for index, variant in enumerate(variants):
+    # A migrated variable product was one item whose id was the legacy post id: the main
+    # variant (`Variant.is_default`, else the lowest position) keeps it, so Merchant history
+    # follows. If the engine drops that variant, the id passes to the next one listed.
+    variants = sorted(product.variants.all(), key=lambda v: (not v.is_default, v.position, v.pk))
+    for variant in variants:
         own = [r for r in product.images.all() if r.variant_id == variant.pk]
         cover = next((r for r in product.images.all() if r.pk == variant.cover_image_id), None)
         shown = catalog_engine.variant_gallery(own, gallery, cover, language) or shared
@@ -244,7 +261,7 @@ def _snapshots(
                 base,
                 public_id=str(variant.public_id),
                 item_group_id=str(product.public_id),
-                legacy_id=legacy if index == 0 else None,
+                legacy_id=None,  # given below to the main variant that is listed
                 stock_status=variant.stock_status,
                 price_gross=_gross(net, product, country, tables),
                 sale_price_gross=sale_gross,
@@ -260,6 +277,10 @@ def _snapshots(
                 attributes=_attributes(variant, language),
             )
         )
+    for index, item in enumerate(items):
+        if engine.listed(item):
+            items[index] = replace(item, legacy_id=legacy)
+            break
     return items
 
 

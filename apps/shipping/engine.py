@@ -577,15 +577,17 @@ def resolve_special_area(
     ]
     if not candidates:
         return None
-    best, _ = min(
-        candidates,
-        key=lambda item: (
-            item[1],
-            AREA_KINDS.index(item[0].kind) if item[0].kind in AREA_KINDS else len(AREA_KINDS),
-            item[0].code,
-        ),
-    )
+    best, _ = min(candidates, key=lambda item: area_precedence(item[0], item[1]))
     return best
+
+
+def area_precedence(
+    area: SpecialAreaSnap, specificity: Specificity
+) -> tuple[Specificity, int, str]:
+    """The sort key that decides which area wins a postcode (lowest first). The one place the
+    rule lives: `resolve_special_area` and the Merchant export both use it."""
+    kind = AREA_KINDS.index(area.kind) if area.kind in AREA_KINDS else len(AREA_KINDS)
+    return (specificity, kind, area.code)
 
 
 def special_area_treatment(
@@ -1255,16 +1257,12 @@ def _area_plan(
         priced.append(_AreaEntry(area, treatment, patterns))
     whole: AreaTreatment | None = None
     if whole_areas:
-        # Checkout gives a postcode to one area (`resolve_special_area`): resolve the zone's own
-        # postcodes the same way, and publish one price only when they all land in one area.
-        winners = {
-            resolve_special_area(inside_areas, Destination(country, pattern.low))
-            for pattern in zone_patterns
-        }
-        if len(winners) != 1:
+        # Every inside area holds every postcode of the zone, so checkout gives them all to the
+        # same area: the one with the best precedence (`area_precedence`), no probe needed.
+        if not inside_areas:
             return _AreaPlan(reason=SKIP_AREA_OVERLAP)
-        winner = next(iter(winners))
-        whole = whole_areas.get(winner.code) if winner else None
+        winner = min(inside_areas, key=lambda a: area_precedence(a, Specificity.POSTCODE))
+        whole = whole_areas.get(winner.code)
     for entry in priced:
         # Checkout gives a postcode to one area (`resolve_special_area`), whatever its treatment:
         # a priced area that shares postcodes with any other area of the country is not faithful.
