@@ -21,9 +21,11 @@ from apps.catalog.tests.factories import (
 from apps.core.site_url import site_root_url
 from apps.core.tests.factories import PlatformOperatorFactory, utc
 from apps.seo.feed import google_feed_xml
+from apps.shipping.models import SpecialArea
 from apps.shipping.tests.factories import (
     ShippingMethodFactory,
     ShippingZoneFactory,
+    SpecialAreaTreatmentFactory,
     WeightBandFactory,
 )
 from apps.tax.tests.factories import TaxRateFactory, VendorTaxProfileFactory
@@ -126,6 +128,33 @@ def test_shipping_is_the_gross_entry_of_the_weight_band(vendor: Vendor) -> None:
     (found,) = _items("en")
     assert found.findtext("g:shipping/g:price", namespaces=NS) == "12.08 EUR"
     assert found.findtext("g:shipping/g:country", namespaces=NS) == "IT"
+
+
+def test_northern_ireland_is_its_own_shipping_entry_with_its_postal_code(vendor: Vendor) -> None:
+    """The gross export splits GB: the country at the GB price and `BT*` at the NI price (D-02);
+    the feed must carry the code, or Google would price all of Britain at the Belfast price."""
+    TaxRateFactory.create(
+        country="GB", category="standard", rate=D("20"), valid_from=SINCE, valid_to=None
+    )
+    _product(vendor, weight_kg=D("0.500"))
+    method = ShippingMethodFactory.create(
+        vendor=vendor, zone=ShippingZoneFactory.create(countries=["GB"])
+    )
+    WeightBandFactory.create(method=method, cost_net=D("10.00"))
+    SpecialAreaTreatmentFactory.create(
+        method=method,
+        area=SpecialArea.objects.get(code="gb-northern-ireland"),
+        mode="surcharge",
+        surcharge_type="fixed",
+    )
+    (found,) = _items("en")
+    entries = {
+        found_entry.findtext("g:postal_code", default="", namespaces=NS): found_entry.findtext(
+            "g:price", namespaces=NS
+        )
+        for found_entry in found.iterfind("g:shipping", NS)
+    }
+    assert entries == {"": "10.00 EUR", "BT*": "12.00 EUR"}
 
 
 def test_the_item_id_without_a_legacy_id_is_the_public_id_never_the_pk(vendor: Vendor) -> None:

@@ -3,17 +3,27 @@
 The shipping tables give NET entries (`apps.shipping.services.merchant_shipping_export`). The
 feed must show what checkout charges, like the product price (TAX.12), so this adapter adds the
 VAT through the tax app's public price API (`apps.tax.prices.consumer_price`: the vendor's tax
-position, the destination country and territories, the goods' category; the same decision as
-`resolve_goods_tax` at checkout). `shipping` cannot import `tax` (same layer, spec 01 graph), so
-the gross step lives here, in `seo`, which may import both.
+position, the destination country, postcode and territories, the goods' category; the same
+decision as `resolve_goods_tax` at checkout). `shipping` cannot import `tax` (same layer, spec 01
+graph), so the gross step lives here, in `seo`, which may import both. Tax code: human tax review.
 
-Shipping follows the goods (D-03, TAX.17): checkout splits it over the goods' VAT rates pro rata.
-A Merchant entry is one price per vendor, destination country and weight band, without a cart,
-so each entry carries the highest gross price over the categories of the vendor's published
-buyable products for that destination. A single-rate package (the usual one) is then exact; a
-mixed package pays less at checkout, never more. A vendor that charges no VAT adds none (an
-exempt regime gives rate 0, the same as at checkout). When no decision can be made (a missing
-rate, no tax profile) the entry is reported in `skipped`, never published net and never at 0%.
+Never below checkout (owner rule, lane-a 2026-11-30). Shipping follows the goods (D-03, TAX.17):
+checkout splits it over the goods' VAT rates pro rata. A Merchant entry is one price per vendor,
+destination, postal-code group and weight band, without a cart, so each entry carries the highest
+gross price over the categories of the vendor's published buyable products for that destination.
+A single-rate package (the usual one) is then exact; a mixed package pays less at checkout, never
+more. A vendor that charges no VAT adds none (an exempt regime gives rate 0, as at checkout). When
+no decision can be made (a missing rate, no tax profile) the entry is reported in `skipped` with
+its country, never published net and never at 0%.
+
+The postcode changes the tax in Great Britain: a `BT` postcode is Northern Ireland, where goods
+follow the EU rules (D-02) and the rate is not the one of the rest of the country. A GB entry
+without postal codes is therefore split in two: the country entry at the GB price and a `BT*`
+entry at the Northern Ireland price (omitted when both are equal). Postal-code groups are priced
+at each code (an exact code, a prefix, the bounds of a range) and at the bare country, whichever
+is highest; a group that may include `BT` postcodes is priced for Northern Ireland too. Merchant
+reads the more specific postal-code group first. The special areas of SHP.14 come as entries of
+their own from `shipping` and go through the same step (see the notes in `shipping.engine`).
 `free_above` is the net threshold converted at the entry's rate: a gross threshold at or above
 what checkout compares, so the feed never promises free shipping before checkout does.
 """
@@ -24,6 +34,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from apps.catalog.models import Product, ProductStatus, SalesMode
+from apps.core.postcodes import PostcodePattern
 from apps.shipping.engine import MerchantShipping, SkippedMethod
 from apps.shipping.services import merchant_shipping_export
 from apps.tax.engine import gross_amount
@@ -32,22 +43,34 @@ from apps.vendors.models import Vendor
 
 SKIP_NO_GOODS = "no_goods_to_follow"  # shipping follows the goods: a vendor without any has no VAT
 SKIP_TAX_UNAVAILABLE = "tax_unavailable"
+NORTHERN_IRELAND_PROBE = "BT1 1AA"  # a postcode the D-02 rule treats as Northern Ireland
+NORTHERN_IRELAND_CODES = ("BT*",)
+_NI_PREFIX = "BT"
 
 
 @dataclass(frozen=True)
 class GrossMerchantShipping:
-    """A Merchant `shipping` entry: `price` and `free_above` include the VAT consumers pay."""
+    """A Merchant `shipping` entry: `price` and `free_above` include the VAT consumers pay.
+    `postal_codes` are the codes of this published entry (the net entry's, or `BT*` for the
+    Northern Ireland split)."""
 
     entry: MerchantShipping  # the net entry (`price_net`, `free_above_net`)
     price: Decimal  # what the consumer pays for the shipment, VAT included
     free_above: Decimal | None  # the net threshold at the same rate (gross)
     vat_rate: Decimal  # the percentage applied (0 for a vendor that charges none)
+    postal_codes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class GrossMerchantExport:
     entries: tuple[GrossMerchantShipping, ...]
     skipped: tuple[SkippedMethod, ...] = ()
+
+
+@dataclass(frozen=True)
+class _Group:
+    codes: tuple[str, ...]  # the postal codes published for this group
+    probes: tuple[str, ...]  # the postcodes priced; "" is the bare country
 
 
 def _categories(vendor: Vendor) -> list[str]:
@@ -60,6 +83,44 @@ def _categories(vendor: Vendor) -> list[str]:
     )
 
 
+def _probes(pattern: PostcodePattern) -> tuple[str, ...]:
+    if pattern.kind == "exact":
+        return (pattern.low,)
+    if pattern.kind == "prefix":
+        return (pattern.low, "")
+    return (pattern.low, pattern.high, "")
+
+
+def _northern_ireland_share(pattern: PostcodePattern) -> str:
+    """ "only" for a pattern wholly in `BT`, "maybe" when it can include `BT` postcodes, else ""."""
+    high = pattern.high or pattern.low
+    if pattern.low.startswith(_NI_PREFIX) and high.startswith(_NI_PREFIX):
+        return "only"
+    if pattern.kind == "exact":
+        return ""
+    top = _NI_PREFIX + "\U0010ffff"
+    return "maybe" if pattern.low <= top and high + "\U0010ffff" >= _NI_PREFIX else ""
+
+
+def _group(pairs: list[tuple[str, PostcodePattern]], *, ni: bool = False) -> _Group:
+    probes = [p for _, pattern in pairs for p in _probes(pattern)]
+    if ni or any(_northern_ireland_share(pattern) == "maybe" for _, pattern in pairs):
+        probes.append(NORTHERN_IRELAND_PROBE)
+    return _Group(tuple(c for c, _ in pairs), tuple(dict.fromkeys(probes)))
+
+
+def _groups(entry: MerchantShipping) -> list[_Group]:
+    """The postal-code groups to price for one net entry (Northern Ireland apart in GB)."""
+    pairs = list(zip(entry.postal_codes, entry.patterns, strict=True))
+    if entry.country != "GB":
+        return [_group(pairs)] if pairs else [_Group((), ("",))]
+    if not pairs:
+        return [_Group((), ("",)), _Group(NORTHERN_IRELAND_CODES, (NORTHERN_IRELAND_PROBE,))]
+    only = [pair for pair in pairs if _northern_ireland_share(pair[1]) == "only"]
+    rest = [pair for pair in pairs if pair not in only]
+    return [_group(part, ni=part is only) for part in (rest, only) if part]
+
+
 def merchant_shipping_gross(
     vendors: Iterable[Vendor], *, at: dt.datetime | None = None
 ) -> GrossMerchantExport:
@@ -70,40 +131,55 @@ def merchant_shipping_gross(
     net = merchant_shipping_export(vendor_list)
     entries: list[GrossMerchantShipping] = []
     skipped = list(net.skipped)
-    seen: set[tuple[int, str, str]] = set()
+    seen: set[tuple[int, str, str, str]] = set()
 
     def skip(entry: MerchantShipping, reason: str) -> None:
-        key = (entry.vendor_id, entry.method_key, reason)
+        key = (entry.vendor_id, entry.method_key, entry.country, reason)
         if key not in seen:
             seen.add(key)
-            skipped.append(SkippedMethod(entry.vendor_id, entry.method_key, reason))
+            skipped.append(SkippedMethod(entry.vendor_id, entry.method_key, reason, entry.country))
+
+    def worst_price(entry: MerchantShipping, probes: tuple[str, ...]) -> ConsumerPrice:
+        prices = [
+            consumer_price(
+                entry.price_net,
+                category,
+                vendor=by_id[entry.vendor_id],
+                country=entry.country,
+                postcode=probe or None,
+                at=at,
+            )
+            for category in categories[entry.vendor_id]
+            for probe in probes
+        ]
+        return max(prices, key=lambda p: (p.gross, p.rate))  # never below checkout
 
     for entry in net.entries:
         if not categories[entry.vendor_id]:
             skip(entry, SKIP_NO_GOODS)
             continue
         try:
-            prices: list[ConsumerPrice] = [
-                consumer_price(
-                    entry.price_net,
-                    category,
-                    vendor=by_id[entry.vendor_id],
-                    country=entry.country,
-                    at=at,
-                )
-                for category in categories[entry.vendor_id]
-            ]
+            groups = _groups(entry)
+            priced = [(group, worst_price(entry, group.probes)) for group in groups]
         except PriceUnavailable:
             skip(entry, SKIP_TAX_UNAVAILABLE)
             continue
-        worst = max(prices, key=lambda p: (p.gross, p.rate))  # never below checkout
         threshold = entry.free_above_net
-        entries.append(
-            GrossMerchantShipping(
-                entry=entry,
-                price=worst.gross,
-                free_above=None if threshold is None else gross_amount(threshold, worst.rate),
-                vat_rate=worst.rate,
+        base = priced[0][1]
+        for index, (group, worst) in enumerate(priced):
+            if (
+                index
+                and not entry.postal_codes
+                and (worst.gross, worst.rate) == (base.gross, base.rate)
+            ):
+                continue  # the Northern Ireland price equals the country's: no entry of its own
+            entries.append(
+                GrossMerchantShipping(
+                    entry=entry,
+                    price=worst.gross,
+                    free_above=None if threshold is None else gross_amount(threshold, worst.rate),
+                    vat_rate=worst.rate,
+                    postal_codes=group.codes,
+                )
             )
-        )
     return GrossMerchantExport(tuple(entries), tuple(skipped))
