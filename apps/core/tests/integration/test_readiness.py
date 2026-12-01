@@ -59,3 +59,20 @@ def test_readiness_failure_is_logged_once_per_dependency_per_minute(
             assert client.get("/readyz").status_code == 503
     assert len([r for r in caplog.records if r.name == "apps.core.health"]) == 1
     health.reset_log_throttle()
+
+
+def test_the_cache_check_reads_the_shared_generation_table_not_the_local_cache() -> None:
+    """ARC.40: the default cache is LocMem per process and cannot fail usefully; what every
+    process shares is the generation table in PostgreSQL."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from apps.core import health
+
+    with (
+        mock.patch("django.core.cache.cache.set", side_effect=AssertionError("local cache")),
+        mock.patch("django.core.cache.cache.get", side_effect=AssertionError("local cache")),
+        CaptureQueriesContext(connection) as queries,
+    ):
+        health.check_cache()
+    assert any("core_cachegeneration" in q["sql"] for q in queries.captured_queries)

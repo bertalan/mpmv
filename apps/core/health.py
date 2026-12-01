@@ -1,16 +1,18 @@
 """Readiness checks (OPS.2): the database, the cache and the media storage answer.
 
-Cheap on purpose: one `SELECT 1`, one cache round trip, one storage `exists`. The probe answers
-a status only; the reason of a failure goes to the log, never to the caller.
+Cheap on purpose: one `SELECT 1`, one read of the shared cache generations (ARC.40), one storage
+`exists`. The probe answers a status only; the reason of a failure goes to the log, never to the
+caller.
 """
 
 import logging
 import threading
 import time
 
-from django.core.cache import cache
 from django.core.files.storage import default_storage
 from django.db import connection
+
+from .models import CacheGeneration
 
 logger = logging.getLogger(__name__)
 
@@ -42,9 +44,9 @@ def check_database() -> None:
 
 
 def check_cache() -> None:
-    cache.set("mpmv:readyz", "1", timeout=10)
-    if cache.get("mpmv:readyz") != "1":
-        raise RuntimeError("cache round trip failed")
+    """The shared part of the cache (ARC.40): the generation table every process reads. The
+    payloads sit in a per-process LocMem cache, whose round trip cannot fail in a useful way."""
+    CacheGeneration.objects.values_list("value", flat=True).first()
 
 
 def check_storage() -> None:

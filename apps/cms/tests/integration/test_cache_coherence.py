@@ -1,4 +1,4 @@
-"""ARC.40: the footer and the help caches stay coherent across processes.
+"""ARC.40: the footer, help and snippet caches stay coherent across processes.
 
 Each gunicorn worker and the task worker has its own LocMem cache. A process here is a LocMem
 cache of its own (a separate `LOCATION`) with its generation memo expired: the change is made in
@@ -13,7 +13,13 @@ from django.core.cache import cache
 from django.test import Client, override_settings
 
 from apps.cms import help as help_lookup
-from apps.cms.tests.factories import FooterColumnFactory, FooterSettingsFactory, HelpEntryFactory
+from apps.cms import snippet_cache
+from apps.cms.tests.factories import (
+    ContentSnippetFactory,
+    FooterColumnFactory,
+    FooterSettingsFactory,
+    HelpEntryFactory,
+)
 from apps.core import cache_generations
 from apps.core.i18n import primary_language
 from tests.i18n import language_prefix
@@ -85,3 +91,13 @@ def test_a_new_help_entry_in_one_process_shows_in_another() -> None:
         found = help_lookup.help_for("home", "", primary_language())
     assert found is not None
     assert found.title == "Home help"
+
+
+def test_a_snippet_unpublished_in_one_process_moves_the_key_in_another() -> None:
+    snippet = ContentSnippetFactory.create()
+    with process("a"):
+        key = snippet_cache.fragment_key(7, primary_language())
+    with process("b"):
+        snippet.unpublish()
+    with process("a"):
+        assert snippet_cache.fragment_key(7, primary_language()) != key

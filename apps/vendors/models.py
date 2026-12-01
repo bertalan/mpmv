@@ -621,6 +621,10 @@ class Vendor(BaseModel):
         ),
     )
 
+    # ARC.40: part of the cache keys that show the closure notice (VEN.20), bumped in the
+    # closure change's own transaction (`closure_cache`). Not a form field.
+    closure_generation = models.PositiveBigIntegerField(default=0, editable=False)
+
     _stored_vat_number: str | None = None  # VAT number as loaded, to reset the VIES status
 
     class Meta:

@@ -1,32 +1,26 @@
 """Cache generation of a vendor's closure notice (VEN.20), the pattern of `cms.snippet_cache`.
 
 A page or fragment cache that shows the vendor's notice (SEO.6's anonymous page cache: the
-storefront, the product pages and the cart of the vendor) puts `generation(vendor_id)` in its key.
-It moves when the vendor's schedule changes, after the change is committed. The notice also
-changes with the calendar, so such a cache must expire no later than the notice's first or last
-day (spec 04): that part belongs to the page cache itself.
+storefront, the product pages and the cart of the vendor) puts `generation(vendor_id)` in its key,
+or `vendor.closure_generation` when it has the vendor row already. The notice also changes with
+the calendar, so such a cache must expire no later than the notice's first or last day (spec 04):
+that part belongs to the page cache itself.
 
-The counter lives in the default cache. With the per-process LocMem backend a bump in one worker
-is not seen by the others, so SEO.6 must run on a shared backend before it reads this.
+The number is a column of the vendor (ARC.40), bumped with `F() + 1` in the closure change's own
+transaction: every process reads the same number, a rolled-back change leaves it alone, and no
+reader sees the new number before the closure itself is committed.
 """
 
-from django.core.cache import cache
-from django.db import transaction
+from django.db.models import F
 
-
-def _key(vendor_id: int) -> str:
-    return f"vendors:closures:generation:{vendor_id}"
+from .models import Vendor
 
 
 def generation(vendor_id: int) -> int:
-    return int(cache.get_or_set(_key(vendor_id), 1, None) or 1)
+    rows = Vendor.objects.filter(pk=vendor_id).values_list("closure_generation", flat=True)
+    return rows.first() or 0
 
 
 def drop_closure_cache(vendor_id: int) -> None:
-    """Start a new generation for the vendor once the surrounding transaction commits."""
-
-    def _bump() -> None:
-        generation(vendor_id)  # makes sure the key exists
-        cache.incr(_key(vendor_id))
-
-    transaction.on_commit(_bump)
+    """Start a new generation for the vendor, in the caller's transaction."""
+    Vendor.objects.filter(pk=vendor_id).update(closure_generation=F("closure_generation") + 1)
