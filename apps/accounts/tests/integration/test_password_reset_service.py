@@ -9,6 +9,7 @@ import datetime as dt
 import re
 import secrets
 import time
+from dataclasses import replace
 from unittest import mock
 
 import pytest
@@ -20,6 +21,7 @@ from django.test import Client, override_settings
 from django.test.utils import CaptureQueriesContext
 
 from apps.accounts import password_reset as reset
+from apps.accounts import services
 from apps.accounts.engine import action_nonce_digest
 from apps.accounts.models import ActionLinkUse, User, UserSession
 from apps.accounts.services import (
@@ -27,10 +29,12 @@ from apps.accounts.services import (
     ACCOUNT_LOCKOUT,
     IP_LOCKOUT,
     UNKNOWN_ACCOUNT,
+    ActionLinkSpent,
     check_action_token,
     issue_action_token,
     login_retry_after,
     record_failed_login,
+    spend_session_free_link,
 )
 from apps.accounts.tests.factories import UserFactory
 from apps.core.audit import AuditContext
@@ -230,7 +234,7 @@ def test_refused_links_are_audited_against_the_account(customer: User) -> None:
         for row in AuditLog.objects.filter(action="accounts.action_link.refused")
     }
     assert {"expired", "revoked"} <= reasons
-    assert reasons & {"used", "revoked"}
+    assert "revoked" in reasons  # a password change revokes the link before its use is looked at
 
 
 def test_a_parallel_winner_makes_the_loser_fail_and_changes_nothing(
@@ -424,3 +428,97 @@ def test_confirm_rate_limit_is_per_ip() -> None:
     with override_settings(PASSWORD_RESET_IP_LIMIT=1):
         assert not reset.confirm_retry_after(IP)
         assert reset.confirm_retry_after(IP)
+
+
+def test_a_spent_nonce_refuses_a_link_whose_password_did_not_change(customer: User) -> None:
+    token = issued_link(customer)
+    nonce = check_action_token(token).claims.nonce  # type: ignore[union-attr]
+    assert check_action_token(token).refusal is None
+    ActionLinkUse.objects.create(
+        nonce_digest=action_nonce_digest(nonce),
+        purpose=reset.PURPOSE,
+        object_key=str(customer.public_id),
+        user=customer,
+    )
+    assert check_action_token(token).refusal == "used"
+    assert reset.resolve_reset_link(token) is None
+
+
+def test_spend_session_free_link_refuses_other_kinds_of_link(customer: User) -> None:
+    sign_in_token = issue_action_token(
+        purpose=reset.PURPOSE,
+        object_key=str(customer.public_id),
+        recipient=customer,
+        version=reset.LINK_VERSION,
+    )
+    sign_in_check = check_action_token(sign_in_token)
+    assert sign_in_check.refusal is None
+    # The same valid check under a sign-in purpose (not session-free): refused, nothing spent.
+    sign_in_purpose = replace(
+        services._ACTION_PURPOSES[reset.PURPOSE], session_free=False, link_path=None
+    )
+    with (
+        mock.patch.dict(services._ACTION_PURPOSES, {reset.PURPOSE: sign_in_purpose}),
+        pytest.raises(ActionLinkSpent),
+    ):
+        spend_session_free_link(sign_in_check, ctx=CTX)
+    # An email-bound check has no user: refused too.
+    services.register_action_purpose(
+        services.ActionPurpose(
+            name="tests.bound",
+            version_of=lambda key: "1",
+            url_of=lambda key: "/x/",
+            email_of=lambda key: "legal@example.com",
+        )
+    )
+    try:
+        bound = check_action_token(
+            issue_action_token(purpose="tests.bound", object_key="k", version="1")
+        )
+    finally:
+        services._ACTION_PURPOSES.pop("tests.bound", None)
+    assert bound.refusal is None
+    assert bound.email_bound
+    with pytest.raises(ActionLinkSpent):
+        spend_session_free_link(bound, ctx=CTX)
+    assert not ActionLinkUse.objects.exists()
+
+
+def test_the_mail_lifetime_follows_the_setting_after_startup(customer: User) -> None:
+    with override_settings(PASSWORD_RESET_TIMEOUT=600):
+        token = issued_link(customer)
+    claims = check_action_token(token).claims
+    assert claims is not None
+    assert claims.expires_at - time.time() <= 600 + 2
+    assert reset.resolve_reset_link(token, now=time.time() + 700) is None
+
+
+def test_a_refusal_found_under_the_lock_is_audited(customer: User, password: str) -> None:
+    token = issued_link(customer)
+    nonce = check_action_token(token).claims.nonce  # type: ignore[union-attr]
+    real_usable = reset._usable
+    calls: list[int] = []
+
+    def usable_then_spent(tok: str, now: float | None) -> object:
+        calls.append(1)
+        if len(calls) == 2:  # the re-check under the lock: another request spent it meanwhile
+            ActionLinkUse.objects.create(
+                nonce_digest=action_nonce_digest(nonce),
+                purpose=reset.PURPOSE,
+                object_key=str(customer.public_id),
+                user=customer,
+            )
+        return real_usable(tok, now)
+
+    with (
+        mock.patch.object(reset, "_usable", usable_then_spent),
+        pytest.raises(reset.InvalidResetLink),
+    ):
+        reset.complete_reset(token, new_password(), ctx=CTX)
+    customer.refresh_from_db()
+    assert customer.check_password(password)
+    reasons = [
+        row.after["reason"]
+        for row in AuditLog.objects.filter(action="accounts.action_link.refused")
+    ]
+    assert reasons == ["used"]
