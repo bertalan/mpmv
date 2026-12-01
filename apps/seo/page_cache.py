@@ -35,7 +35,6 @@ class LazyFileBasedCache(FileBasedCache):
     directory is now created on the first write (`set` already calls `_createdir`)."""
 
     _building = False
-    _safe: bool | None = None
     _dir: str
 
     def __init__(self, dir: str, params: dict[str, Any]) -> None:
@@ -51,20 +50,24 @@ class LazyFileBasedCache(FileBasedCache):
 
     def _directory_is_ours(self) -> bool:
         """FileBasedCache unpickles its files, so a directory another user can write to is code
-        execution. Checked once per process, while the directory exists: owned by this user and
-        closed to group and others. A missing directory is fine (we create it 0o700)."""
-        if self._safe:
-            return True
+        execution. Checked on every call (one `os.stat`, cheaper than the `open` after it): a
+        directory that exists, owned by this user and closed to group and others. A missing
+        directory is not ours: reads miss, and only `set`/`add` create it (0o700)."""
         try:
             info = os.stat(self._dir)
-        except FileNotFoundError:
-            return True  # not cached: the first write creates it, then the next call checks
         except OSError:
             return False
-        ours = stat.S_ISDIR(info.st_mode) and info.st_uid == os.geteuid()
-        ours = ours and info.st_mode & 0o077 == 0
-        self._safe = ours
-        return ours
+        return (
+            stat.S_ISDIR(info.st_mode) and info.st_uid == os.geteuid() and info.st_mode & 0o077 == 0
+        )
+
+    def _writable_directory(self) -> bool:
+        """Create the directory if missing, then verify it before anything is written."""
+        try:
+            self._createdir()
+        except OSError:
+            return False
+        return self._directory_is_ours()
 
     def get(self, key: Any, default: Any = None, version: Any = None) -> Any:
         return super().get(key, default, version) if self._directory_is_ours() else default
@@ -78,16 +81,15 @@ class LazyFileBasedCache(FileBasedCache):
     def add(
         self, key: Any, value: Any, timeout: Any = DEFAULT_TIMEOUT, version: Any = None
     ) -> bool:
-        if not self._directory_is_ours():
+        if not self._writable_directory():
             return False
         return super().add(key, value, timeout, version)
 
     def set(
         self, key: Any, value: Any, timeout: Any = DEFAULT_TIMEOUT, version: Any = None
     ) -> None:
-        if self._directory_is_ours():
+        if self._writable_directory():
             super().set(key, value, timeout, version)
-            self._directory_is_ours()  # a directory we just created is checked now
 
 
 CACHE_ALIAS = "pagecache"

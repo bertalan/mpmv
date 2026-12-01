@@ -154,3 +154,46 @@ def _response() -> Any:
     from django.http import HttpResponse
 
     return HttpResponse(b"x")
+
+
+def _spy_open(monkeypatch: Any) -> list[object]:
+    opened: list[object] = []
+    real_open = open
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        opened.append(args)
+        return real_open(*args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", spy)
+    return opened
+
+
+def test_a_missing_directory_is_a_miss_and_nothing_is_opened(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    target = tmp_path / "c"
+    opened = _spy_open(monkeypatch)
+    with override_settings(CACHES=_caches(target)):
+        cache = caches["pagecache"]
+        assert cache.get("k", "dflt") == "dflt"
+        assert cache.has_key("k") is False
+        assert cache.touch("k", 60) is False
+    assert opened == []
+    assert not target.exists()
+
+
+def test_a_directory_replaced_by_an_open_one_is_not_trusted_again(tmp_path: Path) -> None:
+    target = tmp_path / "c"
+    with override_settings(CACHES=_caches(target)):
+        cache = caches["pagecache"]
+        cache.set("k", "v", 60)
+        assert cache.get("k") == "v"
+        for entry in target.iterdir():
+            entry.unlink()
+        target.rmdir()
+        target.mkdir()
+        target.chmod(0o777)
+        assert cache.get("k") is None
+        assert cache.has_key("k") is False
+        cache.set("k2", "v", 60)
+        assert os.listdir(target) == []
