@@ -267,3 +267,33 @@ def test_the_skip_record_names_the_country() -> None:
     result = export(method({"isl": FIXED}, countries=frozenset({"IT"})), ISLAND)
     assert engine.SkippedMethod(7, "x", "r").country == ""
     assert result.skipped == ()
+
+
+def test_a_zone_inside_two_surcharged_areas_is_priced_like_the_area_checkout_picks() -> None:
+    north = SpecialAreaSnap("a-north", engine.ISLAND, frozenset({"IT"}), ("07*",))
+    other = AreaTreatment(engine.SURCHARGE, engine.FIXED, D("10.00"))
+    m = method({"isl": FIXED, "a-north": other}, postcode_patterns=("07*",))
+    areas = (ISLAND, north)
+    entries = [e for e in export(m, *areas).entries if e.postal_codes == ("07*",)]
+    assert entries
+    # same kind: the lowest code (a-north, +10.00) wins at checkout, not the last one (isl, +7.00)
+    assert checkout_net(m, areas, "07100", "1") == D("20.00")
+    assert entries[0].price_net == D("20.00")
+    assert export(m, *reversed(areas)) == export(m, *areas)
+
+
+def test_a_zone_inside_two_areas_that_checkout_splits_is_skipped() -> None:
+    narrow = SpecialAreaSnap("a-narrow", engine.ISLAND, frozenset({"IT"}), ("07100",))
+    m = method({"isl": FIXED, "a-narrow": PERCENT}, postcode_patterns=("07100", "07200"))
+    result = export(m, ISLAND, narrow)
+    assert result.entries == ()
+    assert [s.reason for s in result.skipped] == [engine.SKIP_AREA_OVERLAP]
+
+
+def test_an_area_the_zone_never_reaches_never_drops_the_country() -> None:
+    # An open-ended band with a per-kg area elsewhere is unbounded only where the zone reaches.
+    open_bands = (BandSnap(D("0"), None, D("10.00")),)
+    m = method({"isl": PER_KG}, bands=open_bands, postcode_patterns=("00*",))
+    result = export(m, ISLAND)
+    assert result.skipped == ()
+    assert [(e.price_net, e.area_code) for e in result.entries] == [(D("10.00"), "")]

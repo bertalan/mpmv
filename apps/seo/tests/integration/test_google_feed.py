@@ -20,7 +20,7 @@ from apps.catalog.tests.factories import (
 )
 from apps.core.i18n import primary_language
 from apps.core.site_url import site_root_url
-from apps.core.tests.factories import PlatformOperatorFactory, utc
+from apps.core.tests.factories import MediaImageRenditionFactory, PlatformOperatorFactory, utc
 from apps.seo.feed import google_feed_xml
 from apps.shipping.models import SpecialArea
 from apps.shipping.tests.factories import (
@@ -284,3 +284,119 @@ def test_the_feed_query_count_does_not_grow_with_products_variants_or_images(
         return len(ctx)
 
     assert count(4) == count(1)
+
+
+def test_the_query_count_covers_simple_products_renditions_and_variant_images(
+    vendor: Vendor,
+) -> None:
+    def count(n: int) -> int:
+        Product.objects.all().delete()
+        for _i in range(n):
+            item = _variable(vendor)
+            MediaImageRenditionFactory.create(
+                image=item.images.first().image, filter_spec="width-1200"
+            )
+            ProductImageFactory.create(product=item, variant=item.variants.first(), position=3)
+            _product(vendor, price_net=D("10.00"))
+        with CaptureQueriesContext(connection) as ctx:
+            google_feed_xml("en")
+        return len(ctx)
+
+    assert count(4) == count(1)
+
+
+def _stem(row: Any) -> str:
+    return str(row.image.file.name).rsplit("/", 1)[-1].split(".")[0]
+
+
+def test_the_image_link_is_the_width_1200_rendition_when_it_exists(vendor: Vendor) -> None:
+    item = _product(vendor, image=False)
+    cover = ProductImageFactory.create(product=item, position=0, is_cover=True)
+    MediaImageRenditionFactory.create(image=cover.image, filter_spec="width-1200")
+    (found,) = _items("en")
+    link = str(found.findtext("g:image_link", namespaces=NS))
+    assert "rendition" in link
+    assert _stem(cover) not in link  # the rendition, not the original
+
+
+def test_an_image_dedicated_to_another_language_is_never_the_image_link(vendor: Vendor) -> None:
+    item = _product(vendor, image=False)
+    german = ProductImageFactory.create(product=item, position=0, is_cover=True, language="de")
+    neutral = ProductImageFactory.create(product=item, position=1)
+    (found,) = _items("en")
+    assert _stem(neutral) in str(found.findtext("g:image_link", namespaces=NS))
+    assert _stem(german) not in google_feed_xml("en")
+
+
+def test_a_variant_gallery_leads_with_its_own_images_then_falls_back_to_the_product(
+    vendor: Vendor,
+) -> None:
+    item = _variable(vendor)
+    shared = ProductImageFactory.create(product=item, position=0)
+    small, large = item.variants.order_by("position")
+    own = ProductImageFactory.create(product=item, variant=small, position=1)
+    foreign = ProductImageFactory.create(product=item, variant=large, position=1, language="de")
+    found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
+    first = found["MPN-s"]
+    assert _stem(own) in str(first.findtext("g:image_link", namespaces=NS))
+    more = " ".join(str(e.text) for e in first.findall("g:additional_image_link", NS))
+    assert _stem(shared) in more
+    second = found["MPN-l"]  # its only own image is for German: the product gallery shows
+    shown = [second.findtext("g:image_link", namespaces=NS)]
+    shown += [e.text for e in second.findall("g:additional_image_link", NS)]
+    assert any(_stem(shared) in str(link) for link in shown)
+    assert _stem(foreign) not in google_feed_xml("en")
+
+
+def test_the_first_variant_of_a_migrated_variable_product_keeps_the_legacy_id(
+    vendor: Vendor,
+) -> None:
+    item = _variable(vendor)
+    Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
+    ids = [e.findtext("g:id", namespaces=NS) for e in _items("en")]
+    assert sorted(ids, key=lambda i: i != "4412")[0] == "4412"
+    assert ids.count("4412") == 1
+    assert sum(1 for i in ids if str(i).startswith("mpmv-")) == 1
+
+
+def test_a_zero_weight_override_is_a_weight_not_a_missing_one(vendor: Vendor) -> None:
+    from apps.seo.feed import feed_products
+
+    item = _variable(vendor)
+    Product.objects.filter(pk=item.pk).update(weight_kg=D("0.500"))
+    item.variants.filter(sku__startswith="V-S").update(weight_kg_override=D("0"))
+    weights = {p.mpn: p.weight_kg for p in feed_products("en")}
+    assert weights == {"MPN-s": D("0"), "MPN-l": D("0.500")}
+
+
+def test_a_variant_of_a_draft_product_or_a_suspended_vendor_is_not_listed(
+    vendor: Vendor,
+) -> None:
+    draft = _variable(vendor)
+    Product.objects.filter(pk=draft.pk).update(status=Product.Status.DRAFT)
+    assert _items("en") == []
+    Product.objects.filter(pk=draft.pk).update(status=Product.Status.PUBLISHED)
+    assert len(_items("en")) == 2
+    Vendor.objects.filter(pk=vendor.pk).update(status=Vendor.Status.SUSPENDED)
+    assert _items("en") == []
+
+
+def test_a_country_skipped_by_the_shipping_export_is_logged_and_reported(
+    vendor: Vendor, caplog: pytest.LogCaptureFixture
+) -> None:
+    from apps.seo.feed import feed_report
+    from apps.shipping.tests.factories import SpecialAreaFactory
+
+    _product(vendor, weight_kg=D("0.500"))
+    zone = ShippingZoneFactory.create(countries=["IT"])
+    method = ShippingMethodFactory.create(vendor=vendor, zone=zone)
+    WeightBandFactory.create(method=method, cost_net=D("9.90"))
+    # A province-only area cannot be shown in the feed: the country is skipped, with the reason.
+    SpecialAreaFactory.create(postcode_patterns=[], states=["NU"])
+    with caplog.at_level("WARNING", logger="apps.seo.feed"):
+        report = feed_report("en")
+    assert report.skipped_countries() == {"IT": 1}
+    assert [(s.vendor_id, s.country) for s in report.skipped] == [(vendor.pk, "IT")]
+    assert any("country IT" in r.getMessage() for r in caplog.records)
+    (found,) = _items("en")
+    assert found.find("g:shipping", NS) is None

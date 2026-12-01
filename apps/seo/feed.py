@@ -17,7 +17,9 @@ or material as the Google attributes. A variable product without variants is not
 variants and their options are prefetched: the query count does not grow with the products.
 """
 
-from dataclasses import replace
+import logging
+from collections import Counter
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from django.db.models import Prefetch, QuerySet
@@ -33,15 +35,36 @@ from apps.core.images import prefetch_renditions, rendition_or_original
 from apps.core.money import CURRENCY
 from apps.core.services import current_operator
 from apps.core.site_url import absolute_url, site_root_url
+from apps.shipping.engine import SkippedMethod
 from apps.tax.prices import PriceTables, PriceUnavailable, consumer_price, load_tables
 
 from . import feed_engine as engine
 from .merchant_shipping import merchant_shipping_gross
 from .sitemaps import public_product_texts
 
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class FeedReport:
+    """The candidates of a language and what the shipping export left out (SHP.11): a country
+    skipped for a vendor's method has no shipping entry, so staff must see why it disappeared."""
+
+    products: list[engine.FeedProduct]
+    skipped: tuple[SkippedMethod, ...] = ()
+
+    def skipped_countries(self) -> dict[str, int]:
+        """Per country, how many methods were skipped (the empty key is a method-wide skip)."""
+        return dict(sorted(Counter(item.country for item in self.skipped).items()))
+
 
 def feed_products(language: str) -> list[engine.FeedProduct]:
-    """The snapshots of the language's candidates; the engine decides what is listed."""
+    return feed_report(language).products
+
+
+def feed_report(language: str) -> FeedReport:
+    """The snapshots of the language's candidates (the engine decides what is listed) and the
+    shipping skips, each logged with vendor, method, country and reason."""
     country = str(current_operator().country)
     images = Prefetch("product__images", queryset=ProductImage.objects.select_related("image"))
     variants = Prefetch(
@@ -61,7 +84,17 @@ def feed_products(language: str) -> list[engine.FeedProduct]:
     prefetch_renditions(img.image for row in rows for img in row.product.images.all())
     vendors = {row.product.vendor_id: row.product.vendor for row in rows}
     shipping: dict[int, list[engine.FeedShipping]] = {}
-    for gross in merchant_shipping_gross(vendors.values()).entries:
+    export = merchant_shipping_gross(vendors.values())
+    for item in export.skipped:
+        logger.warning(
+            "Merchant feed %s: shipping skipped for vendor %s, method %s, country %s: %s",
+            language,
+            item.vendor_id,
+            item.method_key,
+            item.country or "-",
+            item.reason,
+        )
+    for gross in export.entries:
         entry = gross.entry
         shipping.setdefault(entry.vendor_id, []).append(
             engine.FeedShipping(
@@ -81,7 +114,7 @@ def feed_products(language: str) -> list[engine.FeedProduct]:
     out: list[engine.FeedProduct] = []
     for row in rows:
         out.extend(_snapshots(row, language, country, shipping, tables))
-    return out
+    return FeedReport(out, tuple(export.skipped))
 
 
 IMAGE_FILTER = "width-1200"  # a rendition the image job makes (core.images.EXTRA_OPERATIONS)
@@ -156,7 +189,10 @@ def _snapshots(
         link, more = _images(shared)
         return [replace(base, image_link=link, additional_images=more)]
     items = []
-    for variant in product.variants.all():
+    # A migrated variable product was one item whose id was the legacy post id: the first
+    # variant (the one the product page selects) keeps it, so Merchant history follows.
+    variants = sorted(product.variants.all(), key=lambda v: (v.position, v.pk))
+    for index, variant in enumerate(variants):
         own = [r for r in product.images.all() if r.variant_id == variant.pk]
         cover = next((r for r in product.images.all() if r.pk == variant.cover_image_id), None)
         shown = catalog_engine.variant_gallery(own, gallery, cover, language) or shared
@@ -167,12 +203,14 @@ def _snapshots(
                 base,
                 public_id=str(variant.public_id),
                 item_group_id=str(product.public_id),
-                legacy_id=None,
+                legacy_id=legacy if index == 0 else None,
                 stock_status=variant.stock_status,
                 price_gross=_gross(net, product, country, tables),
                 gtin=variant.gtin,
                 mpn=variant.mpn,
-                weight_kg=variant.weight_kg_override or product.weight_kg,
+                weight_kg=product.weight_kg
+                if variant.weight_kg_override is None
+                else variant.weight_kg_override,
                 image_link=link,
                 additional_images=more,
                 attributes=_attributes(variant, language),
