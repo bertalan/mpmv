@@ -88,7 +88,7 @@ Stored and served pages send `Cache-Control: public, max-age=0, must-revalidate`
 
 ## Storage
 
-A Django `FileBasedCache` (alias `pagecache`) in `var/page-cache`, outside `MEDIA_ROOT` and
+A Django `FileBasedCache` (alias `pagecache`) in `<tmp>/mpmv-page-cache` (the image root is read-only, `/tmp` is a tmpfs), outside `MEDIA_ROOT` and
 `STATIC_ROOT`. It pickles entries: never expose the directory and never share it with an untrusted
 writer. The web and the task worker must share this directory (one volume in both containers: part of
 3/3), or a purge issued by the worker (scheduled publish, event tasks) never reaches the web
@@ -100,7 +100,7 @@ anonymous page and stores nothing. A cache that cannot be read or written is a m
 |---|---|---|
 | `PAGE_CACHE_ENABLED` | `MPMV_PAGE_CACHE` | off |
 | `PAGE_CACHE_SECONDS` | `MPMV_PAGE_CACHE_SECONDS` | 300 |
-| `CACHES["pagecache"]["LOCATION"]` | `MPMV_PAGE_CACHE_DIR` | `var/page-cache` |
+| `CACHES["pagecache"]["LOCATION"]` | `MPMV_PAGE_CACHE_DIR` | `<tmp>/mpmv-page-cache` |
 
 ## Purges
 
