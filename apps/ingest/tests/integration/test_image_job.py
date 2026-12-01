@@ -24,7 +24,7 @@ from apps.core.models import AuditLog, ImageLicence
 from apps.core.tasks import PermanentJobError
 from apps.core.tests.factories import ImageLicenceFactory
 from apps.ingest import image_engine as ie
-from apps.ingest import image_job, images, tasks
+from apps.ingest import image_job, images, services, tasks
 from apps.ingest.models import ImportRun
 from apps.ingest.tests.factories import ImportRunFactory, SupplierSourceFactory
 
@@ -453,10 +453,12 @@ def test_a_ref_that_forges_a_progress_line_does_not_skip_a_product() -> None:
     ):
         tasks.images.func(run_id=run.pk, batch=entries, licence_code=licence.code)
     run.refresh_from_db()
-    assert run.progress == {"done": {str(product.pk): 0}}
-    assert all(line.startswith(("rejected", "done")) or not line for line in run.log.splitlines())
-    assert "\r" not in run.log
-    assert not any(line.startswith("done product") for line in run.log.splitlines())
+    assert run.progress["done"] == {str(product.pk): 0}
+    lines = run.progress["lines"]
+    assert lines
+    assert all(line.startswith("rejected") for line in lines)
+    assert not any("\n" in line or "\r" in line for line in lines)
+    assert not any(line.startswith("done product") for line in lines)
     with mock.patch.object(image_job, "get_fetcher", return_value=fetcher):
         tasks.images.func(run_id=run.pk, batch=entries, licence_code=licence.code)
     run.refresh_from_db()
@@ -498,3 +500,148 @@ def test_the_run_stays_running_between_retries_and_fails_after_the_last() -> Non
     alert.assert_called_once()
     assert alert.call_args.args[0].key == "ingest.images.failed"
     assert AuditLog.objects.filter(action="ingest.run.status_changed").count() > audits
+
+
+def last_attempt_context() -> Any:
+    return mock.Mock(job=mock.Mock(attempts=99))
+
+
+def test_a_failing_start_transition_on_the_last_attempt_closes_the_run_and_alerts() -> None:
+    licence, product, run = setup()
+    run.source.write_enabled = False
+    run.source.save()
+    with (
+        mock.patch.object(tasks, "raise_alert") as alert,
+        pytest.raises(Exception, match="no longer enabled"),
+    ):
+        tasks.images.func(
+            last_attempt_context(),
+            run_id=run.pk,
+            batch=batch(product, ["a"]),
+            licence_code=licence.code,
+        )
+    run.refresh_from_db()
+    assert run.status in {"failed", "cancelled"}
+    assert run.finished_at is not None
+    assert alert.call_count == 1
+
+
+def test_a_failing_final_transition_on_the_last_attempt_fails_the_run_and_alerts() -> None:
+    licence, product, run = setup()
+    real = services.transition_run
+
+    def boom(run_: ImportRun, target: str, **kwargs: Any) -> Any:
+        if target == "succeeded":
+            raise RuntimeError("database went away")
+        return real(run_, target, **kwargs)
+
+    with (
+        mock.patch.object(tasks, "raise_alert") as alert,
+        mock.patch.object(services, "transition_run", side_effect=boom),
+        mock.patch.object(
+            image_job, "get_fetcher", return_value=FakeFetcher({REF.format("a"): png("red")})
+        ),
+        pytest.raises(RuntimeError),
+    ):
+        tasks.images.func(
+            last_attempt_context(),
+            run_id=run.pk,
+            batch=batch(product, ["a"]),
+            licence_code=licence.code,
+        )
+    run.refresh_from_db()
+    assert run.status == "failed"
+    assert alert.call_count == 1
+
+
+def test_a_failing_start_transition_before_the_last_attempt_is_only_retried() -> None:
+    licence, product, run = setup()
+    run.source.write_enabled = False
+    run.source.save()
+    with (
+        mock.patch.object(tasks, "raise_alert") as alert,
+        pytest.raises(Exception, match="no longer enabled"),
+    ):
+        tasks.images.func(
+            mock.Mock(job=mock.Mock(attempts=1)),
+            run_id=run.pk,
+            batch=batch(product, ["a"]),
+            licence_code=licence.code,
+        )
+    run.refresh_from_db()
+    assert run.status == "queued"
+    assert alert.call_count == 0
+
+
+def test_many_rejected_photos_keep_a_capped_log_written_once() -> None:
+    licence, product, run = setup()
+    total = image_job.MAX_LOG_LINES + 30
+    names = [f"bad{i}" for i in range(total)]
+    files = {n: f"not an image {n}".encode() for n in names}
+    saves: list[int] = []
+    real = image_job._save_progress
+
+    def counting(run_: ImportRun, totals: Any) -> None:
+        saves.append(len(totals.lines))
+        real(run_, totals)
+
+    many = [
+        {"product_id": product.pk, "images": [{"ref": REF.format(n), "title": n} for n in names]},
+        *[
+            {"product_id": ProductFactory.create(vendor=run.source.vendor).pk, "images": []}
+            for _ in range(3)
+        ],
+    ]
+    with mock.patch.object(image_job, "_save_progress", side_effect=counting):
+        run_task(run, many, licence, files)
+    run.refresh_from_db()
+    assert run.status == "succeeded"
+    assert run.errors == total
+    assert len(run.progress["lines"]) == image_job.MAX_LOG_LINES
+    assert run.progress["more"] == 30
+    assert "... 30 more" in run.log
+    assert len(run.log.splitlines()) <= image_job.MAX_LOG_LINES + 3
+    assert len(saves) == 4
+
+
+def test_a_fetcher_failure_on_a_retry_appends_to_what_was_logged() -> None:
+    licence, product, run = setup()
+    second = ProductFactory.create(vendor=run.source.vendor)
+    entries = [
+        *batch(product, ["bad"]),
+        {"product_id": second.pk, "images": [{"ref": REF.format("c"), "title": "c"}]},
+    ]
+    real = images.import_product_images
+    calls = {"n": 0}
+
+    def flaky(*args: Any, **kwargs: Any) -> Any:
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("database went away")
+        return real(*args, **kwargs)
+
+    with (
+        mock.patch.object(images, "import_product_images", side_effect=flaky),
+        pytest.raises(RuntimeError),
+    ):
+        run_task(run, entries, licence, {"bad": b"not an image", "c": png("red")})
+    with pytest.raises(PermanentJobError):
+        run_task(run, entries, licence, {"bad": b"x", "c": image_job.FetcherUnavailable("down")})
+    run.refresh_from_db()
+    assert run.status == "failed"
+    assert f"rejected {REF.format('bad')}" in run.log
+    assert "down" in run.log
+
+
+def test_a_stale_duplicate_delivery_does_not_double_count_a_finished_product() -> None:
+    licence, product, run = setup()
+    stale = ImportRun.objects.select_related("source__vendor").get(pk=run.pk)
+    fetcher = FakeFetcher({REF.format("a"): png("red")})
+    entries = image_job.decode_batch(batch(product, ["a"]))
+    kwargs: dict[str, Any] = {"fetcher": fetcher, "licence": licence, "ctx": CTX}
+    image_job.import_batch(run, entries, **kwargs)
+    totals = image_job.import_batch(stale, entries, **kwargs)  # sees the row lock's fresh state
+    run.refresh_from_db()
+    assert (run.seen, run.created) == (1, 1)
+    assert totals.counters["created"] == 1
+    assert ProductImage.objects.filter(product=product).count() == 1

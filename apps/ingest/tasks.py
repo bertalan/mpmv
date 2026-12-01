@@ -97,9 +97,9 @@ def images(
     if engine.is_terminal_run(run.status):
         logger.info("ingest.images: run %s is already %s, nothing to do", run_id, run.status)
         return
-    if run.status == ImportRun.Status.QUEUED:
-        services.transition_run(run, engine.RUNNING, ctx=ctx)
     try:
+        if run.status == ImportRun.Status.QUEUED:
+            services.transition_run(run, engine.RUNNING, ctx=ctx)
         entries = image_job.decode_batch(batch)
         licence = ImageLicence.objects.filter(code=licence_code).first() if licence_code else None
         totals = image_job.import_batch(
@@ -109,10 +109,18 @@ def images(
             licence=licence,
             ctx=ctx,
         )
+        run.refresh_from_db()
+        services.transition_run(
+            run, engine.SUCCEEDED, ctx=ctx, counters=totals.counters, log=totals.log(run.dry_run)
+        )
     except (image_job.UndecodableBatch, image_job.FetcherUnavailable) as error:
         run.refresh_from_db()
         services.transition_run(
-            run, engine.FAILED, ctx=ctx, counters={"errors": run.errors + 1}, log=str(error)
+            run,
+            engine.FAILED,
+            ctx=ctx,
+            counters={"errors": run.errors + 1},
+            log=f"{image_job.progress_log(run)}\n{error}".strip(),
         )
         raise PermanentJobError(str(error)) from error
     except Exception as error:
@@ -120,22 +128,30 @@ def images(
         if retry_policy(images).delay_after(attempts) is None:  # no retry left
             _fail_for_good(run, error, ctx)
         raise
-    services.transition_run(
-        run, engine.SUCCEEDED, ctx=ctx, counters=totals.counters, log=totals.log(run.dry_run)
-    )
 
 
 def _fail_for_good(run: ImportRun, error: Exception, ctx: AuditContext) -> None:
     """The last retry failed: close the run as failed and alert once (never raises)."""
     try:
         run.refresh_from_db()
+        message = (
+            f"{image_job.progress_log(run)}\nfailed after the last retry: {type(error).__name__}"
+        )
+        if (
+            run.status == ImportRun.Status.QUEUED
+        ):  # queued -> failed is not allowed: go through running
+            try:
+                services.transition_run(run, engine.RUNNING, ctx=ctx)
+            except Exception:  # e.g. writes switched off: the run can only be cancelled
+                services.transition_run(run, engine.CANCELLED, ctx=ctx, log=message.strip())
+                run.refresh_from_db()
         if not engine.is_terminal_run(run.status):
             services.transition_run(
                 run,
                 engine.FAILED,
                 ctx=ctx,
                 counters={"errors": run.errors + 1},
-                log=f"{run.log}\nfailed after the last retry: {type(error).__name__}".strip(),
+                log=message.strip(),
             )
     except Exception:  # the original error must reach the queue
         logger.exception("ingest.images: run %s could not be closed as failed", run.pk)

@@ -7,11 +7,17 @@ updated = replaced, unchanged, skipped = duplicates, errors = rejected or not fe
 retired count and the rejection reasons go in the run's log (control characters escaped, long
 text cut: the log is for people and never read back).
 
+The rejection lines are kept in the run's structured `progress` (at most MAX_LOG_LINES, then a
+"... N more" count) and written to the log once, when the run ends; the log column is not
+rewritten per product.
+
 Identity: seen == created + updated + unchanged + skipped + errors, always (a photo of a product
 that is not the vendor's counts as seen and as an error). Progress is saved after each product
-in the run's structured `progress` field (`{"done": {"<product id>": retired}}`) with the run's
-counters, so a retry after a failure skips the products already done and the final counters cover
-the whole run. Nothing the vendor controls is ever parsed back.
+in the run's structured `progress` field (`{"done": {"<product id>": retired}, "lines": [...],
+"more": N}`) with the run's counters, under a row lock on the run, so a duplicate delivery running
+at the same time skips what the other one finished. A retry after a failure skips the products
+already done and the final counters cover the whole run. Nothing the vendor controls is parsed
+back.
 """
 
 import logging
@@ -72,6 +78,7 @@ _COUNTER_OF = {
 
 
 MAX_LOG_TEXT = 200
+MAX_LOG_LINES = 200
 
 
 def clean(text: object, limit: int = MAX_LOG_TEXT) -> str:
@@ -86,29 +93,46 @@ class BatchTotals:
     counters: dict[str, int]
     retired: int = 0
     lines: list[str] = field(default_factory=list)
+    more: int = 0  # lines dropped after MAX_LOG_LINES
     done: dict[int, int] = field(default_factory=dict)  # product id -> photos it retired
 
     @classmethod
     def resume(cls, run: ImportRun) -> "BatchTotals":
         """The totals so far of a run that an earlier attempt left half done: the counters and the
-        structured progress, never the log text."""
+        structured progress (including its capped lines), never the log text."""
         totals = cls({name: getattr(run, name) for name in RUN_COUNTERS})
         stored = run.progress.get("done", {}) if isinstance(run.progress, dict) else {}
         totals.done = {int(pk): int(retired) for pk, retired in stored.items()}
         totals.retired = sum(totals.done.values())
-        totals.lines = [
-            line for line in run.log.splitlines() if not line.startswith(("retired: ", "dry run: "))
-        ]
+        if isinstance(run.progress, dict):
+            lines = run.progress.get("lines", [])
+            totals.lines = [str(line) for line in lines] if isinstance(lines, list) else []
+            more = run.progress.get("more", 0)
+            totals.more = more if isinstance(more, int) else 0
         return totals
+
+    def note(self, line: str) -> None:
+        """Keep one log line, or only count it once MAX_LOG_LINES are kept."""
+        if len(self.lines) < MAX_LOG_LINES:
+            self.lines.append(line)
+        else:
+            self.more += 1
 
     def add(self, name: str, amount: int = 1) -> None:
         self.counters[name] += amount
 
     def text(self) -> str:
-        return "\n".join(self.lines)
+        extra = [f"... {self.more} more"] if self.more else []
+        return "\n".join([*self.lines, *extra])
 
     def log(self, dry_run: bool) -> str:
-        return "\n".join([*self.lines, f"retired: {self.retired}", f"dry run: {dry_run}"])
+        return "\n".join(
+            [
+                *([self.text()] if self.lines or self.more else []),
+                f"retired: {self.retired}",
+                f"dry run: {dry_run}",
+            ]
+        )
 
 
 def decode_batch(
@@ -129,14 +153,20 @@ def decode_batch(
 
 
 def _save_progress(run: ImportRun, totals: BatchTotals) -> None:
-    progress = {"done": {str(pk): retired for pk, retired in totals.done.items()}}
-    ImportRun.objects.filter(pk=run.pk).update(
-        **totals.counters, log=totals.text(), progress=progress
-    )
-    run.log = totals.text()
+    progress = {
+        "done": {str(pk): retired for pk, retired in totals.done.items()},
+        "lines": totals.lines,
+        "more": totals.more,
+    }
+    ImportRun.objects.filter(pk=run.pk).update(**totals.counters, progress=progress)
     run.progress = progress
     for name, value in totals.counters.items():
         setattr(run, name, value)
+
+
+def progress_log(run: ImportRun) -> str:
+    """The log text so far of a run that stopped part way (from its progress, not its log)."""
+    return BatchTotals.resume(run).text()
 
 
 def import_batch(
@@ -150,9 +180,13 @@ def import_batch(
     totals = BatchTotals.resume(run)
     vendor = run.source.vendor
     for product_id, offered, full in entries:
-        if product_id in totals.done:
-            continue
         with transaction.atomic():
+            # Lock the run and re-read its progress: a duplicate delivery that works at the same
+            # time waits here and then sees this product as done.
+            locked = ImportRun.objects.select_for_update().get(pk=run.pk)
+            totals = BatchTotals.resume(locked)
+            if product_id in totals.done:
+                continue
             retired = _import_product(
                 run, totals, product_id, offered, full, fetcher, licence, ctx, vendor
             )
@@ -178,7 +212,7 @@ def _import_product(
     totals.add("seen", len(offered))
     if product is None:
         totals.add("errors", len(offered))
-        totals.lines.append(f"rejected product {product_id}: not a product of this vendor")
+        totals.note(f"rejected product {product_id}: not a product of this vendor")
         return 0
     incoming = []
     for ref, title in offered:
@@ -186,7 +220,7 @@ def _import_product(
             incoming.append(engine.IncomingImage(ref, fetcher.fetch(ref), title))
         except FetchError as error:
             totals.add("errors")
-            totals.lines.append(f"rejected {clean(ref)}: not fetched ({clean(error)})")
+            totals.note(f"rejected {clean(ref)}: not fetched ({clean(error)})")
     result = images.import_product_images(
         product,
         incoming,
@@ -198,11 +232,11 @@ def _import_product(
     for action, name in _COUNTER_OF.items():
         totals.add(name, result.counts[action])
     for ref, reason in result.reasons.items():
-        totals.lines.append(f"rejected {clean(ref)}: {clean(reason)}")
+        totals.note(f"rejected {clean(ref)}: {clean(reason)}")
     if not full:
         return 0
     if not offered:
-        totals.lines.append(f"product {product_id}: full import with no photos offered, kept all")
+        totals.note(f"product {product_id}: full import with no photos offered, kept all")
         return 0
     return images.retire_missing(
         product,
