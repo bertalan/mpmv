@@ -114,6 +114,7 @@ class EntryExternalRef(models.Model):
         BACKFILL = "backfill", "Backfilled from the audit trail"
 
     vendor_scope: ClassVar[str] = "entry__vendor"
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     entry = models.OneToOneField(
         LedgerEntry, on_delete=models.PROTECT, related_name="late_external_ref"
     )

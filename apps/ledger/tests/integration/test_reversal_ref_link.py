@@ -731,6 +731,12 @@ def test_a_failed_record_leaves_the_confirmed_reversal_committed(
 def test_a_request_replay_racing_the_sweep_reverses_and_records_once(
     stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A request replay runs on another connection while the sweep is at its provider call,
+    outside any transaction. The interleaving is fixed, not left to the scheduler: the replay
+    is run to its end (joined) before the sweep's own provider call returns, so this covers the
+    order where the replay commits step 3 and the record first and the sweep's step 3 then
+    finds them committed. The opposite order is the plain sweep path (the replay then finds
+    nothing pending); a free-running race would make the test flaky without covering more."""
     sub = pay(stripe, place_409())
     stripe.fail_reversals = 1
     refund_through(sub, HALF, request_id="race-request-1")

@@ -10,6 +10,8 @@ retry returned, and its database guards (as migration 0002 for the ledger entrie
   refund, and a refund has one reversal line.
 """
 
+import uuid
+
 import django.db.models.deletion
 import django.utils.timezone
 from django.db import migrations, models
@@ -65,6 +67,7 @@ class Migration(migrations.Migration):
             name='EntryExternalRef',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('public_id', models.UUIDField(default=uuid.uuid4, editable=False, unique=True)),
                 ('external_ref', models.CharField(max_length=128)),
                 ('origin', models.CharField(choices=[('retry', 'Written by the successful retry'), ('backfill', 'Backfilled from the audit trail')], default='retry', max_length=16)),
                 ('recorded_at', models.DateTimeField(default=django.utils.timezone.now)),
