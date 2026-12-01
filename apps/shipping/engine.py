@@ -276,7 +276,7 @@ UNAVAILABLE: Final = "unavailable"  # the method is not offered there; others ma
 BLOCKED: Final = "blocked"  # the method refuses the area: SHP.3 returns Blocked
 TREATMENT_MODES: Final = (INDICATIVE, SURCHARGE, QUOTE_ONLY, UNAVAILABLE, BLOCKED)
 DEFAULT_TREATMENT_MODE: Final = INDICATIVE
-PRICED_MODES: Final = (INDICATIVE, SURCHARGE)  # the buyer sees a cost
+PRICED_MODES: Final = (INDICATIVE, SURCHARGE)  # the buyer sees a cost (an estimate or a rate)
 QUOTE_MODES: Final = (INDICATIVE, QUOTE_ONLY)  # the buyer requests a quote
 NO_DAYS_MODES: Final = (UNAVAILABLE, BLOCKED)  # nothing is delivered: no extra days
 
@@ -1078,11 +1078,14 @@ def delivery_window(dispatch_on: date, min_days: int, max_days: int) -> tuple[da
 # (the band's cost, then `surcharged_cost` at the band's top weight, so a per-kg surcharge is never
 # below what any package of the band pays); free shipping is not offered there, as checkout still
 # charges the surcharge. An area the method does not offer (unavailable, blocked, quote-only)
-# gives no price: its postal codes are listed as `not_deliverable_postal_codes` of the country
-# entry, and an entry that lies wholly inside such an area is not exported. An area written by
-# province only, a surcharge that cannot be bounded (per kg over an unbounded band) and areas that
-# overlap each other are skipped for that method and country: a price Merchant cannot show
-# faithfully is no price.
+# gives no price: quote-only, unavailable, blocked, and also INDICATIVE, explicit or the default
+# of an area without a treatment (checkout stops on a quote there). Its postal codes are listed as
+# `not_deliverable_postal_codes` of the country entry, and an entry that lies wholly inside such an
+# area is not exported. The one exception mirrors `special_area_treatment`: a zone wholly inside an
+# area that is not extra-VAT already prices it, at the normal rate. An area written by province
+# only, a surcharge that cannot be bounded (per kg over an unbounded band) and a priced area that
+# shares postcodes with any other area of the country are skipped for that method and country: a
+# price Merchant cannot show faithfully is no price.
 # These entries are NET, like every band: Merchant wants what the consumer pays, VAT included,
 # and that VAT is the tax engine's (D-03, TAX.17). `shipping` never imports `tax` (spec 01 graph,
 # same layer), so `apps.seo.merchant_shipping` turns these entries into the gross feed prices.
@@ -1092,7 +1095,7 @@ SKIP_CARRIER_INACTIVE: Final = "carrier_inactive"
 SKIP_NO_BANDS: Final = "no_bands"
 SKIP_AREA_PROVINCE: Final = "area_province"  # an area by province only has no postal codes
 SKIP_AREA_UNBOUNDED: Final = "area_surcharge_unbounded"  # per kg over a band without a top weight
-SKIP_AREA_OVERLAP: Final = "area_overlap"  # priced areas overlap each other or the zone
+SKIP_AREA_OVERLAP: Final = "area_overlap"  # a priced area overlaps another area or the zone
 SKIP_AREA_NOT_OFFERED: Final = "area_not_offered"  # the whole entry lies in an area not offered
 
 
@@ -1216,8 +1219,10 @@ def _area_plan(
         inside = bool(zone_patterns) and all(_pattern_within(p, patterns) for p in zone_patterns)
         treatment = method.treatments.get(area.code)
         if treatment is None:
-            continue  # priced by the zone, or the default estimate at the normal price
-        if treatment.mode not in PRICED_MODES:
+            if inside and area.kind != EXTRA_VAT:
+                continue  # the zone prices the area itself (`special_area_treatment`): normal rate
+            treatment = DEFAULT_AREA_TREATMENT  # an indicative cost subject to quote
+        if treatment.mode != SURCHARGE:  # only a surcharged rate is a price checkout honours
             if not patterns:
                 return _AreaPlan(reason=SKIP_AREA_PROVINCE)
             if inside:
@@ -1226,8 +1231,10 @@ def _area_plan(
             continue
         if treatment.surcharge_type == PER_KG and any(b.to_kg is None for b in method.bands):
             return _AreaPlan(reason=SKIP_AREA_UNBOUNDED)
-        if all(_band_extra_cost(band, treatment) == band.price for band in method.bands):
-            continue
+        if not treatment.extra_days and all(
+            _band_extra_cost(band, treatment) == band.price for band in method.bands
+        ):
+            continue  # the same price and the same transit days as the method's own
         if not patterns:
             return _AreaPlan(reason=SKIP_AREA_PROVINCE)
         if zone_patterns and not inside:
@@ -1238,10 +1245,15 @@ def _area_plan(
             whole = treatment
             continue
         priced.append(_AreaEntry(area, treatment, patterns))
-    for index, entry in enumerate(priced):
-        others = [p for other in priced[index + 1 :] for p in other.patterns]
-        if patterns_may_overlap(entry.patterns, others):
-            return _AreaPlan(reason=SKIP_AREA_OVERLAP)
+    for entry in priced:
+        # Checkout gives a postcode to one area (`resolve_special_area`), whatever its treatment:
+        # a priced area that shares postcodes with any other area of the country is not faithful.
+        for other in areas:
+            if other.code == entry.area.code or country not in other.countries:
+                continue
+            other_patterns = tuple(p for p in other.parsed_patterns if p.country in ("", country))
+            if patterns_may_overlap(entry.patterns, other_patterns):
+                return _AreaPlan(reason=SKIP_AREA_OVERLAP)
     return _AreaPlan(
         not_deliverable=tuple(not_deliverable), whole=whole, area_entries=tuple(priced)
     )
