@@ -1,6 +1,8 @@
 """ORD.2: the order guard migrations reverse cleanly, leaving working triggers. ORD.29: the
-split-shipping migration keeps an existing order exactly."""
+split-shipping migration keeps an existing order exactly. CMP.12: the retention migration
+backfills from the tax dates and its reverse restores the guard it found."""
 
+import datetime as dt
 from decimal import Decimal
 
 import pytest
@@ -22,6 +24,8 @@ BEFORE_SPLIT = "0020_ord20_order_events"
 # current model writes, so the test lends the 0020 table that column while it creates the order.
 # 0025 (CMP.12) replaces the order guard and adds a version trigger: no column.
 CHECKED_LEAF = "0025_cmp12_retention_from_tax_date"
+# CMP.12: renumbered (and `_guard_before` composed) if ORD.41's 0025 merges first (docstring).
+RETENTION = "0025_cmp12_retention_from_tax_date"
 LATER_COLUMN = "expected_dispatch_on"
 TOTALS = (
     "SELECT goods_net, shipping_net, tax_total, gross_total, shipping_tax_rate,"
@@ -142,4 +146,130 @@ def test_the_split_shipping_migration_keeps_an_existing_order_exactly() -> None:
         assert after == before, f"the migration changed an existing order: {before} -> {after}"
     finally:
         _later_column(add=False)
+        migrate(latest)
+
+
+CTX = AuditContext(actor_label="system:test", source=AuditLog.Source.SYSTEM)
+
+
+def _retention_parent() -> str:
+    """The orders migration the retention migration starts from (0024, or ORD.41's 0025)."""
+    graph = MigrationLoader(connection).graph
+    [parent] = [p for p in graph.node_map[("orders", RETENTION)].parents if p[0] == "orders"]
+    return str(parent[1])
+
+
+def _guard_definition() -> str:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_get_functiondef('orders_order_guard'::regproc)")
+        row = cursor.fetchone()
+    assert row is not None
+    return str(row[0])
+
+
+def _version_trigger_exists() -> bool:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM pg_trigger WHERE tgname = 'orders_vendororderversion_retention'"
+        )
+        row = cursor.fetchone()
+    return bool(row == (1,))
+
+
+def _legacy_order(number: int, *, placed: dt.datetime, paid: dt.datetime) -> int:
+    line = LineInput(None, "SKU-1", "Cup", Decimal("10.00"), 1, Decimal("22"), "domestic")
+    order, _ = services.create_order(
+        email="buyer@example.com",
+        language="en",
+        billing_address={},
+        billing_country="IT",
+        shipping_address={},
+        shipping_country="IT",
+        vendor_orders=[
+            VendorOrderInput(
+                vendor=VendorFactory.create(), lines=[line], commission_snapshot=COMMISSION
+            )
+        ],
+        state="closed",
+        legacy_wp_order_id=number,
+        placed_at=placed,
+        paid_at=paid,
+        ctx=CTX,
+    )
+    assert order is not None
+    return int(order.pk)
+
+
+def _retention_until(pk: int) -> dt.date:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT tax_retention_until FROM orders_order WHERE id = %s", [pk])
+        row = cursor.fetchone()
+    assert row is not None
+    value: dt.date = row[0]
+    return value
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_retention_migration_moves_existing_orders_to_their_latest_tax_year() -> None:
+    """The backfill: an order created on 30 December 2026 and paid on 2 January 2027 before the
+    migration keeps the creation year (2036) until it runs, then gets 2037. An order paid in its
+    own year keeps its date, and a later date is never shortened."""
+    latest = _orders_leaf()
+    try:
+        migrate(_retention_parent())
+        assert not _version_trigger_exists()
+        moved = _legacy_order(
+            8101,
+            placed=dt.datetime(2026, 12, 30, 10, 0, tzinfo=dt.UTC),
+            paid=dt.datetime(2027, 1, 2, 10, 0, tzinfo=dt.UTC),
+        )
+        same_year = _legacy_order(
+            8102,
+            placed=dt.datetime(2027, 3, 1, 10, 0, tzinfo=dt.UTC),
+            paid=dt.datetime(2027, 3, 2, 10, 0, tzinfo=dt.UTC),
+        )
+        later = _legacy_order(
+            8103,
+            placed=dt.datetime(2026, 12, 30, 10, 0, tzinfo=dt.UTC),
+            paid=dt.datetime(2027, 1, 2, 10, 0, tzinfo=dt.UTC),
+        )
+        with connection.cursor() as cursor:  # a date already past its versions' year
+            cursor.execute("ALTER TABLE orders_order DISABLE TRIGGER orders_order_guard")
+            cursor.execute(
+                "UPDATE orders_order SET tax_retention_until = '2040-12-31' WHERE id = %s",
+                [later],
+            )
+            cursor.execute("ALTER TABLE orders_order ENABLE TRIGGER orders_order_guard")
+        assert _retention_until(moved) == dt.date(2036, 12, 31)
+        assert _retention_until(same_year) == dt.date(2037, 12, 31)
+
+        migrate(RETENTION)
+
+        assert _version_trigger_exists()
+        assert _retention_until(moved) == dt.date(2037, 12, 31)
+        assert _retention_until(same_year) == dt.date(2037, 12, 31)
+        assert _retention_until(later) == dt.date(2040, 12, 31)
+    finally:
+        migrate(latest)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_retention_migration_reverse_restores_exactly_the_guard_it_found() -> None:
+    """Whichever of CMP.12 and ORD.41 (#1133) lands second, its reverse must put back the other's
+    guard (time-zone rewrites included), not the 0010 text: compare the whole definition."""
+    latest = _orders_leaf()
+    try:
+        migrate(_retention_parent())
+        found = _guard_definition()
+
+        migrate(RETENTION)
+        installed = _guard_definition()
+        assert "pg_trigger_depth() < 2" in installed
+        assert "search_path" in installed
+        assert installed.count("AT TIME ZONE") == found.count("AT TIME ZONE")
+
+        migrate(_retention_parent())
+        assert _guard_definition() == found
+        assert not _version_trigger_exists()
+    finally:
         migrate(latest)
