@@ -42,5 +42,10 @@ class Migration(migrations.Migration):
             name='reversal_refs',
             field=models.JSONField(blank=True, default=list),
         ),
+        migrations.AddField(
+            model_name='refund',
+            name='reversal_stale_alerted_at',
+            field=models.DateTimeField(blank=True, null=True),
+        ),
         migrations.RunPython(mark_pending_calls, migrations.RunPython.noop),
     ]

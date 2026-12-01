@@ -212,6 +212,8 @@ class Refund(models.Model):
     # still to write: a ledger-side repair that never calls the provider again.
     reversal_refs = models.JSONField(default=list, blank=True)
     reversal_record_pending = models.BooleanField(default=False)
+    # PAY.8: when staff were last alerted that the reversal is stale (once per alert window).
+    reversal_stale_alerted_at = models.DateTimeField(null=True, blank=True)
     # The refund and its lines are recorded but the order states were not rolled forward (a
     # deadlock, a refused transition): the sweep or a replay applies them.
     states_pending = models.BooleanField(default=False)
