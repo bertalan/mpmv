@@ -5,16 +5,17 @@ cart-draft link and the vendor claim, terms and application links, and request l
 write paths: Django's `django.request` warnings (a 404 or 405 on the link) and gunicorn's access
 log (`mpmv.gunicorn_logging`). Both pass their text through `redact_secret_paths`.
 
-The same patterns keep such a path out of the HTML of a page that runs no view, such as the
-generic 404 of a mistyped link (`has_secret_path`, CORE.34). Every new token-bearing
-route belongs in `_SECRET_PATH`: the logs and the pages follow.
+The same patterns keep such a path out of the language switcher of a page that would otherwise
+echo its own path or query (`has_secret_path`, CORE.34); an error page (403, 404, CSRF failure)
+never echoes them at all, its switch always goes home. Every new token-bearing route belongs in
+`_SECRET_PATH`: the logs and the pages follow.
 
 Covered: every shape that routes to a token view, and the mistyped shapes listed in
 `_SECRET_PATH` (any case, a language prefix, repeated or `%2F` slashes, percent-encoded letters,
-a query string, a trailing typo). Not covered, a known residual: a `;x` parameter in a fixed
-segment (`/account;x/link/<token>/`) or a backslash for a slash. Such a URL does not route to the
-link either, but it answers the generic 404, so its token can still reach the request log and
-that page's language switcher.
+a query string, a trailing typo). Not covered, a known residual of the request log only: a `;x`
+parameter in a fixed segment (`/account;x/link/<token>/`) or a backslash for a slash. Such a URL
+routes nowhere and answers the generic 404, whose page holds no path; only someone who already
+holds the token and edits the URL by hand produces it, and its log line keeps the token.
 """
 
 import logging
