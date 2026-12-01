@@ -774,3 +774,60 @@ def test_a_request_replay_racing_the_sweep_reverses_and_records_once(
     assert AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_DONE).count() == 1
     assert not AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_REFS_DIFFER).exists()
     assert services.effective_external_ref(reversal_line(sub)) == refund.reversal_refs[0]
+
+
+def _failing_alert(monkeypatch: pytest.MonkeyPatch, prefix: str) -> list[Alert]:
+    """`raise_alert` raises for the alerts whose key starts with `prefix`, records the rest."""
+    raised: list[Alert] = []
+
+    def alert(alert: Alert, **kwargs: Any) -> None:
+        raised.append(alert)
+        if alert.key.startswith(prefix):
+            raise RuntimeError("the alert channel is down")
+
+    monkeypatch.setattr(refunds, "raise_alert", alert)
+    return raised
+
+
+def test_a_failing_stale_alert_keeps_the_audit_and_the_stamp(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The alert is raised after the durable block commits: its failure is the sweep's per-key
+    # failure, never a rollback of what the block wrote.
+    pending_refund(stripe)
+    age_the_call(21)
+    raised = _failing_alert(monkeypatch, "refund-reversal-stale:")
+    assert refunds.retry_pending_reversals() == 0
+    refund = Refund.objects.get()
+    assert AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_STALE).count() == 1
+    assert refund.reversal_stale_alerted_at is not None
+    failed = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_RETRY_FAILED).after
+    assert failed is not None
+    assert failed["error"] == "RuntimeError"
+    assert [alert.key.split(":")[0] for alert in raised] == [
+        "refund-reversal-stale",
+        "refund-retry-failed",
+    ]
+
+
+def test_a_failing_refs_differ_alert_keeps_the_audit(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pending_refund(stripe)
+    original = stripe.create_transfer_reversal
+
+    def concurrent(**kwargs: Any) -> str:
+        ref = original(**kwargs)
+        Refund.objects.update(
+            reversal_pending=False,
+            reversal_call_started_at=None,
+            reversal_refs=["trr_other"],
+            reversal_record_pending=True,
+        )
+        return ref
+
+    monkeypatch.setattr(stripe, "create_transfer_reversal", concurrent)
+    _failing_alert(monkeypatch, "refund-reversal-refs:")
+    refunds.retry_pending_reversals()
+    assert AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_REFS_DIFFER).count() == 1
+    assert Refund.objects.get().reversal_refs == ["trr_other"]
