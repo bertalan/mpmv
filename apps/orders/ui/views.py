@@ -150,6 +150,7 @@ def _preview(request: HttpRequest, cart: Cart, data: dict[str, Any]) -> Checkout
         shipping_choices=state.shipping_choices(data),
         commission_snapshots=snapshots,
         prices=cart_services.price_check(request),  # before the address: the shop's estimate
+        province_confirmed=bool(data.get("province_confirmed")),
     )
 
 
@@ -411,6 +412,7 @@ def _initial(request: HttpRequest, data: dict[str, Any]) -> dict[str, Any]:
         "city": address.get("city", ""),
         "state": address.get("state", ""),
         "country": address.get("country", ""),
+        "address_confirmed": bool(data.get("province_confirmed")),
         "is_business": bool(data.get("business")),
         "company": address.get("company", ""),
         "vat_id": data.get("vat_id", ""),
@@ -467,6 +469,7 @@ def checkout_page(request: HttpRequest) -> HttpResponse:
         request,
         email=cleaned["email"],
         address=form.address(),
+        province_confirmed=bool(cleaned["address_confirmed"]),
         business=bool(cleaned["is_business"]),
         vat_id=cleaned["vat_id"],
         vat_validation=validation.pk if validation is not None else None,

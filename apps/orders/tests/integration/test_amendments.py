@@ -1057,3 +1057,40 @@ def test_anonymisation_also_scrubs_the_reason_and_the_staff_note() -> None:
     assert amendment.reason == engine.ANONYMISED, plainly(
         "anonymisation must replace the free-text reason", f"it is {amendment.reason!r}"
     )
+
+
+# --- ORD.42: the province never overrides the postcode
+
+
+def test_an_address_change_whose_province_contradicts_the_postcode_is_refused() -> None:
+    sub = seed()
+    change = am.ChangeAddress(
+        address={
+            "line1": "2 Via Nuova",
+            "city": "Milano",
+            "postcode": "20100",
+            "state": "SS",
+            "country": "IT",
+        },
+        requested_by_customer=True,
+    )
+    with pytest.raises(amendments.AmendmentRefused, match="province") as refused:
+        draft(sub, change, customer_request=CUSTOMER_ASKED)
+    assert "postcode" in str(refused.value)
+    assert not OrderAmendment.objects.exists()
+
+
+def test_an_address_change_whose_province_agrees_is_not_refused_for_it() -> None:
+    sub = seed()
+    change = am.ChangeAddress(
+        address={
+            "line1": "2 Via Nuova",
+            "city": "Roma",
+            "postcode": "00100",
+            "state": "RM",
+            "country": "IT",
+        },
+        requested_by_customer=True,
+    )
+    amendment, _ = draft(sub, change, customer_request=CUSTOMER_ASKED)
+    assert amendment is not None

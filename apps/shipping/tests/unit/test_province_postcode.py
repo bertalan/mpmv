@@ -2,7 +2,7 @@
 
 The shipping price follows where the parcel goes. Where the platform has a postcode-to-province
 table (Italy), a province code the postcode contradicts is never used to match a zone or a special
-area; a special area with postcode patterns for the country decides on the postcode alone.
+area. Zones and special areas follow one rule: the postcode, else an agreeing province.
 """
 
 import pytest
@@ -41,7 +41,12 @@ NUORO_ONLY = SpecialAreaSnap(
         ("09170", "OR", False),  # Oristano, prefix 09
         ("32047", "UD", False),  # Sappada moved from Belluno to Udine, kept its postcode
         ("32100", "UD", True),  # Belluno itself is not Udine
-        ("61013", "RN", False),  # Sassofeltrio moved to Rimini, kept its postcode
+        ("33012", "UD", False),  # Sappada's new postcode
+        ("61016", "RN", False),  # Alta Valmarecchia: an old 610xx postcode of a town now in RN
+        ("61016", "PU", False),
+        ("61014", "RN", False),  # Montecopiolo (moved in 2021), old postcode
+        ("47868", "RN", False),  # Montecopiolo, new postcode
+        ("47868", "PU", True),  # prefix 47 never belongs to Pesaro e Urbino
         ("00100", "", False),  # no province: nothing to check
         ("00100", "Roma", False),  # not a province code: informative only
         ("0010", "SS", False),  # not an Italian postcode: the postcode rules elsewhere
@@ -76,6 +81,7 @@ def test_every_province_in_the_table_is_a_known_code() -> None:
         (Destination("IT", "07100", "SS"), engine.Specificity.POSTCODE),
         (Destination("IT", "07100", "MI"), engine.Specificity.POSTCODE),  # the postcode rules
         (Destination("IT", "", "SS"), engine.Specificity.PROVINCE),  # no postcode: province
+        (Destination("IT", "7100", "SS"), engine.Specificity.PROVINCE),  # unchecked: province
     ],
 )
 def test_a_special_area_with_postcodes_follows_the_postcode(
@@ -126,3 +132,27 @@ def test_a_zone_never_matches_by_a_contradicting_province() -> None:
     assert engine.zone_match(zone, Destination("IT", "07100", "SS")) is engine.Specificity.PROVINCE
     assert engine.zone_match(zone, Destination("IT", "20100", "SS")) is None
     assert engine.zone_match(zone, Destination("IT", "", "SS")) is engine.Specificity.PROVINCE
+
+
+@pytest.mark.parametrize(
+    "dest",
+    [
+        Destination("IT", "07100", "SS"),
+        Destination("IT", "07100", "MI"),
+        Destination("IT", "20100", "SS"),
+        Destination("IT", "20100", ""),
+        Destination("IT", "7100", "SS"),  # a lost leading zero: not checkable, the province decides
+        Destination("IT", "49100", "SS"),  # unused prefix: not checkable
+        Destination("IT", "", "SS"),
+        Destination("IT", "", ""),
+    ],
+)
+def test_zones_and_special_areas_follow_the_same_rule(dest: Destination) -> None:
+    zone = ZoneSnap(
+        code="sardinia",
+        priority=0,
+        countries=frozenset({"IT"}),
+        postcode_patterns=SARDINIA.postcode_patterns,
+        states=SARDINIA.states,
+    )
+    assert engine.zone_match(zone, dest) is engine.area_match(SARDINIA, dest)

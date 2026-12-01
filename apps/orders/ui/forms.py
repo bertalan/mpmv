@@ -79,6 +79,14 @@ class CheckoutDetailsForm(NFCFormMixin, forms.Form):
         help_text=_("The country where we deliver. Required: shipping and VAT depend on it."),
         widget=forms.Select(attrs=_autocomplete("country")),
     )
+    address_confirmed = forms.BooleanField(
+        label=_("My address is correct as written"),
+        help_text=_(
+            "Tick this only if we tell you that the province does not match the postcode and your "
+            "address is right. The seller then confirms the shipping price before you pay."
+        ),
+        required=False,
+    )
     is_business = forms.BooleanField(
         label=_("I am buying for a business"),
         help_text=_(
@@ -115,14 +123,18 @@ class CheckoutDetailsForm(NFCFormMixin, forms.Form):
         # ORD.42: the postcode decides the shipping, so a province against it must be corrected.
         where = (str(data.get(name) or "") for name in ("country", "postcode", "state"))
         country, postcode, state = where
-        if provinces.contradicts(country, postcode, state):
+        mismatch = provinces.contradicts(country, postcode, state)
+        if mismatch and not data.get("address_confirmed"):
             self.add_error(
                 "state",
                 _(
                     "This province does not match the postcode. Check both: the postcode "
-                    "decides the shipping."
+                    "decides the shipping. If your address is correct as written, tick the box "
+                    "below and the seller will quote the shipping."
                 ),
             )
+        # Kept only for a mismatch: it sends the order the quote way (ORD.42).
+        data["address_confirmed"] = bool(mismatch and data.get("address_confirmed"))
         if data.get("is_business"):
             for name in ("company", "vat_id"):
                 if not str(data.get(name) or "").strip():

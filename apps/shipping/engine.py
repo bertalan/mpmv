@@ -209,18 +209,7 @@ def zone_match(zone: ZoneSnap, dest: Destination) -> Specificity | None:
     if not (zone.is_world or in_countries or in_groups):
         return None
     if zone.parsed_patterns or zone.states:
-        code = normalize_postcode(dest.postcode)
-        if code and any(
-            pattern.country in ("", dest.country) and pattern.matches_normalized(code)
-            for pattern in zone.parsed_patterns
-        ):
-            return Specificity.POSTCODE
-        if _province_usable(dest) and any(
-            country in ("", dest.country) and state == dest.state
-            for country, state in zone.parsed_states
-        ):
-            return Specificity.PROVINCE
-        return None
+        return _narrowed_match(zone.parsed_patterns, zone.parsed_states, dest)
     if in_countries:
         return Specificity.COUNTRY
     if in_groups:
@@ -449,19 +438,26 @@ class SpecialAreaDecision:
 
 
 def area_match(area: SpecialAreaSnap, dest: Destination) -> Specificity | None:
-    """POSTCODE or PROVINCE when `dest` is in `area`, None otherwise. A qualified entry
-    (`PT:9000..9999`, `IT:SS`) applies to its own country only. The postcode rules (ORD.42): an
-    area with postcode patterns for `dest`'s country decides on the postcode alone when the
-    address has one; otherwise the province matches, unless the postcode contradicts it."""
+    """POSTCODE or PROVINCE when `dest` is in `area`, None otherwise. Same rule as a narrowed
+    zone (`zone_match`): an address without a postcode matches only by its province, and a
+    qualified entry (`PT:9000..9999`, `IT:SS`) applies to its own country only."""
     if dest.country not in area.countries:
         return None
+    return _narrowed_match(area.parsed_patterns, area.parsed_states, dest)
+
+
+def _narrowed_match(
+    patterns: Iterable[PostcodePattern], states: Iterable[tuple[str, str]], dest: Destination
+) -> Specificity | None:
+    """The one rule of zones and special areas narrowed by postcodes and provinces: POSTCODE when
+    the postcode matches a pattern of `dest`'s country, else PROVINCE when the province is listed
+    and the postcode does not contradict it (ORD.42), else None. A postcode that matches no
+    pattern still lets an agreeing province match (a postcode the platform cannot check, such as
+    a malformed one, falls back to the province: never priced as the cheaper mainland)."""
     code = normalize_postcode(dest.postcode)
-    patterns = _patterns_for(area.parsed_patterns, dest)
-    if code and patterns:
-        if any(pattern.matches_normalized(code) for pattern in patterns):
-            return Specificity.POSTCODE
-        return None
-    if _province_usable(dest) and dest.state in _states_for(area.parsed_states, dest):
+    if code and any(pattern.matches_normalized(code) for pattern in _patterns_for(patterns, dest)):
+        return Specificity.POSTCODE
+    if _province_usable(dest) and dest.state in _states_for(states, dest):
         return Specificity.PROVINCE
     return None
 

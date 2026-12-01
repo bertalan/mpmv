@@ -573,3 +573,29 @@ def test_the_cart_updates_have_a_per_ip_budget(
     limited = client.post(reverse("orders:cart"), {})
     assert limited.status_code == 429
     assert int(limited["Retry-After"]) >= 1
+
+
+# --- ORD.42: the province never overrides the postcode
+
+
+def test_a_contradicting_province_is_refused_and_offers_the_confirmation(client: Client) -> None:
+    cart = with_cart(client)
+    add(cart, vendor(), "10.00")
+    assert 'name="address_confirmed"' not in client.get(reverse("orders:checkout")).content.decode()
+    bad = sign_off_details(client, postcode="20100", city="Milano", state="SS")
+    assert bad.status_code == 200
+    html = bad.content.decode()
+    assert "This province does not match the postcode" in html
+    assert 'name="address_confirmed"' in html
+
+
+def test_a_confirmed_address_goes_on_and_the_review_asks_for_a_quote(client: Client) -> None:
+    cart = with_cart(client)
+    add(cart, vendor(), "10.00")
+    ok = sign_off_details(
+        client, postcode="20100", city="Milano", state="SS", address_confirmed="on"
+    )
+    assert ok.status_code == 302
+    assert ok["Location"] == reverse("orders:review")
+    html = client.get(reverse("orders:review")).content.decode()
+    assert "needs a quote from the vendor" in html

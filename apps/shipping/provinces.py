@@ -6,10 +6,20 @@ postcode contradicts is refused at checkout and never used to match a zone or a 
 Slice 1 knows Italy only. An Italian postcode (CAP) is five digits; its first two digits are the
 postal area of a historical province, which the newer provinces were carved out of (Monza from
 Milan, Fermo from Ascoli...). The table maps each prefix to the provinces whose towns use it, and
-a few five-digit exceptions cover towns that changed province and kept their postcode. Sardinia
+a five-digit exception covers a town whose old postcode may still be in stored addresses. Sardinia
 reorganised its provinces several times (2005, 2016, 2025), so every Sardinian code is accepted on
 every Sardinian prefix: the island is what matters for shipping. Public postal data, a small
 in-code table rather than a per-town dataset; a missing entry only means "no check".
+
+Towns that changed province (sources: it.wikipedia.org articles of the towns, read 2026-12-01,
+citing the transfer laws; to re-check against the Poste Italiane CAP list):
+- Alta Valmarecchia, Pesaro e Urbino -> Rimini: seven towns in 2009 (law 117/2009), Montecopiolo
+  and Sassofeltrio in 2021 (law 84/2021). Their new postcodes are 478xx (prefix 47, already RN);
+  their old 610xx ones may still be written, so the prefix 61 accepts RN as well as PU.
+- Sappada, Belluno -> Udine in 2017 (law 182/2017): now 33012 (prefix 33, UD), formerly 32047.
+
+A gap is fixed with a one-line change here (`IT_BY_PREFIX` or `IT_EXCEPTIONS`); until then the
+customer can confirm the address as written and the seller quotes the shipping (ORD.42).
 """
 
 from typing import Final
@@ -96,7 +106,7 @@ IT_BY_PREFIX: Final = {
         58 GR
         59 PO
         60 AN
-        61 PU
+        61 PU RN
         62 MC
         63 AP FM
         64 TE
@@ -136,13 +146,11 @@ IT_BY_PREFIX: Final = {
     "09": _SARDINIA,
 }
 
-# Towns that moved to another province and kept their postcode: the old province stays valid
-# (addresses written before the move) next to the new one.
+# Old postcodes of towns that moved to another province: both provinces stay valid (addresses
+# written before the move or before the new postcode).
 IT_EXCEPTIONS: Final = _table(
     """
     32047 BL UD
-    61013 PU RN
-    61014 PU RN
     """
 )
 
@@ -157,6 +165,7 @@ def _italy(postcode: str) -> frozenset[str] | None:
 ITALY: Final = "IT"  # country-literal: Italian postal codes of delivery addresses
 
 _TABLES: Final = {ITALY: _italy}
+_KNOWN: Final = {ITALY: IT_PROVINCE_CODES}
 
 
 def provinces_for(country: str, postcode: str) -> frozenset[str] | None:
@@ -173,8 +182,7 @@ def province_code(country: str, state: str) -> str:
     code = state.strip().upper()
     if code.startswith(f"{country}-"):
         code = code[len(country) + 1 :]
-    known = {ITALY: IT_PROVINCE_CODES}.get(country, frozenset())
-    return code if code in known else ""
+    return code if code in _KNOWN.get(country, frozenset()) else ""
 
 
 def contradicts(country: str, postcode: str, state: str) -> bool:

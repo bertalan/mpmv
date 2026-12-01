@@ -356,6 +356,7 @@ def test_a_province_the_postcode_contradicts_blocks_and_prices_nothing() -> None
     result = preview(cart, {**ADDRESS, "postcode": "20100", "city": "Milano", "state": "SS"})
     (block,) = [b for b in result.blocks if b.code == engine.ADDRESS_MISMATCH]
     assert block.fields == ("state",)
+    assert [b.code for b in result.blocks] == [engine.ADDRESS_MISMATCH]  # one message only
     assert all(p.totals is None and p.state != engine.QUOTE for p in result.packages)
     assert not result.needs_quote
     assert not result.placeable
@@ -394,4 +395,28 @@ def test_a_country_without_a_table_ignores_the_province() -> None:
     result = preview(cart, {**address, "state": "SS"})
     assert not [b for b in result.blocks if b.code == engine.ADDRESS_MISMATCH]
     (package,) = result.packages
+    assert package.state == engine.READY
+
+
+def test_a_confirmed_mismatch_goes_the_quote_way_and_is_never_priced() -> None:
+    # The escape hatch: the customer says the address is right as written; the seller quotes
+    # the shipping (it may be more than the postcode's price), nothing is priced automatically.
+    cart = CartFactory.create()
+    add(cart, vendor(), "10.00")
+    address = {**ADDRESS, "postcode": "20100", "city": "Milano", "state": "SS"}
+    result = preview(cart, address, province_confirmed=True)
+    assert not [b for b in result.blocks if b.code == engine.ADDRESS_MISMATCH]
+    (package,) = result.packages
+    assert package.state == engine.QUOTE
+    assert package.totals is None
+    assert [b.code for b in package.blocks] == [engine.NEEDS_QUOTE]
+    assert result.needs_quote
+    assert not result.placeable
+
+
+def test_a_confirmation_without_a_mismatch_changes_nothing() -> None:
+    cart = CartFactory.create()
+    add(cart, vendor(), "10.00")
+    address = {**ADDRESS, "postcode": "20121", "city": "Milano", "state": "MI"}
+    (package,) = preview(cart, address, province_confirmed=True).packages
     assert package.state == engine.READY
