@@ -421,7 +421,10 @@ def merchant_shipping_export(vendors: Iterable[Vendor]) -> MerchantExport:
     """The Google Merchant `shipping` entries of `vendors` (SHP.11), read from their shipping
     tables, never typed in the feed. Shipped from the platform country (`current_operator()`).
     Prices are NET of VAT (`price_net`; `apps.seo.merchant_shipping` adds the VAT, as `shipping`
-    cannot import `tax`) and the currency is the platform's."""
+    cannot import `tax`) and the currency is the platform's. The platform's special areas
+    complete the entries (surcharged areas, areas not offered), as checkout does."""
     ship_from = current_operator().country
     methods = [m for vendor in vendors for m in shipping_config_snap(vendor).methods]
-    return engine_merchant_shipping(methods, currency=CURRENCY, ship_from=ship_from)
+    return engine_merchant_shipping(
+        methods, currency=CURRENCY, ship_from=ship_from, areas=special_area_snaps()
+    )
