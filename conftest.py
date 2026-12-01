@@ -54,6 +54,15 @@ def default_languages(settings: Any) -> "Iterator[None]":
     clear_url_caches()
 
 
+# pytest-django fixtures that give a test the database without the `django_db` marker.
+DB_FIXTURES = (
+    "db",
+    "transactional_db",
+    "django_db_reset_sequences",
+    "django_db_serialized_rollback",
+)
+
+
 @pytest.fixture
 def english_interface(default_languages: None, request: pytest.FixtureRequest) -> "Iterator[None]":
     """Renders in English: for tests that assert the English msgids of the interface.
@@ -65,8 +74,12 @@ def english_interface(default_languages: None, request: pytest.FixtureRequest) -
     from django.conf import settings as django_settings
     from django.utils import translation
 
-    if request.node.get_closest_marker("django_db"):
+    db_fixture = next((name for name in DB_FIXTURES if name in request.fixturenames), None)
+    if request.node.get_closest_marker("django_db") or db_fixture:
         from wagtail.models import Locale
+
+        if db_fixture:  # it may come after this fixture: open the database first
+            request.getfixturevalue(db_fixture)
 
         Locale.objects.get_or_create(language_code=django_settings.LANGUAGE_CODE)
     with translation.override("en"):

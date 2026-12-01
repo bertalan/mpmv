@@ -16,9 +16,8 @@ from django.urls import reverse
 from django.utils import translation
 from wagtail.models import Locale
 
-pytestmark = pytest.mark.django_db
 
-
+@pytest.mark.django_db
 @pytest.mark.usefixtures("english_interface")
 def test_the_pinned_primary_language_has_its_wagtail_locale(settings: Any) -> None:
     assert settings.LANGUAGE_CODE == "en"
@@ -26,6 +25,7 @@ def test_the_pinned_primary_language_has_its_wagtail_locale(settings: Any) -> No
     assert Locale.get_active().language_code == "en"
 
 
+@pytest.mark.django_db
 @pytest.mark.usefixtures("english_interface")
 def test_a_page_with_the_header_menu_renders_in_english(client: Client) -> None:
     response = client.get(reverse("orders:cart"))
@@ -34,6 +34,12 @@ def test_a_page_with_the_header_menu_renders_in_english(client: Client) -> None:
     assert '<html lang="en"' in response.content.decode()
 
 
+@pytest.mark.usefixtures("english_interface")
+def test_a_test_with_the_db_fixture_and_no_marker_gets_the_locale_too(db: None) -> None:
+    assert Locale.get_active().language_code == "en"
+
+
+@pytest.mark.django_db
 def test_a_url_reversed_before_the_pin_keeps_its_language_prefix_after_it(
     request: pytest.FixtureRequest,
 ) -> None:
