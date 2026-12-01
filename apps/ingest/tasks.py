@@ -5,9 +5,11 @@ from typing import Any
 
 from django.utils import timezone
 
+from apps.core.alerts import raise_alert
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog, ImageLicence
-from apps.core.tasks import NO_RETRY, PermanentJobError, locked, periodic, task
+from apps.core.opschecks import Alert
+from apps.core.tasks import NO_RETRY, PermanentJobError, locked, periodic, retry_policy, task
 
 from . import engine, image_job, services, sync
 from .models import ImportRun, SupplierSource
@@ -69,8 +71,9 @@ def price_sync(timestamp: int) -> None:  # `timestamp` is required by the schedu
     _report("price_sync", ImportRun.Kind.PRICE)
 
 
-@task("ingest.images")
+@task("ingest.images", pass_context=True)
 def images(
+    context: Any = None,
     *,
     run_id: int,
     batch: list[dict[str, Any]],
@@ -85,7 +88,8 @@ def images(
     nothing); a run left half done by a failed attempt resumes after its last finished product.
     A batch that cannot be decoded, a run that is not an images run and a missing fetcher fail
     the run and the job at once (`PermanentJobError`); any other failure is retried by the
-    default policy."""
+    default policy. When the last retry fails too, the run is closed `failed` (an audit row from
+    the status change) and one alert is raised, so it never stays `running` for good."""
     ctx = AuditContext(actor_label="system:ingest-images", source=AuditLog.Source.TASK)
     run = ImportRun.objects.select_related("source__vendor").filter(pk=run_id).first()
     if run is None or run.kind != ImportRun.Kind.IMAGES:
@@ -111,6 +115,36 @@ def images(
             run, engine.FAILED, ctx=ctx, counters={"errors": run.errors + 1}, log=str(error)
         )
         raise PermanentJobError(str(error)) from error
+    except Exception as error:
+        attempts = int(context.job.attempts) if context is not None else 0
+        if retry_policy(images).delay_after(attempts) is None:  # no retry left
+            _fail_for_good(run, error, ctx)
+        raise
     services.transition_run(
         run, engine.SUCCEEDED, ctx=ctx, counters=totals.counters, log=totals.log(run.dry_run)
+    )
+
+
+def _fail_for_good(run: ImportRun, error: Exception, ctx: AuditContext) -> None:
+    """The last retry failed: close the run as failed and alert once (never raises)."""
+    try:
+        run.refresh_from_db()
+        if not engine.is_terminal_run(run.status):
+            services.transition_run(
+                run,
+                engine.FAILED,
+                ctx=ctx,
+                counters={"errors": run.errors + 1},
+                log=f"{run.log}\nfailed after the last retry: {type(error).__name__}".strip(),
+            )
+    except Exception:  # the original error must reach the queue
+        logger.exception("ingest.images: run %s could not be closed as failed", run.pk)
+    raise_alert(
+        Alert(
+            key="ingest.images.failed",
+            summary="An image import run failed after its last retry.",
+            details={"run": str(run.public_id), "error": type(error).__name__},
+        ),
+        exc=error,
+        dedup=str(run.pk),
     )

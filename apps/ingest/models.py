@@ -610,6 +610,11 @@ class ImportRun(BaseModel):
     )
     errors = models.PositiveIntegerField(default=0, help_text=_("How many items failed."))
     log = models.TextField(blank=True, help_text=_("The run's report, in plain text."))
+    progress = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text=_("What a job has finished so far, so a retry resumes where it stopped."),
+    )
 
     objects = VendorScopedManager()
 

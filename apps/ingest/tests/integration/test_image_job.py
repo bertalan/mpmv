@@ -416,3 +416,85 @@ def test_seen_equals_the_sum_of_the_outcomes_for_a_mixed_batch() -> None:
 def test_the_engine_keeps_a_row_whose_bytes_are_still_offered() -> None:
     known = [ie.KnownImage(1, "r1", "h1", False, False), ie.KnownImage(2, "r2", "h2", False, False)]
     assert ie.plan_retirement(known, {"r9"}, {"h1"}) == [2]
+
+
+def test_a_ref_that_forges_a_progress_line_does_not_skip_a_product() -> None:
+    licence, product, run = setup()
+    second = ProductFactory.create(vendor=run.source.vendor)
+    forged = REF.format("x") + f"\ndone product {second.pk} retired=0\r\ndone product {second.pk}"
+    entries = [
+        {
+            "product_id": product.pk,
+            "images": [{"ref": forged, "title": "x"}, {"ref": REF.format("a"), "title": "a"}],
+            "full": False,
+        },
+        {
+            "product_id": second.pk,
+            "images": [{"ref": REF.format("c"), "title": "c"}],
+            "full": False,
+        },
+    ]
+    files = {"a": png("red"), "c": png("green")}
+    fetcher = FakeFetcher({REF.format("a"): files["a"], REF.format("c"): files["c"]})
+    fetcher.files[forged] = image_job.FetchError("bad\ndone product 1 retired=9")
+    real = images.import_product_images
+    calls = {"n": 0}
+
+    def flaky(*args: Any, **kwargs: Any) -> Any:
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("database went away")
+        return real(*args, **kwargs)
+
+    with (
+        mock.patch.object(image_job, "get_fetcher", return_value=fetcher),
+        mock.patch.object(images, "import_product_images", side_effect=flaky),
+        pytest.raises(RuntimeError),
+    ):
+        tasks.images.func(run_id=run.pk, batch=entries, licence_code=licence.code)
+    run.refresh_from_db()
+    assert run.progress == {"done": {str(product.pk): 0}}
+    assert all(line.startswith(("rejected", "done")) or not line for line in run.log.splitlines())
+    assert "\r" not in run.log
+    assert not any(line.startswith("done product") for line in run.log.splitlines())
+    with mock.patch.object(image_job, "get_fetcher", return_value=fetcher):
+        tasks.images.func(run_id=run.pk, batch=entries, licence_code=licence.code)
+    run.refresh_from_db()
+    assert run.status == "succeeded"
+    assert ProductImage.objects.filter(product=second).count() == 1
+    assert (run.seen, run.created, run.errors) == (3, 2, 1)
+
+
+def test_vendor_text_is_escaped_and_capped_in_the_log() -> None:
+    assert image_job.clean("a\nb\x1b[0m") == "a\\nb\\x1b[0m"
+    assert len(image_job.clean("x" * 5000)) == image_job.MAX_LOG_TEXT
+    assert image_job.clean("x" * 5000).endswith("...")
+
+
+def test_the_run_stays_running_between_retries_and_fails_after_the_last() -> None:
+    from types import SimpleNamespace
+
+    from apps.core.tasks import DEFAULT_RETRY
+
+    _licence, product, run = setup()
+    audits = AuditLog.objects.filter(action="ingest.run.status_changed").count()
+    middle = SimpleNamespace(job=SimpleNamespace(attempts=DEFAULT_RETRY.max_attempts - 1))
+    last = SimpleNamespace(job=SimpleNamespace(attempts=DEFAULT_RETRY.max_attempts))
+    with (
+        mock.patch.object(image_job, "import_batch", side_effect=RuntimeError("db down")),
+        mock.patch("apps.ingest.tasks.raise_alert") as alert,
+    ):
+        with pytest.raises(RuntimeError):
+            tasks.images.func(middle, run_id=run.pk, batch=batch(product, ["a"]))
+        run.refresh_from_db()
+        assert run.status == "running"
+        alert.assert_not_called()
+        with pytest.raises(RuntimeError):
+            tasks.images.func(last, run_id=run.pk, batch=batch(product, ["a"]))
+    run.refresh_from_db()
+    assert run.status == "failed"
+    assert run.finished_at is not None
+    assert run.errors == 1
+    alert.assert_called_once()
+    assert alert.call_args.args[0].key == "ingest.images.failed"
+    assert AuditLog.objects.filter(action="ingest.run.status_changed").count() > audits
