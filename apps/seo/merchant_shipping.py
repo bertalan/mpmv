@@ -20,11 +20,12 @@ The postcode changes the tax in Great Britain: a `BT` postcode is Northern Irela
 follow the EU rules (D-02) and the rate is not the one of the rest of the country. A GB entry
 without postal codes is therefore split in two: the country entry at the GB price and a `BT*`
 entry at the Northern Ireland price (omitted when both are equal, when the method does not
-deliver there, or when a special-area entry already prices `BT`). Postal-code groups are priced
-at each code (an exact code, a prefix, the bounds of a range) and at the bare country, whichever
-is highest; a group that may include `BT` postcodes is priced for Northern Ireland too. Merchant
-reads the more specific postal-code group first. The special areas of SHP.14 come as entries of
-their own from `shipping` and go through the same step (see the notes in `shipping.engine`).
+deliver there, or when a special-area entry already prices `BT`). Postal-code groups are priced at
+each code (an exact code, a prefix, the bounds of a range), at the bare country and at the
+postcodes of the tax territories their patterns reach, whichever is highest; a group that may
+include `BT` postcodes is priced for Northern Ireland too. Merchant reads the more specific
+postal-code group first. The special areas of SHP.14 come as entries of their own from `shipping`
+and go through the same step (see the notes in `shipping.engine`).
 `free_above` is the net threshold converted at the entry's rate: a gross threshold at or above
 what checkout compares, so the feed never promises free shipping before checkout does.
 """
