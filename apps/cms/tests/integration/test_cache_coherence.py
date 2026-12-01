@@ -122,6 +122,18 @@ def test_deleting_a_page_through_its_base_row_starts_a_new_footer_generation() -
     assert cache_generations.generation(footer_cache.GENERATION) > before
 
 
+def test_deleting_a_draft_page_starts_a_new_footer_generation() -> None:
+    """A page that is not live gets no unpublish from Wagtail before its delete: only the
+    `post_delete` hook moves the generation."""
+    page = StandardPageFactory.create()
+    page.unpublish()
+    page.refresh_from_db()
+    assert not page.live
+    before = cache_generations.generation(footer_cache.GENERATION)
+    page.delete()
+    assert cache_generations.generation(footer_cache.GENERATION) > before
+
+
 def test_moving_a_page_starts_a_new_footer_generation() -> None:
     page = StandardPageFactory.create()
     other = StandardPageFactory.create()
