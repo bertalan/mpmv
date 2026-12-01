@@ -293,9 +293,8 @@ def test_the_query_count_covers_simple_products_renditions_and_variant_images(
         Product.objects.all().delete()
         for _i in range(n):
             item = _variable(vendor)
-            MediaImageRenditionFactory.create(
-                image=item.images.first().image, filter_spec="width-1200"
-            )
+            cover = ProductImageFactory.create(product=item, position=7)
+            MediaImageRenditionFactory.create(image=cover.image, filter_spec="width-1200")
             ProductImageFactory.create(product=item, variant=item.variants.first(), position=3)
             _product(vendor, price_net=D("10.00"))
         with CaptureQueriesContext(connection) as ctx:
