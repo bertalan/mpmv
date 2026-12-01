@@ -6,8 +6,8 @@
 
 ## Summary
 
-- Micro-tasks: **500** in **22** macro areas
-- Estimated hours (development + automated tests, AI-assisted development): **3727 h** (P1 2713 h · P2 913 h · P3 101 h)
+- Micro-tasks: **501** in **22** macro areas
+- Estimated hours (development + automated tests, AI-assisted development): **3729 h** (P1 2713 h · P2 913 h · P3 103 h)
 - P1 critical path (schedule lower bound with full parallelism): **197 h** — ARC.1 → ARC.3 → ARC.6 → VEN.1 → CAT.1 → ORD.1 → ORD.2 → ORD.4 → PAY.1 → PAY.2 → PAY.3 → PAY.4 → PAY.7 → ORD.20 → ORD.21 → ORD.22 → ORD.23
 
 ## By macro area
@@ -23,7 +23,7 @@
 | ORD | Cart, orders, returns | 41 | 258 | 84 | 5 | 347 |
 | PAY | Payments (Stripe Connect) | 7 | 46 | 4 | 16 | 66 |
 | PRM | Coupons and cart recovery | 16 | 0 | 143 | 10 | 153 |
-| ING | Supplier import and pipelines | 15 | 92 | 41 | 0 | 133 |
+| ING | Supplier import and pipelines | 16 | 92 | 41 | 2 | 135 |
 | I18N | Multilingual | 25 | 115 | 17 | 0 | 132 |
 | CMS | Wagtail content | 18 | 67 | 29 | 0 | 96 |
 | EVT | Events, feeds and maps | 17 | 111 | 12 | 0 | 123 |
@@ -36,7 +36,7 @@
 | SEC | Security | 13 | 82 | 0 | 0 | 82 |
 | OPS | Operations | 17 | 25 | 48 | 9 | 82 |
 | MIG | Migration and cutover | 22 | 141 | 29 | 0 | 170 |
-| **Total** | | **500** | **2713** | **913** | **101** | **3727** |
+| **Total** | | **501** | **2713** | **913** | **103** | **3729** |
 
 ## By phase
 
@@ -561,7 +561,7 @@
 | MIG.19 | Coupons are not migrated (D-17; coupons as a feature belong to D-39, issue #243 and the promotions spec 18, still under review): the extractor reports the coupon posts that exist, and the historical coupon lines of migrated orders are kept as read-only order lines | P2 | 1 | MIG.4 | A migrated order with a coupon line shows it unchanged and read-only; the run report lists the unmigrated coupons; no coupon is created in the new system by the migration (the listing of still-valid coupons for the pre-cutover expiry announcement is a MIG.9 step) |
 | MIG.21 | Store reviews and product enquiries export (owner decision 2026-11-11, relayed by lane-a, #86): store reviews and enquiries (marketplace tables) are not migrated into MPMV; the extractor exports each vendor's own to a file for that vendor | P2 | 2 | MIG.1, MIG.16 | Each vendor gets a file with only its own store reviews and enquiries; none is created in the new system; another vendor's data never appears in a file |
 
-### F7 — Later evolution (P3) (14 tasks, 101 h)
+### F7 — Later evolution (P3) (15 tasks, 103 h)
 
 | ID | Micro-task | Pri | Hours | Depends on | Done when |
 |---|---|---|---:|---|---|
@@ -571,6 +571,7 @@
 | ORD.39 | Orders API as a sold add-on, v2 (MQ-56): the orders API code is packaged as an ARC.33 module that is installed separately, with a download, a version range and integration instructions; the `orders_api` entitlement stays the switch | P3 | 5 | ORD.38, ARC.33 | A platform without the module has no order write routes; installing it adds them, and its entitlement check still applies |
 | PAY.6 | Non-split payment methods (proposed by lane-b on the owner's request for ideas, D-09, 2026-11-11; spec only, no code now, waits for the owner to schedule it; D-08 decided, adviser opinion 2026-11-11): allowed **only when the customer pays the vendor directly**, never with customer money collected on the operator's bank account; for such a method the platform fee becomes the platform's own receivable on the vendor, netted from the vendor's next Stripe payout; when the balance does not cover it, a vendor SEPA direct-debit mandate (signed in the Manager, audited, revocable) is the fallback; unpaid receivables are listed for staff and block nothing at checkout until the owner sets a ceiling; refunds of such orders reverse the receivable | P3 | 16 | PAY.5, PAY.4, VEN.4 | Owner schedules the build (counsel's D-08 answer is in); then: a non-split order is possible only with the vendor as the payee of the customer's payment (a test refuses a configuration where the operator receives it); it creates a receivable equal to the platform fee; the next payout is reduced by it; with too little balance a debit is requested under the mandate; a refund reverses the receivable; the ledger stays append-only and sums to the order |
 | PRM.14 | Measurement: stable holdout, dispatch log, report with recovery rate, incremental, cannibalised, cost per incremental order and incremental margin; vendor aggregate view with a minimum cell size | P3 | 10 | PRM.12 | RCV-HOLDOUT green; a vendor never sees a cell under 10 users or any individual |
+| ING.16 | Images run: a `retired` count on the run (a counter column or the run's audit payload) instead of only the free-text log, once the ING.5 migration stack has merged | P3 | 2 | ING.6 | The retired count of a full import is readable from the run without parsing the log |
 | TRU.10 | Vendor updates: vendor-authored `BlogPostPage` through a Manager form, limited blocks, `Author` linked to a vendor, first-3-posts pre-approval then post-moderation | P3 | 10 | CMS.3, CMS.12, TRU.4, CORE.9 | A vendor member writes a post that goes to moderation; raw HTML and embeds are refused; the vendor's storefront lists the approved posts |
 | TRU.11 | Community index page: editor-curated, shows latest verified reviews (levels per §16.6), vendor updates, articles and events, with no engagement ranking | P3 | 6 | TRU.7, TRU.10, EVT.1 | The page lists items by date only; a withdrawn nickname never appears |
 | FIT.16 | Standard reference data import (D-38, optional): `FitmentSource`, `FitmentCatalogueProvider` interface, a file provider, diff preview, licence stored, no automatic deletion of nodes in use, `external_ref` and `sameAs` | P3 | 14 | FIT.1, FIT.4 | A sample reference file loads with a diff preview; nodes in use are never deleted; the licence is stored with the source |

@@ -9,6 +9,7 @@ upload) with an audit row, and a source that cannot be fetched fails the job for
 import io
 from collections.abc import Mapping
 from typing import Any
+from unittest import mock
 
 import pytest
 from django.core.files.base import ContentFile
@@ -23,7 +24,7 @@ from apps.core.models import AuditLog, ImageLicence
 from apps.core.tasks import PermanentJobError
 from apps.core.tests.factories import ImageLicenceFactory
 from apps.ingest import image_engine as ie
-from apps.ingest import image_job, tasks
+from apps.ingest import image_job, images, tasks
 from apps.ingest.models import ImportRun
 from apps.ingest.tests.factories import ImportRunFactory, SupplierSourceFactory
 
@@ -69,6 +70,17 @@ def batch(product: Product, names: list[str], full: bool = False) -> list[dict[s
     ]
 
 
+def run_task(
+    run: ImportRun,
+    entries: list[dict[str, Any]],
+    licence: ImageLicence,
+    files: Mapping[str, bytes | Exception],
+) -> None:
+    fetcher = FakeFetcher({REF.format(n): files[n] for n in files})
+    with mock.patch.object(image_job, "get_fetcher", return_value=fetcher):
+        tasks.images.func(run_id=run.pk, batch=entries, licence_code=licence.code)
+
+
 def go(
     run: ImportRun,
     product: Product,
@@ -77,12 +89,7 @@ def go(
     licence: ImageLicence,
     full: bool = False,
 ) -> ImportRun:
-    tasks.images.func(
-        run_id=run.pk,
-        batch=batch(product, names, full),
-        licence_code=licence.code,
-        fetcher=FakeFetcher({REF.format(n): files[n] for n in files}),
-    )
+    run_task(run, batch(product, names, full), licence, files)
     run.refresh_from_db()
     return run
 
@@ -151,9 +158,9 @@ def test_retirement_keeps_a_locked_cover_and_a_hand_upload() -> None:
         reuse_library=False,
     )
     run2 = ImportRunFactory.create(source=run.source, kind=ImportRun.Kind.IMAGES, dry_run=False)
-    go(run2, product, [], {}, licence, full=True)
+    go(run2, product, ["c"], {"c": png("green")}, licence, full=True)
     left = {r.image.source_url for r in ProductImage.objects.filter(product=product)}
-    assert left == {REF.format("a"), ""}
+    assert left == {REF.format("a"), REF.format("c"), ""}
     assert "retired: 1" in run2.log
 
 
@@ -161,7 +168,7 @@ def test_a_dry_run_retires_and_stores_nothing() -> None:
     licence, product, run = setup()
     go(run, product, ["a"], {"a": png("red")}, licence)
     run2 = ImportRunFactory.create(source=run.source, kind=ImportRun.Kind.IMAGES, dry_run=True)
-    go(run2, product, [], {}, licence, full=True)
+    go(run2, product, ["b"], {"b": png("blue")}, licence, full=True)
     assert ProductImage.objects.filter(product=product).count() == 1
     assert "retired: 1" in run2.log  # reported as what would happen
 
@@ -181,7 +188,6 @@ def test_an_undecodable_batch_is_permanent_and_fails_the_run() -> None:
             run_id=run.pk,
             batch=[{"nonsense": 1}],
             licence_code=licence.code,
-            fetcher=FakeFetcher({}),
         )
     run.refresh_from_db()
     assert run.status == "failed"
@@ -208,3 +214,205 @@ def test_the_engine_plans_retirement_without_orm() -> None:
         ie.KnownImage(3, "r3", "h3", False, False),
     ]
     assert ie.plan_retirement(known, {"r3"}) == [1]
+
+
+def other_run(run: ImportRun, dry_run: bool = False) -> ImportRun:
+    return ImportRunFactory.create(source=run.source, kind=ImportRun.Kind.IMAGES, dry_run=dry_run)
+
+
+def test_a_job_argument_cannot_select_the_fetcher() -> None:
+    import inspect
+
+    assert "fetcher" not in inspect.signature(tasks.images.func).parameters
+    licence, product, run = setup()
+    with pytest.raises(TypeError):
+        tasks.images.func(  # type: ignore[call-arg]
+            run_id=run.pk,
+            batch=batch(product, ["a"]),
+            licence_code=licence.code,
+            fetcher=FakeFetcher({REF.format("a"): png("red")}),
+        )
+    assert not ProductImage.objects.filter(product=product).exists()
+
+
+def test_the_job_modules_import_no_http_client() -> None:
+    import pathlib
+    import re
+
+    for name in ("image_job.py", "images.py", "image_engine.py"):
+        text = (pathlib.Path(image_job.__file__).parent / name).read_text()
+        assert not re.search(
+            r"^\s*(import|from)\s+(urllib|requests|httpx|http\.client)", text, re.M
+        )
+
+
+def test_a_value_error_inside_the_import_is_retried_not_permanent() -> None:
+    licence, product, run = setup()
+    with (
+        mock.patch.object(image_job, "import_batch", side_effect=ValueError("pillow")),
+        pytest.raises(ValueError, match="pillow"),
+    ):
+        tasks.images.func(run_id=run.pk, batch=batch(product, ["a"]), licence_code=licence.code)
+    run.refresh_from_db()
+    assert run.status == "running"
+
+
+def test_a_redelivered_job_does_not_replay_a_finished_run() -> None:
+    licence, product, run = setup()
+    go(run, product, ["a"], {"a": png("red")}, licence)
+    before = (run.status, run.created, run.log, run.finished_at)
+    audits = AuditLog.objects.count()
+    go(run, product, ["a"], {"a": png("red")}, licence)
+    assert (run.status, run.created, run.log, run.finished_at) == before
+    assert AuditLog.objects.count() == audits
+    failed = other_run(run)
+    with pytest.raises(PermanentJobError):
+        tasks.images.func(run_id=failed.pk, batch=[{"x": 1}], licence_code=licence.code)
+    tasks.images.func(run_id=failed.pk, batch=batch(product, ["a"]), licence_code=licence.code)
+    failed.refresh_from_db()
+    assert failed.status == "failed"
+
+
+def test_counters_survive_a_retry_after_a_partial_attempt() -> None:
+    licence, product, run = setup()
+    second = ProductFactory.create(vendor=run.source.vendor)
+    entries = [
+        *batch(product, ["a", "b"]),
+        {
+            "product_id": second.pk,
+            "images": [{"ref": REF.format("c"), "title": "c"}],
+            "full": False,
+        },
+    ]
+    files = {"a": png("red"), "b": png("blue"), "c": png("green")}
+    real = images.import_product_images
+    calls = {"n": 0}
+
+    def flaky(*args: Any, **kwargs: Any) -> Any:
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("database went away")
+        return real(*args, **kwargs)
+
+    with (
+        mock.patch.object(images, "import_product_images", side_effect=flaky),
+        pytest.raises(RuntimeError),
+    ):
+        run_task(run, entries, licence, files)
+    run.refresh_from_db()
+    assert run.status == "running"
+    assert (run.seen, run.created) == (2, 2)
+    run_task(run, entries, licence, files)
+    run.refresh_from_db()
+    assert run.status == "succeeded"
+    assert (run.seen, run.created, run.unchanged) == (3, 3, 0)
+    assert ProductImage.objects.filter(product__vendor=run.source.vendor).count() == 3
+
+
+def test_an_empty_or_failed_full_offer_retires_nothing() -> None:
+    licence, product, run = setup()
+    go(run, product, ["a", "b"], {"a": png("red"), "b": png("blue")}, licence)
+    empty = other_run(run)
+    go(empty, product, [], {}, licence, full=True)
+    assert ProductImage.objects.filter(product=product).count() == 2
+    assert "retired: 0" in empty.log
+    assert "no photos offered" in empty.log
+    failing = other_run(run)
+    go(
+        failing,
+        product,
+        ["a", "b"],
+        {n: image_job.FetchError("down") for n in "ab"},
+        licence,
+        full=True,
+    )
+    assert failing.errors == 2
+    assert ProductImage.objects.filter(product=product).count() == 2
+
+
+def test_same_bytes_under_a_new_reference_keep_the_only_picture() -> None:
+    licence, product, run = setup()
+    go(run, product, ["a"], {"a": png("red")}, licence)
+    run2 = other_run(run)
+    go(run2, product, ["b"], {"b": png("red")}, licence, full=True)
+    assert run2.skipped == 1
+    assert ProductImage.objects.filter(product=product).count() == 1
+    assert "retired: 0" in run2.log
+
+
+def test_a_cover_and_its_heir_retired_together_leave_the_kept_image_as_cover() -> None:
+    licence, product, run = setup()
+    go(
+        run,
+        product,
+        ["a", "b", "c"],
+        {"a": png("red"), "b": png("blue"), "c": png("green")},
+        licence,
+    )
+    assert ProductImage.objects.get(product=product, image__source_url=REF.format("a")).is_cover
+    run2 = other_run(run)
+    go(run2, product, ["c"], {"c": png("green")}, licence, full=True)
+    rows = list(ProductImage.objects.filter(product=product))
+    assert [r.image.source_url for r in rows] == [REF.format("c")]
+    assert rows[0].is_cover
+    assert "retired: 2" in run2.log
+
+
+def test_retirement_leaves_shared_library_entries_and_variant_or_language_rows() -> None:
+    from apps.catalog.tests.factories import ProductImageFactory
+
+    licence, product, run = setup()
+    go(run, product, ["a", "b"], {"a": png("red"), "b": png("blue")}, licence)
+    gone = ProductImage.objects.get(product=product, image__source_url=REF.format("a"))
+    sibling = ProductFactory.create(vendor=run.source.vendor)
+    shared = ProductImageFactory.create(product=sibling, image=gone.image)
+    lang = ProductImageFactory.create(product=product, image=gone.image, language="it")
+    run2 = other_run(run)
+    go(run2, product, ["b"], {"b": png("blue")}, licence, full=True)
+    assert not ProductImage.objects.filter(pk=gone.pk).exists()
+    assert ProductImage.objects.filter(pk=shared.pk).exists()
+    assert ProductImage.objects.filter(pk=lang.pk).exists()
+    assert type(gone.image).objects.filter(pk=gone.image.pk).exists()
+
+
+def test_a_full_import_never_retires_the_photos_of_another_vendors_product() -> None:
+    licence, _, run = setup()
+    other = ProductFactory.create()
+    row = _foreign_image(other)
+    go(run, other, ["a"], {"a": png("red")}, licence, full=True)
+    assert run.errors == 1
+    assert ProductImage.objects.filter(pk=row.pk).exists()
+
+
+def _foreign_image(product: Product) -> ProductImage:
+    from apps.catalog.tests.factories import ProductImageFactory
+    from apps.core.tests.factories import MediaImageFactory
+
+    media_image = MediaImageFactory.create(source_url=REF.format("x"))
+    return ProductImageFactory.create(product=product, image=media_image)
+
+
+def test_seen_equals_the_sum_of_the_outcomes_for_a_mixed_batch() -> None:
+    licence, product, run = setup()
+    foreign = ProductFactory.create()
+    entries = [
+        *batch(product, ["a", "b", "c", "bad", "gone"]),
+        {"product_id": foreign.pk, "images": [{"ref": REF.format("f"), "title": "f"}] * 2},
+        {"product_id": 0, "images": []},
+    ]
+    files: dict[str, bytes | Exception] = {
+        "a": png("red"),
+        "b": png("blue"),
+        "c": png("red"),
+        "bad": b"nope",
+        "gone": image_job.FetchError("x"),
+    }
+    run_task(run, entries, licence, files)
+    run.refresh_from_db()
+    total = run.created + run.updated + run.unchanged + run.skipped + run.errors
+    assert run.seen == total == 7
+
+
+def test_the_engine_keeps_a_row_whose_bytes_are_still_offered() -> None:
+    known = [ie.KnownImage(1, "r1", "h1", False, False), ie.KnownImage(2, "r2", "h2", False, False)]
+    assert ie.plan_retirement(known, {"r9"}, {"h1"}) == [2]

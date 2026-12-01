@@ -178,6 +178,7 @@ def retire_missing(
     product: Product,
     offered_refs: Collection[str],
     *,
+    offered_hashes: Collection[str] = (),
     ctx: AuditContext,
     dry_run: bool = False,
 ) -> int:
@@ -185,10 +186,12 @@ def retire_missing(
 
     The gallery row goes through `media.delete_image` (audited); the library entry stays, as
     for any removal. A locked cover and hand uploads stay. Returns how many were (or, in a dry
-    run, would be) retired."""
-    rows = engine.plan_retirement(known_images(product), offered_refs)
+    run, would be) retired. `offered_hashes` are the bytes still offered: a row with one of them
+    stays even when its reference is gone (the same picture under a new reference)."""
+    rows = engine.plan_retirement(known_images(product), offered_refs, offered_hashes)
     if dry_run:
         return len(rows)
-    for row in ProductImage.objects.filter(pk__in=rows):
-        media.delete_image(row, ctx=ctx)
+    with transaction.atomic():
+        for row in ProductImage.objects.filter(pk__in=rows).order_by("position", "pk"):
+            media.delete_image(row, ctx=ctx)
     return len(rows)
