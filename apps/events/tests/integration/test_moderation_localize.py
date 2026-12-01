@@ -88,12 +88,26 @@ def _hidden_translated() -> tuple[EventPage, EventPage]:
     return page, english
 
 
-def _editor() -> User:
-    """A plain member of the "Page editors" role: wagtail_localize.submit_translation, no
-    staff status, no publish permission."""
+def _editor(page: EventPage | None = None) -> User:
+    """A synthetic test user (no role produces it; it exercises our guard): made by
+    `UserFactory` with a throwaway random password, no real account. A plain member of the
+    "Page editors" role: wagtail_localize.submit_translation, no staff status, no publish
+    permission. That role has no page permission on events, so with `page` the user is also
+    given `change_page` on that one event (wagtail-localize 1.15 needs the right to edit the
+    source page)."""
     user: User = UserFactory.create(password=secrets.token_urlsafe(16))
     user.groups.add(Group.objects.get(name=roles.PAGE_EDITORS))
     assert user.has_perm("wagtail_localize.submit_translation")
+    if page is not None:
+        group = Group.objects.create(name=f"Event editors {secrets.token_hex(4)}")
+        GroupPagePermission.objects.create(
+            group=group,
+            page=page,
+            permission=Permission.objects.get(
+                content_type__app_label="wagtailcore", codename="change_page"
+            ),
+        )
+        user.groups.add(group)
     return user
 
 
@@ -140,7 +154,7 @@ def test_a_non_staff_editor_cannot_publish_a_hidden_event_through_update_transla
     client: Client,
 ) -> None:
     page, english = _hidden_translated()
-    verified_login(client, _editor())
+    verified_login(client, _editor(page))
     assert _refused(client.get(_update_url(page)))
     response = client.post(_update_url(page), {"publish_translations": "on"})
     assert _refused(response)
@@ -155,7 +169,7 @@ def test_a_non_staff_editor_cannot_translate_or_stop_translating_a_hidden_event(
     client: Client,
 ) -> None:
     page, english = _hidden_translated()
-    verified_login(client, _editor())
+    verified_login(client, _editor(page))
     submit = reverse("wagtail_localize:submit_page_translation", args=(page.pk,))
     assert _refused(client.get(submit))
     translation, _created = Translation.objects.get_or_create(
@@ -171,7 +185,7 @@ def test_a_non_staff_editor_cannot_publish_translations_without_review(client: C
     assert page.vendor is not None
     VendorEventPolicy.objects.filter(vendor=page.vendor).update(mode=PolicyMode.ALWAYS_REVIEW)
     before = english.get_latest_revision().pk
-    verified_login(client, _editor())
+    verified_login(client, _editor(page))
     response = client.post(_update_url(page), {"publish_translations": "on"})
     assert _refused(response)
     assert english.get_latest_revision().pk == before
@@ -183,11 +197,23 @@ def test_a_non_staff_editor_still_updates_translation_drafts_without_publishing(
     page, _english = _live_translated()
     assert page.vendor is not None
     VendorEventPolicy.objects.filter(vendor=page.vendor).update(mode=PolicyMode.ALWAYS_REVIEW)
-    verified_login(client, _editor())
+    verified_login(client, _editor(page))
     assert client.get(_update_url(page)).status_code == 200
     response = client.post(_update_url(page), {})
     assert response.status_code == 302
     assert not _refused(response)
+
+
+def test_a_user_who_cannot_edit_the_event_is_refused_by_update_translations(
+    client: Client,
+) -> None:
+    """wagtail-localize 1.15 checks the right to edit the source page before showing the form."""
+    page, english = _live_translated()
+    before = english.get_latest_revision().pk
+    verified_login(client, _editor())
+    assert _refused(client.get(_update_url(page)))
+    assert _refused(client.post(_update_url(page), {}))
+    assert english.get_latest_revision().pk == before
 
 
 def test_staff_still_use_update_translations_on_a_hidden_event(client: Client) -> None:
