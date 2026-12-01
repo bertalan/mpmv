@@ -663,7 +663,8 @@ def test_a_zone_prefix_inside_madeira_is_priced_like_checkout() -> None:
     _zone_postcodes(method, "90*")
     real = _real_checkout(vendor, "PT", "9000-001")
     assert real == D("18.30")
-    assert max(e.price for e in _published(merchant_shipping_gross([vendor]), "PT")) >= real
+    entries = _published(merchant_shipping_gross([vendor]), "PT")
+    assert _published_price(entries, "9000-001") == D("18.45")
 
 
 def test_a_zone_prefix_inside_a_range_that_is_as_wide_still_works() -> None:
@@ -698,4 +699,15 @@ def test_a_postal_code_group_reaches_the_tax_territories_its_patterns_hold(
     real = _real_checkout(vendor, "PT", postcode)
     assert real == D(expected)
     entries = _published(merchant_shipping_gross([vendor]), "PT")
-    assert max(e.price for e in entries) >= real
+    assert _published_price(entries, postcode) == D(expected)
+
+
+def test_a_zone_pattern_inside_an_untreated_area_is_priced_like_checkout() -> None:
+    vendor = _vendor("standard")
+    method = _default_method(vendor, "10.00", ("IT",))
+    SpecialAreaFactory.create(code="staff-41", countries=["IT"], postcode_patterns=["41*"])
+    _zone_postcodes(method, "41*", "42*")
+    entries = _published(merchant_shipping_gross([vendor]), "IT")
+    for postcode in ("41100", "42100"):
+        assert _real_checkout(vendor, "IT", postcode) == D("12.20")
+        assert _published_price(entries, postcode) == D("12.20")
