@@ -9,6 +9,7 @@ import logging
 import os
 import secrets
 import subprocess
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -51,6 +52,11 @@ def test_the_link_segment_is_redacted_wherever_it_appears() -> None:
         "/account/link%2F{t}/",
         "/account/password/reset/{t}#frag",
         "/it/account/password/reset/{t}/extra/",
+        "/acc%6Funt/password/reset/{t}/",
+        "/account/pass%77ord/reset/{t}/",
+        "/account/password/res%65t/{t}/",
+        "/account/password%252Freset/{t}/",
+        "/acc%256Funt/link/{t}/",
     ],
 )
 def test_odd_url_shapes_never_keep_the_token(template: str) -> None:
@@ -141,3 +147,34 @@ def test_the_password_reset_token_is_redacted_but_the_request_page_is_kept() -> 
     assert token not in redacted
     assert redacted.count(f"/account/password/reset/{REDACTED}/") == 2
     assert redact_secret_paths("GET /account/password/reset/") == "GET /account/password/reset/"
+
+
+HOSTILE_RUNS = ("/", "%2F", "/account/" * 1000, "%" * 8190)
+
+
+@pytest.mark.parametrize("run", HOSTILE_RUNS)
+def test_redaction_stays_linear_on_hostile_header_values(run: str) -> None:
+    """A long run of slashes once made the regex quadratic (22 s for 21 headers, CORE.33)."""
+    value = (run * (8190 // len(run) + 1))[:8190]
+    started = time.perf_counter()
+    for _ in range(40):  # 20 headers, each redacted twice by RedactingLogger
+        redact_secret_paths(value)
+    assert time.perf_counter() - started < 1.0
+
+
+def test_the_gunicorn_atoms_stay_fast_with_many_slash_headers() -> None:
+    value = "/" * 8190
+    headers = [(f"X-H{i}", value) for i in range(100)]
+    environ = {
+        "REQUEST_METHOD": "GET",
+        "RAW_URI": "/",
+        "PATH_INFO": "/",
+        "SERVER_PROTOCOL": "HTTP/1.1",
+    }
+    environ |= {f"HTTP_X_H{i}": value for i in range(100)}
+    resp = SimpleNamespace(status="200 OK", headers=[], sent=10)
+    req = SimpleNamespace(headers=headers)
+    logger = RedactingLogger.__new__(RedactingLogger)
+    started = time.perf_counter()
+    logger.atoms(resp, req, environ, dt.timedelta(seconds=1))
+    assert time.perf_counter() - started < 1.0
