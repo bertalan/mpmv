@@ -1068,9 +1068,21 @@ def delivery_window(dispatch_on: date, min_days: int, max_days: int) -> tuple[da
 
 
 # Google Merchant rate export (SHP.11). The feed (SEO.3) reads these entries instead of rates of
-# its own. Left out on purpose, and reported in `MerchantExport.skipped` rather than dropped
-# silently: special-area surcharges and quote-only areas (SHP.14) and the weight above the last
-# band (D-06: that is a quote, whatever the method's policy, so it has no price to export).
+# its own. Left out on purpose, and reported in `MerchantExport.skipped` (with the country) rather
+# than dropped silently: the weight above the last band (D-06: that is a quote, whatever the
+# method's policy, so it has no price to export) and the special areas the postal-code groups
+# cannot express (see below).
+# Special areas (SHP.14, owner rule "never below checkout"): checkout adds an area's surcharge or
+# turns the area into a quote, so each country entry is completed by what checkout does there.
+# A surcharged area is its own entry, with the area's postal codes and the surcharged net price
+# (the band's cost, then `surcharged_cost` at the band's top weight, so a per-kg surcharge is never
+# below what any package of the band pays); free shipping is not offered there, as checkout still
+# charges the surcharge. An area the method does not offer (unavailable, blocked, quote-only)
+# gives no price: its postal codes are listed as `not_deliverable_postal_codes` of the country
+# entry, and an entry that lies wholly inside such an area is not exported. An area written by
+# province only, a surcharge that cannot be bounded (per kg over an unbounded band) and areas that
+# overlap each other are skipped for that method and country: a price Merchant cannot show
+# faithfully is no price.
 # These entries are NET, like every band: Merchant wants what the consumer pays, VAT included,
 # and that VAT is the tax engine's (D-03, TAX.17). `shipping` never imports `tax` (spec 01 graph,
 # same layer), so `apps.seo.merchant_shipping` turns these entries into the gross feed prices.
@@ -1078,13 +1090,19 @@ SKIP_WORLD: Final = "world_zone"
 SKIP_PROVINCES: Final = "province_zone"
 SKIP_CARRIER_INACTIVE: Final = "carrier_inactive"
 SKIP_NO_BANDS: Final = "no_bands"
+SKIP_AREA_PROVINCE: Final = "area_province"  # an area by province only has no postal codes
+SKIP_AREA_UNBOUNDED: Final = "area_surcharge_unbounded"  # per kg over a band without a top weight
+SKIP_AREA_OVERLAP: Final = "area_overlap"  # priced areas overlap each other or the zone
+SKIP_AREA_NOT_OFFERED: Final = "area_not_offered"  # the whole entry lies in an area not offered
 
 
 @dataclass(frozen=True)
 class MerchantShipping:
     """One Merchant `shipping` entry: a price for a country (and postal-code groups) and a weight
     band of one method. `postal_codes` use Merchant's forms (`12345`, `12345-12399`, `123*`);
-    empty means the whole country."""
+    empty means the whole country. `not_deliverable_postal_codes` are the codes of the country
+    the method does not serve (an area it refuses or quotes); `area_code` names the special area
+    of a surcharged entry, empty for a normal one."""
 
     vendor_id: int
     method_key: str
@@ -1099,13 +1117,21 @@ class MerchantShipping:
     max_transit_days: int | None
     free_above_net: Decimal | None  # threshold on the NET goods value, as checkout compares it
     ship_from: str
+    not_deliverable_postal_codes: tuple[str, ...] = ()
+    area_code: str = ""
+    # The parsed form of `postal_codes`, same order, so the feed adapter never re-parses Merchant's
+    # text (a range and a postcode with a dash look alike there).
+    patterns: tuple[PostcodePattern, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True)
 class SkippedMethod:
+    """A method (or one country of it, when `country` is set) left out of the export."""
+
     vendor_id: int
     method_key: str
     reason: str
+    country: str = ""
 
 
 @dataclass(frozen=True)
@@ -1132,15 +1158,109 @@ def _skip_reason(method: MethodSnap) -> str:
     return ""
 
 
+def _interval(pattern: PostcodePattern) -> tuple[str, str]:
+    """The span of normalised postcodes a pattern can match, as a string interval (a bit wider
+    than the pattern, never narrower)."""
+    top = "\U0010ffff"
+    if pattern.kind == "exact":
+        return pattern.low, pattern.low
+    return pattern.low, (pattern.high or pattern.low) + top
+
+
+def patterns_may_overlap(left: Sequence[PostcodePattern], right: Sequence[PostcodePattern]) -> bool:
+    """True when some postcode may match a pattern of both lists (conservative: a false alarm is
+    possible, a miss is not)."""
+    for first in left:
+        for second in right:
+            (a_low, a_high), (b_low, b_high) = _interval(first), _interval(second)
+            if a_low <= b_high and b_low <= a_high:
+                return True
+    return False
+
+
+@dataclass(frozen=True)
+class _AreaEntry:
+    area: SpecialAreaSnap
+    treatment: AreaTreatment
+    patterns: tuple[PostcodePattern, ...]
+
+
+@dataclass(frozen=True)
+class _AreaPlan:
+    """What the special areas do to one method's entries of one country."""
+
+    reason: str = ""  # the whole country is skipped for this reason
+    not_deliverable: tuple[PostcodePattern, ...] = ()
+    whole: AreaTreatment | None = None  # the zone lies inside a surcharged area
+    area_entries: tuple[_AreaEntry, ...] = ()
+
+
+def _band_extra_cost(band: BandSnap, treatment: AreaTreatment) -> Decimal:
+    """The surcharged net price of a band, at the heaviest package the band holds."""
+    return surcharged_cost(band.price, band.to_kg or ZERO_AMOUNT, treatment)
+
+
+def _area_plan(
+    method: MethodSnap,
+    country: str,
+    zone_patterns: Sequence[PostcodePattern],
+    areas: Sequence[SpecialAreaSnap],
+) -> _AreaPlan:
+    not_deliverable: list[PostcodePattern] = []
+    priced: list[_AreaEntry] = []
+    whole: AreaTreatment | None = None
+    for area in sorted(areas, key=lambda a: a.code):
+        if country not in area.countries:
+            continue
+        patterns = tuple(p for p in area.parsed_patterns if p.country in ("", country))
+        inside = bool(zone_patterns) and all(_pattern_within(p, patterns) for p in zone_patterns)
+        treatment = method.treatments.get(area.code)
+        if treatment is None:
+            continue  # priced by the zone, or the default estimate at the normal price
+        if treatment.mode not in PRICED_MODES:
+            if not patterns:
+                return _AreaPlan(reason=SKIP_AREA_PROVINCE)
+            if inside:
+                return _AreaPlan(reason=SKIP_AREA_NOT_OFFERED)
+            not_deliverable.extend(patterns)
+            continue
+        if treatment.surcharge_type == PER_KG and any(b.to_kg is None for b in method.bands):
+            return _AreaPlan(reason=SKIP_AREA_UNBOUNDED)
+        if all(_band_extra_cost(band, treatment) == band.price for band in method.bands):
+            continue
+        if not patterns:
+            return _AreaPlan(reason=SKIP_AREA_PROVINCE)
+        if zone_patterns and not inside:
+            if patterns_may_overlap(zone_patterns, patterns):
+                return _AreaPlan(reason=SKIP_AREA_OVERLAP)
+            continue
+        if inside:
+            whole = treatment
+            continue
+        priced.append(_AreaEntry(area, treatment, patterns))
+    for index, entry in enumerate(priced):
+        others = [p for other in priced[index + 1 :] for p in other.patterns]
+        if patterns_may_overlap(entry.patterns, others):
+            return _AreaPlan(reason=SKIP_AREA_OVERLAP)
+    return _AreaPlan(
+        not_deliverable=tuple(not_deliverable), whole=whole, area_entries=tuple(priced)
+    )
+
+
 def merchant_shipping(
-    methods: Iterable[MethodSnap], *, currency: str, ship_from: str
+    methods: Iterable[MethodSnap],
+    *,
+    currency: str,
+    ship_from: str,
+    areas: Iterable[SpecialAreaSnap] = (),
 ) -> MerchantExport:
     """The Merchant `shipping` entries of `methods`: per country of the method's zone (its
     countries and its groups' members), the zone's postal-code groups for that country, and one
     entry per weight band at the band's net price (cost plus surcharge, no VAT: the gross step is
-    `apps.seo.merchant_shipping`). `ship_from` is the platform country (`current_operator()`),
-    passed by the caller; this stays pure.
-    Deterministic whatever the order of `methods`."""
+    `apps.seo.merchant_shipping`), completed by the special `areas` (see the notes above).
+    `ship_from` is the platform country (`current_operator()`), passed by the caller; this stays
+    pure. Deterministic whatever the order of `methods` and `areas`."""
+    area_list = list(areas)
     entries: list[MerchantShipping] = []
     skipped: list[SkippedMethod] = []
     for method in sorted(methods, key=lambda m: (m.vendor_id, m.key)):
@@ -1150,27 +1270,74 @@ def merchant_shipping(
             continue
         zone = method.zone
         for country in sorted(zone.countries | zone.group_countries):
-            codes = tuple(
-                _merchant_postcode(p) for p in zone.parsed_patterns if p.country in ("", country)
-            )
-            if zone.parsed_patterns and not codes:
+            patterns = tuple(p for p in zone.parsed_patterns if p.country in ("", country))
+            if zone.parsed_patterns and not patterns:
                 continue
-            entries.extend(
-                MerchantShipping(
+            plan = _area_plan(method, country, patterns, area_list)
+            if plan.reason:
+                skipped.append(SkippedMethod(method.vendor_id, method.key, plan.reason, country))
+                continue
+            codes = tuple(_merchant_postcode(p) for p in patterns)
+            blocked = tuple(_merchant_postcode(p) for p in plan.not_deliverable)
+
+            def entry(
+                band: BandSnap,
+                *,
+                postal_codes: tuple[str, ...],
+                postal_patterns: tuple[PostcodePattern, ...],
+                treatment: AreaTreatment | None,
+                area_code: str = "",
+                method: MethodSnap = method,
+                country: str = country,
+                blocked: tuple[str, ...] = (),
+            ) -> MerchantShipping:
+                price, low, high = band.price, method.min_delivery_days, method.max_delivery_days
+                threshold = method.free_shipping_threshold
+                if treatment is not None:
+                    price = _band_extra_cost(band, treatment)
+                    low = None if low is None else low + treatment.extra_days
+                    high = None if high is None else high + treatment.extra_days
+                    threshold = None  # checkout still charges the surcharge when goods are free
+                return MerchantShipping(
                     vendor_id=method.vendor_id,
                     method_key=method.key,
                     country=country,
-                    postal_codes=codes,
+                    postal_codes=postal_codes,
+                    patterns=postal_patterns,
                     service=method.key,
-                    price_net=band.price,
+                    price_net=price,
                     currency=currency,
                     min_weight_kg=band.from_kg,
                     max_weight_kg=band.to_kg,
-                    min_transit_days=method.min_delivery_days,
-                    max_transit_days=method.max_delivery_days,
-                    free_above_net=method.free_shipping_threshold,
+                    min_transit_days=low,
+                    max_transit_days=high,
+                    free_above_net=threshold,
                     ship_from=ship_from,
+                    not_deliverable_postal_codes=blocked,
+                    area_code=area_code,
                 )
-                for band in sorted(method.bands, key=lambda b: b.from_kg)
+
+            bands = sorted(method.bands, key=lambda b: b.from_kg)
+            entries.extend(
+                entry(
+                    band,
+                    postal_codes=codes,
+                    postal_patterns=patterns,
+                    treatment=plan.whole,
+                    blocked=blocked,
+                )
+                for band in bands
             )
+            for area_entry in plan.area_entries:
+                area_codes = tuple(_merchant_postcode(p) for p in area_entry.patterns)
+                entries.extend(
+                    entry(
+                        band,
+                        postal_codes=area_codes,
+                        postal_patterns=area_entry.patterns,
+                        treatment=area_entry.treatment,
+                        area_code=area_entry.area.code,
+                    )
+                    for band in bands
+                )
     return MerchantExport(tuple(entries), tuple(skipped))
