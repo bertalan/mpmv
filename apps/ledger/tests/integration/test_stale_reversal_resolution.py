@@ -8,6 +8,7 @@ call), or it did not (the retry is re-armed under a new provider key, so the nex
 provider once).
 """
 
+import dataclasses
 import datetime as dt
 import io
 import secrets
@@ -33,6 +34,7 @@ from apps.ledger.tests.integration import test_refunds as refund_tests
 from apps.ledger.tests.integration import test_reversal_ref_link as base
 from apps.orders.models import VendorOrder
 from apps.payments.engine import ProviderError
+from apps.payments.stripe_client import StripeError
 from apps.payments.stripe_provider import StripePaymentProvider
 from apps.payments.tests.fake_stripe import FakeStripeClient
 
@@ -84,14 +86,24 @@ def stale_refund(stripe: FakeStripeClient) -> tuple[VendorOrder, Refund]:
     return sub, Refund.objects.get()
 
 
-def dashboard_reversal(stripe: FakeStripeClient, sub: VendorOrder, refund: Refund) -> str:
+def dashboard_reversal(
+    stripe: FakeStripeClient,
+    sub: VendorOrder,
+    refund: Refund,
+    *,
+    tag: str | None = None,
+    minor: int | None = None,
+) -> str:
     """The reversal the provider made for `refund` whose answer never came back: what the
-    dashboard (and the read-back) shows. Returns its reference."""
+    dashboard (and the read-back) shows. Tagged `metadata[refund]` with the refund's public id
+    as every call now is; `tag=""` makes one from before the tag. Returns its reference."""
     transfer = LedgerEntry.objects.get(vendor_order=sub, kind=engine.TRANSFER).external_ref
+    refund_ref = str(refund.public_id) if tag is None else tag
     return stripe.create_transfer_reversal(
         transfer_id=transfer,
-        amount_minor=int(refund.transfer_reversed * 100),
-        idempotency_key=f"lost-answer-{refund.public_id}",
+        amount_minor=int(refund.transfer_reversed * 100) if minor is None else minor,
+        idempotency_key=f"lost-answer-{refund.public_id}-{refund_ref}-{minor}",
+        metadata={"refund": refund_ref} if refund_ref else None,
     )
 
 
@@ -451,7 +463,8 @@ def test_a_resolution_waits_for_the_latest_provider_call_to_settle(
     assert len(resolved_entries()) == 1
 
 
-@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("role_groups")
 def test_a_rearm_beside_a_sweep_call_still_in_flight_is_refused(
     stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -492,7 +505,8 @@ def test_a_rearm_beside_a_sweep_call_still_in_flight_is_refused(
     assert services.effective_external_ref(base.reversal_line(sub)).startswith("trr_")
 
 
-@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("role_groups")
 def test_a_staff_reference_that_races_into_the_ledger_rolls_the_resolution_back(
     stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -513,3 +527,71 @@ def test_a_staff_reference_that_races_into_the_ledger_rolls_the_resolution_back(
     assert not AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_DONE).exists()
     assert not AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_LINK_REFUSED).exists()
     assert services.effective_external_ref(base.reversal_line(sub)) == ""
+
+
+# --- the refund tag on every reversal call and the matching by tag and currency ----------------
+
+
+def test_every_reversal_call_carries_its_refund(stripe: FakeStripeClient) -> None:
+    first_time = base.pay(stripe, refund_tests.place_409())
+    refund_tests.refund_through(first_time, base.HALF)  # the first attempt, with the refund call
+    retried = base.pending_refund_of_another_order(stripe)
+    refunds.retry_pending_reversals()  # the retry
+    tags = [made.refund_ref for _, made in stripe.reversal_records]
+    assert tags == [
+        str(Refund.objects.get(vendor_order=first_time).public_id),
+        str(retried.public_id),
+    ]
+
+
+def test_reversed_refuses_a_reversal_made_for_another_refund(stripe: FakeStripeClient) -> None:
+    sub, refund = stale_refund(stripe)
+    other = dashboard_reversal(stripe, sub, refund, tag="00000000-0000-0000-0000-000000000001")
+    with pytest.raises(refunds.RefundRefused, match="another refund"):
+        resolve(refund, REVERSED, provider_ref=other)
+    assert resolved_entries() == []
+
+
+def test_not_reversed_matches_by_tag_and_falls_back_to_amount_for_untagged_reversals(
+    stripe: FakeStripeClient,
+) -> None:
+    sub, refund = stale_refund(stripe)
+    # another refund's reversal of the same amount does not block this refund's re-arm
+    dashboard_reversal(stripe, sub, refund, tag="00000000-0000-0000-0000-000000000001")
+    resolve(refund, NOT_REVERSED, dry_run=True)
+    # this refund's own reversal blocks it, whatever its amount
+    dashboard_reversal(stripe, sub, refund, minor=1)
+    with pytest.raises(refunds.RefundRefused, match="provider shows a reversal"):
+        resolve(refund, NOT_REVERSED)
+
+
+def test_an_untagged_reversal_of_the_amount_blocks_a_rearm(stripe: FakeStripeClient) -> None:
+    sub, refund = stale_refund(stripe)
+    dashboard_reversal(stripe, sub, refund, tag="")  # made before the tag existed
+    with pytest.raises(refunds.RefundRefused, match="provider shows a reversal"):
+        resolve(refund, NOT_REVERSED)
+
+
+def test_a_reversal_in_another_currency_never_matches(stripe: FakeStripeClient) -> None:
+    sub, refund = stale_refund(stripe)
+    shown = dashboard_reversal(stripe, sub, refund, tag="")
+    transfer, made = stripe.reversal_records[-1]
+    stripe.reversal_records[-1] = (transfer, dataclasses.replace(made, currency="USD"))
+    with pytest.raises(refunds.RefundRefused, match="another amount"):
+        resolve(refund, REVERSED, provider_ref=shown)
+    resolve(refund, NOT_REVERSED)  # an untagged reversal in another currency does not block
+    assert [entry["outcome"] for entry in resolved_entries()] == [NOT_REVERSED]
+
+
+def test_a_malformed_read_back_refuses_the_resolution(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, refund = stale_refund(stripe)
+
+    def malformed(transfer_id: str) -> Any:
+        raise StripeError("Unexpected Stripe answer on a transfer's reversals")
+
+    monkeypatch.setattr(stripe, "list_transfer_reversals", malformed)
+    with pytest.raises(refunds.RefundRefused, match="read back"):
+        resolve(refund, NOT_REVERSED)
+    assert resolved_entries() == []

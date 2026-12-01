@@ -188,6 +188,20 @@ def _reproducible_factories(factory_seed: int) -> None:
         factory_class.reset_sequence()
 
 
+@pytest.fixture
+def role_groups(transactional_db: None) -> None:
+    """The staff role groups for a transactional test: it may start from a flushed database,
+    without the rows the data migration made. Idempotent (`sync_role_groups`), and here rather
+    than in an app's tests, so a lower layer's test does not import `apps.manager`."""
+    from django.apps import apps as django_apps
+    from django.contrib.auth.models import Group, Permission
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.manager.role_groups import sync_role_groups
+
+    sync_role_groups(Group, Permission, ContentType, django_apps.get_model)
+
+
 @pytest.fixture(autouse=True)
 def _migration_tests_start_from_flushed_tables(request: pytest.FixtureRequest) -> None:
     """A test that rolls migrations back starts from empty tables, whatever ran before it.

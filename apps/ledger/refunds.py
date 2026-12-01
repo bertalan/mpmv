@@ -578,7 +578,7 @@ def _send(
                 idempotency_key=refund.idempotency_key,
                 reverse_vendor_shares=False,
                 reversals=(
-                    (TransferReversal(transfer.ref, reversal_amount),)
+                    (TransferReversal(transfer.ref, reversal_amount, str(refund.public_id)),)
                     if transfer is not None and reversal_amount > 0
                     else ()
                 ),
@@ -1216,7 +1216,9 @@ def _retry_reversal(key: str, ctx: AuditContext, *, now: dt.datetime | None = No
         refs = registry.get_provider(payment.provider).reverse_transfers(
             idempotency_key=reversal_key(refund),
             currency=payment.currency,
-            reversals=((TransferReversal(transfer, refund.transfer_reversed),))
+            reversals=(
+                (TransferReversal(transfer, refund.transfer_reversed, str(refund.public_id)),)
+            )
             if transfer and refund.transfer_reversed > 0
             else (),
         )
@@ -1521,7 +1523,8 @@ def _check_at_provider(refund: Refund, outcome: str, ref: str) -> bool:
         return False
     transfer = _transfer_ref(refund.vendor_order)
     try:
-        provider = registry.get_provider(_payment_of(refund.vendor_order.order).provider)
+        payment = _payment_of(refund.vendor_order.order)
+        provider = registry.get_provider(payment.provider)
     except (registry.UnknownProvider, RefundRefused) as error:
         raise RefundRefused("the payment provider of this refund is not available") from error
     reader = getattr(provider, "list_transfer_reversals", None)
@@ -1536,21 +1539,35 @@ def _check_at_provider(refund: Refund, outcome: str, ref: str) -> bool:
         shown: Sequence[ReversalRecord] = reader(transfer_ref=transfer)
     except ProviderError as error:
         raise RefundRefused("could not read back the reversals from the provider") from error
-    amount = refund.transfer_reversed
+    amount, currency, mine = (
+        refund.transfer_reversed,
+        payment.currency.upper(),
+        str(refund.public_id),
+    )
+
+    def for_this_refund(r: ReversalRecord) -> bool:
+        """Tagged with this refund (every call sends `metadata[refund]`); a reversal made
+        before the tag existed is matched by amount, in the refund's currency."""
+        if r.currency.upper() != currency:
+            return False
+        return r.refund_ref == mine if r.refund_ref else r.amount == amount
+
     if outcome == STALE_REVERSED:
         match = next((r for r in shown if r.ref == ref), None)
         if match is None:
             raise RefundRefused("the provider does not show this reversal on the transfer")
-        if match.amount != amount:
+        if match.refund_ref and match.refund_ref != mine:
+            raise RefundRefused("the provider shows this reversal for another refund")
+        if match.amount != amount or match.currency.upper() != currency:
             raise RefundRefused(
-                f"the provider shows this reversal for another amount ({match.amount}, "
-                f"the refund took back {amount})"
+                f"the provider shows this reversal for another amount ({match.amount} "
+                f"{match.currency}, the refund took back {amount} {currency})"
             )
         return True
     recorded = _recorded_refs({r.ref for r in shown})
-    if any(r.amount == amount and r.ref not in recorded for r in shown):
+    if any(for_this_refund(r) and r.ref not in recorded for r in shown):
         raise RefundRefused(
-            "the provider shows a reversal of this amount that the ledger does not hold: "
+            "the provider shows a reversal for this refund that the ledger does not hold: "
             "record it as reversed instead of re-arming"
         )
     return True

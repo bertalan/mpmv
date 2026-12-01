@@ -121,6 +121,9 @@ class TransferReversal:
 
     transfer_ref: str
     amount: Decimal
+    # PAY.9: the refund's public id, sent to the provider as the reversal's metadata so a
+    # read-back can tell whose reversal it is ("" for a reversal not tied to one refund).
+    refund_ref: str = ""
 
 
 @dataclass(frozen=True)
@@ -170,6 +173,9 @@ class ReversalRecord:
     amount: Decimal
     currency: str
     created_at: datetime
+    # The refund public id the reversal was made for (its metadata); "" for a reversal made
+    # before the metadata was sent, matched by amount and currency only.
+    refund_ref: str = ""
 
 
 @runtime_checkable

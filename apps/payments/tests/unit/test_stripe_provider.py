@@ -13,7 +13,7 @@ from django.core.checks import run_checks
 from django.test import override_settings
 from django.utils import timezone
 
-from apps.payments import registry, stripe_engine
+from apps.payments import registry, stripe_client, stripe_engine
 from apps.payments.engine import (
     InvalidSignature,
     PaymentProvider,
@@ -160,7 +160,7 @@ def test_the_reversals_of_a_transfer_are_read_back_with_their_amounts() -> None:
     refs = harness.provider.reverse_transfers(
         idempotency_key="rf-read",
         currency="EUR",
-        reversals=(TransferReversal(transfer.id, Decimal("1.25")),),
+        reversals=(TransferReversal(transfer.id, Decimal("1.25"), refund_ref="refund-public-1"),),
     )
     [record] = harness.provider.list_transfer_reversals(transfer_ref=transfer.id)
     assert record == ReversalRecord(
@@ -169,6 +169,7 @@ def test_the_reversals_of_a_transfer_are_read_back_with_their_amounts() -> None:
         amount=Decimal("1.25"),
         currency=transfer.currency,
         created_at=record.created_at,
+        refund_ref="refund-public-1",  # sent as `metadata[refund]`, read back from it
     )
 
 
@@ -385,6 +386,46 @@ def test_http_client_lists_a_transfers_reversals_page_by_page() -> None:
     assert seen[0].full_url.endswith("/transfers/tr_1/reversals?limit=100")
     assert "starting_after=trr_1" in seen[1].full_url
     assert all(req.get_header("Idempotency-key") is None for req in seen)
+
+
+def test_http_client_tags_a_reversal_with_its_refund_only_when_given() -> None:
+    seen: list[urllib.request.Request] = []
+    client = _client(json.dumps({"id": "trr_1"}).encode(), seen)
+    client.create_transfer_reversal(
+        transfer_id="tr_1", amount_minor=125, idempotency_key="k-1", metadata={"refund": "r-1"}
+    )
+    client.create_transfer_reversal(transfer_id="tr_1", amount_minor=125, idempotency_key="k-2")
+    tagged: Any = seen[0].data
+    plain: Any = seen[1].data
+    assert b"metadata%5Brefund%5D=r-1" in tagged
+    assert b"metadata" not in plain  # an untagged call keeps its old parameters
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"id": "trr_1", "currency": "eur", "created": 1_800_000_000},  # no amount
+        {"id": "trr_1", "amount": "lots", "currency": "eur", "created": 1_800_000_000},
+        {"id": "trr_1", "amount": 1, "currency": "eur", "created": 1, "metadata": "x"},
+        "not an object",
+    ],
+)
+def test_http_client_refuses_a_malformed_reversal_row(row: object) -> None:
+    client = _client(json.dumps({"data": [row], "has_more": False}).encode(), [])
+    with pytest.raises(StripeError, match="Unexpected"):
+        client.list_transfer_reversals("tr_1")
+
+
+def test_http_client_reads_a_bounded_number_of_reversal_pages() -> None:
+    page = {
+        "data": [{"id": "trr_1", "amount": 1, "currency": "eur", "created": 1_800_000_000}],
+        "has_more": True,
+    }
+    seen: list[urllib.request.Request] = []
+    client = _client(json.dumps(page).encode(), seen)
+    with pytest.raises(StripeError, match="Too many"):
+        client.list_transfer_reversals("tr_1")
+    assert len(seen) == stripe_client.MAX_REVERSAL_PAGES
 
 
 def test_http_client_without_a_key_refuses_before_any_request() -> None:

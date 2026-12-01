@@ -175,7 +175,12 @@ class FakeStripeClient:
         return refund
 
     def create_transfer_reversal(
-        self, *, transfer_id: str, amount_minor: int, idempotency_key: str
+        self,
+        *,
+        transfer_id: str,
+        amount_minor: int,
+        idempotency_key: str,
+        metadata: Mapping[str, str] | None = None,
     ) -> str:
         self.calls.append("create_transfer_reversal")
         if self.fail_reversals > 0:
@@ -193,7 +198,8 @@ class FakeStripeClient:
         self.reversals.append((transfer_id, amount_minor))
         reversal = f"trr_{secrets.token_hex(6)}"
         currency = self.transfers[transfer_id].currency
-        made = StripeReversal(reversal, amount_minor, currency, datetime.now(UTC))
+        refund = (metadata or {}).get("refund", "")
+        made = StripeReversal(reversal, amount_minor, currency, datetime.now(UTC), refund)
         self.reversal_records.append((transfer_id, made))
         self._replies[f"rv:{idempotency_key}"] = reversal
         if self.lose_reversal_answers > 0:  # Stripe reversed it, the answer never came back
