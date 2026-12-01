@@ -1,16 +1,23 @@
 """Records of facilitated supplies (CMP.12): the export per vendor and period.
 
 VAT directive art. 242a and Reg. 282/2011 art. 54c(2). The rows are built from what the orders
-recorded (`supply_records_engine`): the current version of each paid vendor order, the vendor
-identity frozen in the order (name, VAT number, country) and, for what the order does not freeze,
-the VEN.12 identity (registered office, contact e-mail, tax code, IBAN). Nothing is recomputed.
+recorded (`supply_records_engine`): the current version of each paid vendor order and the vendor
+identity frozen in the order (`vendor_snapshot`: name, VAT number, country and, since CMP.12 2a,
+registered office and contact e-mail; for an older order these two are read from VEN.12 at export
+time, an imported legacy order froze them on the import day, an anonymised order has them
+dropped and exports both empty, with its tax code and IBAN, never today's profile, and the rows
+say which in `supplier_contact_source`). The tax code and the IBAN are never
+copied into the order (encrypted at rest, SEC.3): they are read from VEN.12. Nothing is
+recomputed.
 
 Retention (spec 11, "Retention per data type"): the records live in the order snapshots, which a
 CMP.4 erasure never touches (D-29, D-30) and the retention job anonymises only after
 `tax_retention_until`, keeping amounts, countries, dates, rates and nature codes. That date counts
 from the year of the order's latest tax date (the payment, or an amendment taxed later; orders
 migration 0025), so a record is never anonymised before 10 years from the end of the year of its
-transaction. An erasure leaves the records in place and no separate copy is kept.
+transaction. An erasure leaves the records in place and no separate copy is kept. The
+anonymisation of an order drops the supplier's frozen registered office and contact e-mail from
+its `vendor_snapshot` (orders migration 0026), keeping the name, VAT number and country.
 
 A vendor order is in the period when the tax date of its v1 (`versions.tax_date`: the payment
 day in the business time zone) falls in it. An export is a read: it is audited with the vendor,
@@ -18,13 +25,13 @@ the period and the counts, never the contents.
 """
 
 import datetime as dt
-from collections.abc import Iterator
-from typing import Final
+from collections.abc import Iterator, Mapping
+from typing import Any, Final
 
 from apps.core.audit import AuditContext, record
 from apps.core.services import NoPlatformOperator, current_operator
 from apps.orders import versions
-from apps.orders.models import VendorOrder
+from apps.orders.models import PrivacyStatus, VendorOrder
 from apps.vendors.models import Vendor
 
 from . import supply_records_engine as engine
@@ -48,15 +55,13 @@ def _platform(at: dt.datetime, cache: dict[int, engine.Platform]) -> engine.Plat
     return cache[operator.pk]
 
 
-def _postal_address(vendor: Vendor) -> str:
-    def joined(sep: str, *parts: str) -> str:
-        return sep.join(part for part in parts if part)
+def _postal_address(office: Mapping[str, Any]) -> str:
+    def joined(sep: str, *parts: object) -> str:
+        return sep.join(str(part) for part in parts if part)
 
-    street = joined(" ", vendor.registered_street, vendor.registered_street_number)
-    city = joined(
-        " ", vendor.registered_postal_code, vendor.registered_city, vendor.registered_province
-    )
-    return joined(", ", street, city, vendor.registered_country)
+    street = joined(" ", office.get("street"), office.get("street_number"))
+    city = joined(" ", office.get("postal_code"), office.get("city"), office.get("province"))
+    return joined(", ", street, city, office.get("country"))
 
 
 def _supplier(sub: VendorOrder) -> engine.Supplier:
@@ -65,15 +70,30 @@ def _supplier(sub: VendorOrder) -> engine.Supplier:
     legal name: the only case where `supplier_name` is not the registered name."""
     frozen = sub.vendor_snapshot or {}
     vendor = sub.vendor
+    office = frozen.get("registered_office")
+    anonymised = sub.order.privacy_status == PrivacyStatus.ANONYMIZED
+    if anonymised:
+        # The retention is over and the contact was dropped (orders 0026): never today's profile,
+        # and so neither today's tax code nor IBAN (below).
+        office, email, source = {}, "", engine.CONTACT_ERASED
+    elif isinstance(office, Mapping) and "contact_email" in frozen:
+        email = str(frozen["contact_email"] or "")
+        # An imported legacy order froze the profile of the import day, not of the order day.
+        imported = sub.order.legacy_wp_order_id is not None
+        source = engine.CONTACT_FROM_IMPORT if imported else engine.CONTACT_FROM_ORDER
+    else:  # built before CMP.12 2a: the snapshot is never rewritten, so VEN.12 as it is today
+        office, email = vendor.registered_office(), vendor.contact_email
+        source = engine.CONTACT_FROM_PROFILE
     return engine.Supplier(
         name=str(frozen.get("legal_name") or frozen.get("display_name") or vendor.legal_name),
         trading_name=str(frozen.get("display_name") or vendor.display_name),
-        postal_address=_postal_address(vendor),
-        electronic_address=vendor.contact_email,
+        postal_address=_postal_address(office),
+        electronic_address=email,
         vat_number=str(frozen.get("vat_number") or ""),
-        tax_number=vendor.tax_code or "",
+        tax_number="" if anonymised else vendor.tax_code or "",
         country=str(frozen.get("country") or ""),
-        bank_account=vendor.iban or "",
+        bank_account="" if anonymised else vendor.iban or "",
+        contact_source=source,
     )
 
 

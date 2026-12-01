@@ -38,6 +38,7 @@ COLUMNS: Final = (
     "supplier_tax_number",
     "supplier_country",
     "supplier_bank_account",
+    "supplier_contact_source",
     "order_number",
     "package_ref",
     "package_version",
@@ -90,9 +91,24 @@ class Platform:
     vat_number: str
 
 
+# Where the supplier's postal and electronic address of a row come from: frozen in the order
+# (`vendor_snapshot`, orders built since CMP.12 2a); frozen when a legacy order was imported (the
+# VEN.12 profile of the import day, not of the order day); or the VEN.12 profile at export time
+# for an older order, whose snapshot is never rewritten. An anonymised order has none: its
+# retention is over, the anonymisation dropped the frozen contact, and today's profile would be a
+# different (and unretained) record, so the two cells are empty and say so, and so are the tax
+# code and the bank account, which are only ever read live.
+CONTACT_FROM_ORDER: Final = "order"
+CONTACT_FROM_IMPORT: Final = "vendor_profile_at_import"
+CONTACT_FROM_PROFILE: Final = "vendor_profile_at_export"
+CONTACT_ERASED: Final = "erased_at_anonymisation"
+
+
 @dataclass(frozen=True)
 class Supplier:
-    """The vendor: name, VAT number and country from the order snapshot; the rest from VEN.12."""
+    """The vendor: name, VAT number, country, registered office and e-mail from the order
+    snapshot (`contact_source` says when an older order lacks the last two); the tax code and the
+    bank account from VEN.12, never copied into the order (SEC.3)."""
 
     name: str
     trading_name: str
@@ -102,6 +118,7 @@ class Supplier:
     tax_number: str
     country: str
     bank_account: str
+    contact_source: str
 
 
 @dataclass(frozen=True)
@@ -137,6 +154,7 @@ def _row(
         "supplier_tax_number": supplier.tax_number,
         "supplier_country": supplier.country,
         "supplier_bank_account": supplier.bank_account,
+        "supplier_contact_source": supplier.contact_source,
         "order_number": supply.order_number,
         "package_ref": supply.package_ref,
         "package_version": str(supply.version),
