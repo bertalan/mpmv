@@ -35,7 +35,6 @@ from django.utils.formats import number_format
 from django.utils.html import strip_tags
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import pgettext_lazy
 from wagtail import blocks
 from wagtail.fields import RichTextField, StreamField
 from wagtail.images.blocks import ImageChooserBlock
@@ -1348,18 +1347,10 @@ class CommissionTerms:
     """The default rule's figures as text in the visitor's number format (Decimal only)."""
 
     percent: str
-    base: str
+    base: str  # the rule's base code; the template words it
     fee_percent: str
     fee_fixed: str
     promo_label: str
-
-
-_COMMISSION_BASE_LABELS = {
-    "net_goods": pgettext_lazy("commission base", "of the goods, net of VAT"),
-    "net_goods_and_shipping": pgettext_lazy(
-        "commission base", "of the goods and shipping, net of VAT"
-    ),
-}
 
 
 def _plain_number(value: Decimal) -> str:
@@ -1378,7 +1369,7 @@ def default_commission_terms(*, at: dt.datetime | None = None) -> CommissionTerm
     fixed = number_format(rule.fee_fixed, decimal_pos=2, use_l10n=True, force_grouping=True)
     return CommissionTerms(
         percent=_plain_number(rule.percent),
-        base=str(_COMMISSION_BASE_LABELS.get(rule.base, "")),
+        base=rule.base,
         fee_percent=_plain_number(rule.fee_percent),
         fee_fixed=f"{sign}\N{NO-BREAK SPACE}{fixed}",
         promo_label=rule.promo_label,

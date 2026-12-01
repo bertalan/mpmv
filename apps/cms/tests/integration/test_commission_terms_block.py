@@ -80,3 +80,19 @@ def test_a_vendor_or_plan_rule_is_never_shown_as_the_default() -> None:
         valid_to=None,
     )
     assert services.default_commission_terms() is None
+
+
+def test_the_block_texts_are_translated_in_italian() -> None:
+    """The public block never shows English in a translated language (the placeholder and the
+    live terms both)."""
+    from django.utils import translation
+
+    with translation.override("it"):
+        placeholder = _html()
+        _open_rule()
+        live = _html()
+    assert "Commissione di esempio" in placeholder
+    assert "Example fee" not in placeholder
+    assert "sulla merce, IVA esclusa" in live
+    assert "net of VAT" not in live
+    assert "Commissione" in live
