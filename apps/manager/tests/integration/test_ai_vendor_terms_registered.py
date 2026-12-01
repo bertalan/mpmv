@@ -10,3 +10,5 @@ def test_the_gate_uses_the_approved_text_keys_version_and_languages() -> None:
     assert registered.article_key == terms.ARTICLE_KEY
     assert registered.liability_key == terms.LIABILITY_KEY
     assert set(registered.languages) == set(terms.LANGUAGES)
+    assert registered.approved_languages == (terms.APPROVED_LANGUAGE,)
+    assert registered.digest() == terms.text_digest()

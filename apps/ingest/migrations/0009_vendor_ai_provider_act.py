@@ -57,6 +57,26 @@ class Migration(migrations.Migration):
                         max_length=8,
                     ),
                 ),
+                (
+                    "text_digest",
+                    models.CharField(
+                        help_text=(
+                            "The SHA-256 of the exact texts shown, to detect an edit without "
+                            "a new version."
+                        ),
+                        max_length=80,
+                    ),
+                ),
+                (
+                    "prevailing_acknowledged",
+                    models.BooleanField(
+                        default=False,
+                        help_text=(
+                            "Whether the vendor acknowledged that the Italian text prevails "
+                            "(needed when it was shown a language that is not approved yet)."
+                        ),
+                    ),
+                ),
                 ("accepted_at", models.DateTimeField(help_text="When the act was recorded.")),
                 (
                     "accepted_by",

@@ -24,8 +24,14 @@ from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
 
 pytestmark = pytest.mark.django_db
+DIGEST = "sha256:" + secrets.token_hex(32)
 TERMS = provider_terms.Terms(
-    "2026-11-30", "article-key", "liability-key", ("it", "en", "de", "fr", "es")
+    "2026-11-30",
+    "article-key",
+    "liability-key",
+    ("it", "en", "de", "fr", "es"),
+    ("it",),
+    lambda: DIGEST,
 )
 
 
@@ -41,15 +47,29 @@ def owner_of(vendor: Vendor) -> User:
     return VendorMemberFactory.create(vendor=vendor, role="owner").user
 
 
-def article(vendor: Vendor, actor: User, language: str = "it") -> None:
+def article(vendor: Vendor, actor: User, language: str = "it", *, prevailing: bool = False) -> None:
     svc.record_act(
-        vendor, svc.ACT_ARTICLE, language=language, actor=actor, ctx=CTX, passkey_confirmed=True
+        vendor,
+        svc.ACT_ARTICLE,
+        language=language,
+        actor=actor,
+        ctx=replace(CTX, actor_id=actor.pk),
+        passkey_confirmed=True,
+        prevailing_acknowledged=prevailing,
     )
 
 
-def liability(vendor: Vendor, actor: User, language: str = "it") -> None:
+def liability(
+    vendor: Vendor, actor: User, language: str = "it", *, prevailing: bool = False
+) -> None:
     svc.record_act(
-        vendor, svc.ACT_LIABILITY, language=language, actor=actor, ctx=CTX, passkey_confirmed=True
+        vendor,
+        svc.ACT_LIABILITY,
+        language=language,
+        actor=actor,
+        ctx=replace(CTX, actor_id=actor.pk),
+        passkey_confirmed=True,
+        prevailing_acknowledged=prevailing,
     )
 
 
@@ -68,7 +88,7 @@ def save_with_key(vendor: Vendor, actor: User) -> None:
 def test_an_act_stores_the_key_version_language_time_and_user() -> None:
     vendor = VendorFactory.create()
     owner = owner_of(vendor)
-    article(vendor, owner, "de")
+    article(vendor, owner, "de", prevailing=True)
     row = VendorAIProviderAct.objects.get(vendor=vendor)
     assert row.act == svc.ACT_ARTICLE
     assert row.text_key == TERMS.article_key
@@ -155,8 +175,16 @@ def test_an_act_is_audited_without_the_text_and_dry_run_writes_nothing() -> None
     assert not VendorAIProviderAct.objects.exists()
     article(vendor, owner)
     entry = AuditLog.objects.get(action=svc.ACT_RECORDED)
-    assert TERMS.version in str(entry.after)
-    assert "Annex" not in str(entry.after)
+    after = entry.after
+    assert after is not None
+    assert after["act"] == svc.ACT_ARTICLE
+    assert after["language"] == "it"
+    assert after["text_key"] == TERMS.article_key
+    assert after["text_version"] == TERMS.version
+    assert after["text_digest"] == DIGEST
+    assert after["prevailing_acknowledged"] is False
+    assert "Annex" not in str(after)
+    assert entry.actor_id == owner.pk
 
 
 def test_a_key_is_refused_until_both_acts_exist() -> None:
@@ -219,3 +247,49 @@ def test_the_acts_of_one_vendor_do_not_open_another() -> None:
     VendorAIProviderFactory.create(vendor=b, provider="claude")
     with pytest.raises(svc.ActsRequired):
         svc.resolve_enricher(b)
+
+
+@pytest.mark.parametrize("act", [article, liability])
+def test_a_staff_member_of_the_same_vendor_cannot_record_an_act(act: object) -> None:
+    vendor = VendorFactory.create()
+    staff = VendorMemberFactory.create(vendor=vendor, role="staff").user
+    with pytest.raises(PermissionDenied):
+        act(vendor, staff)  # type: ignore[operator]
+    assert not VendorAIProviderAct.objects.exists()
+
+
+@pytest.mark.parametrize("act", [article, liability])
+@pytest.mark.parametrize("language", ["en", "de", "fr", "es"])
+def test_an_unapproved_language_needs_the_prevailing_text_acknowledged(
+    act: object, language: str
+) -> None:
+    vendor = VendorFactory.create()
+    owner = owner_of(vendor)
+    with pytest.raises(ValidationError) as error:
+        act(vendor, owner, language)  # type: ignore[operator]
+    assert "language" in error.value.message_dict
+    assert not VendorAIProviderAct.objects.exists()
+    act(vendor, owner, language, prevailing=True)  # type: ignore[operator]
+    row = VendorAIProviderAct.objects.get()
+    assert row.language == language
+    assert row.prevailing_acknowledged is True
+    logged = AuditLog.objects.get(action=svc.ACT_RECORDED).after
+    assert logged is not None
+    assert logged["prevailing_acknowledged"] is True
+
+
+def test_the_approved_language_needs_no_acknowledgement_and_stores_none() -> None:
+    vendor = VendorFactory.create()
+    owner = owner_of(vendor)
+    article(vendor, owner, "it")
+    liability(vendor, owner, "it", prevailing=True)
+    assert not VendorAIProviderAct.objects.get(act=svc.ACT_ARTICLE).prevailing_acknowledged
+    assert not VendorAIProviderAct.objects.get(act=svc.ACT_LIABILITY).prevailing_acknowledged
+
+
+def test_each_act_stores_the_digest_of_the_texts_shown() -> None:
+    vendor = VendorFactory.create()
+    owner = owner_of(vendor)
+    article(vendor, owner)
+    liability(vendor, owner)
+    assert set(VendorAIProviderAct.objects.values_list("text_digest", flat=True)) == {DIGEST}

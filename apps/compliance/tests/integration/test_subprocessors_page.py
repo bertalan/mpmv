@@ -2,7 +2,7 @@
 
 import pytest
 from django.conf import settings
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import translation
 from django.utils.html import escape
@@ -17,8 +17,10 @@ def test_the_page_is_public_and_lists_every_entry() -> None:
     response = Client().get(reverse("subprocessors"))
     assert response.status_code == 200
     html = response.content.decode()
-    for entry in subprocessors.public_register():
-        assert entry.name in html
+    language = response.headers["Content-Language"]
+    with translation.override(language):
+        for entry in subprocessors.public_register():
+            assert escape(translation.gettext(str(entry.name))) in html
 
 
 def test_the_page_is_cacheable_and_indexable(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -50,6 +52,10 @@ def test_the_vendor_chosen_ai_provider_is_labelled_as_not_our_sub_processor() ->
     assert "its own contract" in roles
     assert "routes the calls" in roles
     assert "customer" in str(entry.data).lower()
+    assert "event" in str(entry.purpose).lower()
+    assert "event texts" in str(entry.data)
+    assert "no contact fields" in str(entry.data)
+    assert entry.sub_processor is False
 
 
 @pytest.mark.parametrize("language", ["en", "it", "de", "fr", "es"])
@@ -62,3 +68,56 @@ def test_the_rendered_page_shows_the_label_in_every_language(language: str) -> N
     assert html.decode().count(escape(expected)) == 1
     if language != "en":
         assert expected != LABEL
+
+
+PLATFORM_PROVIDERS = {
+    "gemini": "Gemini (Google)",
+    "claude": "Claude (Anthropic)",
+    "openai": "OpenAI",
+}
+H2 = "AI providers chosen by vendors"
+H1 = "Our sub-processors"
+VENDOR_LABEL = "AI provider chosen directly by the vendor (not a sub-processor of the platform)"
+
+
+def _page(enricher: str) -> tuple[str, str]:
+    """The page in the first enabled language, and that language."""
+    language = next(code for code, _name in settings.LANGUAGES)
+    with override_settings(INGEST_ENRICHER=enricher):
+        response = Client().get(reverse("subprocessors"), headers={"accept-language": language})
+    return response.content.decode(), language
+
+
+@pytest.mark.parametrize("enricher", sorted(PLATFORM_PROVIDERS))
+def test_the_enabled_platform_ai_provider_is_listed_by_name_and_the_others_are_not(
+    enricher: str,
+) -> None:
+    html, _language = _page(enricher)
+    assert html.count(PLATFORM_PROVIDERS[enricher]) == 1
+    assert not any(n in html for k, n in PLATFORM_PROVIDERS.items() if k != enricher)
+
+
+def test_no_platform_ai_provider_is_listed_while_the_fake_one_runs() -> None:
+    html, _language = _page("fake")
+    assert not any(name in html for name in PLATFORM_PROVIDERS.values())
+
+
+def test_the_vendor_chosen_provider_stays_one_generic_entry() -> None:
+    for enricher in ("fake", "gemini", "claude", "openai"):
+        with override_settings(INGEST_ENRICHER=enricher):
+            keys = [e.key for e in subprocessors.vendor_chosen()]
+        assert keys == ["ai_vendor"]
+
+
+def test_the_vendor_chosen_provider_is_in_its_own_table_with_its_own_lead() -> None:
+    html, language = _page("gemini")
+    with translation.override(language):
+        h2 = escape(translation.gettext(H2))
+        label = escape(translation.gettext(VENDOR_LABEL))
+        h1 = escape(translation.gettext(H1))
+    first, second = html.split(h2)
+    assert h1 in first
+    assert label not in first
+    assert label in second
+    assert "Stripe" not in second
+    assert "Stripe" in first

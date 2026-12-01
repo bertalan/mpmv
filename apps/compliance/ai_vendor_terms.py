@@ -7,6 +7,19 @@ translations, and if they differ the Italian text decides (VEN.16, Q-57: the pre
 decides). Without a text in the vendor's language the vendor is shown the English one, as for the
 vendor contract (spec 11).
 
+Event extension (EVT.18): the same day counsel approved extending the clause and the annex from
+product texts to draft translations of the texts of the events the vendor publishes (points
+(n).1, (n).3 and annex points 2 a, 3, 4 and 11), Italian only; the English, German, French and
+Spanish wording of those points awaits translator review. No vendor ever accepted the
+product-only wording (the feature was never published), so the extension enters the first
+published version, with a new `VERSION`.
+
+Known wording point, left as counsel approved it: annex point 2 a says "dati di prodotto ...
+indicati al punto (n).3" while (n).3 also covers the event texts. Annex 2 a refers to (n).3 for
+the data; a wording tidy ("i dati indicati al punto (n).3") is listed for counsel's next revision.
+Annex point 11 keeps counsel's verbatim Italian ("... nel catalogo del Venditore e nelle pagine
+degli eventi e nell'archivio ..."); a punctuation tidy there needs an approval record first.
+
 Numbering (counsel asked for the final numbering at insertion): the vendor clauses are lettered
 (d) to (m) (CMP.5), so the draft "Art. X" is clause (n), the next free letter, and its points X.1
 to X.8 are (n).1 to (n).8. The vendor terms have no annexes yet, so the draft "Allegato [n]" is
@@ -35,8 +48,9 @@ ARTICLE_KEY: Final = "vendor_ai_provider"
 LIABILITY_KEY: Final = f"{ARTICLE_KEY}.liability"
 ANNEX_KEY: Final = f"{ARTICLE_KEY}.dpa_annex"
 
-#: The version of both texts, accepted together; the date of counsel's approval.
-VERSION: Final = "2026-11-30"
+#: The version of both texts, accepted together: the date of counsel's approval, with a ".N"
+#: suffix for a later approval on the same day (".2": the event extension of EVT.18).
+VERSION: Final = "2026-11-30.2"
 
 #: The letter of the clause among the vendor clauses (d) to (m) of CMP.5.
 CLAUSE_LETTER: Final = "n"
@@ -52,9 +66,21 @@ FALLBACK_LANGUAGE: Final = "en"
 #: CMP.24 provenance of the wording.
 WORDING_APPROVAL: Final[dict[str, Any]] = {
     "approved_by": "counsel",
-    "approved_on": VERSION,
+    "approved_on": "2026-11-30",
     "approved_languages": ("it",),
     "translator_review_pending": ("en", "de", "fr", "es"),
+    # Later approvals folded into this version, each with its own scope.
+    "amendments": (
+        {
+            "scope": "event_texts",
+            "feature": "EVT.18",
+            "points": ("(n).1", "(n).3", "annex 2 a", "annex 3", "annex 4", "annex 11"),
+            "approved_by": "counsel",
+            "approved_on": "2026-11-30",
+            "approved_languages": ("it",),
+            "translator_review_pending": ("en", "de", "fr", "es"),
+        },
+    ),
 }
 
 
@@ -158,68 +184,80 @@ ARTICLE: Final = LegalText(
             {
                 "it": (
                     "La Piattaforma può generare bozze dei testi prodotto del Venditore (titoli, "
-                    "descrizioni, attributi) con un servizio di intelligenza artificiale. Se il "
-                    "Venditore non sceglie nulla, la Piattaforma usa il fornitore che ha scelto "
-                    "essa stessa, alle condizioni dell'informativa privacy della Piattaforma. In "
-                    "alternativa il Venditore può collegare un fornitore di sua scelta tra quelli "
-                    "proposti nell'area venditore, con una propria chiave di accesso (chiave API) "
-                    "intestata al Venditore. La Piattaforma propone solo fornitori che offrono "
-                    "pubblicamente un accordo sul trattamento dei dati conforme al Regolamento "
-                    "(UE) 2016/679 e, se trattano dati fuori dallo Spazio economico europeo, un "
-                    "meccanismo di trasferimento valido (decisione di adeguatezza o clausole "
-                    "contrattuali tipo)."
+                    "descrizioni, attributi) e bozze di traduzione dei testi degli eventi che il "
+                    "Venditore pubblica sulla Piattaforma con un servizio di intelligenza "
+                    "artificiale. Se il Venditore non sceglie nulla, per i soli testi prodotto la "
+                    "Piattaforma usa il fornitore che ha scelto essa stessa, alle condizioni "
+                    "dell'informativa privacy della Piattaforma; per gli eventi la traduzione "
+                    "resta a carico del Venditore. In alternativa il Venditore può collegare un "
+                    "fornitore di sua scelta tra quelli proposti nell'area venditore, con una "
+                    "propria chiave di accesso (chiave API) intestata al Venditore. La Piattaforma "
+                    "propone solo fornitori che offrono pubblicamente un accordo sul trattamento "
+                    "dei dati conforme al Regolamento (UE) 2016/679 e, se trattano dati fuori "
+                    "dallo Spazio economico europeo, un meccanismo di trasferimento valido "
+                    "(decisione di adeguatezza o clausole contrattuali tipo)."
                 ),
                 "en": (
                     "The Platform may generate drafts of the Vendor's product texts (titles, "
-                    "descriptions, attributes) with an artificial intelligence service. If the "
-                    "Vendor makes no choice, the Platform uses the provider it has chosen itself, "
-                    "under the terms of the Platform's privacy notice. Alternatively, the Vendor "
-                    "may connect a provider of its choice from among those offered in the vendor "
-                    "area, with its own access key (API key) held in the Vendor's name. The "
-                    "Platform offers only providers that publicly offer a data processing "
-                    "agreement compliant with Regulation (EU) 2016/679 and, if they process data "
-                    "outside the European Economic Area, a valid transfer mechanism (adequacy "
-                    "decision or standard contractual clauses)."
+                    "descriptions, attributes) and draft translations of the texts of the events "
+                    "the Vendor publishes on the Platform with an artificial intelligence service. "
+                    "If the Vendor makes no choice, for product texts only the Platform uses the "
+                    "provider it has chosen itself, under the terms of the Platform's privacy "
+                    "notice; for events, translation remains the Vendor's responsibility. "
+                    "Alternatively, the Vendor may connect a provider of its choice from among "
+                    "those offered in the vendor area, with its own access key (API key) held in "
+                    "the Vendor's name. The Platform offers only providers that publicly offer a "
+                    "data processing agreement compliant with Regulation (EU) 2016/679 and, if "
+                    "they process data outside the European Economic Area, a valid transfer "
+                    "mechanism (adequacy decision or standard contractual clauses)."
                 ),
                 "de": (
                     "Die Plattform kann Entwürfe der Produkttexte des Verkäufers (Titel, "
-                    "Beschreibungen, Attribute) mit einem Dienst künstlicher Intelligenz "
-                    "erstellen. Trifft der Verkäufer keine Wahl, verwendet die Plattform den von "
-                    "ihr selbst gewählten Anbieter zu den Bedingungen der Datenschutzerklärung der "
-                    "Plattform. Alternativ kann der Verkäufer einen Anbieter seiner Wahl unter den "
-                    "im Verkäuferbereich angebotenen Anbietern anbinden, mit einem eigenen, auf "
-                    "den Verkäufer lautenden Zugangsschlüssel (API-Schlüssel). Die Plattform "
-                    "bietet nur Anbieter an, die öffentlich einen der Verordnung (EU) 2016/679 "
-                    "entsprechenden Auftragsverarbeitungsvertrag anbieten und, sofern sie Daten "
-                    "außerhalb des Europäischen Wirtschaftsraums verarbeiten, einen gültigen "
+                    "Beschreibungen, Attribute) sowie Übersetzungsentwürfe der Texte der "
+                    "Veranstaltungen, die der Verkäufer auf der Plattform veröffentlicht, mit "
+                    "einem Dienst künstlicher Intelligenz erstellen. Trifft der Verkäufer keine "
+                    "Wahl, verwendet die Plattform nur für die Produkttexte den von ihr selbst "
+                    "gewählten Anbieter zu den Bedingungen der Datenschutzerklärung der Plattform; "
+                    "bei Veranstaltungen bleibt die Übersetzung Sache des Verkäufers. Alternativ "
+                    "kann der Verkäufer einen Anbieter seiner Wahl unter den im Verkäuferbereich "
+                    "angebotenen Anbietern anbinden, mit einem eigenen, auf den Verkäufer "
+                    "lautenden Zugangsschlüssel (API-Schlüssel). Die Plattform bietet nur Anbieter "
+                    "an, die öffentlich einen der Verordnung (EU) 2016/679 entsprechenden "
+                    "Auftragsverarbeitungsvertrag anbieten und, sofern sie Daten außerhalb des "
+                    "Europäischen Wirtschaftsraums verarbeiten, einen gültigen "
                     "Übermittlungsmechanismus (Angemessenheitsbeschluss oder "
                     "Standardvertragsklauseln)."
                 ),
                 "fr": (
                     "La Plateforme peut générer des brouillons des textes produits du Vendeur "
-                    "(titres, descriptions, attributs) au moyen d'un service d'intelligence "
-                    "artificielle. Si le Vendeur ne fait aucun choix, la Plateforme utilise le "
-                    "fournisseur qu'elle a elle-même choisi, aux conditions de la politique de "
-                    "confidentialité de la Plateforme. Le Vendeur peut aussi connecter un "
-                    "fournisseur de son choix parmi ceux proposés dans l'espace vendeur, avec sa "
-                    "propre clé d'accès (clé API) établie au nom du Vendeur. La Plateforme ne "
-                    "propose que des fournisseurs qui offrent publiquement un accord de "
-                    "traitement des données conforme au règlement (UE) 2016/679 et, s'ils "
-                    "traitent des données en dehors de l'Espace économique européen, un mécanisme "
-                    "de transfert valable (décision d'adéquation ou clauses contractuelles types)."
+                    "(titres, descriptions, attributs) et des brouillons de traduction des textes "
+                    "des événements que le Vendeur publie sur la Plateforme au moyen d'un service "
+                    "d'intelligence artificielle. Si le Vendeur ne fait aucun choix, la Plateforme "
+                    "utilise, pour les seuls textes produits, le fournisseur qu'elle a elle-même "
+                    "choisi, aux conditions de la politique de confidentialité de la Plateforme ; "
+                    "pour les événements, la traduction reste à la charge du Vendeur. Le Vendeur "
+                    "peut aussi connecter un fournisseur de son choix parmi ceux proposés dans "
+                    "l'espace vendeur, avec sa propre clé d'accès (clé API) établie au nom du "
+                    "Vendeur. La Plateforme ne propose que des fournisseurs qui offrent "
+                    "publiquement un accord de traitement des données conforme au règlement (UE) "
+                    "2016/679 et, s'ils traitent des données en dehors de l'Espace économique "
+                    "européen, un mécanisme de transfert valable (décision d'adéquation ou clauses "
+                    "contractuelles types)."
                 ),
                 "es": (
-                    "La Plataforma puede generar borradores de los textos de producto del "
-                    "Vendedor (títulos, descripciones, atributos) con un servicio de inteligencia "
-                    "artificial. Si el Vendedor no elige nada, la Plataforma utiliza el proveedor "
-                    "que ella misma ha elegido, en las condiciones de la política de privacidad "
-                    "de la Plataforma. Como alternativa, el Vendedor puede conectar un proveedor "
-                    "de su elección entre los propuestos en el área de vendedor, con su propia "
-                    "clave de acceso (clave API) a nombre del Vendedor. La Plataforma solo "
-                    "propone proveedores que ofrecen públicamente un acuerdo de tratamiento de "
-                    "datos conforme al Reglamento (UE) 2016/679 y, si tratan datos fuera del "
-                    "Espacio Económico Europeo, un mecanismo de transferencia válido (decisión de "
-                    "adecuación o cláusulas contractuales tipo)."
+                    "La Plataforma puede generar borradores de los textos de producto del Vendedor "
+                    "(títulos, descripciones, atributos) y borradores de traducción de los textos "
+                    "de los eventos que el Vendedor publica en la Plataforma con un servicio de "
+                    "inteligencia artificial. Si el Vendedor no elige nada, solo para los textos "
+                    "de producto la Plataforma utiliza el proveedor que ella misma ha elegido, en "
+                    "las condiciones de la política de privacidad de la Plataforma; para los "
+                    "eventos, la traducción queda a cargo del Vendedor. Como alternativa, el "
+                    "Vendedor puede conectar un proveedor de su elección entre los propuestos en "
+                    "el área de vendedor, con su propia clave de acceso (clave API) a nombre del "
+                    "Vendedor. La Plataforma solo propone proveedores que ofrecen públicamente un "
+                    "acuerdo de tratamiento de datos conforme al Reglamento (UE) 2016/679 y, si "
+                    "tratan datos fuera del Espacio Económico Europeo, un mecanismo de "
+                    "transferencia válido (decisión de adecuación o cláusulas contractuales tipo)."
                 ),
             },
         ),
@@ -300,55 +338,69 @@ ARTICLE: Final = LegalText(
             },
             {
                 "it": (
-                    "Al fornitore vengono inviati solo dati di prodotto del catalogo del "
-                    "Venditore: titolo, codice articolo, attributi e testo del fornitore del "
-                    "prodotto. Non vengono inviati dati dei clienti né dati degli ordini. Il "
-                    "Venditore si impegna a non inserire dati personali nei testi e negli "
-                    "attributi dei prodotti, salvo quelli per i quali dispone di un'idonea base "
-                    "giuridica e ha assolto gli obblighi informativi verso gli interessati (ad "
-                    "esempio nomi di autori, designer o artigiani legittimamente inclusi nella "
-                    "scheda prodotto)."
+                    "Al fornitore vengono inviati solo dati di prodotto del catalogo del Venditore "
+                    "(titolo, codice articolo, attributi e testo del fornitore del prodotto) e, "
+                    "per le traduzioni, i testi degli eventi del Venditore (titolo, descrizione, "
+                    "luogo, orari e contenuti della pagina dell'evento). Non vengono inviati dati "
+                    "dei clienti né dati degli ordini. Il Venditore si impegna a non inserire dati "
+                    "personali nei testi e negli attributi dei prodotti e nei testi degli eventi, "
+                    "salvo quelli per i quali dispone di un'idonea base giuridica e ha assolto gli "
+                    "obblighi informativi verso gli interessati (ad esempio nomi di autori, "
+                    "designer o artigiani legittimamente inclusi nella scheda prodotto, o il nome "
+                    "e i contatti di chi organizza un evento)."
                 ),
                 "en": (
-                    "Only product data from the Vendor's catalogue is sent to the provider: "
-                    "title, item code, attributes and the product supplier's text. No customer "
-                    "data or order data is sent. The Vendor undertakes not to include personal "
-                    "data in the texts and attributes of its products, except data for which it "
-                    "has a suitable legal basis and has fulfilled its information obligations "
-                    "towards the data subjects (for example names of authors, designers or "
-                    "craftspeople lawfully included in the product listing)."
+                    "Only product data from the Vendor's catalogue (title, item code, attributes "
+                    "and the product supplier's text) and, for translations, the texts of the "
+                    "Vendor's events (title, description, venue, times and the content of the "
+                    "event page) are sent to the provider. No customer data or order data is sent. "
+                    "The Vendor undertakes not to include personal data in the texts and "
+                    "attributes of its products and in the texts of its events, except data for "
+                    "which it has a suitable legal basis and has fulfilled its information "
+                    "obligations towards the data subjects (for example names of authors, "
+                    "designers or craftspeople lawfully included in the product listing, or the "
+                    "name and contact details of the person organising an event)."
                 ),
                 "de": (
                     "An den Anbieter werden nur Produktdaten aus dem Katalog des Verkäufers "
-                    "gesendet: Titel, Artikelnummer, Attribute und der Text des Lieferanten des "
-                    "Produkts. Es werden weder Kundendaten noch Bestelldaten gesendet. Der "
-                    "Verkäufer verpflichtet sich, in die Texte und Attribute der Produkte keine "
-                    "personenbezogenen Daten aufzunehmen, ausgenommen solche, für die er über "
-                    "eine geeignete Rechtsgrundlage verfügt und für die er seine "
-                    "Informationspflichten gegenüber den betroffenen Personen erfüllt hat (zum "
-                    "Beispiel Namen von Autoren, Designern oder Handwerkern, die rechtmäßig in "
-                    "die Produktseite aufgenommen wurden)."
+                    "(Titel, Artikelnummer, Attribute und der Text des Lieferanten des Produkts) "
+                    "und, für Übersetzungen, die Texte der Veranstaltungen des Verkäufers (Titel, "
+                    "Beschreibung, Ort, Zeiten und Inhalte der Veranstaltungsseite) gesendet. Es "
+                    "werden weder Kundendaten noch Bestelldaten gesendet. Der Verkäufer "
+                    "verpflichtet sich, in die Texte und Attribute der Produkte und in die Texte "
+                    "der Veranstaltungen keine personenbezogenen Daten aufzunehmen, ausgenommen "
+                    "solche, für die er über eine geeignete Rechtsgrundlage verfügt und für die er "
+                    "seine Informationspflichten gegenüber den betroffenen Personen erfüllt hat "
+                    "(zum Beispiel Namen von Autoren, Designern oder Handwerkern, die rechtmäßig "
+                    "in die Produktseite aufgenommen wurden, oder Name und Kontaktdaten der "
+                    "Person, die eine Veranstaltung organisiert)."
                 ),
                 "fr": (
-                    "Seules des données produit du catalogue du Vendeur sont envoyées au "
-                    "fournisseur : titre, référence de l'article, attributs et texte du "
-                    "fournisseur du produit. Aucune donnée client ni aucune donnée de commande "
-                    "n'est envoyée. Le Vendeur s'engage à ne pas insérer de données à caractère "
-                    "personnel dans les textes et les attributs des produits, à l'exception de "
-                    "celles pour lesquelles il dispose d'une base juridique appropriée et a "
+                    "Ne sont envoyés au fournisseur que des données produit du catalogue du "
+                    "Vendeur (titre, référence de l'article, attributs et texte du fournisseur du "
+                    "produit) et, pour les traductions, les textes des événements du Vendeur "
+                    "(titre, description, lieu, horaires et contenus de la page de l'événement). "
+                    "Aucune donnée client ni aucune donnée de commande n'est envoyée. Le Vendeur "
+                    "s'engage à ne pas insérer de données à caractère personnel dans les textes et "
+                    "les attributs des produits et dans les textes des événements, à l'exception "
+                    "de celles pour lesquelles il dispose d'une base juridique appropriée et a "
                     "rempli ses obligations d'information envers les personnes concernées (par "
                     "exemple les noms d'auteurs, de designers ou d'artisans légitimement inclus "
-                    "dans la fiche produit)."
+                    "dans la fiche produit, ou le nom et les coordonnées de la personne qui "
+                    "organise un événement)."
                 ),
                 "es": (
-                    "Al proveedor solo se envían datos de producto del catálogo del Vendedor: "
-                    "título, código de artículo, atributos y texto del proveedor del producto. "
-                    "No se envían datos de clientes ni datos de pedidos. El Vendedor se "
-                    "compromete a no incluir datos personales en los textos ni en los atributos "
-                    "de los productos, salvo aquellos para los que disponga de una base jurídica "
-                    "adecuada y haya cumplido las obligaciones de información frente a los "
-                    "interesados (por ejemplo, nombres de autores, diseñadores o artesanos "
-                    "legítimamente incluidos en la ficha de producto)."
+                    "Al proveedor solo se envían datos de producto del catálogo del Vendedor "
+                    "(título, código de artículo, atributos y texto del proveedor del producto) y, "
+                    "para las traducciones, los textos de los eventos del Vendedor (título, "
+                    "descripción, lugar, horarios y contenidos de la página del evento). No se "
+                    "envían datos de clientes ni datos de pedidos. El Vendedor se compromete a no "
+                    "incluir datos personales en los textos ni en los atributos de los productos "
+                    "ni en los textos de los eventos, salvo aquellos para los que disponga de una "
+                    "base jurídica adecuada y haya cumplido las obligaciones de información frente "
+                    "a los interesados (por ejemplo, nombres de autores, diseñadores o artesanos "
+                    "legítimamente incluidos en la ficha de producto, o el nombre y los datos de "
+                    "contacto de quien organiza un evento)."
                 ),
             },
         ),
@@ -722,7 +774,8 @@ ANNEX: Final = LegalText(
                     "La Piattaforma:\n"
                     "a) invia al fornitore di intelligenza artificiale scelto dal Venditore i "
                     "dati di prodotto del catalogo del Venditore indicati al punto (n).3, quando "
-                    "il Venditore chiede una bozza di testo;\n"
+                    "il Venditore chiede una bozza di testo o una bozza di traduzione di un "
+                    "proprio evento;\n"
                     "b) riceve la risposta del fornitore e la mette a disposizione del Venditore "
                     "come bozza da controllare;\n"
                     "c) conserva cifrata la chiave di accesso del Venditore e la usa solo per le "
@@ -732,7 +785,7 @@ ANNEX: Final = LegalText(
                     "The Platform:\n"
                     "a) sends to the artificial intelligence provider chosen by the Vendor the "
                     "product data from the Vendor's catalogue listed in point (n).3, when the "
-                    "Vendor requests a draft text;\n"
+                    "Vendor requests a draft text or a draft translation of one of its events;\n"
                     "b) receives the provider's response and makes it available to the Vendor "
                     "as a draft to be checked;\n"
                     "c) stores the Vendor's access key encrypted and uses it only for the "
@@ -742,7 +795,8 @@ ANNEX: Final = LegalText(
                     "Die Plattform\n"
                     "a) sendet dem vom Verkäufer gewählten Anbieter künstlicher Intelligenz die "
                     "in Punkt (n).3 genannten Produktdaten aus dem Katalog des Verkäufers, wenn "
-                    "der Verkäufer einen Textentwurf anfordert;\n"
+                    "der Verkäufer einen Textentwurf oder einen Übersetzungsentwurf einer "
+                    "eigenen Veranstaltung anfordert;\n"
                     "b) empfängt die Antwort des Anbieters und stellt sie dem Verkäufer als zu "
                     "prüfenden Entwurf zur Verfügung;\n"
                     "c) speichert den Zugangsschlüssel des Verkäufers verschlüsselt und "
@@ -752,7 +806,8 @@ ANNEX: Final = LegalText(
                     "La Plateforme :\n"
                     "a) envoie au fournisseur d'intelligence artificielle choisi par le Vendeur "
                     "les données produit du catalogue du Vendeur indiquées au point (n).3, "
-                    "lorsque le Vendeur demande un brouillon de texte ;\n"
+                    "lorsque le Vendeur demande un brouillon de texte ou un brouillon de "
+                    "traduction de l'un de ses événements ;\n"
                     "b) reçoit la réponse du fournisseur et la met à la disposition du Vendeur "
                     "comme brouillon à contrôler ;\n"
                     "c) conserve sous forme chiffrée la clé d'accès du Vendeur et ne l'utilise "
@@ -762,7 +817,8 @@ ANNEX: Final = LegalText(
                     "La Plataforma:\n"
                     "a) envía al proveedor de inteligencia artificial elegido por el Vendedor "
                     "los datos de producto del catálogo del Vendedor indicados en el punto (n).3, "
-                    "cuando el Vendedor solicita un borrador de texto;\n"
+                    "cuando el Vendedor solicita un borrador de texto o un borrador de "
+                    "traducción de uno de sus eventos;\n"
                     "b) recibe la respuesta del proveedor y la pone a disposición del Vendedor "
                     "como borrador que debe revisarse;\n"
                     "c) conserva cifrada la clave de acceso del Vendedor y solo la utiliza para "
@@ -782,41 +838,53 @@ ANNEX: Final = LegalText(
             },
             {
                 "it": (
-                    "Dati di prodotto (titolo, codice articolo, attributi, testo del fornitore "
-                    "del prodotto). Possono contenere dati personali solo nei casi ammessi dal "
-                    "punto (n).3, per esempio il nome di un autore, designer o artigiano. "
-                    "Interessati: le persone eventualmente nominate nelle schede prodotto. Non "
-                    "sono trattati dati dei clienti né dati degli ordini."
+                    "Dati di prodotto (titolo, codice articolo, attributi, testo del fornitore del "
+                    "prodotto) e testi degli eventi del Venditore (titolo, descrizione, luogo, "
+                    "orari, contenuti della pagina). Possono contenere dati personali solo nei "
+                    "casi ammessi dal punto (n).3, per esempio il nome di un autore, designer o "
+                    "artigiano, o il nome e i contatti di chi organizza un evento. Interessati: le "
+                    "persone eventualmente nominate nelle schede prodotto o nelle pagine degli "
+                    "eventi. Non sono trattati dati dei clienti né dati degli ordini."
                 ),
                 "en": (
-                    "Product data (title, item code, attributes, the product supplier's text). "
-                    "It may contain personal data only in the cases allowed by point (n).3, for "
-                    "example the name of an author, designer or craftsperson. Data subjects: any "
-                    "persons named in the product listings. No customer data or order data is "
-                    "processed."
+                    "Product data (title, item code, attributes, the product supplier's text) and "
+                    "texts of the Vendor's events (title, description, venue, times, page "
+                    "content). They may contain personal data only in the cases allowed by point "
+                    "(n).3, for example the name of an author, designer or craftsperson, or the "
+                    "name and contact details of the person organising an event. Data subjects: "
+                    "any persons named in the product listings or on the event pages. No customer "
+                    "data or order data is processed."
                 ),
                 "de": (
                     "Produktdaten (Titel, Artikelnummer, Attribute, Text des Lieferanten des "
-                    "Produkts). Sie dürfen personenbezogene Daten nur in den nach Punkt (n).3 "
-                    "zulässigen Fällen enthalten, zum Beispiel den Namen eines Autors, Designers "
-                    "oder Handwerkers. Betroffene Personen: die gegebenenfalls auf den "
-                    "Produktseiten genannten Personen. Kundendaten und Bestelldaten werden nicht "
-                    "verarbeitet."
+                    "Produkts) und Texte der Veranstaltungen des Verkäufers (Titel, Beschreibung, "
+                    "Ort, Zeiten, Inhalte der Seite). Sie dürfen personenbezogene Daten nur in den "
+                    "nach Punkt (n).3 zulässigen Fällen enthalten, zum Beispiel den Namen eines "
+                    "Autors, Designers oder Handwerkers oder den Namen und die Kontaktdaten der "
+                    "Person, die eine Veranstaltung organisiert. Betroffene Personen: die "
+                    "gegebenenfalls auf den Produktseiten oder den Veranstaltungsseiten genannten "
+                    "Personen. Kundendaten und Bestelldaten werden nicht verarbeitet."
                 ),
                 "fr": (
                     "Données produit (titre, référence de l'article, attributs, texte du "
-                    "fournisseur du produit). Elles ne peuvent contenir des données à caractère "
-                    "personnel que dans les cas admis par le point (n).3, par exemple le nom "
-                    "d'un auteur, d'un designer ou d'un artisan. Personnes concernées : les "
-                    "personnes éventuellement nommées dans les fiches produit. Aucune donnée "
-                    "client ni aucune donnée de commande n'est traitée."
+                    "fournisseur du produit) et textes des événements du Vendeur (titre, "
+                    "description, lieu, horaires, contenus de la page). Ces données et textes ne "
+                    "peuvent contenir des données à caractère personnel que dans les cas admis par "
+                    "le point (n).3, par exemple le nom d'un auteur, d'un designer ou d'un "
+                    "artisan, ou le nom et les coordonnées de la personne qui organise un "
+                    "événement. Personnes concernées : les personnes éventuellement nommées dans "
+                    "les fiches produit ou dans les pages des événements. Aucune donnée client ni "
+                    "aucune donnée de commande n'est traitée."
                 ),
                 "es": (
-                    "Datos de producto (título, código de artículo, atributos, texto del "
-                    "proveedor del producto). Solo pueden contener datos personales en los casos "
-                    "admitidos por el punto (n).3, por ejemplo el nombre de un autor, diseñador "
-                    "o artesano. Interesados: las personas que, en su caso, se mencionen en las "
-                    "fichas de producto. No se tratan datos de clientes ni datos de pedidos."
+                    "Datos de producto (título, código de artículo, atributos, texto del proveedor "
+                    "del producto) y textos de los eventos del Vendedor (título, descripción, "
+                    "lugar, horarios, contenidos de la página). Solo pueden contener datos "
+                    "personales en los casos admitidos por el punto (n).3, por ejemplo el nombre "
+                    "de un autor, diseñador o artesano, o el nombre y los datos de contacto de "
+                    "quien organiza un evento. Interesados: las personas que, en su caso, se "
+                    "mencionen en las fichas de producto o en las páginas de los eventos. No se "
+                    "tratan datos de clientes ni datos de pedidos."
                 ),
             },
         ),
@@ -832,38 +900,39 @@ ANNEX: Final = LegalText(
             },
             {
                 "it": (
-                    "Dall'accettazione della clausola (n) fino alla disattivazione della "
-                    "funzione o alla cessazione del contratto. Alla fine la Piattaforma cancella "
-                    "la chiave di accesso del Venditore e smette di inviare dati al fornitore. "
-                    "Le bozze e i testi pubblicati restano nel catalogo del Venditore, che ne "
-                    "resta titolare."
+                    "Dall'accettazione della clausola (n) fino alla disattivazione della funzione "
+                    "o alla cessazione del contratto. Alla fine la Piattaforma cancella la chiave "
+                    "di accesso del Venditore e smette di inviare dati al fornitore. Le bozze e i "
+                    "testi pubblicati restano nel catalogo del Venditore e nelle pagine degli "
+                    "eventi, che ne resta titolare."
                 ),
                 "en": (
                     "From the acceptance of clause (n) until the feature is deactivated or the "
                     "contract ends. At the end, the Platform deletes the Vendor's access key and "
-                    "stops sending data to the provider. The drafts and the published texts "
-                    "remain in the Vendor's catalogue, and the Vendor remains their controller."
+                    "stops sending data to the provider. The drafts and the published texts remain "
+                    "in the Vendor's catalogue and on the event pages, and the Vendor remains "
+                    "their controller."
                 ),
                 "de": (
                     "Von der Annahme der Klausel (n) bis zur Deaktivierung der Funktion oder zur "
                     "Beendigung des Vertrags. Am Ende löscht die Plattform den Zugangsschlüssel "
-                    "des Verkäufers und sendet keine Daten mehr an den Anbieter. Die Entwürfe "
-                    "und die veröffentlichten Texte bleiben im Katalog des Verkäufers, der für "
-                    "sie Verantwortlicher bleibt."
+                    "des Verkäufers und sendet keine Daten mehr an den Anbieter. Die Entwürfe und "
+                    "die veröffentlichten Texte bleiben im Katalog des Verkäufers und auf den "
+                    "Veranstaltungsseiten; der Verkäufer bleibt für sie Verantwortlicher."
                 ),
                 "fr": (
-                    "De l'acceptation de la clause (n) jusqu'à la désactivation de la fonction "
-                    "ou à la cessation du contrat. À la fin, la Plateforme efface la clé d'accès "
-                    "du Vendeur et cesse d'envoyer des données au fournisseur. Les brouillons et "
-                    "les textes publiés restent dans le catalogue du Vendeur, qui en demeure le "
-                    "responsable du traitement."
+                    "De l'acceptation de la clause (n) jusqu'à la désactivation de la fonction ou "
+                    "à la cessation du contrat. À la fin, la Plateforme efface la clé d'accès du "
+                    "Vendeur et cesse d'envoyer des données au fournisseur. Les brouillons et les "
+                    "textes publiés restent dans le catalogue du Vendeur et dans les pages des "
+                    "événements ; le Vendeur en demeure le responsable du traitement."
                 ),
                 "es": (
-                    "Desde la aceptación de la cláusula (n) hasta la desactivación de la función "
-                    "o la terminación del contrato. Al final, la Plataforma borra la clave de "
-                    "acceso del Vendedor y deja de enviar datos al proveedor. Los borradores y "
-                    "los textos publicados permanecen en el catálogo del Vendedor, que sigue "
-                    "siendo su responsable."
+                    "Desde la aceptación de la cláusula (n) hasta la desactivación de la función o "
+                    "la terminación del contrato. Al final, la Plataforma borra la clave de acceso "
+                    "del Vendedor y deja de enviar datos al proveedor. Los borradores y los textos "
+                    "publicados permanecen en el catálogo del Vendedor y en las páginas de los "
+                    "eventos, y el Vendedor sigue siendo su responsable."
                 ),
             },
         ),
@@ -1179,38 +1248,39 @@ ANNEX: Final = LegalText(
             },
             {
                 "it": (
-                    "Alla fine del trattamento la Piattaforma cancella la chiave di accesso e "
-                    "non conserva copie dei dati inviati al fornitore oltre quelle che restano "
-                    "nel catalogo del Venditore e nell'archivio delle versioni dei testi, "
-                    "conservato per la durata del contratto nell'ambito del servizio di "
-                    "gestione del catalogo."
+                    "Alla fine del trattamento la Piattaforma cancella la chiave di accesso e non "
+                    "conserva copie dei dati inviati al fornitore oltre quelle che restano nel "
+                    "catalogo del Venditore e nelle pagine degli eventi e nell'archivio delle "
+                    "versioni dei testi, conservato per la durata del contratto nell'ambito del "
+                    "servizio di gestione del catalogo."
                 ),
                 "en": (
                     "At the end of the processing, the Platform deletes the access key and keeps "
                     "no copies of the data sent to the provider other than those that remain in "
-                    "the Vendor's catalogue and in the archive of text versions, kept for the "
-                    "term of the contract as part of the catalogue management service."
+                    "the Vendor's catalogue, on the event pages and in the archive of text "
+                    "versions, kept for the term of the contract as part of the catalogue "
+                    "management service."
                 ),
                 "de": (
                     "Am Ende der Verarbeitung löscht die Plattform den Zugangsschlüssel und "
                     "bewahrt keine Kopien der an den Anbieter gesendeten Daten auf, außer "
-                    "denjenigen, die im Katalog des Verkäufers und im Archiv der Textversionen "
-                    "verbleiben, das für die Dauer des Vertrags im Rahmen des Dienstes zur "
-                    "Katalogverwaltung aufbewahrt wird."
+                    "denjenigen, die im Katalog des Verkäufers, auf den Veranstaltungsseiten und "
+                    "im Archiv der Textversionen verbleiben, das für die Dauer des Vertrags im "
+                    "Rahmen des Dienstes zur Katalogverwaltung aufbewahrt wird."
                 ),
                 "fr": (
                     "À la fin du traitement, la Plateforme efface la clé d'accès et ne conserve "
                     "aucune copie des données envoyées au fournisseur en dehors de celles qui "
-                    "restent dans le catalogue du Vendeur et dans l'archive des versions des "
-                    "textes, conservée pendant la durée du contrat dans le cadre du service de "
-                    "gestion du catalogue."
+                    "restent dans le catalogue du Vendeur, dans les pages des événements et dans "
+                    "l'archive des versions des textes, conservée pendant la durée du contrat dans "
+                    "le cadre du service de gestion du catalogue."
                 ),
                 "es": (
                     "Al final del tratamiento, la Plataforma borra la clave de acceso y no "
                     "conserva copias de los datos enviados al proveedor distintas de las que "
-                    "permanecen en el catálogo del Vendedor y en el archivo de versiones de los "
-                    "textos, conservado durante la vigencia del contrato en el marco del "
-                    "servicio de gestión del catálogo."
+                    "permanecen en el catálogo del Vendedor, en las páginas de los eventos y en el "
+                    "archivo de versiones de los textos, conservado durante la vigencia del "
+                    "contrato en el marco del servicio de gestión del catálogo."
                 ),
             },
         ),

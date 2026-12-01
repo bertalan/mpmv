@@ -682,8 +682,11 @@ class VendorAIProviderAct(BaseModel):
 
     Two separate acts exist: acceptance of the vendor-terms article with its annex, and, as its
     own act, the specific approval of the limitation of liability (arts. 1341 and 1342 c.c.).
-    Each row keeps the key of the text, its version, the language the vendor was shown, when and
-    by whom. Append-only: a new text version adds rows, and only the current version counts.
+    Each row keeps the key of the text, its version, the SHA-256 of the exact texts shown, the
+    language the vendor was shown, whether it acknowledged the prevailing Italian text, when and
+    by whom. Act (a) covers the annex to the clause (`ANNEX_KEY`) under the same version and
+    digest: the annex needs no second signature (counsel 2026-11-30). Append-only: a new text
+    version adds rows, and only the current version counts.
     """
 
     Act = AIProviderAct
@@ -707,6 +710,19 @@ class VendorAIProviderAct(BaseModel):
     )
     language = models.CharField(
         max_length=8, help_text=_("The language in which the text was shown to the vendor.")
+    )
+    text_digest = models.CharField(
+        max_length=80,
+        help_text=_(
+            "The SHA-256 of the exact texts shown, to detect an edit without a new version."
+        ),
+    )
+    prevailing_acknowledged = models.BooleanField(
+        default=False,
+        help_text=_(
+            "Whether the vendor acknowledged that the Italian text prevails (needed when it was "
+            "shown a language that is not approved yet)."
+        ),
     )
     accepted_at = models.DateTimeField(help_text=_("When the act was recorded."))
     accepted_by = models.ForeignKey(

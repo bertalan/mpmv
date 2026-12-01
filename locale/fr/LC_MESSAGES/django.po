@@ -1059,6 +1059,19 @@ msgstr ""
 "Un titre affiché au-dessus des produits, par exemple 'Nos coups de cœur'. 120 caractères au "
 "maximum. Si vous le laissez vide, aucun titre n'est affiché."
 
+#: apps/compliance/templates/compliance/subprocessors.html
+msgid ""
+"A vendor may connect an AI provider of its own choice, with its own access key, to draft its "
+"product texts and to translate its events. That provider works for the vendor under their own "
+"contract: it is not our sub-processor. We only pass the vendor's requests on and keep its access "
+"key encrypted. No customer data and no contact details are sent."
+msgstr ""
+"Un vendeur peut connecter un fournisseur d'IA de son choix, avec sa propre clé d'accès, pour "
+"rédiger les textes de ses produits et traduire ses événements. Ce fournisseur travaille pour le "
+"vendeur en vertu de leur propre contrat : il n'est pas notre sous-traitant. Nous nous bornons à "
+"transmettre les demandes du vendeur et à conserver sa clé d'accès chiffrée. Aucune donnée client "
+"ni aucune coordonnée n'est envoyée."
+
 #: apps/accounts/templates/email/accounts/breached_password/subject.txt
 msgid "A vendor or staff account signed in with a breached password"
 msgstr "Un compte vendeur ou du personnel s'est connecté avec un mot de passe compromis"
@@ -1350,14 +1363,18 @@ msgstr ""
 msgid "Age in days"
 msgstr "Âge en jours"
 
-#: apps/compliance/subprocessors.py apps/manager/forms.py apps/manager/sections.py
-#: apps/manager/site_map.py apps/manager/templates/manager/shop/ai_provider.html
+#: apps/manager/forms.py apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/templates/manager/shop/ai_provider.html
 msgid "AI provider"
 msgstr "Fournisseur d'IA"
 
 #: apps/compliance/subprocessors.py
 msgid "AI provider chosen directly by the vendor (not a sub-processor of the platform)"
 msgstr "Fournisseur d'IA choisi directement par le vendeur (pas un sous-traitant de la plateforme)"
+
+#: apps/compliance/templates/compliance/subprocessors.html
+msgid "AI providers chosen by vendors"
+msgstr "Fournisseurs d'IA choisis par les vendeurs"
 
 #: themes/base/templates/components/ai_image_label.html
 msgid "AI-edited image"
@@ -3557,6 +3574,13 @@ msgstr "brouillon"
 msgid "Draft"
 msgstr "Brouillon"
 
+#: apps/compliance/subprocessors.py
+msgid ""
+"Draft product texts and draft translations of that vendor's events, reviewed before publication"
+msgstr ""
+"Projets de textes de produits et projets de traduction des événements de ce vendeur, relus avant "
+"publication"
+
 #: apps/cms/templates/cms/legal_page.html themes/ride/templates/cms/legal_page.html
 msgid "Draft: this text has not been checked by legal counsel yet and is not final."
 msgstr ""
@@ -3566,11 +3590,6 @@ msgstr ""
 #: apps/manager/templates/manager/shop/dashboard.html
 msgid "Drafts"
 msgstr "Brouillons"
-
-#: apps/compliance/subprocessors.py
-msgid "Drafts of the product texts of that vendor's own catalogue, reviewed before they show"
-msgstr ""
-"Brouillons des textes produits du catalogue propre à ce vendeur, vérifiés avant leur affichage"
 
 #: apps/compliance/subprocessors.py
 msgid "Drafts of translations and product texts reviewed by staff"
@@ -7244,6 +7263,10 @@ msgstr "Autres façons de te rétracter"
 msgid "Our decision on your report"
 msgstr "Notre décision concernant votre notification"
 
+#: apps/compliance/templates/compliance/subprocessors.html
+msgid "Our sub-processors"
+msgstr "Nos sous-traitants"
+
 #: apps/orders/templates/email/orders/amendment_applied/body.html
 #: apps/orders/templates/email/orders/amendment_applied/body.txt
 msgid ""
@@ -8089,10 +8112,10 @@ msgid "Product cards"
 msgstr "Fiches produit"
 
 #: apps/compliance/subprocessors.py
-msgid "Product data only (title, article number, attributes, supplier text); no customer data"
+msgid "Product data and event texts only; no customer data; no contact fields"
 msgstr ""
-"Données produit uniquement (titre, référence, attributs, texte du fournisseur) ; aucune donnée "
-"client"
+"Données de produits et textes d'événements uniquement ; aucune donnée client ; aucun champ de "
+"contact"
 
 #: apps/manager/event_block_forms.py
 msgid "Product grid"
@@ -12726,6 +12749,12 @@ msgstr ""
 "L'ensemble de catégories ou de tags auquel appartient celui-ci, par exemple 'saison'. Obligatoire."
 " Il ne peut pas être modifié ensuite."
 
+#: apps/ingest/models.py
+msgid "The SHA-256 of the exact texts shown, to detect an edit without a new version."
+msgstr ""
+"L'empreinte SHA-256 des textes exacts affichés, pour détecter une modification sans nouvelle "
+"version."
+
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid ""
 "The shipping method %(key)s (%(zone)s) is for goods that cannot be returned by post and has no "
@@ -13573,11 +13602,10 @@ msgstr ""
 
 #: apps/compliance/templates/compliance/subprocessors.html
 msgid ""
-"These providers process personal data on our behalf. Each one is bound by a data processing "
-"agreement."
+"These providers process personal data on our behalf, as our processors under Article 28 GDPR."
 msgstr ""
-"Ces prestataires traitent des données personnelles pour notre compte. Chacun est lié par un accord"
-" de traitement des données."
+"Ces fournisseurs traitent des données personnelles pour notre compte, en tant que nos sous-"
+"traitants au sens de l'article 28 du RGPD."
 
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.html
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.txt
@@ -14060,6 +14088,14 @@ msgid ""
 msgstr ""
 "Cette fenêtre ne couvre que les actions sensibles de cette boutique que son titulaire confirme. "
 "Elle ne couvre jamais une autre boutique."
+
+#: apps/ingest/provider_services.py
+msgid ""
+"This wording is not approved yet. Read the Italian text, which prevails, and confirm that you "
+"acknowledge it."
+msgstr ""
+"Cette formulation n'est pas encore approuvée. Veuillez lire le texte italien, qui prévaut, et "
+"confirmer en avoir pris connaissance."
 
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "Threshold"
@@ -14761,6 +14797,10 @@ msgstr "Importée"
 #: apps/manager/media.py
 msgid "Uploading…"
 msgstr "Téléversement…"
+
+#: apps/compliance/subprocessors.py
+msgid "USA"
+msgstr "États-Unis"
 
 #: apps/accounts/templates/accounts/mfa/verify.html themes/ride/templates/accounts/mfa/verify.html
 msgid "Use a passkey"
@@ -15870,6 +15910,14 @@ msgstr ""
 #: apps/ingest/models.py
 msgid "Whether the text was accepted, outside the policy or not in the right shape."
 msgstr "Si le texte a été accepté, est hors des règles ou n'a pas la bonne forme."
+
+#: apps/ingest/models.py
+msgid ""
+"Whether the vendor acknowledged that the Italian text prevails (needed when it was shown a "
+"language that is not approved yet)."
+msgstr ""
+"Si le vendeur a pris acte que le texte italien prévaut (nécessaire lorsqu'une langue non encore "
+"approuvée lui a été présentée)."
 
 #: apps/core/models.py
 msgid ""

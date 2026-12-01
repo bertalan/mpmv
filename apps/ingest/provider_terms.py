@@ -5,6 +5,7 @@ to `ingest` as plain values: the Manager (an adapter above both) registers them 
 Nothing here holds the text itself, only its stable keys, its version and its languages.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from django.core.exceptions import ImproperlyConfigured
@@ -16,6 +17,10 @@ class Terms:
     article_key: str  # act (a): the article with its annex
     liability_key: str  # act (b): the separate approval of the limitation of liability
     languages: tuple[str, ...]
+    # The languages whose wording counsel approved (CMP.24). In any other language the vendor must
+    # see the prevailing text and acknowledge it before an act is recorded.
+    approved_languages: tuple[str, ...]
+    digest: Callable[[], str]  # SHA-256 of the exact texts, stored with each act
 
 
 _current: Terms | None = None

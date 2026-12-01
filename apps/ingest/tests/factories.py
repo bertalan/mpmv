@@ -201,5 +201,6 @@ class VendorAIProviderActFactory(DjangoModelFactory[VendorAIProviderAct]):
     text_key = "article-key"
     text_version = "2026-11-30"
     language = "it"
+    text_digest = "sha256:" + "0" * 64
     accepted_at = factory.LazyFunction(timezone.now)
     accepted_by = factory.SubFactory(UserFactory)

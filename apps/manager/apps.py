@@ -33,6 +33,8 @@ class ManagerConfig(AppConfig):
                 article_key=ai_vendor_terms.ARTICLE_KEY,
                 liability_key=ai_vendor_terms.LIABILITY_KEY,
                 languages=tuple(ai_vendor_terms.LANGUAGES),
+                approved_languages=(ai_vendor_terms.APPROVED_LANGUAGE,),
+                digest=ai_vendor_terms.text_digest,
             )
         )
         if not flags.is_registered("one_person_team"):

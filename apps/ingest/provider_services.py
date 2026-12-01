@@ -85,6 +85,7 @@ def record_act(
     actor: User,
     ctx: AuditContext,
     passkey_confirmed: bool,
+    prevailing_acknowledged: bool = False,
     dry_run: bool = False,
 ) -> ChangeSet:
     """Record ONE act: the vendor owner's acceptance of the terms article (with its annex) or,
@@ -93,20 +94,36 @@ def record_act(
     Each call writes one row with the text version, the language shown, the time and the user. A
     caller records both acts with two requests; there is no way to record both at once. Recording
     an act again for the same text version changes nothing.
+
+    Act (a) covers the annex to the clause under the same version and digest. A language whose
+    wording is not approved yet (`Terms.approved_languages`) is refused unless the vendor was
+    shown the Italian prevailing text and acknowledged it (`prevailing_acknowledged`, VEN.14).
+
+    `passkey_confirmed` is the CORE.25 step-up: the view that calls this MUST gate the request
+    with the group 2 action `ai_provider_key` (`apps/core/session_policy.py`) and pass True only
+    after that confirmation; this service cannot check a session itself.
     """
     if not passkey_confirmed:
         raise PermissionDenied("Recording this act needs a passkey confirmation.")
     if not has_vendor_permission(actor, vendor, "profile"):
         raise PermissionDenied("Only the vendor owner records this act.")
+    terms = provider_terms.current()
     errors: dict[str, StrOrPromise] = {}
     if act not in (ACT_ARTICLE, ACT_LIABILITY):
         errors["act"] = _("Choose one of the listed acts.")
-    if language not in provider_terms.current().languages:
+    if language not in terms.languages:
         errors["language"] = _("Choose one of the listed languages.")
+    elif language not in terms.approved_languages and not prevailing_acknowledged:
+        errors["language"] = _(
+            "This wording is not approved yet. Read the Italian text, which prevails, and "
+            "confirm that you acknowledge it."
+        )
     if errors:
         raise ValidationError(errors)
     changes = ChangeSet()
-    version = provider_terms.current().version
+    version = terms.version
+    digest = terms.digest()
+    acknowledged = prevailing_acknowledged and language not in terms.approved_languages
     with transaction.atomic():
         Vendor.objects.select_for_update().get(pk=vendor.pk)
         if VendorAIProviderAct.objects.filter(
@@ -119,6 +136,8 @@ def record_act(
             "text_key": _text_key(act),
             "text_version": version,
             "language": language,
+            "text_digest": digest,
+            "prevailing_acknowledged": acknowledged,
         }
         changes.create("ingest.vendoraiprovideract", f"{vendor.public_id}:{act}", after)
         row = VendorAIProviderAct(
@@ -127,6 +146,8 @@ def record_act(
             text_key=_text_key(act),
             text_version=version,
             language=language,
+            text_digest=digest,
+            prevailing_acknowledged=acknowledged,
             accepted_at=timezone.now(),
             accepted_by=actor,
         )
