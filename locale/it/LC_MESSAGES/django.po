@@ -1364,7 +1364,7 @@ msgstr "Fornitore di IA"
 #: apps/compliance/subprocessors.py
 msgid "AI provider chosen directly by the vendor (not a sub-processor of the platform)"
 msgstr ""
-"Fornitore di IA scelto direttamente dal venditore (non è un sub-responsabile della piattaforma)"
+"Fornitore di IA scelto direttamente dal Venditore (non sub-responsabile della Piattaforma)"
 
 #: apps/compliance/templates/compliance/subprocessors.html
 msgid "AI providers chosen by vendors"
@@ -3536,7 +3536,7 @@ msgstr "Bozza"
 msgid ""
 "Draft product texts and draft translations of that vendor's events, reviewed before publication"
 msgstr ""
-"Bozze dei testi dei prodotti e bozze di traduzione degli eventi di quel venditore, verificate "
+"Bozze dei testi prodotto e bozze di traduzione degli eventi di quel venditore, controllate "
 "prima della pubblicazione"
 
 #: apps/cms/templates/cms/legal_page.html themes/ride/templates/cms/legal_page.html
@@ -8041,7 +8041,7 @@ msgstr "Schede prodotto"
 #: apps/compliance/subprocessors.py
 msgid "Product data and event texts only; no customer data; no contact fields"
 msgstr ""
-"Solo dati dei prodotti e testi degli eventi; nessun dato dei clienti; nessun campo di contatto"
+"Solo dati di prodotto e testi degli eventi; nessun dato dei clienti; nessun campo di contatto"
 
 #: apps/manager/event_block_forms.py
 msgid "Product grid"

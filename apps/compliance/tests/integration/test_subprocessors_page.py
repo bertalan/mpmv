@@ -121,3 +121,69 @@ def test_the_vendor_chosen_provider_is_in_its_own_table_with_its_own_lead() -> N
     assert label in second
     assert "Stripe" not in second
     assert "Stripe" in first
+
+
+COUNSEL_IT = {
+    VENDOR_LABEL: (
+        "Fornitore di IA scelto direttamente dal Venditore (non sub-responsabile della Piattaforma)"
+    ),
+    "Draft product texts and draft translations of that vendor's events, "
+    "reviewed before publication": (
+        "Bozze dei testi prodotto e bozze di traduzione degli eventi di quel venditore, "
+        "controllate prima della pubblicazione"
+    ),
+    "Product data and event texts only; no customer data; no contact fields": (
+        "Solo dati di prodotto e testi degli eventi; nessun dato dei clienti; "
+        "nessun campo di contatto"
+    ),
+}
+
+
+@pytest.mark.parametrize("msgid", sorted(COUNSEL_IT))
+def test_the_italian_vendor_provider_texts_are_counsels_wording_exactly(msgid: str) -> None:
+    if "it" not in dict(settings.LANGUAGES):
+        pytest.skip("language not enabled in this run")
+    with translation.override("it"):
+        assert translation.gettext(msgid) == COUNSEL_IT[msgid]
+
+
+def test_the_two_tables_each_have_their_own_lead() -> None:
+    html, language = _page("gemini")
+    first_lead = (
+        "These providers process personal data on our behalf, as our processors under "
+        "Article 28 GDPR."
+    )
+    second_lead = (
+        "A vendor may connect an AI provider of its own choice, with its own access key, to "
+        "draft its product texts and to translate its events. That provider works for the "
+        "vendor under their own contract: it is not our sub-processor. We only pass the "
+        "vendor's requests on and keep its access key encrypted. No customer data and no "
+        "contact details are sent."
+    )
+    with translation.override(language):
+        h2 = escape(translation.gettext(H2))
+        lead1 = translation.gettext(first_lead)  # template literals are not escaped
+        lead2 = translation.gettext(second_lead)
+    first, second = html.split(h2)
+    assert lead1 in first
+    assert lead2 not in first
+    assert lead2 in second
+    assert lead1 not in second
+
+
+def test_the_vendor_provider_purpose_and_data_are_pinned_in_english() -> None:
+    entry = _ai_vendor()
+    assert str(entry.purpose) == (
+        "Draft product texts and draft translations of that vendor's events, "
+        "reviewed before publication"
+    )
+    assert str(entry.data) == (
+        "Product data and event texts only; no customer data; no contact fields"
+    )
+
+
+def test_every_register_entry_is_verified_by_the_owner_or_counsel() -> None:
+    """Stays red on purpose (lane-a, 2026-12-01): the provider locations and safeguards were
+    filled in by an agent. Flip `verified` on each entry once the owner or counsel confirms."""
+    pending = [e.key for e in subprocessors.REGISTER if not e.verified]
+    assert pending == [], f"pending owner/counsel verification: {pending}"
