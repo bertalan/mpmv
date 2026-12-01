@@ -101,6 +101,7 @@ REFUND_FEE_EXCLUDED = "ledger.refund_fee_excluded"
 REFUND_REVERSAL_PENDING = "ledger.refund_reversal_pending"
 REFUND_REVERSAL_DONE = "ledger.refund_reversal_done"
 REFUND_STATES_PENDING = "ledger.refund_states_pending"
+REFUND_REVERSAL_RETRY_FAILED = "ledger.refund_reversal_retry_failed"
 ZERO = Decimal("0.00")
 MOVED = (RefundChannel.THROUGH_PLATFORM, RefundChannel.PLATFORM_INITIATED)
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_.-]{8,64}")
@@ -1200,7 +1201,9 @@ def _link_reversal_ref(refund: Refund, refs: Sequence[str], ctx: AuditContext) -
 
 def retry_pending_reversals() -> int:
     """The sweep: finish each refund left pending after the provider refund (its transfer
-    reversal, its order states); returns how many cleared."""
+    reversal, its order states); returns how many cleared. Each refund is on its own: an
+    unexpected error on one (say a reference the ledger refuses to link, PAY.8) rolls back that
+    refund only, is logged, audited and alerted, and the sweep goes on with the next."""
     keys = list(
         Refund.objects.filter(Q(reversal_pending=True) | Q(states_pending=True)).values_list(
             "idempotency_key", flat=True
@@ -1208,9 +1211,45 @@ def retry_pending_reversals() -> int:
     )
     cleared = 0
     for key in keys:
-        with transaction.atomic():
-            cleared += _finish_pending(key)
+        try:
+            with transaction.atomic():
+                cleared += _finish_pending(key)
+        except Exception as error:
+            _flag_retry_failed(key, error)
     return cleared
+
+
+def _flag_retry_failed(key: str, error: Exception) -> None:
+    """Audit and alert a refund the sweep could not finish. Only the error's type is kept: its
+    message may quote provider data."""
+    refund = (
+        Refund.objects.select_related("vendor", "vendor_order__order")
+        .filter(idempotency_key=key)
+        .first()
+    )
+    if refund is None:
+        logger.error("pending refund retry failed (%s); the refund is gone", type(error).__name__)
+        return
+    logger.error("pending refund %s retry failed (%s)", refund.public_id, type(error).__name__)
+    ctx = AuditContext(actor_label="system:refund-reversal", source=AuditLog.Source.SYSTEM)
+    flagged = ChangeSet()
+    flagged.create(
+        REFUND_MODEL,
+        str(refund.public_id),
+        {VENDOR_FIELD: str(refund.vendor.public_id), "error": type(error).__name__},
+    )
+    audit_changes(flagged, ctx=ctx, action=REFUND_REVERSAL_RETRY_FAILED)
+    raise_alert(
+        Alert(
+            f"refund-retry-failed:{refund.public_id}",
+            "The sweep could not finish a pending refund; it stays pending and is retried",
+            {
+                "refund": str(refund.public_id),
+                "order": refund.vendor_order.order.number,
+                "error": type(error).__name__,
+            },
+        )
+    )
 
 
 @dataclass(frozen=True)

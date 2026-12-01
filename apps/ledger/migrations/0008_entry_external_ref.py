@@ -6,6 +6,8 @@ retry returned, and its database guards (as migration 0002 for the ledger entrie
   because the test runner flushes tables with it.
 - An insert is refused unless the entry is a `transfer_reversal` posted without its own
   reference: a link never overrides a reference the entry already holds.
+- A provider reference links at most one entry (unique): one provider reversal answers one
+  refund, and a refund has one reversal line.
 """
 
 import django.db.models.deletion
@@ -70,7 +72,7 @@ class Migration(migrations.Migration):
             ],
             options={
                 'ordering': ['id'],
-                'constraints': [models.CheckConstraint(condition=models.Q(('external_ref', ''), _negated=True), name='ledger_entry_external_ref_not_empty')],
+                'constraints': [models.CheckConstraint(condition=models.Q(('external_ref', ''), _negated=True), name='ledger_entry_external_ref_not_empty'), models.UniqueConstraint(fields=('external_ref',), name='ledger_entry_external_ref_unique')],
             },
         ),
         migrations.RunSQL(GUARDS, reverse_sql=NO_GUARDS),

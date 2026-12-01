@@ -129,6 +129,11 @@ class EntryExternalRef(models.Model):
             models.CheckConstraint(
                 condition=~models.Q(external_ref=""), name="ledger_entry_external_ref_not_empty"
             ),
+            # One provider reversal answers one refund's one reversal line, so a reference
+            # links at most one entry; a second use is a conflict, never a second link.
+            models.UniqueConstraint(
+                fields=["external_ref"], name="ledger_entry_external_ref_unique"
+            ),
         ]
 
     def __str__(self) -> str:

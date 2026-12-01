@@ -10,14 +10,16 @@ migration backfills the links of retries that succeeded before the link existed,
 
 import datetime as dt
 import importlib
+from collections import Counter
 from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from django.apps import apps as django_apps
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 
+from apps.core import services as core_services
 from apps.core.audit import AuditContext, record
 from apps.core.models import AuditLog
 from apps.core.services import FLAG_CACHE
@@ -116,17 +118,51 @@ def test_the_link_is_written_in_the_transaction_that_clears_the_pending_flag(
     stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sub = pending_refund(stripe)
+    audit_changes = core_services.audit_changes
 
-    def broken(*args: Any, **kwargs: Any) -> None:
-        raise RuntimeError("the audit write failed")
+    def broken(*args: Any, action: str, **kwargs: Any) -> Any:
+        if action == refunds.REFUND_REVERSAL_DONE:
+            raise RuntimeError("the audit write failed")
+        return audit_changes(*args, action=action, **kwargs)
 
     monkeypatch.setattr(refunds, "audit_changes", broken)
-    with pytest.raises(RuntimeError):
-        refunds.retry_pending_reversals()
-    # all or nothing: the flag, the link and the audit entry stay as they were
+    assert refunds.retry_pending_reversals() == 0
+    # all or nothing: the flag, the link and the audit entries stay as they were
     assert Refund.objects.get().reversal_pending
     assert not EntryExternalRef.objects.exists()
+    assert not AuditLog.objects.filter(action=services.REF_LINKED).exists()
     assert services.effective_external_ref(reversal_line(sub)) == ""
+    # and the failure itself is audited, with the error's type only
+    failed = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_RETRY_FAILED).after
+    assert failed is not None
+    assert failed["error"] == "RuntimeError"
+
+
+def test_a_link_that_fails_does_not_stop_the_sweep_for_the_next_refunds(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bad = pending_refund(stripe)
+    good = pending_refund_of_another_order(stripe).vendor_order
+    link = services.link_external_ref
+
+    def refused(entry: LedgerEntry, *args: Any, **kwargs: Any) -> Any:
+        if entry.vendor_order_id == bad.pk:
+            raise engine.IdempotencyConflict("linked to another provider reference")
+        return link(entry, *args, **kwargs)
+
+    monkeypatch.setattr(services, "link_external_ref", refused)
+    assert refunds.retry_pending_reversals() == 1
+    # the refused one rolled back alone: still pending, no link, retried by the next sweep
+    assert Refund.objects.get(vendor_order=bad).reversal_pending
+    assert services.effective_external_ref(reversal_line(bad)) == ""
+    assert not Refund.objects.get(vendor_order=good).reversal_pending
+    assert services.effective_external_ref(reversal_line(good)).startswith("trr_")
+    failed = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_RETRY_FAILED)
+    assert failed.target_key == str(Refund.objects.get(vendor_order=bad).public_id)
+    assert failed.after == {
+        "vendor": str(bad.vendor.public_id),
+        "error": "IdempotencyConflict",
+    }
 
 
 def test_a_retry_of_the_same_request_also_writes_the_link(stripe: FakeStripeClient) -> None:
@@ -173,6 +209,18 @@ def test_linking_is_idempotent_and_a_second_reference_is_a_conflict(
     with pytest.raises(engine.IdempotencyConflict):
         services.link_external_ref(line, "trr_two", ctx=SYSTEM_CTX)
     assert EntryExternalRef.objects.get().external_ref == "trr_one"
+
+
+def test_a_provider_reference_links_one_entry_only(stripe: FakeStripeClient) -> None:
+    first = reversal_line(pending_refund(stripe))
+    second = reversal_line(pending_refund_of_another_order(stripe).vendor_order)
+    services.link_external_ref(first, "trr_once", ctx=SYSTEM_CTX)
+    with pytest.raises(engine.IdempotencyConflict):
+        services.link_external_ref(second, "trr_once", ctx=SYSTEM_CTX)
+    # the database refuses it too, whatever writes the row
+    with pytest.raises(IntegrityError), transaction.atomic():
+        EntryExternalRef.objects.create(entry=second, external_ref="trr_once")
+    assert list(EntryExternalRef.objects.values_list("entry", flat=True)) == [first.pk]
 
 
 def test_only_a_reversal_line_without_its_own_reference_can_be_linked(
@@ -235,9 +283,12 @@ def test_a_link_cannot_be_changed_or_deleted() -> None:
 # --- the backfill from the audit trail -----------------------------------------------------
 
 
-def backfill() -> None:
-    module = importlib.import_module("apps.ledger.migrations.0009_backfill_entry_external_refs")
-    module.backfill(django_apps, None)
+BACKFILL = importlib.import_module("apps.ledger.migrations.0009_backfill_entry_external_refs")
+
+
+def backfill() -> Counter[str]:
+    counts: Counter[str] = BACKFILL.run(django_apps)
+    return counts
 
 
 def past_retry(refund: Refund, refs: list[str]) -> AuditLog:
@@ -256,13 +307,13 @@ def test_the_backfill_links_past_retries_once(stripe: FakeStripeClient) -> None:
     sub = pending_refund(stripe)
     refund = Refund.objects.get()
     entry = past_retry(refund, ["trr_past"])
-    backfill()
+    assert backfill() == Counter({BACKFILL.LINKED: 1})
     link = EntryExternalRef.objects.get()
     assert (link.entry, link.external_ref) == (reversal_line(sub), "trr_past")
     assert link.origin == EntryExternalRef.Origin.BACKFILL
     assert link.recorded_at == entry.created_at
     assert services.effective_external_ref(reversal_line(sub)) == "trr_past"
-    backfill()  # a second run writes nothing
+    assert backfill() == Counter({BACKFILL.SKIP_LINKED: 1})  # a second run writes nothing
     assert EntryExternalRef.objects.count() == 1
 
 
@@ -285,9 +336,135 @@ def test_the_backfill_skips_what_it_cannot_or_need_not_link(stripe: FakeStripeCl
         None,
         {"reversal_refs": ["trr_orphan"]},
     )
-    backfill()
+    record(
+        SYSTEM_CTX,
+        refunds.REFUND_REVERSAL_DONE,
+        refunds.REFUND_MODEL,
+        "not-a-uuid",
+        None,
+        {"reversal_refs": ["trr_bad_key"]},
+    )
+    # a reference longer than the column
+    past_retry(pending_refund_of_another_order(stripe), ["trr_" + "x" * 125])
+    # every skip is counted by kind
+    assert backfill() == Counter(
+        {
+            BACKFILL.SKIP_OWN_REF: 1,
+            BACKFILL.SKIP_NO_LINE: 1,
+            BACKFILL.SKIP_NO_REF: 1,
+            BACKFILL.SKIP_NO_REFUND: 1,
+            BACKFILL.SKIP_BAD_TARGET: 1,
+            BACKFILL.SKIP_REF_TOO_LONG: 1,
+        }
+    )
     assert not EntryExternalRef.objects.exists()
+    assert not AuditLog.objects.filter(action=BACKFILL.CONFLICT).exists()
     assert services.effective_external_ref(reversal_line(done)).startswith("trr_")
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        {"reversal_refs": "trr_a_string"},  # a string must not link its first character
+        {"reversal_refs": [42]},
+        {"reversal_refs": ["trr_ok", None]},
+        {"reversal_refs": {"0": "trr_a_dict"}},
+        {"reversal_refs": None},
+        {},
+    ],
+)
+def test_the_backfill_reads_only_a_list_of_strings(
+    stripe: FakeStripeClient, after: dict[str, object]
+) -> None:
+    sub = pending_refund(stripe)
+    refund = Refund.objects.get()
+    record(
+        SYSTEM_CTX,
+        refunds.REFUND_REVERSAL_DONE,
+        refunds.REFUND_MODEL,
+        str(refund.public_id),
+        None,
+        {"vendor": str(refund.vendor.public_id), **after},
+    )
+    assert backfill() == Counter({BACKFILL.SKIP_MALFORMED: 1})
+    assert services.effective_external_ref(reversal_line(sub)) == ""
+
+
+def test_the_backfill_skips_an_entry_whose_after_is_not_an_object(
+    stripe: FakeStripeClient,
+) -> None:
+    sub = pending_refund(stripe)
+    key = str(Refund.objects.get().public_id)
+    record(SYSTEM_CTX, refunds.REFUND_REVERSAL_DONE, refunds.REFUND_MODEL, key, None, ["trr_x"])
+    record(SYSTEM_CTX, refunds.REFUND_REVERSAL_DONE, refunds.REFUND_MODEL, key, None, None)
+    assert backfill() == Counter({BACKFILL.SKIP_MALFORMED: 2})
+    assert services.effective_external_ref(reversal_line(sub)) == ""
+
+
+def test_the_backfill_links_once_when_two_retry_entries_name_the_same_reference(
+    stripe: FakeStripeClient,
+) -> None:
+    sub = pending_refund(stripe)
+    first = past_retry(Refund.objects.get(), ["trr_same"])
+    past_retry(Refund.objects.get(), ["trr_same"])
+    assert backfill() == Counter({BACKFILL.LINKED: 1, BACKFILL.SKIP_REPEATED: 1})
+    assert EntryExternalRef.objects.get().recorded_at == first.created_at
+    assert services.effective_external_ref(reversal_line(sub)) == "trr_same"
+
+
+def test_two_retry_entries_with_different_references_are_a_reported_conflict(
+    stripe: FakeStripeClient,
+) -> None:
+    sub = pending_refund(stripe)
+    refund = Refund.objects.get()
+    one = past_retry(refund, ["trr_one"])
+    two = past_retry(refund, ["trr_two"])
+    assert backfill() == Counter({BACKFILL.CONFLICT_REFS: 1})
+    # nothing is guessed: the line stays unlinked, and staff get one audit entry
+    assert services.effective_external_ref(reversal_line(sub)) == ""
+    conflict = AuditLog.objects.get(action=BACKFILL.CONFLICT)
+    assert (conflict.target_model, conflict.target_key) == (
+        refunds.REFUND_MODEL,
+        str(refund.public_id),
+    )
+    assert conflict.vendor_key == one.vendor_key != ""
+    assert conflict.after == {
+        "conflict": BACKFILL.CONFLICT_REFS,
+        "refs": ["trr_one", "trr_two"],
+        "audit_entries": [str(one.public_id), str(two.public_id)],
+    }
+    # a second run counts it again, and audits it no more
+    assert backfill() == Counter({BACKFILL.CONFLICT_REFS: 1})
+    assert AuditLog.objects.filter(action=BACKFILL.CONFLICT).count() == 1
+
+
+def test_a_reference_already_linked_elsewhere_or_a_line_linked_to_another_is_a_conflict(
+    stripe: FakeStripeClient,
+) -> None:
+    linked = pending_refund(stripe)
+    services.link_external_ref(reversal_line(linked), "trr_taken", ctx=SYSTEM_CTX)
+    # the same refund's audit names another reference; another refund names the taken one
+    past_retry(Refund.objects.get(vendor_order=linked), ["trr_other"])
+    other = pending_refund_of_another_order(stripe)
+    past_retry(other, ["trr_taken"])
+    assert backfill() == Counter(
+        {BACKFILL.CONFLICT_LINE_LINKED: 1, BACKFILL.CONFLICT_REF_IN_USE: 1}
+    )
+    assert EntryExternalRef.objects.count() == 1
+    assert services.effective_external_ref(reversal_line(other.vendor_order)) == ""
+    kinds = AuditLog.objects.filter(action=BACKFILL.CONFLICT).values_list(
+        "after__conflict", flat=True
+    )
+    assert sorted(kinds) == [BACKFILL.CONFLICT_LINE_LINKED, BACKFILL.CONFLICT_REF_IN_USE]
+
+
+def test_the_migration_prints_its_counts(
+    stripe: FakeStripeClient, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pending_refund(stripe)
+    past_retry(Refund.objects.get(), ["trr_counted"])
+    BACKFILL.backfill(django_apps, None)
+    assert "linked=1" in capsys.readouterr().out
 
 
 def pending_refund_of_another_order(stripe: FakeStripeClient) -> Refund:

@@ -135,7 +135,8 @@ def link_external_ref(
     provider returned later (PAY.8); audited as `ledger.external_ref_linked`. The entry itself is
     never edited. Idempotent: the same reference again writes nothing, another one raises
     `engine.IdempotencyConflict`. Refuses (`engine.InvalidEntry`) any other kind of entry, an
-    entry that holds its own reference and an empty reference."""
+    entry that holds its own reference and an empty reference. A reference already linked to
+    another entry is a conflict too: one provider reversal answers one reversal line."""
     if entry.kind != engine.TRANSFER_REVERSAL or entry.external_ref:
         raise engine.InvalidEntry("only a transfer reversal posted without a reference is linked")
     if not external_ref or len(external_ref) > EXTERNAL_REF_MAX:
@@ -143,6 +144,7 @@ def link_external_ref(
     existing = EntryExternalRef.objects.filter(entry=entry).first()
     if existing is not None:
         return _replay_link(existing, external_ref)
+    _refuse_ref_in_use(entry, external_ref)
     link = EntryExternalRef(entry=entry, external_ref=external_ref)
     changes = ChangeSet()
     changes.create(
@@ -161,8 +163,17 @@ def link_external_ref(
     except IntegrityError:
         existing = EntryExternalRef.objects.filter(entry=entry).first()
         if existing is None:
+            _refuse_ref_in_use(entry, external_ref)  # a concurrent call used the reference
             raise
         return _replay_link(existing, external_ref)  # a concurrent call linked it first
+
+
+def _refuse_ref_in_use(entry: LedgerEntry, external_ref: str) -> None:
+    other = EntryExternalRef.objects.filter(external_ref=external_ref).exclude(entry=entry).first()
+    if other is not None:
+        raise engine.IdempotencyConflict(
+            f"the provider reference is already linked to entry {other.entry_id}"
+        )
 
 
 def _replay_link(existing: EntryExternalRef, external_ref: str) -> ChangeSet:
