@@ -496,3 +496,32 @@ def test_the_export_lists_service_messages_and_the_erasure_deletes_them() -> Non
     gdpr.anonymise_customer(user, ctx=CTX)
     assert not ActivationRecipient.objects.filter(user=user).exists()
     assert ActivationBatch.objects.count() == 1  # the batch keeps its counts, no personal data
+
+
+def test_cancelling_returns_unsent_quota_but_not_what_was_sent(support: User) -> None:
+    first = prepare(support, customers(20))
+    activation.cancel_batch(first, actor=support, ctx=CTX)
+    second = prepare(support, customers(20))  # nothing was sent: the quota is back
+    assert second.status == ActivationBatch.Status.APPROVED
+    activation.send_due(ctx=CTX, now=T0, limit=5)  # five of the second batch go out
+    activation.cancel_batch(second, actor=support, ctx=CTX)
+    # 5 sent stay counted: 15 more fit, 16 do not (and wait for the owner).
+    assert prepare(support, customers(15)).status == ActivationBatch.Status.APPROVED
+    assert prepare(support, customers(1)).status == ActivationBatch.Status.PENDING_APPROVAL
+
+
+def test_revoking_links_writes_one_audit_row_without_a_token(owner: User) -> None:
+    target = member()
+    prepare(owner, [target])
+    activation.send_due(ctx=CTX, now=T0)
+    token = link_token(mails()[0])
+    services.revoke_action_links(activation.PURPOSE, str(target.public_id), target, ctx=CTX)
+    row = AuditLog.objects.get(action=services.ACTION_LINK_REVOKED)
+    assert row.target_key == f"{activation.PURPOSE}:{target.public_id}"
+    assert token not in f"{row.before}{row.after}{row.target_key}"
+    assert services.check_action_token(token).refusal == "revoked"
+    dry = services.revoke_action_links(
+        activation.PURPOSE, str(target.public_id), target, ctx=CTX, dry_run=True
+    )
+    assert dry.summary()["update"] == 1
+    assert AuditLog.objects.filter(action=services.ACTION_LINK_REVOKED).count() == 1

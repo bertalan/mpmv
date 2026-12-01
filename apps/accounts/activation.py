@@ -140,10 +140,13 @@ def _lock() -> None:
 
 def _recent_small_recipients(now: dt.datetime) -> int:
     """Recipients of batches approved on preparation in the last 24 hours, all preparers
-    together (a cancelled batch still counts: cancelling does not give the quota back)."""
+    together, that were sent or are still queued. A recipient cancelled before its message
+    went out gives its quota back; a message already sent stays counted, also when its batch
+    is cancelled later (so cancelling cannot be used to send more than the cap)."""
     return ActivationRecipient.objects.filter(
         batch__status__in=[ActivationBatch.Status.APPROVED, ActivationBatch.Status.CANCELLED],
         batch__approved_by__isnull=True,  # approved on preparation, not by the owner
+        status__in=[ActivationRecipient.Status.PENDING, ActivationRecipient.Status.SENT],
         created_at__gt=now - SUPPORT_WINDOW,
     ).count()
 

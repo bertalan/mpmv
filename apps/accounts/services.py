@@ -1179,9 +1179,9 @@ def revoke_action_links(
 ) -> ChangeSet:
     """Revoke every link already issued for (purpose, object, user): they fail as REVOKED.
 
-    Moves the link generation, like issuing a new link does, without sending one. The caller
-    writes `accounts.action_link.revoked` (purpose and object, never a token); a dry run only
-    reports the generation change.
+    Moves the link generation, like issuing a new link does, without sending one. Writes
+    `accounts.action_link.revoked` (purpose and object, never a token) with `ctx`; a dry run
+    writes nothing and only reports the generation change.
     """
     before = (
         ActionLinkIssue.objects.filter(purpose=purpose, object_key=object_key, user=user)
