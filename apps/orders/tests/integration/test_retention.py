@@ -2,6 +2,7 @@
 service (restrict after the active phase, anonymise after year 10) may change them."""
 
 import datetime as dt
+import json
 import zoneinfo
 from dataclasses import replace
 from decimal import Decimal
@@ -13,6 +14,7 @@ from django.utils import timezone
 
 from apps.accounts.tests.factories import UserFactory
 from apps.core.audit import AuditContext
+from apps.core.changeset import ChangeSet
 from apps.core.models import AuditLog
 from apps.orders import amendment_engine as am
 from apps.orders import engine, services, versions
@@ -623,6 +625,88 @@ def test_the_retention_date_cannot_be_moved_on_by_hand() -> None:
     order = place()
     with pytest.raises(IntegrityError), transaction.atomic():
         Order.objects.filter(pk=order.pk).update(tax_retention_until=dt.date(2099, 12, 31))
+
+
+SET_FLAG: tuple[tuple[str, list[Any]], ...] = (
+    ("SET LOCAL mpmv.retention_extend = 'version'", []),
+    ("SELECT set_config('mpmv.retention_extend', 'version', true)", []),
+)
+
+
+@pytest.mark.parametrize("set_flag", SET_FLAG, ids=["set-local", "set-config"])
+def test_a_session_setting_the_extension_flag_itself_cannot_extend_the_retention(
+    set_flag: tuple[str, list[Any]],
+) -> None:
+    """Over-retention: only the version trigger may move the date on, never a client that sets
+    the trigger's flag itself (the guard also needs to run inside another trigger)."""
+    order = place()
+    update = (
+        "UPDATE orders_order SET tax_retention_until = '2099-12-31' WHERE id = %s",
+        [order.pk],
+    )
+    with pytest.raises(IntegrityError, match="later tax year"):
+        run_sql(set_flag, update)
+    order.refresh_from_db()
+    assert order.tax_retention_until < dt.date(2099, 12, 31)
+
+
+def test_a_session_with_the_extension_flag_cannot_shorten_the_retention_either() -> None:
+    order = place()
+    shorter = order.tax_retention_until.replace(year=order.tax_retention_until.year - 1)
+    with pytest.raises(IntegrityError, match="later tax year"):
+        run_sql(
+            SET_FLAG[0],
+            ("UPDATE orders_order SET tax_retention_until = %s WHERE id = %s", [shorter, order.pk]),
+        )
+
+
+def latest_tax_on(snapshot: object) -> dt.date:
+    """The database's own reading of a version snapshot (`orders_latest_tax_on`)."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT orders_latest_tax_on(%s::jsonb)", [json.dumps(snapshot)])
+        row = cursor.fetchone()
+    assert row is not None
+    value: dt.date = row[0]
+    return value
+
+
+def test_a_live_checkout_paid_in_a_later_year_counts_the_retention_from_the_payment() -> None:
+    """The live path: a checkout created last year (backdated) and paid now gets v1 taxed today
+    (`_write_version_one`), and the version trigger moves the date to this year + 10."""
+    rome = zoneinfo.ZoneInfo("Europe/Rome")
+    this_year = timezone.now().astimezone(rome).year
+    order = place(created=dt.datetime(this_year - 1, 12, 30, 10, 0, tzinfo=dt.UTC))
+    assert order.legacy_wp_order_id is None
+    assert order.tax_retention_until == dt.date(this_year + 9, 12, 31)
+
+    services.transition_order(order, "awaiting_payment", ctx=CTX)
+    services.transition_order(order, "paid", ctx=CTX)
+
+    order.refresh_from_db()
+    assert order.paid_at is not None
+    v1 = order.vendor_orders.get().versions.get(number=1)
+    assert latest_tax_on(v1.snapshot) == order.paid_at.astimezone(rome).date()
+    assert order.tax_retention_until == dt.date(this_year + 10, 12, 31)
+
+
+def test_a_payment_at_2330_utc_on_31_december_is_taxed_and_retained_in_the_next_year() -> None:
+    """A live order paid at 23:30 UTC on 31 December 2027 is paid on 1 January 2028 in the
+    business time zone: v1 is taxed then, and the retention ends on 31 December 2038, a year after
+    the order's own year (2027 in Rome too). The database stamps `paid_at` at `now()`, so the test
+    sets it without the triggers and then runs the live v1 step of the payment."""
+    order = place(created=dt.datetime(2027, 12, 31, 20, 0, tzinfo=dt.UTC))
+    assert order.tax_retention_until == dt.date(2037, 12, 31)
+    paid_at = dt.datetime(2027, 12, 31, 23, 30, tzinfo=dt.UTC)
+    with transaction.atomic():
+        with unchecked():
+            Order.objects.filter(pk=order.pk).update(state="paid", paid_at=paid_at)
+        services._write_version_one(order, ChangeSet())
+
+    order.refresh_from_db()
+    sub = order.vendor_orders.get()
+    assert versions.tax_date(sub) == dt.date(2028, 1, 1)
+    assert latest_tax_on(sub.versions.get(number=1).snapshot) == dt.date(2028, 1, 1)
+    assert order.tax_retention_until == dt.date(2038, 12, 31)
 
 
 def test_a_new_order_starts_active() -> None:
