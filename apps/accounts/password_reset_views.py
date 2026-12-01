@@ -105,7 +105,7 @@ def reset(request: HttpRequest) -> HttpResponse:
             return _private(HttpResponseBadRequest(gettext(VERIFICATION_FAILED)))
         if form.is_valid():
             password_reset.request_password_reset(form.cleaned_data["email"], ip=ip)
-            return _private(HttpResponseRedirect(reverse("password:reset_sent")))
+            return _private(HttpResponseRedirect(reverse("account_recovery:reset_sent")))
     return _page(request, "request", {"form": form})
 
 
@@ -123,7 +123,7 @@ def reset_link(request: HttpRequest, token: str) -> HttpResponse:
     if password_reset.resolve_reset_link(token) is None:
         return _invalid(request)
     request.session[SESSION_KEY] = token
-    return _private(HttpResponseRedirect(reverse("password:reset_set")), NO_REFERRER)
+    return _private(HttpResponseRedirect(reverse("account_recovery:reset_set")), NO_REFERRER)
 
 
 @public_form(
@@ -138,7 +138,7 @@ def reset_link(request: HttpRequest, token: str) -> HttpResponse:
 @require_http_methods(["GET", "HEAD", "POST"])
 def reset_set(request: HttpRequest) -> HttpResponse:
     token = request.session.get(SESSION_KEY, "")
-    if not token or (request.method != "POST" and password_reset.resolve_reset_link(token) is None):
+    if not token or password_reset.resolve_reset_link(token) is None:
         return _invalid(request)
     ip = client_ip(request)
     if request.method == "POST":
