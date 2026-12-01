@@ -134,14 +134,21 @@ wired in each app's `ready()` so the direction stays catalog, tax, vendors, core
 never to `seo`: `Product` and `Variant` (price, sale, name, stock), `TaxRate` and
 `VendorTaxProfile`, `Vendor` (`save_vendor`, `delete_vendor`, `set_business_only` and the profile)
 and `VendorFeatureFlag`, and the Wagtail image (`MediaImage`) and document models. There is no
-separate offer model: an offer is a sale price on a product or variant.
+separate offer model: an offer is a sale price on a product (a variant has no sale fields, only a price override).
 
 Also hooked: the product, variant, image and vendor texts, `PriceHistory`, `ProductImage`, `Brand`
 and `VendorClosure`. A bulk write (queryset `.update()`) sends no signal: 2c purges after each.
 
-**Sale windows:** `sale_from` and `sale_to` change the shown price with no write. The middleware
-caps a stored page's lifetime at the next boundary (`catalog.services.next_sale_boundary`,
-`page_cache_engine.cap_to_boundary`), so a page never outlives a sale start or end.
+**Clock boundaries:** a sale (`sale_from`, `sale_to`) and a tax version (`valid_from`, `valid_to`
+of `TaxRate` and `VendorTaxProfile`, which change the gross price) take effect with no write. Each
+app registers a provider with `apps.core.public_cache.register_boundary` (catalog:
+`next_sale_boundary`; tax: `tax.boundaries.next_validity_boundary`, from its `ready()`), so `seo`
+imports neither. On a miss the middleware reads the earliest future boundary as of the render
+start and caps the stored lifetime to it (`page_cache_engine.cap_to_boundary`). A page rendered
+across a boundary is not stored, and a database error while reading boundaries means the page is
+not stored. Cost: one aggregate per provider on each miss, no memo (a memo would serve a stale
+boundary). If `next_sale_boundary` shows up in the slow-query log, add a partial index on
+`sale_from`/`sale_to` `WHERE sale_price_net IS NOT NULL`.
 
 Things that change a page without one of these calls **rely on the lifetime** (300 s): categories
 edited without publishing.

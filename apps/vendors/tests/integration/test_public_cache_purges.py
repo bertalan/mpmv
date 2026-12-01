@@ -17,7 +17,11 @@ from apps.vendors.services import (
     save_vendor_flag,
     set_business_only,
 )
-from apps.vendors.tests.factories import VendorFactory
+from apps.vendors.tests.factories import (
+    VendorClosureFactory,
+    VendorFactory,
+    VendorTranslationFactory,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -78,3 +82,30 @@ def test_vendor_flags_purge(purges: list[str], django_capture_on_commit_callback
     with django_capture_on_commit_callbacks(execute=True):
         delete_vendor_flag(override, ctx=CTX)
     assert purges == ["vendor flag"]
+
+
+# Hooks with no service-level test of their own (SEO.6 2b): save, then delete, each purges.
+@pytest.mark.parametrize(
+    ("factory", "reason"),
+    [
+        (VendorTranslationFactory.create, "vendor text"),
+        (VendorClosureFactory.create, "vendor closure"),
+    ],
+)
+def test_a_save_and_a_delete_purge_each_hooked_model(
+    factory: Callable[[], Any],
+    reason: str,
+    purges: list[str],
+    django_capture_on_commit_callbacks: Commit,
+) -> None:
+    with django_capture_on_commit_callbacks(execute=True):
+        row = factory()
+    assert reason in purges
+    purges.clear()
+    with django_capture_on_commit_callbacks(execute=True):
+        row.save()
+    assert reason in purges
+    purges.clear()
+    with django_capture_on_commit_callbacks(execute=True):
+        row.delete()
+    assert reason in purges

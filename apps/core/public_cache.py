@@ -7,6 +7,7 @@ after the surrounding transaction commits (a purge inside a rolled-back dry run 
 a failing listener never breaks the service that asked.
 """
 
+import datetime as dt
 import logging
 from collections.abc import Callable
 from typing import Any
@@ -19,6 +20,28 @@ logger = logging.getLogger(__name__)
 
 PurgeListener = Callable[[str], None]
 _listeners: list[PurgeListener] = []
+
+
+BoundaryProvider = Callable[[dt.datetime], dt.datetime | None]
+_boundaries: list[BoundaryProvider] = []
+
+
+def register_boundary(provider: BoundaryProvider) -> None:
+    """Register a source of clock-time changes (SEO.6 2b).
+
+    A sale or a rate version starts and ends at a clock time with no write, so no purge fires
+    there. Given `now`, the provider returns the nearest future moment at which what it owns
+    changes what a page shows, or None. A page is never kept past the earliest of them. A provider
+    may raise `DatabaseError`; the caller then does not keep the page.
+    """
+    if provider not in _boundaries:
+        _boundaries.append(provider)
+
+
+def next_boundary(now: dt.datetime) -> dt.datetime | None:
+    """The earliest future boundary over every registered provider, or None."""
+    found = [value for provider in _boundaries if (value := provider(now)) is not None]
+    return min(found) if found else None
 
 
 def register_purge_listener(listener: PurgeListener) -> None:

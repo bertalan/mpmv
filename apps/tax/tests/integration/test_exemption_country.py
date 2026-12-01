@@ -246,13 +246,7 @@ def test_moving_an_exempt_italian_vendors_vat_number_abroad_is_reported(
 def test_the_vat_number_check_waits_for_the_commit(
     caplog: pytest.LogCaptureFixture,
     django_capture_on_commit_callbacks: Any,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A vendor save also queues the page cache purge (SEO.6 2b). Take that listener out so the
-    # count below is still "the VAT check, and nothing else": same intent, same number.
-    from apps.core import public_cache
-
-    monkeypatch.setattr(public_cache, "_listeners", [])
     profile = VendorTaxProfileFactory.create(
         vendor=italian_vendor(), art74=True, valid_from=utc(2025)
     )
@@ -264,7 +258,12 @@ def test_the_vat_number_check_waits_for_the_commit(
     ):
         vendor.save()
         assert not warnings_logged(caplog)
-    assert len(callbacks) == 1
+    # Behavioural: nothing is reported before the commit, and running what the commit queued
+    # (the VAT check, and any page cache purge) reports it.
+    assert not warnings_logged(caplog)
+    for callback in callbacks:
+        callback()
+    assert any(str(vendor.public_id) in message for message in warnings_logged(caplog))
 
 
 def test_an_unrelated_vendor_change_reports_nothing(
