@@ -9,6 +9,7 @@ import datetime as dt
 import math
 
 from django.http import Http404, HttpRequest, HttpResponse
+from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from apps.core.http import client_ip
@@ -18,6 +19,7 @@ from apps.core.throttling import ip_bucket
 
 from . import feed
 
+MAX_AGE = 300  # seconds a proxy may keep the feed
 RATE_LIMIT = 30  # requests per address per window
 RATE_WINDOW = 60  # seconds
 
@@ -42,5 +44,8 @@ def google_feed(request: HttpRequest, language: str) -> HttpResponse:
         )
     response = HttpResponse(feed.cached_feed_xml(language), content_type="application/xml")
     response["X-Robots-Tag"] = "noindex, nofollow"
-    response["Cache-Control"] = "public, max-age=300"  # a shared proxy never holds it past the TTL
+    # A shared proxy never holds it past the next sale edge: the age is cut like the cache TTL.
+    response["Cache-Control"] = (
+        f"public, max-age={min(MAX_AGE, feed.cache_seconds(timezone.now()))}"
+    )
     return response

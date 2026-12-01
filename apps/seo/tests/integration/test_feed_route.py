@@ -2,6 +2,7 @@
 (owner): prices."""
 
 import datetime as dt
+import time
 from decimal import Decimal
 from typing import Any
 
@@ -230,16 +231,13 @@ def test_a_burst_of_misses_builds_the_feed_once(
         return real(language)
 
     monkeypatch.setattr(feed, "feed_report", counting)
-    key = (
-        "seo:feed:"
-        + __import__("hashlib").sha256(f"{LANG}:{feed._fingerprint(LANG)}".encode()).hexdigest()
-    )
+    key = feed.feed_cache_key(LANG)
     first = feed.cached_feed_xml(LANG)
     assert feed.cached_feed_xml(LANG) == first
     assert calls == [LANG]
     # a builder holds the lock and has not stored the copy yet: the request waits, then builds
     cache.delete(key)
-    cache.add(key + ":lock", 1, 60)
+    cache.add(key + ":lock", "another-builder", 60)
     monkeypatch.setattr(feed, "BUILD_WAIT_SECONDS", 0.1)
     assert feed.cached_feed_xml(LANG) == first
     assert calls == [LANG, LANG]
@@ -324,3 +322,125 @@ def test_skipped_countries_are_reported_for_staff_and_logged_on_a_rebuild(
         assert _get().status_code == 200
     assert feed.feed_skipped_countries(LANG) == {"IT": 1}
     assert any("country IT" in r.getMessage() for r in caplog.records)
+
+
+def test_a_failing_build_releases_the_lock_and_the_next_call_builds(
+    vendor: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _product(vendor, (LANG,), price_net=D("10.00"))
+    real = feed.feed_report
+    attempts = []
+
+    def failing_once(language: str) -> Any:
+        attempts.append(language)
+        if len(attempts) == 1:
+            raise RuntimeError("the build failed")
+        return real(language)
+
+    monkeypatch.setattr(feed, "feed_report", failing_once)
+    with pytest.raises(RuntimeError):
+        feed.cached_feed_xml(LANG)
+    lock = feed.feed_cache_key(LANG) + ":lock"
+    assert cache.add(lock, "probe", 60)  # the lock is free
+    cache.delete(lock)
+    assert "<item>" in feed.cached_feed_xml(LANG)
+    assert len(attempts) == 2
+
+
+def test_a_builder_never_releases_a_lock_that_another_builder_holds_now(
+    vendor: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _product(vendor, (LANG,), price_net=D("10.00"))
+    real = feed.feed_report
+    lock = feed.feed_cache_key(LANG) + ":lock"
+
+    def slow(language: str) -> Any:
+        cache.set(lock, "the-next-builder", 60)  # this build outlived its own lock
+        return real(language)
+
+    monkeypatch.setattr(feed, "feed_report", slow)
+    feed.cached_feed_xml(LANG)
+    assert cache.get(lock) == "the-next-builder"
+
+
+def test_a_waiting_request_returns_the_copy_the_builder_stores(
+    vendor: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _product(vendor, (LANG,), price_net=D("10.00"))
+    key = feed.feed_cache_key(LANG)
+    cache.add(key + ":lock", "the-builder", 60)
+    calls = []
+    monkeypatch.setattr(feed, "feed_report", lambda language: calls.append(language))
+    stored = {"n": 0}
+
+    def builder_finishes(_seconds: float) -> None:
+        stored["n"] += 1
+        cache.set(key, "<built-by-the-other-builder/>", 60)
+
+    monkeypatch.setattr(time, "sleep", builder_finishes)
+    assert feed.cached_feed_xml(LANG) == "<built-by-the-other-builder/>"
+    assert calls == []  # the waiter never built
+    assert stored["n"] == 1
+
+
+def test_the_proxy_age_stops_at_the_next_sale_boundary(vendor: Any) -> None:  # noqa: F811
+    now = timezone.now()
+    _product(
+        vendor,
+        (LANG,),
+        price_net=D("10.00"),
+        sale_price_net=D("8.00"),
+        sale_from=now - dt.timedelta(hours=1),
+        sale_to=now + dt.timedelta(seconds=90),
+    )
+    age = int(_get()["Cache-Control"].rsplit("max-age=", 1)[1])
+    assert 0 < age <= 91
+    Product.objects.update(sale_price_net=None, sale_from=None, sale_to=None)
+    assert _get()["Cache-Control"] == "public, max-age=300"
+
+
+def test_a_stock_change_through_the_catalog_service_purges_the_cache(
+    vendor: Any,  # noqa: F811
+) -> None:
+    from apps.catalog.services import SkuRow, update_by_sku
+    from apps.core.audit import AuditContext
+
+    item = _product(vendor, (LANG,), price_net=D("10.00"), stock_status="in_stock", stock_qty=5)
+    assert _items(_get())[0].findtext("g:availability", namespaces=NS) == "in_stock"
+    ctx = AuditContext(actor_id=1, actor_label="staff:catalog", source="admin", ip="127.0.0.1")
+    update_by_sku(
+        vendor, [SkuRow(item.sku, {"stock_qty": 0, "stock_status": "out_of_stock"})], ctx=ctx
+    )
+    assert _items(_get())[0].findtext("g:availability", namespaces=NS) == "out_of_stock"
+
+
+def test_the_report_command_prints_the_skipped_countries_and_unpriced_products(
+    vendor: Any,  # noqa: F811
+) -> None:
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    from apps.shipping.tests.factories import (
+        ShippingMethodFactory,
+        ShippingZoneFactory,
+        SpecialAreaFactory,
+        WeightBandFactory,
+    )
+
+    _product(vendor, (LANG,), price_net=D("10.00"))
+    _product(vendor, (LANG,), price_net=D("10.00"), fiscal_category="reduced")  # no rate
+    method = ShippingMethodFactory.create(
+        vendor=vendor, zone=ShippingZoneFactory.create(countries=["IT"])
+    )
+    WeightBandFactory.create(method=method, cost_net=D("9.90"))
+    SpecialAreaFactory.create(postcode_patterns=[], states=["NU"])
+    out = StringIO()
+    call_command("merchant_feed_report", stdout=out)
+    text = out.getvalue()
+    assert f"{LANG}: 2 candidates" in text
+    assert "products without a price: 1" in text
+    assert "shipping skipped: IT: 1" in text

@@ -38,6 +38,7 @@ import datetime as dt
 import hashlib
 import logging
 import time
+import uuid
 from collections import Counter
 from dataclasses import dataclass, replace
 from decimal import Decimal
@@ -344,20 +345,32 @@ def _build(language: str, key: str) -> str:
     return xml
 
 
+def feed_cache_key(language: str) -> str:
+    """The cache key of the feed of `language` as it is now (follows `_fingerprint`)."""
+    return "seo:feed:" + hashlib.sha256(f"{language}:{_fingerprint(language)}".encode()).hexdigest()
+
+
 def cached_feed_xml(language: str) -> str:
     """The feed of `language`, cached per worker process (there is no shared cache backend; the
-    key follows `_fingerprint`). On a miss one builder runs per process (`cache.add` lock);
-    concurrent requests wait for its copy instead of rebuilding the whole feed."""
-    key = "seo:feed:" + hashlib.sha256(f"{language}:{_fingerprint(language)}".encode()).hexdigest()
+    key is `feed_cache_key`). On a miss one builder runs per process (`cache.add` lock holding a
+    token of its own: a builder that outlives the lock never releases another's); concurrent
+    requests wait for its copy instead of rebuilding the whole feed.
+
+    A failed build releases the lock at once, but waiters do not learn of the failure: each waits
+    up to `BUILD_WAIT_SECONDS`, then builds for itself (a failure marker would let them fail fast;
+    not needed while the build is rare and read only)."""
+    key = feed_cache_key(language)
     xml: str | None = cache.get(key)
     if xml is not None:
         return xml
     lock = key + ":lock"
-    if cache.add(lock, 1, BUILD_LOCK_SECONDS):
+    token = uuid.uuid4().hex
+    if cache.add(lock, token, BUILD_LOCK_SECONDS):
         try:
             return _build(language, key)
         finally:
-            cache.delete(lock)
+            if cache.get(lock) == token:
+                cache.delete(lock)
     deadline = time.monotonic() + BUILD_WAIT_SECONDS
     while time.monotonic() < deadline:
         time.sleep(0.05)
