@@ -3,8 +3,7 @@
 - core.E911: a language code the product does not know (`mpmv.settings.languages`).
 - core.E912: a language listed twice.
 - core.E913: LANGUAGE_CODE is not the first language (the primary language is the first one).
-- core.E914: settings alone removed a language or changed the primary one (change_languages), or
-  the primary language has no Wagtail locale (every page header would fail on it).
+- core.E914: settings alone removed a language or changed the primary one (change_languages).
 - core.W911 (core.I911 when informational): the gettext catalog of a non-English language is
   missing or incomplete. The msgids
   are English, so every gap would show English text on that language's pages. English needs no
@@ -14,6 +13,8 @@
 - core.E915 (core.W915 outside LIVE): a configured language other than English and Italian whose
   catalog lacks the review mark (I18N.19): the header line written by
   `tools/i18n_catalog.py mark-reviewed <lang>`.
+- core.E916: the primary language has no Wagtail locale, so every page header would fail to
+  resolve the active locale (`Locale.get_active()` falls back to it).
 """
 
 from collections.abc import Iterable
@@ -142,10 +143,9 @@ def check_language_state(
     """core.E914: removing a language or changing the primary one in settings alone (I18N.15).
 
     Compares `MPMV_LANGUAGES` with the languages last applied (`SiteLanguages`). Adding a
-    language is accepted. Also refuses a primary language without its Wagtail locale: the
-    header menu resolves `Locale.get_active()`, whose fallback is that locale, so every page
-    would answer 500. Runs only when the database is checked, and stays silent while the
-    tables do not exist yet (before the first migration).
+    language is accepted. Without a conflict, core.E916 checks the primary language's Wagtail
+    locale. Runs only when the database is checked, and stays silent while the tables do not
+    exist yet (before the first migration) or the database is not reachable.
     """
     if not databases or migrations_pending("core", "wagtailcore"):  # CORE.27
         return []
@@ -173,12 +173,14 @@ def check_language_state(
 
 
 def _missing_primary_locale() -> list[checks.CheckMessage]:
+    """core.E916: the primary language has no Wagtail locale (the header menu would fail)."""
     from django.core.exceptions import ImproperlyConfigured
+    from django.db.utils import DatabaseError
     from wagtail.models import Locale
 
     try:
         Locale.get_default()
-    except ImproperlyConfigured:  # Wagtail's content languages are not a subset of LANGUAGES
+    except (ImproperlyConfigured, DatabaseError):  # content languages not in LANGUAGES; no DB
         return []
     except (Locale.DoesNotExist, LookupError):
         return [
@@ -187,7 +189,7 @@ def _missing_primary_locale() -> list[checks.CheckMessage]:
                 "page header fails to resolve the active locale.",
                 hint="Create the locale before serving pages, e.g. in `manage.py shell`: "
                 f"Locale.objects.create(language_code={settings.LANGUAGE_CODE!r}).",
-                id="core.E914",
+                id="core.E916",
             )
         ]
     return []

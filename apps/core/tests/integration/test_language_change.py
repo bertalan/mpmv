@@ -1,15 +1,17 @@
 """I18N.15 (3): removing a language or changing the primary one is a command with redirects.
 
 Dry run by default, a ChangeSet, `AuditLog` entries, prefix redirects for the old URLs; a
-settings-only removal or primary change is refused by `core.E914`, and so is a primary language
-without its Wagtail locale (every page header would fail on `Locale.get_active()`).
+settings-only removal or primary change is refused by `core.E914`. A primary language without its
+Wagtail locale is refused by `core.E916` (every page header would fail on `Locale.get_active()`).
 """
 
 from io import StringIO
+from typing import Any
 
 import pytest
 from django.core import checks
 from django.core.management import CommandError, call_command
+from django.db.utils import OperationalError
 from django.test import Client
 from wagtail.models import Locale
 
@@ -74,10 +76,26 @@ def test_a_primary_language_without_its_wagtail_locale_is_refused(settings) -> N
 
     messages = check_language_state(None, databases=["default"])
 
-    assert [m.id for m in messages] == ["core.E914"]
+    assert [m.id for m in messages] == ["core.E916"]
     assert isinstance(messages[0], checks.Error)
     assert "'nl'" in messages[0].msg
     Locale.objects.create(language_code="nl")
+    assert check_language_state(None, databases=["default"]) == []
+
+
+def test_the_locale_check_is_silent_when_the_database_is_not_reachable(
+    settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.LANGUAGES = [("nl", "Nederlands"), ("en", "English")]
+    settings.WAGTAIL_CONTENT_LANGUAGES = settings.LANGUAGES
+    settings.LANGUAGE_CODE = "nl"
+    _record(["nl", "en"])
+
+    def unreachable(cls: type[Locale]) -> Locale:
+        raise OperationalError("the database is not reachable")
+
+    monkeypatch.setattr(Locale, "get_default", classmethod(unreachable))
+
     assert check_language_state(None, databases=["default"]) == []
 
 
