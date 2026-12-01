@@ -992,12 +992,9 @@ def expand_closures(
     return tuple(sorted(found, key=lambda c: (c.start, c.end)))
 
 
-def earliest_dispatch_date(ordered_on: date, closed: Sequence[ClosedPeriod]) -> date:
-    """`ordered_on`, or the day after the closure it falls in.
-
-    Overlapping and adjacent periods (next start no later than the day after the current end)
-    count as one closure, so 1-15 and 16-31 August leave on 1 September.
-    """
+def merge_periods(closed: Sequence[ClosedPeriod]) -> list[ClosedPeriod]:
+    """Overlapping and adjacent periods (next start no later than the day after the current
+    end) as one, sorted."""
     merged: list[ClosedPeriod] = []
     for period in sorted(closed, key=lambda c: (c.start, c.end)):
         if merged and period.start <= merged[-1].end + timedelta(days=1):
@@ -1005,10 +1002,61 @@ def earliest_dispatch_date(ordered_on: date, closed: Sequence[ClosedPeriod]) -> 
                 merged[-1] = ClosedPeriod(merged[-1].start, period.end)
         else:
             merged.append(period)
-    for period in merged:
+    return merged
+
+
+def earliest_dispatch_date(ordered_on: date, closed: Sequence[ClosedPeriod]) -> date:
+    """`ordered_on`, or the day after the closure it falls in.
+
+    Overlapping and adjacent periods count as one closure, so 1-15 and 16-31 August leave on
+    1 September.
+    """
+    for period in merge_periods(closed):
         if period.start <= ordered_on <= period.end:
             return period.end + timedelta(days=1)
     return ordered_on
+
+
+@dataclass(frozen=True)
+class ClosureNotice:
+    """What the neutral notice says: the merged closed period and the first dispatch day."""
+
+    start: date
+    end: date
+    dispatch_on: date
+
+
+# A notice starts at most 60 days ahead (`notice_days`), and later periods may chain onto the
+# one shown, so the notice looks this far ahead for periods to merge.
+NOTICE_LOOKAHEAD_DAYS = 730
+
+
+def closure_notice_for(
+    rules: Sequence[tuple[ClosureRule, int]], today: date
+) -> ClosureNotice | None:
+    """The notice to show on `today` for `(rule, notice_days)` pairs, or None.
+
+    A period shows from `notice_days` before its start until its end. Periods that overlap or
+    touch show as one merged period, visible while any of its parts is; the first such period
+    that has not ended is the one shown.
+    """
+    window_end = today + timedelta(days=NOTICE_LOOKAHEAD_DAYS)
+    parts: list[tuple[ClosedPeriod, int]] = [
+        (period, days)
+        for rule, days in rules
+        for period in expand_closures([rule], today, window_end)
+    ]
+    for merged in merge_periods([period for period, _ in parts]):
+        if merged.end < today:
+            continue
+        visible = any(
+            period.start - timedelta(days=days) <= today <= period.end
+            for period, days in parts
+            if merged.start <= period.start and period.end <= merged.end
+        )
+        if visible:
+            return ClosureNotice(merged.start, merged.end, merged.end + timedelta(days=1))
+    return None
 
 
 def delivery_window(dispatch_on: date, min_days: int, max_days: int) -> tuple[date, date]:
@@ -1017,3 +1065,41 @@ def delivery_window(dispatch_on: date, min_days: int, max_days: int) -> tuple[da
     if min_days < 0 or max_days < min_days:
         raise ValueError("delivery days must satisfy 0 <= min_days <= max_days")
     return dispatch_on + timedelta(days=min_days), dispatch_on + timedelta(days=max_days)
+
+
+# A chain of closures may run past the first look-ahead: the dispatch date follows it this far at
+# most (two yearly ranges that cover the whole year would never end).
+MAX_DISPATCH_LOOKAHEAD_DAYS = 3660
+
+
+def dispatch_date_for(rules: Sequence[ClosureRule], ordered_on: date) -> date:
+    """`earliest_dispatch_date` over the periods of `rules`, looking further ahead while the
+    closure that holds `ordered_on` reaches the end of the window, up to the cap."""
+    window_end = ordered_on + timedelta(days=NOTICE_LOOKAHEAD_DAYS)
+    limit = ordered_on + timedelta(days=MAX_DISPATCH_LOOKAHEAD_DAYS)
+    while True:
+        periods = expand_closures(rules, ordered_on, window_end)
+        dispatch = earliest_dispatch_date(ordered_on, periods)
+        # Ending before the window does, the chain is whole: a touching period starts in it.
+        if dispatch <= window_end or window_end >= limit:
+            return dispatch
+        window_end = min(limit, dispatch + timedelta(days=NOTICE_LOOKAHEAD_DAYS))
+
+
+@dataclass(frozen=True)
+class ClosureOutlook:
+    """A vendor's schedule seen on one day: the notice to show and the first dispatch day."""
+
+    notice: ClosureNotice | None
+    dispatch_on: date
+
+
+def closure_outlook(rules: Sequence[tuple[ClosureRule, int]], today: date) -> ClosureOutlook:
+    """The notice and the dispatch date from the same `(rule, notice_days)` pairs, so the page
+    and the checkout never disagree. The notice's period runs to the end of its whole chain."""
+    bare = [rule for rule, _ in rules]
+    notice = closure_notice_for(rules, today)
+    if notice is not None:
+        leaves = dispatch_date_for(bare, notice.start)
+        notice = ClosureNotice(notice.start, leaves - timedelta(days=1), leaves)
+    return ClosureOutlook(notice, dispatch_date_for(bare, today))

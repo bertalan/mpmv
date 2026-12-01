@@ -17,7 +17,7 @@ import datetime as dt
 import hashlib
 import json
 from collections.abc import Callable, Collection, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from html import unescape
 from typing import Any
 
@@ -53,8 +53,10 @@ from apps.core.changeset import ChangeSet
 from apps.core.i18n import configured_languages, hreflang_alternates, primary_language
 from apps.core.image_licences import Credit
 from apps.core.money import CURRENCY
-from apps.core.services import run_mutation
+from apps.core.nfc_forms import nfc_stream_value
+from apps.core.services import business_tz, run_mutation
 from apps.core.site_url import absolute_url
+from apps.core.text import nfc_deep
 from apps.vendors.models import Vendor
 from apps.vendors.seller_name import public_name
 
@@ -484,7 +486,7 @@ def record_legal_review(
         raise ValidationError({"stage": f"Unknown review stage {stage!r}."})
     if not reviewer:
         raise ValidationError({"reviewer": "Say who did the review."})
-    if reviewed_on > timezone.localdate():
+    if reviewed_on > timezone.localdate(timezone=business_tz()):
         raise ValidationError({"reviewed_on": "A review cannot be dated in the future."})
     if version.reviews.filter(stage=stage).exists():
         raise ValidationError({"stage": f"{stage} is already recorded on this version."})
@@ -713,7 +715,7 @@ def customer_terms_in_force(language: str, *, today: dt.date | None = None) -> T
     """The customer terms version in force in `language`, else in the site's default language
     (a checkout must not stop for a missing translation; the language is recorded). None when no
     live terms page has a version in force."""
-    day = today or timezone.localdate()
+    day = today or timezone.localdate(timezone=business_tz())
     for code in dict.fromkeys((language, settings.LANGUAGE_CODE)):
         page = (
             LegalPage.objects.live()
@@ -745,7 +747,7 @@ def _seed_legal_placeholders(home: HomePage, report: SeedReport) -> None:
     Idempotent: a language that has the page, whatever its text, is left alone.
     """
     primary = home.locale
-    today = timezone.localdate()
+    today = timezone.localdate(timezone=business_tz())
     for kind in engine.GO_LIVE_LEGAL_KINDS:
         source = LegalPage.objects.child_of(home).filter(kind=kind).first()
         if source is None:
@@ -853,6 +855,21 @@ class ArticleData:
     search_description: str = ""
 
 
+def nfc_article(article: ArticleData) -> ArticleData:
+    """`article` with its text fields in NFC (I18N.10).
+
+    The body is normalised block-aware once built (`nfc_stream_value`): URLs, ids and choices
+    stay byte-exact, as in the page forms."""
+    return replace(
+        article,
+        title=nfc_deep(article.title),
+        summary=nfc_deep(article.summary),
+        author=nfc_deep(article.author),
+        seo_title=nfc_deep(article.seo_title),
+        search_description=nfc_deep(article.search_description),
+    )
+
+
 def article_snapshot(post: BlogPostPage) -> dict[str, Any]:
     body = json.dumps(post.body.get_prep_value(), sort_keys=True, default=str)
     return {
@@ -908,6 +925,7 @@ def import_article(
 
     Wagtail logs the page's creation and publication in its own history, as for an editor.
     """
+    article = nfc_article(article)  # free text in NFC (I18N.10)
     problem = engine.schedule_problem(article.go_live_at, article.expire_at, timezone.now())
     if problem is not None:
         raise ValidationError({"expire_at": SCHEDULE_PROBLEMS[problem]})
@@ -930,6 +948,7 @@ def import_article(
             search_description=article.search_description,
             live=False,
         )
+        post.body = nfc_stream_value(post.body)
         index.add_child(instance=post)
         post.save_revision(user=user, log_action=True).publish(user=user)
         post = _current(post)
@@ -1045,6 +1064,7 @@ def _term_editorial(
         title=page.seo_title,
         description=page.search_description,
         faq=tuple(engine.faq_questions(page)),
+        related=tuple((card.label, card.href) for card in context["related"] if card.href),
     )
 
 

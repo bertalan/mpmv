@@ -18,7 +18,6 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any
 from urllib.parse import urlencode, urlsplit
-from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -39,9 +38,15 @@ from apps.core.changeset import ChangeSet
 from apps.core.i18n import primary_language
 from apps.core.models import MediaImage, TranslationStatus
 from apps.core.money import CURRENCY
-from apps.core.services import audit_changes, holds_permission, run_mutation, save_audited
+from apps.core.services import (
+    audit_changes,
+    business_tz,
+    holds_permission,
+    run_mutation,
+    save_audited,
+)
 from apps.core.sitemap_version import bump_sitemap_version
-from apps.core.text import ascii_int, nfc_deep
+from apps.core.text import ascii_int, nfc, nfc_deep
 from apps.vendors import services as vendors_services
 from apps.vendors.models import Vendor, VendorTranslation
 from apps.vendors.scoping import VendorScopedQuerySet, is_platform_staff
@@ -186,7 +191,7 @@ def reference_price(
     return engine.reference_price(
         price_points(product, variant),
         at=at or timezone.now(),
-        tz=ZoneInfo(settings.BUSINESS_TIME_ZONE),
+        tz=business_tz(),
         currency=CURRENCY,
     )
 
@@ -3004,7 +3009,10 @@ def _fill_redirect(redirect: Redirect, row: Mapping[str, str]) -> None:
     """Set every field of `redirect` from a map row (missing columns: the defaults)."""
 
     def cell(name: str) -> str:
-        return (row.get(name) or "").strip()
+        # Only the free-text note is NFC (I18N.10); the target and code are identifiers and
+        # URL paths that must match byte for byte.
+        text = (row.get(name) or "").strip()
+        return str(nfc(text)) if name == "note" else text
 
     code = cell("code") or str(Redirect.Code.MOVED)
     if code not in {str(value) for value in Redirect.Code.values}:
