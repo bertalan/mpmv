@@ -82,6 +82,8 @@ class MfaRequiredMiddleware:
 BREACH_ALLOWED_VIEW_NAMES = frozenset(
     {
         "password:change",
+        "account_recovery:reset_link",  # CORE.33: a reset link is the way out for anyone
+        "account_recovery:reset_set",
         "mfa:setup",
         "mfa:totp",
         "mfa:verify",
