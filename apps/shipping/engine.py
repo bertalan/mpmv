@@ -1084,7 +1084,10 @@ def delivery_window(dispatch_on: date, min_days: int, max_days: int) -> tuple[da
 # of an area without a treatment (checkout stops on a quote there). Its postal codes are listed as
 # `not_deliverable_postal_codes` of the country entry, and an entry that lies wholly inside such an
 # area is not exported. The one exception mirrors `special_area_treatment`: a zone wholly inside an
-# area that is not extra-VAT already prices it, at the normal rate. An area written by province
+# area that is not extra-VAT already prices it, at the normal rate; so does a zone of several
+# patterns when the patterns that reach the area lie inside it (zone `41*`+`42*`, area `41*`).
+# A zone wholly inside several surcharged areas takes the area that `area_precedence` ranks first,
+# as checkout does. An area written by province
 # only, a surcharge that cannot be bounded (per kg over an unbounded band) and a priced area that
 # shares postcodes with any other area of the country are skipped for that method and country: a
 # price Merchant cannot show faithfully is no price.
@@ -1205,6 +1208,18 @@ def _band_extra_cost(band: BandSnap, treatment: AreaTreatment) -> Decimal:
     return surcharged_cost(band.price, band.to_kg or ZERO_AMOUNT, treatment)
 
 
+def _zone_prices_area_itself(
+    zone_patterns: Sequence[PostcodePattern], area_patterns: Sequence[PostcodePattern]
+) -> bool:
+    """True when every zone postcode in the area is matched only by zone patterns inside the area:
+    checkout (`zone_within_area` looks at the patterns that match the address) then prices the area
+    at the normal rate, whatever the zone's other patterns are. A zone pattern that is not inside
+    but may overlap the area keeps the default (a quote), as does a zone with no pattern."""
+    inside = [p for p in zone_patterns if _pattern_within(p, area_patterns)]
+    rest = [p for p in zone_patterns if p not in inside]
+    return bool(inside) and not patterns_may_overlap(rest, area_patterns)
+
+
 def _area_plan(
     method: MethodSnap,
     country: str,
@@ -1231,7 +1246,7 @@ def _area_plan(
             inside_areas.append(area)
         treatment = method.treatments.get(area.code)
         if treatment is None:
-            if inside and area.kind != EXTRA_VAT:
+            if area.kind != EXTRA_VAT and _zone_prices_area_itself(zone_patterns, patterns):
                 continue  # the zone prices the area itself (`special_area_treatment`): normal rate
             treatment = DEFAULT_AREA_TREATMENT  # an indicative cost subject to quote
         if treatment.mode != SURCHARGE:  # only a surcharged rate is a price checkout honours
@@ -1259,8 +1274,6 @@ def _area_plan(
     if whole_areas:
         # Every inside area holds every postcode of the zone, so checkout gives them all to the
         # same area: the one with the best precedence (`area_precedence`), no probe needed.
-        if not inside_areas:
-            return _AreaPlan(reason=SKIP_AREA_OVERLAP)
         winner = min(inside_areas, key=lambda a: area_precedence(a, Specificity.POSTCODE))
         whole = whole_areas.get(winner.code)
     for entry in priced:
