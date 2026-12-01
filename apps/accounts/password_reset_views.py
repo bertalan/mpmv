@@ -12,7 +12,8 @@
 - Link invalid or expired: one page for every refusal reason (expired, used, revoked, unknown,
   staff, no link in the session).
 
-Every response carries `Referrer-Policy: no-referrer`, is never cached or indexed, and no page
+Every response is never cached or indexed; the pages whose URL holds the token carry
+`Referrer-Policy: no-referrer` and the form pages `same-origin` (see `FORM_POLICY`). No page
 renders the current URL, `next` or the Referer. The token is in the link's path, so the log
 redaction covers that route (`mpmv.log_redaction`).
 """
@@ -46,19 +47,30 @@ VERIFICATION_FAILED = gettext_noop("We could not verify that you are human. Plea
 RESET_DONE = gettext_noop("Your password is changed. Sign in with the new one.")
 
 
-def _private(response: HttpResponse) -> HttpResponse:
-    response["Referrer-Policy"] = "no-referrer"
+# A POST from a page under `no-referrer` carries `Origin: null` and fails the CSRF check, so the
+# two form pages (request, set), whose URLs hold no secret, send `same-origin` (no Referer ever
+# leaves the site). Every page whose URL holds the token (the link and its refusal page) sends
+# `no-referrer`.
+NO_REFERRER = "no-referrer"
+FORM_POLICY = "same-origin"
+
+
+def _private(response: HttpResponse, policy: str = FORM_POLICY) -> HttpResponse:
+    response["Referrer-Policy"] = policy
     response["X-Robots-Tag"] = "noindex, nofollow"
     add_never_cache_headers(response)
     return response
 
 
 def _page(
-    request: HttpRequest, name: str, context: dict[str, Any] | None = None, status: int = 200
+    request: HttpRequest,
+    name: str,
+    context: dict[str, Any] | None = None,
+    status: int = 200,
+    policy: str = FORM_POLICY,
 ) -> HttpResponse:
-    return _private(
-        render(request, f"accounts/password/reset_{name}.html", context or {}, status=status)
-    )
+    page = render(request, f"accounts/password/reset_{name}.html", context or {}, status=status)
+    return _private(page, policy)
 
 
 def _too_many(wait: Any) -> HttpResponse:
@@ -70,7 +82,7 @@ def _too_many(wait: Any) -> HttpResponse:
 def _invalid(request: HttpRequest) -> HttpResponse:
     """The same page and status whatever made the link unusable."""
     request.session.pop(SESSION_KEY, None)
-    return _page(request, "invalid", status=403)
+    return _page(request, "invalid", status=403, policy=NO_REFERRER)
 
 
 @public_form(
@@ -111,7 +123,7 @@ def reset_link(request: HttpRequest, token: str) -> HttpResponse:
     if password_reset.resolve_reset_link(token) is None:
         return _invalid(request)
     request.session[SESSION_KEY] = token
-    return _private(HttpResponseRedirect(reverse("password:reset_set")))
+    return _private(HttpResponseRedirect(reverse("password:reset_set")), NO_REFERRER)
 
 
 @public_form(

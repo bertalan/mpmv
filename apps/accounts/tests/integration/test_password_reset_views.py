@@ -68,9 +68,11 @@ def open_link(client: Client, token: str) -> None:
     assert response.status_code == 302
 
 
-def assert_private(response: object) -> None:
+def assert_private(response: object, policy: str = "same-origin") -> None:
+    """Never cached or indexed; `no-referrer` where the URL holds the token, else `same-origin`
+    (a POST under `no-referrer` sends `Origin: null` and fails CSRF)."""
     headers = response.headers  # type: ignore[attr-defined]
-    assert headers["Referrer-Policy"] == "no-referrer"
+    assert headers["Referrer-Policy"] == policy
     assert "no-store" in headers["Cache-Control"]
     assert "noindex" in headers["X-Robots-Tag"]
 
@@ -157,7 +159,7 @@ def test_the_link_moves_the_token_into_the_session_and_leaves_the_url(
     assert response.status_code == 302
     assert response["Location"] == reverse("password:reset_set")
     assert token not in response["Location"]
-    assert_private(response)
+    assert_private(response, "no-referrer")
     page = client.get(response["Location"])
     assert page.status_code == 200
     assert_private(page)
@@ -186,7 +188,7 @@ def test_every_refusal_is_the_same_page(client: Client, customer: User) -> None:
     bodies = set()
     for name, response in answers.items():
         assert response.status_code == 403, name
-        assert_private(response)
+        assert_private(response, "no-referrer")
         bodies.add(re.search(r"<main.*</main>", response.content.decode(), re.S).group(0))  # type: ignore[union-attr]
     assert len(bodies) == 1
 
