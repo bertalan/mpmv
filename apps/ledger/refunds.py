@@ -1556,7 +1556,7 @@ def _check_at_provider(refund: Refund, outcome: str, ref: str) -> bool:
             return False
         if r.refund_ref:
             return r.refund_ref == mine
-        return r.amount == amount
+        return bool(r.amount == amount)
 
     if outcome == STALE_REVERSED:
         match = next((r for r in shown if r.ref == ref), None)
