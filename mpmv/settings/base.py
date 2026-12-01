@@ -657,6 +657,12 @@ GEOCODING_ADAPTERS = {
     "locationiq": "apps.core.geocoding.adapters.LocationIQGeocoder",
     "opencage": "apps.core.geocoding.adapters.OpenCageGeocoder",
 }
+# ING.8: the VAT rate of a supplier gross price comes from the tax engine; ingest may not import
+# apps.tax, so it is named here.
+INGEST_VAT_RATE_RESOLVER = "apps.tax.prices.supplier_vat_rate"
+# Lane-a decision (ING.8): an observation older than this many hours is stale (default 48).
+INGEST_STALE_MAX_AGE_HOURS = 48
+
 GEOCODING_TRANSPORT = "apps.core.geocoding.adapters.http_get_json"
 GEOCODING_CONTACT = env_str("MPMV_GEOCODING_CONTACT", "")
 GEOCODING_LOCATIONIQ_KEY = env_str("MPMV_GEOCODING_LOCATIONIQ_KEY", "")
@@ -726,6 +732,12 @@ STRIPE_WEBHOOK_SECRET = env_str("MPMV_STRIPE_WEBHOOK_SECRET", "")
 STRIPE_CONNECT_WEBHOOK_SECRET = env_str("MPMV_STRIPE_CONNECT_WEBHOOK_SECRET", "")
 STRIPE_API_VERSION = env_str("MPMV_STRIPE_API_VERSION", "")  # empty: the account's default
 STRIPE_WEBHOOK_TOLERANCE_SECONDS = 300  # Stripe's recommended replay window
+
+# The API documentation (Swagger UI and openapi.json) is closed unless a settings module opens it:
+# then only a valid API key or a signed-in staff member gets it, anybody else gets 404 (CORE.29,
+# owner decision Q-13). The local, dev, test and STAGE modules set it to True; LIVE never does,
+# and the system check api.E005 refuses a LIVE that has it on.
+API_DOCS_PUBLIC = False
 
 # Per-API-key rate limit (CORE.12, CORE.16, apps.api.engine): fixed windows counted in PostgreSQL,
 # so every app process shares one counter per key. API_RATE_LIMIT is the key-wide limit of every
