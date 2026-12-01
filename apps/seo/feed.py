@@ -50,7 +50,7 @@ def feed_products(language: str) -> list[engine.FeedProduct]:
                 currency=entry.currency,
                 min_weight_kg=entry.min_weight_kg,
                 max_weight_kg=entry.max_weight_kg,
-                postal_codes=entry.postal_codes,
+                postal_codes=gross.postal_codes,
             )
         )
     try:
