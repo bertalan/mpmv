@@ -11,6 +11,7 @@ contains.
 
 import datetime as dt
 import hashlib
+import math
 import re
 from collections.abc import Collection
 from dataclasses import dataclass
@@ -156,6 +157,18 @@ def lifetime(default: int, cache_control: str, body: bytes, now: dt.datetime) ->
             if target is not None and target > now:
                 seconds = min(seconds, int((target - now).total_seconds()))
     return max(seconds, 0)
+
+
+def cap_to_boundary(seconds: int, boundary: dt.datetime | None, now: dt.datetime) -> int:
+    """Shorten `seconds` so a page is never served past `boundary` (the next sale start or end).
+
+    A sale starts and ends at a clock time with no write, so no purge fires there; the page must
+    expire first. Rounded down: 0 (do not store) when under a second remains. A boundary in the
+    past (or none) changes nothing. Only ever shortens.
+    """
+    if boundary is None or boundary <= now:
+        return seconds
+    return min(seconds, math.floor((boundary - now).total_seconds()))
 
 
 def _parse_target(value: str) -> dt.datetime | None:
