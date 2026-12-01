@@ -1480,7 +1480,9 @@ class CommissionTermsBlock(blocks.StaticBlock):  # type: ignore[misc]
     base it applies to and the payment fee, as the default `CommissionRule` in force now says.
     No default rule in force shows the marked placeholder, never an invented figure. Decimal
     only; the numbers follow the visitor's language. The page is not cached server-side, so a
-    new rule shows at once (SEO.6 must put the rule in its key when it lands)."""
+    new rule shows at once (SEO.6 must put the rule in its key when it lands). A rule with a base
+    this block cannot word shows the placeholder. `promo_label` is staff text: the known
+    "Launch promo" is translated, any other label is shown as written."""
 
     class Meta:
         icon = "form"
@@ -1495,7 +1497,9 @@ class CommissionTermsBlock(blocks.StaticBlock):  # type: ignore[misc]
         from . import services
 
         context = super().get_context(value, parent_context=parent_context)
-        context["terms"] = services.default_commission_terms()
+        context["terms"] = services.default_commission_terms(
+            memo=(parent_context or {}).get("request")
+        )
         return context
 
 

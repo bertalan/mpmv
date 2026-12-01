@@ -7,15 +7,19 @@ same number format, and never match English UI text.
 
 import datetime as dt
 from decimal import Decimal
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.formats import number_format
+from django.utils.translation import gettext
 
 from apps.cms import services
 from apps.cms.blocks import CommissionTermsBlock
+from apps.vendors import engine as vendors_engine
 from apps.vendors.models import CommissionRule
-from apps.vendors.tests.factories import CommissionRuleFactory
+from apps.vendors.tests.factories import CommissionRuleFactory, VendorFactory, VendorPlanFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -55,24 +59,27 @@ def test_a_closed_default_rule_is_the_placeholder() -> None:
     assert services.default_commission_terms() is None
 
 
+def _percent(value: str) -> str:
+    return number_format(Decimal(value), decimal_pos=0, use_l10n=True)
+
+
 def test_a_new_rule_shows_its_new_value_at_once() -> None:
     old = _open_rule(percent=Decimal("20.00"))
-    assert services.default_commission_terms() is not None
-    assert services.default_commission_terms().percent == number_format(  # type: ignore[union-attr]
-        Decimal("20"), decimal_pos=0, use_l10n=True
-    )
+    first = services.default_commission_terms()
+    assert first is not None
+    assert first.percent == _percent("20")
     now = timezone.now()
     CommissionRule.objects.filter(pk=old.pk).update(valid_to=now)
     CommissionRuleFactory.create(
         percent=Decimal("15.00"), version=old.version + 1, valid_from=now, valid_to=None
     )
-    assert "15" in _html()
-    assert "20" not in _html().replace("2026", "")
+    second = services.default_commission_terms()
+    assert second is not None
+    assert second.percent == _percent("15")
+    assert f">{second.percent}% " in _html()
 
 
-def test_a_vendor_or_plan_rule_is_never_shown_as_the_default() -> None:
-    from apps.vendors.tests.factories import VendorFactory
-
+def test_a_vendor_rule_is_never_shown_as_the_default() -> None:
     CommissionRuleFactory.create(
         vendor=VendorFactory.create(),
         percent=Decimal("7.00"),
@@ -82,17 +89,130 @@ def test_a_vendor_or_plan_rule_is_never_shown_as_the_default() -> None:
     assert services.default_commission_terms() is None
 
 
-def test_the_block_texts_are_translated_in_italian() -> None:
-    """The public block never shows English in a translated language (the placeholder and the
-    live terms both)."""
-    from django.utils import translation
+def test_a_plan_rule_is_never_shown_as_the_default() -> None:
+    CommissionRuleFactory.create(
+        plan=VendorPlanFactory.create(),
+        percent=Decimal("7.00"),
+        valid_from=timezone.now() - dt.timedelta(days=1),
+        valid_to=None,
+    )
+    assert services.default_commission_terms() is None
 
+
+def test_the_default_wins_next_to_a_vendor_and_a_plan_rule() -> None:
+    past = timezone.now() - dt.timedelta(days=1)
+    CommissionRuleFactory.create(
+        vendor=VendorFactory.create(), percent=Decimal("7.00"), valid_from=past, valid_to=None
+    )
+    CommissionRuleFactory.create(
+        plan=VendorPlanFactory.create(), percent=Decimal("9.00"), valid_from=past, valid_to=None
+    )
+    _open_rule(percent=Decimal("11.00"))
+    terms = services.default_commission_terms()
+    assert terms is not None
+    assert terms.percent == _percent("11")
+
+
+def test_a_future_default_rule_is_the_placeholder() -> None:
+    CommissionRuleFactory.create(
+        valid_from=timezone.now() + dt.timedelta(days=5), valid_to=None, percent=Decimal("9.00")
+    )
+    assert services.default_commission_terms() is None
+    assert "<dl" not in _html()
+
+
+def test_a_future_rule_does_not_win_over_the_current_one() -> None:
+    switch = timezone.now() + dt.timedelta(days=5)
+    CommissionRuleFactory.create(
+        valid_from=timezone.now() - dt.timedelta(days=1), valid_to=switch, percent=Decimal("20.00")
+    )
+    CommissionRuleFactory.create(
+        valid_from=switch, valid_to=None, percent=Decimal("9.00"), version=2
+    )
+    terms = services.default_commission_terms()
+    assert terms is not None
+    assert terms.percent == _percent("20")
+
+
+def test_the_block_reads_the_rule_in_one_query(django_assert_num_queries: Any) -> None:
+    _open_rule()
+    with django_assert_num_queries(1):
+        _html()
+
+
+def test_two_blocks_on_one_page_share_one_query(django_assert_num_queries: Any) -> None:
+    _open_rule()
+    request = SimpleNamespace()
+    block = CommissionTermsBlock()
+    with django_assert_num_queries(1):
+        for _i in range(2):
+            block.render(block.to_python(None), context={"request": request})
+
+
+def test_an_unknown_base_or_fee_base_is_not_worded() -> None:
+    rule = _open_rule()
+    for field in ("base", "fee_base"):
+        stub = SimpleNamespace(
+            percent=rule.percent,
+            base=rule.base,
+            fee_percent=rule.fee_percent,
+            fee_fixed=rule.fee_fixed,
+            fee_base=rule.fee_base,
+            promo_label="",
+        )
+        setattr(stub, field, "something_new")
+        assert services._commission_terms_from(stub) is None
+
+
+def test_a_promo_default_shows_its_label_and_the_known_one_is_translated() -> None:
+    _open_rule(percent=Decimal("0.00"), promo_label="Launch promo")
     with translation.override("it"):
+        translated = gettext("Launch promo")
+        assert translated != "Launch promo"
+        assert f"({translated})" in _html()
+
+
+def test_another_promo_label_is_shown_as_written() -> None:
+    _open_rule(percent=Decimal("0.00"), promo_label="Spring offer")
+    assert "(Spring offer)" in _html()
+
+
+def test_overlapping_default_rules_show_the_placeholder_not_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The database refuses overlaps; if one ever existed, the public page keeps rendering."""
+    _open_rule()
+
+    def _overlap(*args: object, **kwargs: object) -> None:
+        raise vendors_engine.OverlappingCommissionRules("two rules")
+
+    monkeypatch.setattr(vendors_engine, "select_rule", _overlap)
+    assert services.default_commission_terms() is None
+    assert "<dl" not in _html()
+
+
+@pytest.mark.parametrize("language", ["it", "de", "fr", "es"])
+def test_the_block_texts_are_translated_in_every_language(language: str) -> None:
+    """The public block never shows English in a translated language (placeholder and live
+    terms both): each msgid has a non-empty translation that differs from the English."""
+    msgids = (
+        "Example fee, set by the operator.",
+        "of the goods, net of VAT",
+        "of the goods and shipping, net of VAT",
+        "Payment fee",
+    )
+    with translation.override(language):
         placeholder = _html()
         _open_rule()
         live = _html()
-    assert "Commissione di esempio" in placeholder
-    assert "Example fee" not in placeholder
-    assert "sulla merce, IVA esclusa" in live
-    assert "net of VAT" not in live
-    assert "Commissione" in live
+        for msgid in msgids:
+            assert gettext(msgid).strip()
+            assert gettext(msgid) != msgid
+    assert gettext_in(language, "Example fee, set by the operator.") in placeholder
+    assert gettext_in(language, "of the goods, net of VAT") in live
+    assert gettext_in(language, "Payment fee") in live
+
+
+def gettext_in(language: str, msgid: str) -> str:
+    with translation.override(language):
+        return gettext(msgid)

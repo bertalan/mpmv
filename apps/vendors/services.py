@@ -1064,11 +1064,16 @@ def commission_rule_for(
 
 def default_commission_rule(*, at: dt.datetime) -> CommissionRule | None:
     """The platform default rule in force at `at`, or None: public terms, never a vendor's own
-    or a plan's (CMS.19 shows this to prospective sellers). No rule is None, never a 0%."""
+    or a plan's (CMS.19 shows this to prospective sellers). No rule is None, never a 0%. Two
+    default rules valid at once (the database refuses it, so it should not happen) are logged and
+    also read as None: a public page shows its placeholder, it never turns into a 500."""
     rules = CommissionRule.objects.filter(vendor__isnull=True, plan__isnull=True)
     try:
         return engine.select_rule(rules, vendor_id=None, plan_id=None, at=at)
     except engine.NoCommissionRule:
+        return None
+    except engine.OverlappingCommissionRules:
+        logger.error("Overlapping default commission rules at %s", at.isoformat())
         return None
 
 

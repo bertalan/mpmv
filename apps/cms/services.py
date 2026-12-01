@@ -59,6 +59,7 @@ from apps.core.nfc_forms import nfc_stream_value
 from apps.core.services import business_tz, run_mutation
 from apps.core.site_url import absolute_url
 from apps.core.text import nfc_deep
+from apps.vendors import engine as engine_commission
 from apps.vendors import services as vendors_services
 from apps.vendors.models import Vendor
 from apps.vendors.seller_name import public_name
@@ -1359,11 +1360,32 @@ def _plain_number(value: Decimal) -> str:
     return number_format(shown, decimal_pos=max(0, -int(shown.as_tuple().exponent)), use_l10n=True)
 
 
-def default_commission_terms(*, at: dt.datetime | None = None) -> CommissionTerms | None:
-    """The default `CommissionRule` in force now as display text, or None with no rule (the
-    block then shows its placeholder). Read per call: a new rule shows on the next request."""
-    rule = vendors_services.default_commission_rule(at=at or timezone.now())
+def default_commission_terms(
+    *, at: dt.datetime | None = None, memo: Any = None
+) -> CommissionTerms | None:
+    """The default `CommissionRule` in force now as display text, or None: no rule, or a rule
+    whose base or fee base this block cannot word yet (the block then shows its placeholder
+    rather than a wrong sentence). One query per call; `memo` (the request) shares the answer
+    between blocks of one page. A new rule shows on the next request."""
+    store: dict[str, Any] | None = None
+    if memo is not None and at is None:
+        store = memo.__dict__.setdefault("_commission_terms_memo", {})
+        if "terms" in store:
+            return store["terms"]  # type: ignore[no-any-return]
+    terms = _commission_terms_from(
+        vendors_services.default_commission_rule(at=at or timezone.now())
+    )
+    if store is not None:
+        store["terms"] = terms
+    return terms
+
+
+def _commission_terms_from(rule: Any) -> CommissionTerms | None:
     if rule is None:
+        return None
+    # The wording knows these bases only; a new one needs a new sentence, not a wrong one.
+    known_bases = (engine_commission.NET_GOODS, engine_commission.NET_GOODS_AND_SHIPPING)
+    if rule.base not in known_bases or rule.fee_base != engine_commission.GROSS_PAID:
         return None
     sign = "\u20ac" if CURRENCY == "EUR" else CURRENCY
     fixed = number_format(rule.fee_fixed, decimal_pos=2, use_l10n=True, force_grouping=True)

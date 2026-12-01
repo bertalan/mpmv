@@ -5299,6 +5299,10 @@ msgstr "Countdown zum Start"
 msgid "Launch date and time"
 msgstr "Datum und Uhrzeit des Starts"
 
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "Launch promo"
+msgstr "Einführungsaktion"
+
 #: apps/manager/event_block_forms.py
 msgid "Layout"
 msgstr "Anordnung"

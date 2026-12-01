@@ -5248,6 +5248,10 @@ msgstr "Cuenta atrás del lanzamiento"
 msgid "Launch date and time"
 msgstr "Fecha y hora del lanzamiento"
 
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "Launch promo"
+msgstr "Promoción de lanzamiento"
+
 #: apps/manager/event_block_forms.py
 msgid "Layout"
 msgstr "Disposición"
@@ -11698,8 +11702,8 @@ msgid ""
 "The operator of this marketplace sets the commission on each sale and any plan fee. The figures "
 "that apply to you are in the contract you accept before you start selling."
 msgstr ""
-"El operador de este marketplace fija la comisión de cada venta y la cuota del plan, si la hay. Las "
-"cifras que se aplican a ti figuran en el contrato que aceptas antes de empezar a vender."
+"El operador de este marketplace fija la comisión de cada venta y la cuota del plan, si la hay. Las"
+" cifras que se aplican a ti figuran en el contrato que aceptas antes de empezar a vender."
 
 #: apps/orders/amendment_engine.py
 msgid "The order already has a line %(key)r."

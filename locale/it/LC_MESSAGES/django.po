@@ -5245,6 +5245,10 @@ msgstr "Conto alla rovescia del lancio"
 msgid "Launch date and time"
 msgstr "Data e ora del lancio"
 
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "Launch promo"
+msgstr "Promozione di lancio"
+
 #: apps/manager/event_block_forms.py
 msgid "Layout"
 msgstr "Disposizione"

@@ -5295,6 +5295,10 @@ msgstr "Compte à rebours du lancement"
 msgid "Launch date and time"
 msgstr "Date et heure du lancement"
 
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "Launch promo"
+msgstr "Promotion de lancement"
+
 #: apps/manager/event_block_forms.py
 msgid "Layout"
 msgstr "Disposition"
@@ -11797,8 +11801,8 @@ msgid ""
 "The operator of this marketplace sets the commission on each sale and any plan fee. The figures "
 "that apply to you are in the contract you accept before you start selling."
 msgstr ""
-"L'opérateur de cette place de marché fixe la commission sur chaque vente et les éventuels frais du "
-"forfait. Les montants qui s'appliquent à toi figurent dans le contrat que tu acceptes avant de "
+"L'opérateur de cette place de marché fixe la commission sur chaque vente et les éventuels frais du"
+" forfait. Les montants qui s'appliquent à toi figurent dans le contrat que tu acceptes avant de "
 "commencer à vendre."
 
 #: apps/orders/amendment_engine.py
