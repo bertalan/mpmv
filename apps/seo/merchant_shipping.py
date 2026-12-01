@@ -147,6 +147,7 @@ def _territory_probes() -> dict[str, tuple[str, ...]]:
     probes: dict[str, list[str]] = {}
     for rule in territory_rules():
         for pattern in rule.patterns:
+            found: tuple[str, ...]
             if pattern.kind == "prefix":
                 length = POSTCODE_LENGTH.get(rule.country, len(pattern.low))
                 found = (pattern.low.ljust(length, "0"),)
