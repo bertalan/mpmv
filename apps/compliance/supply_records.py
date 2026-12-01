@@ -4,7 +4,8 @@ VAT directive art. 242a and Reg. 282/2011 art. 54c(2). The rows are built from w
 recorded (`supply_records_engine`): the current version of each paid vendor order and the vendor
 identity frozen in the order (`vendor_snapshot`: name, VAT number, country and, since CMP.12 2a,
 registered office and contact e-mail; for an older order these two are read from VEN.12 at export
-time, an imported legacy order froze them on the import day, and the rows say which in
+time, an imported legacy order froze them on the import day, an anonymised order has them
+dropped and exports both empty, never today's profile, and the rows say which in
 `supplier_contact_source`). The tax code and the IBAN are never
 copied into the order (encrypted at rest, SEC.3): they are read from VEN.12. Nothing is
 recomputed.
@@ -30,7 +31,7 @@ from typing import Any, Final
 from apps.core.audit import AuditContext, record
 from apps.core.services import NoPlatformOperator, current_operator
 from apps.orders import versions
-from apps.orders.models import VendorOrder
+from apps.orders.models import PrivacyStatus, VendorOrder
 from apps.vendors.models import Vendor
 
 from . import supply_records_engine as engine
@@ -70,7 +71,10 @@ def _supplier(sub: VendorOrder) -> engine.Supplier:
     frozen = sub.vendor_snapshot or {}
     vendor = sub.vendor
     office = frozen.get("registered_office")
-    if isinstance(office, Mapping) and "contact_email" in frozen:
+    if sub.order.privacy_status == PrivacyStatus.ANONYMIZED:
+        # The retention is over and the contact was dropped (orders 0026): never today's profile.
+        office, email, source = {}, "", engine.CONTACT_ERASED
+    elif isinstance(office, Mapping) and "contact_email" in frozen:
         email = str(frozen["contact_email"] or "")
         # An imported legacy order froze the profile of the import day, not of the order day.
         imported = sub.order.legacy_wp_order_id is not None

@@ -11,7 +11,9 @@ needed only for the tax retention (spec 11, "Retention per data type"). So:
   vendor order whose order is already anonymised (the order guard lets that happen only after
   `tax_retention_until`, or at once for an order never paid) may drop exactly the
   `registered_office` and `contact_email` keys. Any other change, and that one outside the scrub
-  or on an order that is not anonymised, is refused.
+  or on an order that is not anonymised, is refused; the comparisons are `IS DISTINCT FROM`, so a
+  NULL setting or status fails closed.
+- The guard runs with `search_path = pg_catalog, public` and reads `public.orders_order`.
 
 The guard is a text transform of the 0005 function (no later migration changed it), so it fails
 loudly if that function changes shape. Reverse restores the 0005 guard; dropped keys stay dropped.
@@ -30,8 +32,9 @@ _CONTACT_BLOCK = """\
     -- CMP.12: the anonymisation scrub of an anonymised order drops the supplier's registered
     -- office and contact e-mail, and nothing else; the snapshot is otherwise immutable.
     IF NEW.vendor_snapshot IS DISTINCT FROM OLD.vendor_snapshot
-       AND (COALESCE(current_setting('mpmv.order_scrub', true), '') <> 'anonymise'
-            OR (SELECT privacy_status FROM orders_order WHERE id = NEW.order_id) <> 'anonymized'
+       AND (current_setting('mpmv.order_scrub', true) IS DISTINCT FROM 'anonymise'
+            OR (SELECT o.privacy_status FROM public.orders_order o WHERE o.id = NEW.order_id)
+               IS DISTINCT FROM 'anonymized'
             OR NEW.vendor_snapshot IS DISTINCT FROM
                (OLD.vendor_snapshot - 'registered_office' - 'contact_email')) THEN
         RAISE EXCEPTION 'orders_vendororder: vendor_snapshot is immutable'
@@ -51,12 +54,21 @@ def _guard_0005() -> str:
     return match.group(0)
 
 
+_LANGUAGE = "$$ LANGUAGE plpgsql;"
+_PINNED = "$$ LANGUAGE plpgsql SET search_path = pg_catalog, public;"
+
+
 def with_contact_scrub(guard: str) -> str:
-    """The vendor order guard with the exception above. Fails loudly on a changed shape."""
-    for snippet in (_IMMUTABLE, _STATE_BLOCK):
+    """The vendor order guard with the exception above and a fixed `search_path` (as orders
+    0025). Fails loudly on a changed shape."""
+    for snippet in (_IMMUTABLE, _STATE_BLOCK, _LANGUAGE):
         if guard.count(snippet) != 1:
             raise RuntimeError(f"vendor order guard: expected one {snippet.strip()!r}")
-    return guard.replace(_IMMUTABLE, "").replace(_STATE_BLOCK, _CONTACT_BLOCK + _STATE_BLOCK)
+    return (
+        guard.replace(_IMMUTABLE, "")
+        .replace(_STATE_BLOCK, _CONTACT_BLOCK + _STATE_BLOCK)
+        .replace(_LANGUAGE, _PINNED)
+    )
 
 
 class Migration(migrations.Migration):

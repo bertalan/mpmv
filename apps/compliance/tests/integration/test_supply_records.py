@@ -63,6 +63,7 @@ def place(
     user: User | None = None,
     state: str = "closed",
     package_state: str = "completed",
+    placed_at: dt.datetime | None = None,
 ) -> Order:
     sub = VendorOrderInput(
         vendor=vendor,
@@ -100,6 +101,7 @@ def place(
         state=state if paid_at else "checkout",
         legacy_wp_order_id=9000 + Order.objects.count() if paid_at else None,
         paid_at=paid_at,
+        placed_at=placed_at,
         now=placed,
     )
     assert order is not None
@@ -246,6 +248,34 @@ def test_an_imported_legacy_order_says_its_contact_is_of_the_import_day(vendor: 
 
     assert {row["supplier_contact_source"] for row in rows} == {engine.CONTACT_FROM_IMPORT}
     assert {row["supplier_electronic_address"] for row in rows} == {"shop@example.com"}
+
+
+@pytest.mark.parametrize("frozen_contact", [True, False], ids=["frozen", "before-the-freeze"])
+def test_an_anonymised_order_exports_no_supplier_contact_not_todays_profile(
+    vendor: Vendor, monkeypatch: pytest.MonkeyPatch, frozen_contact: bool
+) -> None:
+    """Past its retention the order is anonymised and its frozen contact dropped (orders 0026).
+    The export must not fill the gap with today's VEN.12 profile, whatever shape the snapshot
+    had: both cells are empty and the source says why."""
+    if not frozen_contact:
+        without_contact_freeze(monkeypatch)
+    paid = dt.datetime(2014, 3, 14, 10, 0, tzinfo=dt.UTC)  # retention ended 31 Dec 2024
+    order = place(vendor, paid_at=paid, placed_at=paid)
+    order_services.anonymise_order(order, ctx=CTX)
+    order.refresh_from_db()
+    assert order.privacy_status == "anonymized"
+    assert "contact_email" not in order.vendor_orders.get().vendor_snapshot
+
+    rows = supply_records.export_supply_records(
+        vendor, dt.date(2014, 3, 1), dt.date(2014, 3, 31), ctx=CTX
+    )
+
+    assert rows
+    for row in rows:
+        assert row["supplier_contact_source"] == engine.CONTACT_ERASED
+        assert row["supplier_postal_address"] == ""
+        assert row["supplier_electronic_address"] == ""
+        assert row["supplier_vat_number"] == vendor.vat_number  # the business identity stays
 
 
 def test_one_export_holds_frozen_and_older_orders_each_with_its_source(

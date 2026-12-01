@@ -654,11 +654,13 @@ Seed obligations (first checklist version; staff can add more):
   period. Orders built before the registered office and e-mail were frozen are never rewritten:
   for them the export reads both from VEN.12 at export time. A legacy order imported later froze
   the profile of the import day, not of the order day. The `supplier_contact_source` column says
-  which (`order`, `vendor_profile_at_import`, `vendor_profile_at_export`). The office and e-mail
-  of a sole proprietor are personal data kept only for the tax retention: anonymising the order
-  after `tax_retention_until` drops both from `vendor_snapshot` (the database allows only that
-  change, and only on an anonymised order), keeping the name, VAT number and country. The tax code and the IBAN are never copied into the order (encrypted at rest,
-  SEC.3): the export reads them from VEN.12.
+  which (`order`, `vendor_profile_at_import`, `vendor_profile_at_export`,
+  `erased_at_anonymisation`). The office and e-mail of a sole proprietor are personal data kept
+  only for the tax retention: anonymising the order after `tax_retention_until` drops both from
+  `vendor_snapshot` (the database allows only that change, and only on an anonymised order),
+  keeping the name, VAT number and country. An anonymised order exports both cells empty
+  (`erased_at_anonymisation`), never today's VEN.12 profile. The tax code and the IBAN are never
+  copied into the order (encrypted at rest, SEC.3): the export reads them from VEN.12.
 
 ### Deemed-supplier rules: decision D-21
 Under article 14a of the VAT directive the platform itself becomes the VAT supplier when a vendor
