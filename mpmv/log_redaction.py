@@ -30,17 +30,31 @@ _SECRET_PATH: Final = re.compile(
 )
 
 
+_TOKEN: Final = re.compile(r"[^\s\"']*%[^\s\"']*")
+
+
+def _redact_encoded_token(match: re.Match[str]) -> str:
+    """The whole whitespace-free token if its decoded form names a secret path, else as is.
+
+    Only the ORIGINAL text is ever returned (or the marker): a decoded `%0a` must not become a
+    real newline in the log (log forging).
+    """
+    token = match.group(0)
+    decoded = token
+    for _ in range(3):
+        decoded = unquote(decoded)
+    return REDACTED if _SECRET_PATH.search(decoded) else token
+
+
 def redact_secret_paths(text: str) -> str:
     """`text` with the secret segment of every action link path replaced by `REDACTED`."""
+    text = _SECRET_PATH.sub(rf"\g<1>{REDACTED}", text)
     if "%" in text:
         # A percent-encoded letter in a fixed segment (`acc%6Funt`) routes but escapes the regex:
-        # test the decoded form too (up to three passes, `%252F`), redact it if it matches.
-        decoded = text
-        for _ in range(3):
-            decoded = unquote(decoded)
-        if _SECRET_PATH.search(decoded):
-            return _SECRET_PATH.sub(rf"\g<1>{REDACTED}", decoded)
-    return _SECRET_PATH.sub(rf"\g<1>{REDACTED}", text)
+        # test the decoded form of each token (up to three passes, `%252F`) and replace the whole
+        # token. The decoded text is only used to decide, never returned.
+        text = _TOKEN.sub(_redact_encoded_token, text)
+    return text
 
 
 class RedactSecretPaths(logging.Filter):
