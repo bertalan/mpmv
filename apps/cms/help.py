@@ -2,9 +2,11 @@
 
 `help_for(route_name, page_type, language)` tries the route name, then the page type, then the
 general entry (`engine.pick_help_row`), in the language and else in the primary one. The answer,
-or its absence, is cached per (language, route, page type) under a generation number that an
-entry's save or delete bumps, so a change shows at once on every worker sharing the cache. With
-no entry at all the answer is None: callers show a polite empty message, never an error.
+or its absence, is cached per (language, route, page type) in the process's own cache, under a
+generation number that an entry's save or delete bumps. The number lives in the database (ARC.40,
+`apps.core.cache_generations`): the worker that saves sees the change at once, the other workers
+within `cache_generations.MEMO_SECONDS`. With no entry at all the answer is None: callers show a
+polite empty message, never an error.
 """
 
 import hashlib
@@ -16,10 +18,12 @@ from django.core.cache import cache
 from django.db.models import Q
 from wagtail.rich_text import expand_db_html
 
+from apps.core import cache_generations
+
 from . import engine, help_files
 from .models import HELP_FEATURES, HelpEntry
 
-GENERATION_KEY = "cms:help:generation"
+GENERATION = "cms.help"
 TIMEOUT = 3600
 _MISSING = "-"  # a cached "no entry": the cache cannot tell None from a miss
 
@@ -33,12 +37,12 @@ class HelpContent:
 
 
 def _generation() -> int:
-    return int(cache.get_or_set(GENERATION_KEY, 1, None) or 1)
+    return cache_generations.generation(GENERATION)
 
 
 def drop_cache(**kwargs: Any) -> None:
     """`post_save` and `post_delete` of an entry: start a new generation of cached answers."""
-    cache.set(GENERATION_KEY, _generation() + 1, None)
+    cache_generations.bump(GENERATION)
 
 
 def _rows(candidates: list[tuple[str, str]], languages: set[str]) -> list[tuple[Any, HelpEntry]]:
