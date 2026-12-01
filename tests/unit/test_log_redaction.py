@@ -98,3 +98,12 @@ def test_the_web_role_runs_gunicorn_with_the_redacting_logger(tmp_path: Path) ->
     assert result.returncode == 0, result.stderr
     assert "--logger-class mpmv.gunicorn_logging.RedactingLogger" in result.stdout
     assert "--access-logfile -" in result.stdout
+
+
+def test_the_password_reset_token_is_redacted_but_the_request_page_is_kept() -> None:
+    token = fake_token()
+    line = f'GET /account/password/reset/{token}/ HTTP/1.1 "https://example.com/account/password/reset/{token}/"'
+    redacted = redact_secret_paths(line)
+    assert token not in redacted
+    assert redacted.count(f"/account/password/reset/{REDACTED}/") == 2
+    assert redact_secret_paths("GET /account/password/reset/") == "GET /account/password/reset/"

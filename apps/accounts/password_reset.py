@@ -64,6 +64,7 @@ PURPOSE = "accounts.password_reset"
 LINK_VERSION = "1"  # the object has no version of its own; a password change revokes the link
 # Where the emailed link opens (the reset views, 2/2): the token rides in the path.
 RESET_LINK_PATH = "/account/password/reset/{token}/"
+REQUEST_PATH = "/account/password/reset/"  # the request page: where a refused link leads
 RATE_WINDOW = dt.timedelta(minutes=15)
 EMAIL_WINDOW = dt.timedelta(hours=1)
 _EMAIL_MAX = 254
@@ -97,7 +98,7 @@ def register_reset_purpose() -> None:
         ActionPurpose(
             name=PURPOSE,
             version_of=_version_of,
-            url_of=lambda object_key: RESET_LINK_PATH.format(token=""),
+            url_of=lambda object_key: REQUEST_PATH,
             may_act=lambda object_key, user: _eligible(user),
             max_age=reset_lifetime_seconds(),
             session_free=True,
@@ -207,6 +208,7 @@ def deliver_reset_request(sealed_address: str, *, ip: str | None) -> None:
                 object_key=str(user.public_id),
                 version=LINK_VERSION,
                 template_key=RESET_EMAIL_TEMPLATE,
+                expires_in=reset_lifetime_seconds(),
                 context={"expires_minutes": reset_lifetime_seconds() // 60},
                 ctx=ctx,
                 recipient=user,
@@ -227,15 +229,23 @@ def complete_reset(
     if candidate is None or candidate.user is None:
         _audit_refusal(token, ctx, now)
         raise InvalidResetLink
+    refused = False
     with transaction.atomic():
         user = User.objects.select_for_update().get(pk=candidate.user.pk)
         check = _usable(token, now)
         if check is None or check.user is None or check.user.pk != user.pk:
-            raise InvalidResetLink
-        complete_password_reset(user, new_password, ctx=ctx)
-        try:
-            spend_session_free_link(check, ctx=ctx)
-        except ActionLinkSpent:
-            raise InvalidResetLink from None
-        record(ctx, RESET_COMPLETED, USER_MODEL, str(user.public_id), None, None)
+            refused = True
+        else:
+            complete_password_reset(user, new_password, ctx=ctx)
+            try:
+                spend_session_free_link(check, ctx=ctx)
+            except ActionLinkSpent:
+                transaction.set_rollback(True)  # undo the password change; audit outside
+                refused = True
+            else:
+                record(ctx, RESET_COMPLETED, USER_MODEL, str(user.public_id), None, None)
+    if refused:
+        # Outside the atomic block: an audit row written inside would roll back with it.
+        _audit_refusal(token, ctx, now)
+        raise InvalidResetLink
     return user

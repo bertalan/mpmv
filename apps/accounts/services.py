@@ -1093,7 +1093,16 @@ _ACTION_PURPOSES: dict[str, ActionPurpose] = {}
 
 
 def register_action_purpose(purpose: ActionPurpose) -> None:
-    """Make links of `purpose.name` usable; registering a name again replaces it."""
+    """Make links of `purpose.name` usable; registering a name again replaces it.
+
+    Raises `ValueError` for a contradictory purpose: `email_of` with `session_free` (an
+    email-bound link has no user), or `link_path` without `session_free` (a link that would skip
+    the Continue page).
+    """
+    if purpose.email_of is not None and purpose.session_free:
+        raise ValueError(f"{purpose.name!r}: email_of and session_free exclude each other")
+    if purpose.link_path is not None and not purpose.session_free:
+        raise ValueError(f"{purpose.name!r}: link_path needs session_free")
     _ACTION_PURPOSES[purpose.name] = purpose
 
 
@@ -1109,6 +1118,7 @@ class ActionLinkCheck:
     user: User | None = None
     action_url: str | None = None
     email_bound: bool = False
+    session_free: bool = False
 
 
 def _issue_action_claims(
@@ -1297,15 +1307,22 @@ def _check_claims(claims: engine.ActionClaims, now: float) -> ActionLinkCheck:
         ).exists()
     ):
         refusal = engine.USED
-    return ActionLinkCheck(refusal, claims, user, purpose.url_of(claims.object_key))
+    return ActionLinkCheck(
+        refusal,
+        claims,
+        user,
+        purpose.url_of(claims.object_key),
+        session_free=purpose.session_free,
+    )
 
 
 def check_action_token(token: str, *, now: float | None = None) -> ActionLinkCheck:
     """Check a token without using it: signature, purpose, expiry, version, revocation and
     recipient.
 
-    Read-only, so safe for GET and HEAD. Single use is checked only when the token is redeemed
-    (an email-bound link also checks it here: its use is spent by the owning app).
+    Read-only, so safe for GET and HEAD. Single use is checked only when the token is redeemed,
+    except for email-bound and session-free links (CORE.33), which check it here: their use is
+    spent by the owning app.
     """
     try:
         if len(token) > _ACTION_TOKEN_MAX_LENGTH:

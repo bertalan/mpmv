@@ -10,10 +10,10 @@ import re
 from typing import Final
 
 REDACTED: Final = "[redacted]"
-# The segment after /account/link/ (CORE.15) or /account/cart-draft/ (ORD.32), except the fixed
-# Continue route, which holds no secret.
+# The segment after /account/link/ (CORE.15), /account/cart-draft/ (ORD.32) or
+# /account/password/reset/ (CORE.33), except the fixed Continue route, which holds no secret.
 _SECRET_PATH: Final = re.compile(
-    r"(/account/(?:link|cart-draft)/)(?!continue(?:[/?#\s\"']|$))[^/?#\s\"']+"
+    r"(/account/(?:link|cart-draft|password/reset)/)(?!continue(?:[/?#\s\"']|$))[^/?#\s\"']+"
 )
 
 
