@@ -81,6 +81,7 @@ def test_the_route_is_the_path_the_mail_opens() -> None:
     assert reverse("password:reset_link", args=["TOKEN"]) == reset.RESET_LINK_PATH.format(
         token="TOKEN"
     )
+    assert reverse("password:reset") == reset.REQUEST_PATH  # where a refused link leads
 
 
 def test_the_request_page_renders_without_the_current_url(client: Client) -> None:
