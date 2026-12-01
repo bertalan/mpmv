@@ -96,6 +96,17 @@ workers. **Do not set `MPMV_PAGE_CACHE=1` on STAGE before 3/3**: until then it c
 anonymous page and stores nothing. A cache that cannot be read or written is a miss, never an error. Bounded by
 `MAX_ENTRIES` 500 and 256 KiB per entry (about 128 MiB at most).
 
+Memory: the worst case is `PAGE_CACHE_MAX_BYTES` x `MAX_ENTRIES`, about 128 MiB of tmpfs (RAM) per
+app container. It counts against the container memory limit, not against any process RSS, and it
+shares the tmpfs with upload spill files. Size the tmpfs for it, or mount a dedicated volume (the 3/3
+deploy note: do one or the other).
+
+Safety: the directory must be owned by the app user and closed to group and others (0o700; the cache
+creates it that way). Otherwise every call is a miss and nothing is stored, because the files are
+unpickled and a pre-created directory in a shared `/tmp` would run code. `seo.W003` reports a
+missing, unwritable, non-directory or non-private path. A failed purge (cache write fails on a full
+tmpfs) falls back to deleting the generation key, then to `clear()`, so old pages are never served.
+
 | Setting | Env | Default |
 |---|---|---|
 | `PAGE_CACHE_ENABLED` | `MPMV_PAGE_CACHE` | off |

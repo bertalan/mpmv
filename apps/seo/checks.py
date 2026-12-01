@@ -81,6 +81,11 @@ def check_operator_logo(
     ]
 
 
+def _is_private_and_ours(path: Path) -> bool:
+    info = path.stat()
+    return info.st_uid == os.geteuid() and info.st_mode & 0o077 == 0
+
+
 def check_page_cache_writable(
     app_configs: Iterable[AppConfig] | None, **kwargs: Any
 ) -> list[checks.CheckMessage]:
@@ -92,12 +97,14 @@ def check_page_cache_writable(
     probe = location
     while not probe.exists() and probe != probe.parent:
         probe = probe.parent
-    if os.access(probe, os.W_OK | os.X_OK):
+    usable = probe.is_dir() and os.access(probe, os.W_OK | os.X_OK)
+    if usable and (probe != location or _is_private_and_ours(probe)):
         return []
     return [
         checks.Warning(
-            "The page cache is on but its directory cannot be written, so every page is a miss.",
-            hint="Set MPMV_PAGE_CACHE_DIR to a writable path (docs/dev/page-cache.md).",
+            "The page cache is on but its directory cannot be used (missing, read-only, not a "
+            "directory, or open to other users), so every page is a miss.",
+            hint="Set MPMV_PAGE_CACHE_DIR to a private writable directory (docs/dev/page-cache.md).",  # noqa: E501
             id="seo.W003",
         )
     ]
