@@ -8,7 +8,7 @@ Every change to the permissions of a role needs a new `manager` data migration t
 
 | Role | Group | Permissions |
 |---|---|---|
-| Configuration and tax | Platform: configuration and tax | `manager.platform_config` |
+| Configuration and tax | Platform: configuration and tax | `manager.platform_config`, `core.elevate` |
 | Catalogue and moderation | Platform: catalogue and moderation | `manager.platform_catalog`, `vendors.view_all_vendors`, `compliance.review_notices`, `vendors.revert_storefront_profile`, `wagtailadmin.access_admin` |
 | Finance and payments | Platform: finance and payments | `manager.platform_finance`, `vendors.view_all_vendors`, `core.elevate` |
 | Support | Platform: support | `manager.platform_support`, `vendors.view_all_vendors`, `core.elevate` |

@@ -29,7 +29,8 @@ REVERT_PROFILE_PERMISSION: Final = "vendors.revert_storefront_profile"  # CORE.9
 # Wagtail's access to the editors' admin: the roles that edit or read the help texts (ARC.32,
 # lane-a on #86) hold it, so the Help item and the "Help texts" snippet are reachable.
 EDITORS_ADMIN_PERMISSION: Final = "wagtailadmin.access_admin"
-# Opens a passkey window (CORE.25). Owner decision 2026-11-12 (D-32): owner, support and finance.
+# Opens a passkey window (CORE.25). Owner decisions (D-32): 2026-11-12 owner, support and finance;
+# 2026-12-01 also the Configuration and tax role.
 ELEVATE_PERMISSION: Final = "core.elevate"
 REVIEW_NOTICES_PERMISSION: Final = "compliance.review_notices"  # CMP.5, Catalogue and moderation
 
@@ -72,7 +73,9 @@ ROLES: Final[tuple[Role, ...]] = (
         CONFIG,
         "Platform: configuration and tax",
         "Configuration and tax",
-        ("manager.platform_config",),
+        # `core.elevate`: owner decision 2026-12-01 (D-32). Only this role edits the configuration
+        # pages whose confirmation is a step-up (`operator_config`), so it must be able to pass it.
+        ("manager.platform_config", ELEVATE_PERMISSION),
     ),
     Role(
         CATALOG,
