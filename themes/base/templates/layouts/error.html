@@ -6,8 +6,9 @@ link to the home page. `400.html`, `403.html`, `403_csrf.html`, `404.html` and `
 `title`, `heading` and `message`.
 
 Only the 400 and 500 pages omit the language switcher. 403, 404 and the CSRF failure are
-rendered with the request context and keep the full header (with the switcher) and footer; a
-404 keeps its own path in the other language. The 400 and 500 handlers (apps/themes/views.py)
+rendered with the request context and keep the full header (with the switcher) and footer. Their
+switch always goes to the target language's home page (`language_switch_home`, CORE.34): an error
+page never echoes the request path or query, so no shape of a mistyped secret URL can leak there. The 400 and 500 handlers (apps/themes/views.py)
 set `minimal_chrome`: the header and footer then leave out the CMS menus and the switcher, so nothing here needs the
 database, the session or a CSRF token. The same minimal header serves a 404 raised under a
 URLconf without the public routes (test URLconfs), where the switcher could not be reversed.
@@ -19,7 +20,7 @@ The consent banner (SEO.5) is left out of the minimal 400 and 500 pages: it hold
   {% if minimal_chrome or not switch_url %}
     {% include "components/header.html" with site_name=site_name links=None languages=None %}
   {% else %}
-    {{ block.super }}
+    {% with language_switch_home=True %}{{ block.super }}{% endwith %}
   {% endif %}
 {% endblock %}
 {% block page_content %}

@@ -97,6 +97,8 @@ TYPO_PATHS = (
     "/acc%256Funt/link/{key}/",  # decoded once by the server: `/acc%6Funt/...`
     "/no-such-page/?next=/account/link/{key}/",  # in the query string
     "/no-such-page/?next=%2Faccount%2Flink%2F{key}%2F",
+    "/account;x/link/{key}/",  # shapes the patterns do not know: the error page still goes home
+    "/account%5Clink%5C{key}/",
 )
 HOMES = ("/", "/it/", "/de/", "/fr/", "/es/")
 
@@ -122,10 +124,30 @@ def test_a_404_on_a_secret_path_never_echoes_the_token(
 
 
 @pytest.mark.parametrize("theme", ["base", "ride"])
-def test_a_normal_404_keeps_its_own_path_in_the_switcher(
+def test_a_404_always_switches_to_the_home_page(
     client: Client, settings: Settings, theme: str
 ) -> None:
+    """An error page never echoes the request path or query into its switcher, whatever their
+    shape: the switch goes to the target language's home page."""
     settings.MPMV_THEME_DEFAULT = theme
-    response = client.get("/it/no-such-page/")
+    response = client.get("/it/no-such-page/?q=1")
     assert response.status_code == 404
-    assert any("/no-such-page/" in value for value in _next_values(response.content.decode()))
+    values = _next_values(response.content.decode())
+    assert values
+    assert all(value in HOMES for value in values), values
+
+
+@pytest.mark.parametrize("theme", ["base", "ride"])
+def test_the_csrf_failure_page_switches_to_the_home_page(settings: Settings, theme: str) -> None:
+    """The 403 of a CSRF failure renders the full header: its switcher goes home too, even for a
+    query the secret path patterns do not know (`;x`)."""
+    settings.MPMV_THEME_DEFAULT = theme
+    key = secrets.token_urlsafe(32)
+    client = Client(enforce_csrf_checks=True)
+    response = client.post(f"{reverse('switch_language')}?from=/account;x/link/{key}/", {})
+    assert response.status_code == 403
+    html = response.content.decode()
+    assert key not in html
+    values = _next_values(html)
+    assert values
+    assert all(value in HOMES for value in values), values

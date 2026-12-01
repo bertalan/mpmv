@@ -11,7 +11,8 @@ redirect, and asserts:
 - the page is the same object in that language (the independently computed translation URL), or
   the documented fallback (I18N.22): the same object under the new prefix with the "not yet
   available" notice when it has no translation (an event or legal page stays on its own page, the
-  notice shown once), or the page's own path translated when the page has no object;
+  notice shown once), or the page's own path translated when the page has no object (an error
+  page goes to the target home instead, CORE.34);
 - a page whose URL carries a secret never echoes it into the HTML, before or after the switch.
 
 Pages with no switcher on purpose (error pages, the Django admin, the editors' admin) are asserted
@@ -502,13 +503,11 @@ def vendor_storefront_untranslated() -> Case:
 
 
 def not_found() -> Case:
-    """A 404 is a page with no object: the switcher keeps the path in the other language (a 404
-    as well, so the page after the switch answers 404 too)."""
+    """An error page never echoes the request path into its switcher (CORE.34: whatever secret
+    a mistyped URL carries): the switch goes to the target home, no notice."""
     seed_site()
-    expect = {
-        code: (f"{home_of(code)}no-such-page/".replace("//", "/"), False) for code in LANGUAGES
-    }
-    return Case("/no-such-page/", expect, status=404, landing_status=404)
+    expect = {code: (home_of(code), False) for code in LANGUAGES}
+    return Case("/no-such-page/", expect, status=404)
 
 
 # Secret-bearing pages: the switch goes to the target home, no notice, the key never echoed.
@@ -593,7 +592,7 @@ CASES: dict[str, tuple[Callable[[], Case], list[Any]]] = {
     "category-listing-untranslated": (category_listing_untranslated, []),
     "vendor-storefront": (vendor_storefront, []),
     "vendor-storefront-untranslated": (vendor_storefront_untranslated, []),
-    "error-404-keeps-its-path": (not_found, []),
+    "error-404-goes-home": (not_found, []),
     "secret-vendor-apply-cancel": (_secret(lambda k: f"/vendor/apply/cancel/{k}/"), []),
     "secret-vendor-apply-confirm": (_secret(lambda k: f"/vendor/apply/confirm/{k}/", 403), []),
     "secret-vendor-claim": (_secret(lambda k: f"/vendor/claim/{k}/", 403), []),
