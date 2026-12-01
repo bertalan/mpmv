@@ -828,6 +828,31 @@ def test_a_failing_refs_differ_alert_keeps_the_audit(
 
     monkeypatch.setattr(stripe, "create_transfer_reversal", concurrent)
     _failing_alert(monkeypatch, "refund-reversal-refs:")
-    refunds.retry_pending_reversals()
+    assert refunds.retry_pending_reversals() == 0
     assert AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_REFS_DIFFER).count() == 1
-    assert Refund.objects.get().reversal_refs == ["trr_other"]
+    refund = Refund.objects.get()
+    assert refund.reversal_refs == ["trr_other"]
+    assert refund.reversal_record_pending  # the record is still to write, by the next sweep
+    failed = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_RETRY_FAILED).after
+    assert failed is not None
+    assert failed["error"] == "RuntimeError"
+
+
+def test_the_sweep_goes_on_when_every_alert_fails(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bad = pending_refund(stripe)
+    good = pending_refund_of_another_order(stripe).vendor_order
+    link = services.link_external_ref
+
+    def broken(entry: LedgerEntry, *args: Any, **kwargs: Any) -> Any:
+        if entry.vendor_order_id == bad.pk:
+            raise RuntimeError("the database went away")
+        return link(entry, *args, **kwargs)
+
+    monkeypatch.setattr(services, "link_external_ref", broken)
+    raised = _failing_alert(monkeypatch, "refund-")  # every refund alert fails
+    assert refunds.retry_pending_reversals() == 1  # the next refund still clears
+    assert not Refund.objects.get(vendor_order=good).reversal_pending
+    assert AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_RETRY_FAILED).count() == 1
+    assert [alert.key.split(":")[0] for alert in raised] == ["refund-retry-failed"]

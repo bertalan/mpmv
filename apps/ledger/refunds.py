@@ -1739,7 +1739,8 @@ def retry_pending_reversals() -> int:
 def _flag_retry_failed(key: str, error: Exception, *, now: dt.datetime | None = None) -> None:
     """Audit and alert a refund the sweep could not finish. Only the error's type is kept: its
     message may quote provider data. The same error on the same refund is audited once per
-    alert repeat window, not on every run of the sweep."""
+    alert repeat window, not on every run of the sweep. A failing alert is logged, never raised:
+    the sweep goes on with the next refund."""
     refund = (
         Refund.objects.select_related("vendor", "vendor_order__order")
         .filter(idempotency_key=key)
@@ -1766,17 +1767,23 @@ def _flag_retry_failed(key: str, error: Exception, *, now: dt.datetime | None = 
             {VENDOR_FIELD: str(refund.vendor.public_id), "error": type(error).__name__},
         )
         audit_changes(flagged, ctx=ctx, action=REFUND_REVERSAL_RETRY_FAILED)
-    raise_alert(
-        Alert(
-            f"refund-retry-failed:{refund.public_id}",
-            "The sweep could not finish a pending refund; it stays pending and is retried",
-            {
-                "refund": str(refund.public_id),
-                "order": refund.vendor_order.order.number,
-                "error": type(error).__name__,
-            },
+    try:
+        raise_alert(
+            Alert(
+                f"refund-retry-failed:{refund.public_id}",
+                "The sweep could not finish a pending refund; it stays pending and is retried",
+                {
+                    "refund": str(refund.public_id),
+                    "order": refund.vendor_order.order.number,
+                    "error": type(error).__name__,
+                },
+            )
         )
-    )
+    except Exception as alert_error:  # the alert channel is down: never stop the sweep here
+        # the type only: the message may quote provider data
+        logger.error(
+            "alert for pending refund %s failed (%s)", refund.public_id, type(alert_error).__name__
+        )
 
 
 @dataclass(frozen=True)
