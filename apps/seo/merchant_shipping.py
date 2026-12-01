@@ -19,7 +19,8 @@ its country, never published net and never at 0%.
 The postcode changes the tax in Great Britain: a `BT` postcode is Northern Ireland, where goods
 follow the EU rules (D-02) and the rate is not the one of the rest of the country. A GB entry
 without postal codes is therefore split in two: the country entry at the GB price and a `BT*`
-entry at the Northern Ireland price (omitted when both are equal). Postal-code groups are priced
+entry at the Northern Ireland price (omitted when both are equal, when the method does not
+deliver there, or when a special-area entry already prices `BT`). Postal-code groups are priced
 at each code (an exact code, a prefix, the bounds of a range) and at the bare country, whichever
 is highest; a group that may include `BT` postcodes is priced for Northern Ireland too. Merchant
 reads the more specific postal-code group first. The special areas of SHP.14 come as entries of
@@ -34,7 +35,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from apps.catalog.models import Product, ProductStatus, SalesMode
-from apps.core.postcodes import PostcodePattern
+from apps.core.postcodes import PostcodePattern, match_postcode
 from apps.shipping.engine import MerchantShipping, SkippedMethod
 from apps.shipping.services import merchant_shipping_export
 from apps.tax.engine import gross_amount
@@ -109,13 +110,46 @@ def _group(pairs: list[tuple[str, PostcodePattern]], *, ni: bool = False) -> _Gr
     return _Group(tuple(c for c, _ in pairs), tuple(dict.fromkeys(probes)))
 
 
-def _groups(entry: MerchantShipping) -> list[_Group]:
+def _covers_northern_ireland(codes: tuple[str, ...]) -> bool:
+    """True when a Merchant code (`12345-12399` is a range there) matches the `BT` probe."""
+    return any(
+        match_postcode(
+            code.replace("-", "..") if code[:1].isalnum() and "-" in code else code,
+            NORTHERN_IRELAND_PROBE,
+        )
+        for code in codes
+    )
+
+
+def _ni_split(entry: MerchantShipping, net: Iterable[MerchantShipping]) -> bool:
+    """True when a GB country entry gets a `BT*` entry of its own: not when the method does not
+    deliver to Northern Ireland (checkout asks for a quote there), nor when the export already
+    has an area entry of the same vendor, method, country and band that reaches `BT` (it is priced
+    for Northern Ireland by itself, and a second `BT*` price would sit next to it)."""
+    if _covers_northern_ireland(entry.not_deliverable_postal_codes):
+        return False
+    return not any(
+        other.area_code
+        and (other.vendor_id, other.method_key, other.country, other.min_weight_kg)
+        == (entry.vendor_id, entry.method_key, entry.country, entry.min_weight_kg)
+        and any(
+            _northern_ireland_share(pattern) or _covers_northern_ireland((code,))
+            for code, pattern in zip(other.postal_codes, other.patterns, strict=True)
+        )
+        for other in net
+    )
+
+
+def _groups(entry: MerchantShipping, *, ni_split: bool = True) -> list[_Group]:
     """The postal-code groups to price for one net entry (Northern Ireland apart in GB)."""
     pairs = list(zip(entry.postal_codes, entry.patterns, strict=True))
     if entry.country != "GB":
         return [_group(pairs)] if pairs else [_Group((), ("",))]
     if not pairs:
-        return [_Group((), ("",)), _Group(NORTHERN_IRELAND_CODES, (NORTHERN_IRELAND_PROBE,))]
+        country = _Group((), ("",))
+        return [country, _Group(NORTHERN_IRELAND_CODES, (NORTHERN_IRELAND_PROBE,))][
+            : 2 if ni_split else 1
+        ]
     only = [pair for pair in pairs if _northern_ireland_share(pair[1]) == "only"]
     rest = [pair for pair in pairs if pair not in only]
     return [_group(part, ni=part is only) for part in (rest, only) if part]
@@ -159,7 +193,7 @@ def merchant_shipping_gross(
             skip(entry, SKIP_NO_GOODS)
             continue
         try:
-            groups = _groups(entry)
+            groups = _groups(entry, ni_split=_ni_split(entry, net.entries))
             priced = [(group, worst_price(entry, group.probes)) for group in groups]
         except PriceUnavailable:
             skip(entry, SKIP_TAX_UNAVAILABLE)

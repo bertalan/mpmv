@@ -17,6 +17,7 @@ import pytest
 from apps.cart.tests.factories import CartFactory, CartLineFactory
 from apps.catalog.models import Product
 from apps.catalog.tests.factories import ProductFactory
+from apps.core.postcodes import parse_postcode_pattern
 from apps.core.tests.factories import PlatformOperatorFactory, utc
 from apps.orders import checkout
 from apps.seo.merchant_shipping import (
@@ -381,7 +382,7 @@ def test_a_quote_only_island_is_not_deliverable_and_checkout_asks_for_a_quote() 
         mode=shipping_engine.QUOTE_ONLY,
     )
     country = _entry(merchant_shipping_gross([vendor]), "IT")
-    assert country.entry.not_deliverable_postal_codes == ("07*", "08*", "09*")
+    assert {"07*", "08*", "09*"} <= set(country.entry.not_deliverable_postal_codes)
     assert _real_checkout(vendor, "IT", "07100") is None  # no price at checkout either
 
 
@@ -403,3 +404,179 @@ def test_a_province_only_area_skips_the_country_never_publishes_below_checkout()
     assert [(s.reason, s.country) for s in result.skipped] == [
         (shipping_engine.SKIP_AREA_PROVINCE, "IT")
     ]
+
+
+# --- Default treatments, Northern Ireland and overlaps: the feed against the real checkout.
+
+# One representative postcode for every area the migrations seed (the next test keeps it complete).
+REPRESENTATIVE = {
+    "it-sardinia": ("IT", "07100"),
+    "it-sicily": ("IT", "90100"),
+    "it-minor-islands": ("IT", "80073"),
+    "it-venice-lagoon": ("IT", "30121"),
+    "it-livigno": ("IT", "23041"),
+    "it-campione": ("IT", "22061"),
+    "gb-highlands-islands": ("GB", "HS1 2AB"),
+    "gb-northern-ireland": ("GB", NORTHERN_IRELAND),
+    "es-balearic-islands": ("ES", "07001"),
+    "es-canary-islands": ("ES", "35001"),
+    "es-ceuta": ("ES", "51001"),
+    "es-melilla": ("ES", "52001"),
+    "fr-corsica": ("FR", "20000"),
+    "fr-guadeloupe": ("FR", "97100"),
+    "fr-martinique": ("FR", "97200"),
+    "fr-guiana": ("FR", "97300"),
+    "fr-reunion": ("FR", "97400"),
+    "fr-mayotte": ("FR", "97600"),
+    "gr-crete": ("GR", "71201"),
+    "gr-aegean-islands": ("GR", "84100"),
+    "gr-ionian-islands": ("GR", "49100"),
+    "gr-sporades": ("GR", "37002"),
+    "gr-saronic-islands": ("GR", "18010"),
+    "gr-mount-athos": ("GR", "63086"),
+    "pt-madeira": ("PT", "9000-001"),
+    "pt-azores": ("PT", "9500-001"),
+    "de-heligoland": ("DE", "27498"),
+    "de-busingen": ("DE", "78266"),
+    "fi-aland": ("FI", "22100"),
+}
+ZONES = ("IT", "GB", "ES", "FR", "GR", "PT", "DE", "FI")
+
+
+def _all_standard_rates() -> None:
+    for country in ("GB", "ES", "FR", "GR", "PT", "FI"):
+        _rate(country, "standard", "20")
+
+
+def _covers(entry: GrossMerchantShipping, postcode: str) -> bool:
+    return any(pattern.matches(postcode) for pattern in entry.entry.patterns)
+
+
+def _pattern(code: str) -> Any:
+    return parse_postcode_pattern(code.replace("-", "..") if "-" in code else code)
+
+
+def _not_deliverable(entries: Sequence[GrossMerchantShipping], postcode: str) -> bool:
+    return any(
+        _pattern(code).matches(postcode)
+        for e in entries
+        for code in e.entry.not_deliverable_postal_codes
+    )
+
+
+def _published_price(entries: Sequence[GrossMerchantShipping], postcode: str) -> Decimal | None:
+    """What Merchant would show for `postcode`: the most specific entry, the area before the
+    country."""
+    areas = [e for e in entries if e.entry.area_code and _covers(e, postcode)]
+    groups = [e for e in entries if e.entry.postal_codes and not e.entry.area_code]
+    pool = areas or [e for e in groups if _covers(e, postcode)]
+    pool = pool or [e for e in entries if not e.entry.postal_codes]
+    return max((e.price for e in pool), default=None)
+
+
+def test_the_representative_postcodes_cover_every_seeded_area() -> None:
+    assert set(REPRESENTATIVE) == set(SpecialArea.objects.values_list("code", flat=True))
+
+
+@pytest.mark.parametrize("code", sorted(REPRESENTATIVE))
+def test_a_seeded_area_without_treatments_is_never_published_below_checkout(code: str) -> None:
+    _all_standard_rates()
+    country, postcode = REPRESENTATIVE[code]
+    vendor = _vendor("standard")  # OSS, no treatment of any area
+    _default_method(vendor, "10.00", ZONES)
+    real = _real_checkout(vendor, country, postcode)
+    result = merchant_shipping_gross([vendor])
+    entries = _published(result, country)
+    if not entries:
+        return  # the country is skipped: nothing is published
+    if real is None:
+        assert _not_deliverable(entries, postcode), "a quote at checkout, a price in the feed"
+        assert all(not e.entry.area_code or not _covers(e, postcode) for e in entries)
+    else:
+        published = _published_price(entries, postcode)
+        assert published is not None
+        assert published >= real
+
+
+def test_northern_ireland_by_default_is_not_deliverable_and_has_no_entry() -> None:
+    _rate("GB", "standard", "20")
+    vendor = _vendor("standard")
+    _default_method(vendor, "10.00", ("IT", "GB"))
+    british = _published(merchant_shipping_gross([vendor]), "GB")
+    assert [e.postal_codes for e in british] == [()]
+    assert "BT*" in british[0].entry.not_deliverable_postal_codes
+    assert _real_checkout(vendor, "GB", NORTHERN_IRELAND) is None
+
+
+def test_a_quote_only_northern_ireland_has_no_price_next_to_the_not_deliverable_code() -> None:
+    _rate("GB", "standard", "20")
+    vendor = _vendor("standard")
+    method = _default_method(vendor, "10.00", ("IT", "GB"))
+    SpecialAreaTreatmentFactory.create(
+        method=method,
+        area=SpecialArea.objects.get(code="gb-northern-ireland"),
+        mode=shipping_engine.QUOTE_ONLY,
+    )
+    british = _published(merchant_shipping_gross([vendor]), "GB")
+    assert [e.postal_codes for e in british] == [()]
+    assert "BT*" in british[0].entry.not_deliverable_postal_codes
+    assert _real_checkout(vendor, "GB", NORTHERN_IRELAND) is None
+
+
+def test_a_surcharged_northern_ireland_is_one_entry_at_the_checkout_price() -> None:
+    _rate("GB", "standard", "20")
+    vendor = _vendor("standard")
+    method = _default_method(vendor, "10.00", ("IT", "GB"))
+    SpecialAreaTreatmentFactory.create(
+        method=method,
+        area=SpecialArea.objects.get(code="gb-northern-ireland"),
+        mode=shipping_engine.SURCHARGE,
+        surcharge_type="fixed",
+        surcharge=D("5.00"),
+    )
+    british = _published(merchant_shipping_gross([vendor]), "GB")
+    belfast = [e for e in british if e.postal_codes == ("BT*",)]
+    assert [e.price for e in belfast] == [D("18.00")]
+    assert belfast[0].price == _real_checkout(vendor, "GB", NORTHERN_IRELAND)
+    assert next(e for e in british if e.postal_codes == ()).price == D("10.00")
+
+
+def test_an_explicit_indicative_treatment_is_not_a_price() -> None:
+    vendor = _vendor("standard")
+    method = _default_method(vendor, "10.00", ("IT",))
+    SpecialAreaTreatmentFactory.create(
+        method=method,
+        area=SpecialArea.objects.get(code="it-sardinia"),
+        mode=shipping_engine.INDICATIVE,
+        surcharge_type="fixed",
+        surcharge=D("5.00"),
+    )
+    entries = _published(merchant_shipping_gross([vendor]), "IT")
+    assert all(not e.entry.area_code for e in entries)
+    assert _not_deliverable(entries, "07100")
+    assert _real_checkout(vendor, "IT", "07100") is None
+
+
+def test_a_priced_area_under_a_quote_area_that_wins_is_not_published() -> None:
+    vendor = _vendor("standard")
+    method = _default_method(vendor, "10.00", ("IT",))
+    SpecialAreaTreatmentFactory.create(
+        method=method,
+        area=SpecialArea.objects.get(code="it-sardinia"),
+        mode=shipping_engine.QUOTE_ONLY,
+    )
+    remote = SpecialAreaFactory.create(
+        code="sardinia-remote", countries=["IT"], postcode_patterns=["07*"]
+    )
+    SpecialAreaTreatmentFactory.create(
+        method=method,
+        area=remote,
+        mode=shipping_engine.SURCHARGE,
+        surcharge_type="fixed",
+        surcharge=D("5.00"),
+    )
+    result = merchant_shipping_gross([vendor])
+    assert _real_checkout(vendor, "IT", "07100") is None  # the island wins: a quote
+    assert all(not e.entry.area_code for e in result.entries)
+    entries = _published(result, "IT")
+    assert not entries or _not_deliverable(entries, "07100")

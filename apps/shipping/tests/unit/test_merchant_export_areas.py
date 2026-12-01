@@ -166,18 +166,85 @@ def test_a_province_only_area_that_changes_the_price_is_skipped_never_published_
         ]
 
 
-def test_an_area_without_a_treatment_or_at_the_normal_price_changes_nothing() -> None:
-    plain = export(method({}), ISLAND, LAGOON, BY_PROVINCE)
-    same = export(
-        method({"isl": AreaTreatment(), "lag": AreaTreatment(engine.SURCHARGE, engine.FIXED)}),
-        ISLAND,
-        LAGOON,
-    )
-    assert [(e.price_net, e.area_code, e.not_deliverable_postal_codes) for e in plain.entries] == [
-        (D("10.00"), "", ()),
-        (D("15.00"), "", ()),
+def quote_outcome(m: MethodSnap, areas: tuple[SpecialAreaSnap, ...], postcode: str) -> object:
+    cfg = ShippingConfigSnap(methods=(m,), areas=areas)
+    package = VendorPackage(7, (PackageLine(D("1"), 1, D("10.00")),))
+    return engine.quote_shipping(package, Destination("IT", postcode), cfg)
+
+
+def test_an_area_without_a_treatment_is_not_deliverable_like_the_default_quote() -> None:
+    m = method({})
+    result = export(m, ISLAND, LAGOON)
+    assert {e.not_deliverable_postal_codes for e in result.entries} == {
+        ("07*", "08*", "30121", "30122")
+    }
+    assert [e.price_net for e in result.entries] == [D("10.00"), D("15.00")]
+    for postcode in ("07100", "30121"):  # checkout asks for a quote, it does not price it
+        assert isinstance(quote_outcome(m, (ISLAND, LAGOON), postcode), engine.IndicativeRates)
+
+
+def test_an_explicit_indicative_treatment_is_not_a_price() -> None:
+    m = method({"isl": AreaTreatment(engine.INDICATIVE, engine.FIXED, D("5.00"))})
+    result = export(m, ISLAND)
+    assert {e.not_deliverable_postal_codes for e in result.entries} == {("07*", "08*")}
+    assert {e.area_code for e in result.entries} == {""}
+    assert isinstance(quote_outcome(m, (ISLAND,), "07100"), engine.IndicativeRates)
+
+
+def test_a_zone_inside_an_area_without_a_treatment_stays_at_the_normal_price() -> None:
+    m = method({}, postcode_patterns=("07100", "07200"))
+    result = export(m, ISLAND)
+    assert [(e.price_net, e.not_deliverable_postal_codes) for e in result.entries] == [
+        (D("10.00"), ()),
+        (D("15.00"), ()),
     ]
-    assert [e.price_net for e in same.entries] == [D("10.00"), D("15.00")]
+    assert checkout_net(m, (ISLAND,), "07100", "1") == D("10.00")
+
+
+def test_a_zone_inside_an_extra_vat_area_without_a_treatment_is_not_exported() -> None:
+    campione = SpecialAreaSnap("cam", engine.EXTRA_VAT, frozenset({"IT"}), ("22060",))
+    m = method({}, postcode_patterns=("22060",))
+    result = export(m, campione)
+    assert result.entries == ()
+    assert [s.reason for s in result.skipped] == [engine.SKIP_AREA_NOT_OFFERED]
+
+
+def test_a_province_only_area_without_a_treatment_skips_the_country() -> None:
+    result = export(method({}), BY_PROVINCE)
+    assert result.entries == ()
+    assert [s.reason for s in result.skipped] == [engine.SKIP_AREA_PROVINCE]
+
+
+def test_a_zero_surcharge_changes_nothing_unless_it_adds_days() -> None:
+    zero = AreaTreatment(engine.SURCHARGE, engine.FIXED)
+    same = export(method({"isl": zero}), ISLAND)
+    assert [(e.price_net, e.area_code) for e in same.entries] == [
+        (D("10.00"), ""),
+        (D("15.00"), ""),
+    ]
+    slower = AreaTreatment(engine.SURCHARGE, engine.FIXED, extra_days=3)
+    result = export(method({"isl": slower}), ISLAND)
+    island = [e for e in result.entries if e.area_code == "isl"]
+    assert [(e.price_net, e.min_transit_days, e.max_transit_days) for e in island] == [
+        (D("10.00"), 5, 8),
+        (D("15.00"), 5, 8),
+    ]
+
+
+def test_a_priced_area_under_a_quote_area_that_wins_at_checkout_is_skipped() -> None:
+    # `ovl` is remote, `isl` an island: the island wins on 08100..08199, and it is a quote.
+    m = method({"isl": QUOTE_ONLY, "ovl": PERCENT})
+    result = export(m, ISLAND, OVERLAP)
+    assert result.entries == ()
+    assert [(s.reason, s.country) for s in result.skipped] == [(engine.SKIP_AREA_OVERLAP, "IT")]
+    assert quote_outcome(m, (ISLAND, OVERLAP), "08150") is not None
+    assert not isinstance(quote_outcome(m, (ISLAND, OVERLAP), "08150"), engine.Rates)
+
+
+def test_a_priced_area_over_a_default_quote_area_is_skipped() -> None:
+    result = export(method({"ovl": PERCENT}), ISLAND, OVERLAP)
+    assert result.entries == ()
+    assert [s.reason for s in result.skipped] == [engine.SKIP_AREA_OVERLAP]
 
 
 def test_priced_areas_that_overlap_are_skipped_for_the_country() -> None:
