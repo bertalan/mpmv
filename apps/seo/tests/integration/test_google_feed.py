@@ -19,7 +19,7 @@ from apps.catalog.tests.factories import (
     clothing_attributes,
 )
 from apps.core.i18n import primary_language
-from apps.core.site_url import site_root_url
+from apps.core.site_url import absolute_url, site_root_url
 from apps.core.tests.factories import MediaImageRenditionFactory, PlatformOperatorFactory, utc
 from apps.seo.feed import google_feed_xml
 from apps.shipping.models import SpecialArea
@@ -311,11 +311,11 @@ def _stem(row: Any) -> str:
 def test_the_image_link_is_the_width_1200_rendition_when_it_exists(vendor: Vendor) -> None:
     item = _product(vendor, image=False)
     cover = ProductImageFactory.create(product=item, position=0, is_cover=True)
-    MediaImageRenditionFactory.create(image=cover.image, filter_spec="width-1200")
+    rendition = MediaImageRenditionFactory.create(image=cover.image, filter_spec="width-1200")
     (found,) = _items("en")
     link = str(found.findtext("g:image_link", namespaces=NS))
-    assert "rendition" in link
-    assert _stem(cover) not in link  # the rendition, not the original
+    assert link == absolute_url(None, str(rendition.url))  # the exact rendition file
+    assert str(cover.image.file.url) not in google_feed_xml("en")  # the original appears nowhere
 
 
 def test_an_image_dedicated_to_another_language_is_never_the_image_link(vendor: Vendor) -> None:
@@ -347,15 +347,42 @@ def test_a_variant_gallery_leads_with_its_own_images_then_falls_back_to_the_prod
     assert _stem(foreign) not in google_feed_xml("en")
 
 
+def _ids_by_mpn() -> dict[str, str]:
+    return {
+        str(e.findtext("g:mpn", namespaces=NS)): str(e.findtext("g:id", namespaces=NS))
+        for e in _items("en")
+    }
+
+
 def test_the_first_variant_of_a_migrated_variable_product_keeps_the_legacy_id(
     vendor: Vendor,
 ) -> None:
     item = _variable(vendor)
     Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
-    ids = [e.findtext("g:id", namespaces=NS) for e in _items("en")]
-    assert sorted(ids, key=lambda i: i != "4412")[0] == "4412"
-    assert ids.count("4412") == 1
-    assert sum(1 for i in ids if str(i).startswith("mpmv-")) == 1
+    ids = _ids_by_mpn()
+    large = item.variants.get(mpn="MPN-l")
+    assert ids["MPN-s"] == "4412"  # the lowest position
+    assert ids["MPN-l"] == f"mpmv-{large.public_id}"
+
+
+def test_the_default_variant_keeps_the_legacy_id_before_the_position(vendor: Vendor) -> None:
+    item = _variable(vendor)
+    Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
+    item.variants.filter(mpn="MPN-l").update(is_default=True)
+    ids = _ids_by_mpn()
+    assert ids["MPN-l"] == "4412"
+    assert ids["MPN-s"] != "4412"
+
+
+def test_the_legacy_id_passes_to_the_next_variant_when_the_first_is_not_listed(
+    vendor: Vendor,
+) -> None:
+    item = _variable(vendor)
+    Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
+    item.variants.filter(mpn="MPN-s").update(price_net_override=D("0.00"))  # no price: dropped
+    ids = _ids_by_mpn()
+    assert set(ids) == {"MPN-l"}
+    assert ids["MPN-l"] == "4412"
 
 
 def test_a_zero_weight_override_is_a_weight_not_a_missing_one(vendor: Vendor) -> None:

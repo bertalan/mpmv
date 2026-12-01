@@ -189,10 +189,11 @@ def _snapshots(
         link, more = _images(shared)
         return [replace(base, image_link=link, additional_images=more)]
     items = []
-    # A migrated variable product was one item whose id was the legacy post id: the first
-    # variant (the one the product page selects) keeps it, so Merchant history follows.
-    variants = sorted(product.variants.all(), key=lambda v: (v.position, v.pk))
-    for index, variant in enumerate(variants):
+    # A migrated variable product was one item whose id was the legacy post id: the main
+    # variant (`Variant.is_default`, else the lowest position) keeps it, so Merchant history
+    # follows. If the engine drops that variant, the id passes to the next one listed.
+    variants = sorted(product.variants.all(), key=lambda v: (not v.is_default, v.position, v.pk))
+    for variant in variants:
         own = [r for r in product.images.all() if r.variant_id == variant.pk]
         cover = next((r for r in product.images.all() if r.pk == variant.cover_image_id), None)
         shown = catalog_engine.variant_gallery(own, gallery, cover, language) or shared
@@ -203,7 +204,6 @@ def _snapshots(
                 base,
                 public_id=str(variant.public_id),
                 item_group_id=str(product.public_id),
-                legacy_id=legacy if index == 0 else None,
                 stock_status=variant.stock_status,
                 price_gross=_gross(net, product, country, tables),
                 gtin=variant.gtin,
@@ -216,6 +216,10 @@ def _snapshots(
                 attributes=_attributes(variant, language),
             )
         )
+    for index, item in enumerate(items):
+        if engine.listed(item):
+            items[index] = replace(item, legacy_id=legacy)
+            break
     return items
 
 
