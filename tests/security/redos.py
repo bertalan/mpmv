@@ -31,6 +31,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 APPS = ROOT / "apps"
+PROJECT = ROOT / "mpmv"  # the project package: settings, logging, middleware (also swept)
 
 # The method a call uses decides the attack: an unanchored scan retries at every offset.
 OPERATION_OF = {
@@ -88,11 +89,14 @@ def _module_name(path: Path) -> str:
 
 
 def source_files() -> Iterator[Path]:
-    for path in sorted(APPS.rglob("*.py")):
-        parts = path.relative_to(APPS).parts
-        if "tests" in parts or "migrations" in parts:
-            continue
-        yield path
+    for base in (APPS, PROJECT):
+        for path in sorted(base.rglob("*.py")):
+            parts = path.relative_to(base).parts
+            if "tests" in parts or "migrations" in parts:
+                continue
+            if base == PROJECT and "settings" in parts:
+                continue  # env-dependent modules (the live one refuses to import in tests)
+            yield path
 
 
 def _string_constants(tree: ast.Module) -> dict[str, str]:

@@ -100,8 +100,8 @@ def test_known_email_queues_one_mail_with_a_usable_link(customer: User) -> None:
 
 def test_unknown_email_queues_nothing_and_looks_the_same(customer: User) -> None:
     # The call returns nothing and raises nothing for either address: no flag tells them apart.
-    assert request_link(customer.email) is None
-    assert request_link("nobody@example.com") is None
+    request_link(customer.email)
+    request_link("nobody@example.com")
     assert len(sent_mails()) == 1
 
 
@@ -131,7 +131,9 @@ def _privileged(kind: str) -> User:
     elif kind == "group":
         user.groups.add(Group.objects.create(name="support"))
     else:
-        user.user_permissions.add(Permission.objects.first())
+        permission = Permission.objects.first()
+        assert permission is not None
+        user.user_permissions.add(permission)
     user.save()
     return user
 
@@ -140,9 +142,9 @@ def _privileged(kind: str) -> User:
 def test_staff_address_gets_the_unknown_answer(kind: str, customer: User) -> None:
     staff = _privileged(kind)
     with CaptureQueriesContext(connection) as unknown:
-        assert reset.request_password_reset("nobody@example.com", ip=IP) is None
+        reset.request_password_reset("nobody@example.com", ip=IP)
     with CaptureQueriesContext(connection) as privileged:
-        assert reset.request_password_reset(staff.email, ip=IP) is None
+        reset.request_password_reset(staff.email, ip=IP)
     assert len(privileged) == len(unknown)  # the request path does the same work
     jobs = list_jobs(JOB)
     assert len(jobs) == 2
@@ -230,7 +232,7 @@ def test_refused_links_are_audited_against_the_account(customer: User) -> None:
     with pytest.raises(reset.InvalidResetLink):
         reset.complete_reset(used, new_password(), ctx=CTX)
     reasons = {
-        row.after["reason"]
+        (row.after or {})["reason"]
         for row in AuditLog.objects.filter(action="accounts.action_link.refused")
     }
     assert {"expired", "revoked"} <= reasons
@@ -518,7 +520,7 @@ def test_a_refusal_found_under_the_lock_is_audited(customer: User, password: str
     customer.refresh_from_db()
     assert customer.check_password(password)
     reasons = [
-        row.after["reason"]
+        (row.after or {})["reason"]
         for row in AuditLog.objects.filter(action="accounts.action_link.refused")
     ]
     assert reasons == ["used"]
@@ -537,7 +539,7 @@ def test_a_race_loser_whose_winner_rolled_back_still_has_an_audit_reason(
     assert customer.check_password(password)
     assert not ActionLinkUse.objects.exists()
     reasons = [
-        row.after["reason"]
+        (row.after or {})["reason"]
         for row in AuditLog.objects.filter(action="accounts.action_link.refused")
     ]
     assert reasons == ["used"]
