@@ -177,7 +177,9 @@ def _groups(
     territories: Mapping[str, tuple[str, ...]] | None = None,
 ) -> list[_Group]:
     """The postal-code groups to price for one net entry (Northern Ireland apart in GB). A
-    country entry without postal codes is also priced in every tax territory of the country."""
+    country entry without postal codes is also priced in every tax territory of the country, and a
+    postal group probes the territory postcodes too, so a zone mixing a territory postcode and a
+    pattern is priced at the territory's tax."""
     pairs = list(zip(entry.postal_codes, entry.patterns, strict=True))
     extra = (territories or {}).get(entry.country, ())
     if entry.country != "GB":

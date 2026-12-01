@@ -1087,10 +1087,10 @@ def delivery_window(dispatch_on: date, min_days: int, max_days: int) -> tuple[da
 # area that is not extra-VAT already prices it, at the normal rate; so does a zone of several
 # patterns when the patterns that reach the area lie inside it (zone `41*`+`42*`, area `41*`).
 # A zone wholly inside several surcharged areas takes the area that `area_precedence` ranks first,
-# as checkout does. An area written by province
-# only, a surcharge that cannot be bounded (per kg over an unbounded band) and a priced area that
-# shares postcodes with any other area of the country are skipped for that method and country: a
-# price Merchant cannot show faithfully is no price.
+# as checkout does. An area written by province only, a surcharge that cannot be bounded (per kg
+# over an unbounded band) and a priced area that shares postcodes with any other area of the
+# country are skipped for that method and country: a price Merchant cannot show faithfully is no
+# price.
 # These entries are NET, like every band: Merchant wants what the consumer pays, VAT included,
 # and that VAT is the tax engine's (D-03, TAX.17). `shipping` never imports `tax` (spec 01 graph,
 # same layer), so `apps.seo.merchant_shipping` turns these entries into the gross feed prices.
@@ -1384,3 +1384,41 @@ def merchant_shipping(
                     for band in bands
                 )
     return MerchantExport(tuple(entries), tuple(skipped))
+
+
+# A chain of closures may run past the first look-ahead: the dispatch date follows it this far at
+# most (two yearly ranges that cover the whole year would never end).
+MAX_DISPATCH_LOOKAHEAD_DAYS = 3660
+
+
+def dispatch_date_for(rules: Sequence[ClosureRule], ordered_on: date) -> date:
+    """`earliest_dispatch_date` over the periods of `rules`, looking further ahead while the
+    closure that holds `ordered_on` reaches the end of the window, up to the cap."""
+    window_end = ordered_on + timedelta(days=NOTICE_LOOKAHEAD_DAYS)
+    limit = ordered_on + timedelta(days=MAX_DISPATCH_LOOKAHEAD_DAYS)
+    while True:
+        periods = expand_closures(rules, ordered_on, window_end)
+        dispatch = earliest_dispatch_date(ordered_on, periods)
+        # Ending before the window does, the chain is whole: a touching period starts in it.
+        if dispatch <= window_end or window_end >= limit:
+            return dispatch
+        window_end = min(limit, dispatch + timedelta(days=NOTICE_LOOKAHEAD_DAYS))
+
+
+@dataclass(frozen=True)
+class ClosureOutlook:
+    """A vendor's schedule seen on one day: the notice to show and the first dispatch day."""
+
+    notice: ClosureNotice | None
+    dispatch_on: date
+
+
+def closure_outlook(rules: Sequence[tuple[ClosureRule, int]], today: date) -> ClosureOutlook:
+    """The notice and the dispatch date from the same `(rule, notice_days)` pairs, so the page
+    and the checkout never disagree. The notice's period runs to the end of its whole chain."""
+    bare = [rule for rule, _ in rules]
+    notice = closure_notice_for(rules, today)
+    if notice is not None:
+        leaves = dispatch_date_for(bare, notice.start)
+        notice = ClosureNotice(notice.start, leaves - timedelta(days=1), leaves)
+    return ClosureOutlook(notice, dispatch_date_for(bare, today))

@@ -711,3 +711,16 @@ def test_a_zone_pattern_inside_an_untreated_area_is_priced_like_checkout() -> No
     for postcode in ("41100", "42100"):
         assert _real_checkout(vendor, "IT", postcode) == D("12.20")
         assert _published_price(entries, postcode) == D("12.20")
+
+
+def test_a_mixed_zone_with_an_untreated_extra_vat_area_is_priced_only_where_checkout_prices() -> (
+    None
+):
+    vendor = _vendor("standard")
+    method = _default_method(vendor, "10.00", ("IT",))
+    _zone_postcodes(method, "22061", "20*")  # 22061 is Campione d'Italia, outside the EU VAT area
+    entries = _published(merchant_shipping_gross([vendor]), "IT")
+    assert _real_checkout(vendor, "IT", "20100") == D("12.20")
+    assert _published_price(entries, "20100") == D("12.20")
+    assert _real_checkout(vendor, "IT", "22061") is None
+    assert _not_deliverable(entries, "22061")
