@@ -1,5 +1,6 @@
-"""E2E: repeated failed logins lock the account with a generic error (CORE.5)."""
+"""E2E: repeated failed logins lock the account; the locked attempt shows the wait (CORE.5/29)."""
 
+import re
 import secrets
 from collections.abc import Callable
 from pathlib import Path
@@ -10,7 +11,7 @@ from pytest_django.live_server_helper import LiveServer
 
 from apps.accounts.services import ACCOUNT_LOCKOUT
 from apps.accounts.tests.factories import UserFactory
-from tests.i18n import translated
+from tests.i18n import translated, translated_plural
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -21,6 +22,21 @@ def generic_error() -> str:
         "Please enter the correct %(username)s and password for a staff account. Note that "
         "both fields may be case-sensitive."
     ) % {"username": "email"}
+
+
+def wait_pattern() -> re.Pattern[str]:
+    """The CORE.29 wait message in the primary language, for any number of minutes."""
+    forms = (
+        translated_plural(
+            "Too many attempts. Please try again in %(minutes)s minute.",
+            "Too many attempts. Please try again in %(minutes)s minutes.",
+            count,
+        )
+        for count in (1, 2)
+    )
+    return re.compile(
+        "|".join(re.escape(f).replace(re.escape("%(minutes)s"), r"\d+") for f in forms)
+    )
 
 
 def _submit(page: Page, url: str, email: str, password: str) -> None:
@@ -43,6 +59,6 @@ def test_staff_is_locked_out_after_repeated_failures(
     shot("failed-attempts")
 
     _submit(page, url, "staff@example.com", password)
-    expect(page.get_by_text(generic_error())).to_be_visible()  # same message: nothing leaks
+    expect(page.get_by_text(wait_pattern())).to_be_visible()  # the wait, not the generic error
     expect(page.get_by_role("button", name=translated("Log in"))).to_be_visible()
     shot("locked-out")
