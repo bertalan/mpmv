@@ -178,15 +178,65 @@ def test_the_channel_title_is_translated_per_feed_language(vendor: Vendor) -> No
 
 
 def test_the_feed_reads_the_tax_tables_once_not_per_product(vendor: Vendor) -> None:
+    others = []
+    for _i in range(2):
+        other = VendorFactory.create(country="IT", status=Vendor.Status.ACTIVE)
+        VendorTaxProfileFactory.create(vendor=other, oss=True, valid_from=SINCE)
+        others.append(other)
+    vendors = [vendor, *others]
+
     def count(n: int) -> int:
         Product.objects.all().delete()
-        for _i in range(n):
-            _product(vendor, price_net=D("10.00"))
+        for i in range(n):
+            owner = vendors[i % len(vendors)]
+            _product(owner, price_net=D("10.00"))
         with CaptureQueriesContext(connection) as ctx:
             google_feed_xml("en")
         return len(ctx)
 
-    assert count(8) == count(2)
+    # three vendors in both runs: only the number of products grows
+    assert count(9) == count(3)
+
+
+def test_no_tax_table_is_logged_and_reported_not_a_silent_empty_feed(
+    vendor: Vendor, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.seo import feed
+    from apps.seo.feed import feed_report
+    from apps.tax.prices import PriceUnavailable
+
+    def unavailable() -> None:
+        raise PriceUnavailable("no tax table")
+
+    _product(vendor, price_net=D("10.00"))
+    monkeypatch.setattr(feed, "load_tables", unavailable)
+    with caplog.at_level("WARNING", logger="apps.seo.feed"):
+        report = feed_report("en")
+    assert (report.no_tax_table, report.unpriced) == (True, 1)
+    assert any("no tax table" in r.getMessage() for r in caplog.records)
+    assert _items("en") == []
+
+
+def test_a_product_the_tax_engine_cannot_price_is_counted_in_the_report(vendor: Vendor) -> None:
+    from apps.seo.feed import feed_report
+
+    _product(vendor, price_net=D("10.00"))
+    _product(vendor, price_net=D("10.00"), fiscal_category="reduced")  # no reduced rate
+    report = feed_report("en")
+    assert (report.no_tax_table, report.unpriced) == (False, 1)
+
+
+def test_a_method_wide_skip_is_reported_under_the_empty_country(
+    vendor: Vendor, caplog: pytest.LogCaptureFixture
+) -> None:
+    from apps.seo.feed import feed_report
+
+    _product(vendor, weight_kg=D("0.500"))
+    ShippingMethodFactory.create(vendor=vendor, zone=ShippingZoneFactory.create(countries=["IT"]))
+    with caplog.at_level("WARNING", logger="apps.seo.feed"):
+        report = feed_report("en")  # a method without a weight band is skipped as a whole
+    assert report.skipped_countries() == {"": 1}
+    assert any("country -" in r.getMessage() for r in caplog.records)
 
 
 def test_a_country_skipped_by_the_shipping_export_is_logged_and_reported(

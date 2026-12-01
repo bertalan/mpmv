@@ -44,6 +44,8 @@ class FeedReport:
 
     products: list[engine.FeedProduct]
     skipped: tuple[SkippedMethod, ...] = ()
+    unpriced: int = 0  # products for sale left without a price (tax engine could not decide)
+    no_tax_table: bool = False  # no tax table at all: every product is unpriced
 
     def skipped_countries(self) -> dict[str, int]:
         """Per country, how many methods were skipped (the empty key is a method-wide skip)."""
@@ -92,10 +94,20 @@ def feed_report(language: str) -> FeedReport:
         tables = load_tables()  # once per feed, not per product
     except PriceUnavailable:
         tables = None
-    return FeedReport(
-        [_snapshot(row, language, country, shipping, tables) for row in rows],
-        tuple(export.skipped),
+        logger.warning("Merchant feed %s: no tax table, no product can be priced", language)
+    products = [_snapshot(row, language, country, shipping, tables) for row in rows]
+    unpriced = sum(
+        1
+        for row, item in zip(rows, products, strict=True)
+        if row.product.sales_mode == engine.BUY
+        and row.product.price_net is not None
+        and item.price_gross is None
     )
+    if unpriced and tables is not None:
+        logger.warning(
+            "Merchant feed %s: %s products left unpriced by the tax engine", language, unpriced
+        )
+    return FeedReport(products, tuple(export.skipped), unpriced, tables is None)
 
 
 def _snapshot(
