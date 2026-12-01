@@ -69,6 +69,12 @@ class LazyFileBasedCache(FileBasedCache):
     def get(self, key: Any, default: Any = None, version: Any = None) -> Any:
         return super().get(key, default, version) if self._directory_is_ours() else default
 
+    def has_key(self, key: Any, version: Any = None) -> bool:
+        return super().has_key(key, version) if self._directory_is_ours() else False
+
+    def touch(self, key: Any, timeout: Any = DEFAULT_TIMEOUT, version: Any = None) -> bool:
+        return super().touch(key, timeout, version) if self._directory_is_ours() else False
+
     def add(
         self, key: Any, value: Any, timeout: Any = DEFAULT_TIMEOUT, version: Any = None
     ) -> bool:

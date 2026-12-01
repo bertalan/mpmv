@@ -91,6 +91,29 @@ def test_a_group_writable_directory_is_never_read_or_written(tmp_path: Path) -> 
         assert caches["pagecache"].get("anything") is None
 
 
+def test_has_key_and_touch_never_open_files_of_an_unsafe_directory(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    target = tmp_path / "c"
+    with override_settings(CACHES=_caches(target)):
+        caches["pagecache"].set("k", "v", 60)
+    caches["pagecache"].close()
+    target.chmod(0o777)
+    opened: list[object] = []
+    real_open = open
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        opened.append(args)
+        return real_open(*args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", spy)
+    with override_settings(CACHES=_caches(target)):
+        cache = caches["pagecache"]
+        assert cache.has_key("k") is False
+        assert cache.touch("k", 60) is False
+    assert opened == []
+
+
 def test_a_directory_owned_by_someone_else_is_refused(tmp_path: Path, monkeypatch: Any) -> None:
     target = tmp_path / "c"
     target.mkdir(mode=0o700)
