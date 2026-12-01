@@ -265,13 +265,18 @@ def test_the_statement_defaults_to_the_current_month(
     assert (filters.first, filters.last) == (dt.date(2026, 11, 1), dt.date(2026, 11, 30))
 
 
-def test_the_default_month_follows_the_business_time_zone_at_a_month_boundary(
+def test_the_export_default_period_follows_the_business_time_zone_at_a_month_boundary(
     client: Client, owner: User, vendor: Vendor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     verified_login(client, owner)
-    with at(monkeypatch, MONTH_BOUNDARY):
-        filters = client.get(f"{MONEY}statement/?from=2026-01-01").context["filters"]
-    assert (filters.first, filters.last) == (dt.date(2026, 12, 1), dt.date(2026, 12, 31))
+    with at(monkeypatch, dt.datetime(2026, 11, 15, 12, 0, tzinfo=dt.UTC)):
+        add(vendor, "sale", "1.00", ref="november-sale")
+    with at(monkeypatch, MONTH_BOUNDARY):  # 1 December in Italy, still 30 November in UTC
+        add(vendor, "sale", "2.00", ref="december-sale")
+        rows = export(client)
+    first, last = dt.date(2026, 12, 1), dt.date(2026, 12, 31)
+    assert rows[0][1] == engine.extract_reference(str(vendor.public_id), first, last)
+    assert [r[6] for r in rows[2:]] == ["december-sale"]
 
 
 def test_the_export_is_a_safe_bounded_audited_non_fiscal_csv(
