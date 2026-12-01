@@ -7,16 +7,19 @@ upload) with an audit row, and a source that cannot be fetched fails the job for
 """
 
 import io
+from collections.abc import Mapping
+from typing import Any
 
 import pytest
 from django.core.files.base import ContentFile
 from PIL import Image
+from wagtail.models import Collection
 
 from apps.catalog import media
-from apps.catalog.models import ProductImage
+from apps.catalog.models import Product, ProductImage
 from apps.catalog.tests.factories import ProductFactory
 from apps.core.audit import AuditContext
-from apps.core.models import AuditLog
+from apps.core.models import AuditLog, ImageLicence
 from apps.core.tasks import PermanentJobError
 from apps.core.tests.factories import ImageLicenceFactory
 from apps.ingest import image_engine as ie
@@ -47,15 +50,16 @@ class FakeFetcher:
         return got
 
 
-def setup():  # type: ignore[no-untyped-def]
+def setup() -> tuple[ImageLicence, Product, ImportRun]:
+    Collection.get_first_root_node() or Collection.add_root(name="Root")
     licence = ImageLicenceFactory.create(code="own-work", name="Own work", source_required=False)
-    source = SupplierSourceFactory.create()
+    source = SupplierSourceFactory.create(write_enabled=True)
     product = ProductFactory.create(vendor=source.vendor)
     run = ImportRunFactory.create(source=source, kind=ImportRun.Kind.IMAGES, dry_run=False)
     return licence, product, run
 
 
-def batch(product, names, full=False):  # type: ignore[no-untyped-def]
+def batch(product: Product, names: list[str], full: bool = False) -> list[dict[str, Any]]:
     return [
         {
             "product_id": product.pk,
@@ -65,7 +69,14 @@ def batch(product, names, full=False):  # type: ignore[no-untyped-def]
     ]
 
 
-def go(run, product, names, files, licence, full=False):  # type: ignore[no-untyped-def]
+def go(
+    run: ImportRun,
+    product: Product,
+    names: list[str],
+    files: Mapping[str, bytes | Exception],
+    licence: ImageLicence,
+    full: bool = False,
+) -> ImportRun:
     tasks.images.func(
         run_id=run.pk,
         batch=batch(product, names, full),
@@ -113,7 +124,7 @@ def test_a_full_import_retires_a_photo_the_source_no_longer_offers_with_an_audit
     rows = ProductImage.objects.filter(product=product)
     assert [r.image.source_url for r in rows] == [REF.format("b")]
     assert "retired: 1" in run2.log
-    assert AuditLog.objects.filter(action="catalog.image_deleted").exists()
+    assert AuditLog.objects.filter(action=media.IMAGE_DELETED).exists()
 
 
 def test_a_partial_import_retires_nothing() -> None:

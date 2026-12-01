@@ -1,14 +1,15 @@
 """Background jobs of the ingest app (ADR-0004, docs/dev/background-jobs.md)."""
 
 import logging
+from typing import Any
 
 from django.utils import timezone
 
 from apps.core.audit import AuditContext
-from apps.core.models import AuditLog
-from apps.core.tasks import NO_RETRY, locked, periodic, task
+from apps.core.models import AuditLog, ImageLicence
+from apps.core.tasks import NO_RETRY, PermanentJobError, locked, periodic, task
 
-from . import sync
+from . import engine, image_job, services, sync
 from .models import ImportRun, SupplierSource
 
 logger = logging.getLogger(__name__)
@@ -66,3 +67,42 @@ def price_sync(timestamp: int) -> None:  # `timestamp` is required by the schedu
     A change above 15 percent, a sale and stale data open a review item and write nothing; a
     source writes only with its per-source write flag, otherwise the run is a dry run."""
     _report("price_sync", ImportRun.Kind.PRICE)
+
+
+@task("ingest.images")
+def images(
+    *,
+    run_id: int,
+    batch: list[dict[str, Any]],
+    licence_code: str | None = None,
+    fetcher: image_job.ImageFetcher | None = None,
+) -> None:
+    """Import the photos of a batch of products for one queued `images` run (ING.6).
+
+    `batch` is a list of `{"product_id", "images": [{"ref", "title"}], "full"}`; a `full` entry
+    also retires the product's source photos that are no longer offered. Photo bytes come from the
+    fetcher; the default refuses until the SSRF-guarded client (#1145) exists. A batch that cannot
+    be decoded, a run that is not an images run and a missing fetcher fail the run and the job at
+    once (`PermanentJobError`); any other failure is retried by the default policy."""
+    ctx = AuditContext(actor_label="system:ingest-images", source=AuditLog.Source.TASK)
+    run = ImportRun.objects.select_related("source__vendor").filter(pk=run_id).first()
+    if run is None or run.kind != ImportRun.Kind.IMAGES:
+        raise PermanentJobError(f"run {run_id} is not an images run")
+    if run.status == ImportRun.Status.QUEUED:
+        services.transition_run(run, engine.RUNNING, ctx=ctx)
+    try:
+        entries = image_job.decode_batch(batch)
+        licence = ImageLicence.objects.filter(code=licence_code).first() if licence_code else None
+        totals = image_job.import_batch(
+            run,
+            entries,
+            fetcher=fetcher or image_job.UnavailableFetcher(),
+            licence=licence,
+            ctx=ctx,
+        )
+    except (ValueError, image_job.FetcherUnavailable) as error:
+        services.transition_run(run, engine.FAILED, ctx=ctx, counters={"errors": 1}, log=str(error))
+        raise PermanentJobError(str(error)) from error
+    services.transition_run(
+        run, engine.SUCCEEDED, ctx=ctx, counters=totals.counters, log=totals.log(run.dry_run)
+    )
