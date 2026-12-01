@@ -10,6 +10,7 @@ migration backfills the links of retries that succeeded before the link existed,
 
 import datetime as dt
 import importlib
+import threading
 from collections import Counter
 from collections.abc import Iterator
 from decimal import Decimal
@@ -17,7 +18,8 @@ from typing import Any
 
 import pytest
 from django.apps import apps as django_apps
-from django.db import DatabaseError, IntegrityError, connection, transaction
+from django.conf import settings
+from django.db import DatabaseError, IntegrityError, connection, connections, transaction
 
 from apps.core import services as core_services
 from apps.core.audit import AuditContext, record
@@ -195,7 +197,7 @@ def test_a_call_in_flight_past_the_key_window_goes_to_staff_never_to_the_provide
     monkeypatch.setattr(refunds, "raise_alert", lambda alert, **kwargs: alerts.append(alert))
     age_the_call(21)
     calls = reversal_calls(stripe)
-    for _ in range(2):
+    for _ in range(3):
         assert refunds.retry_pending_reversals() == 0
     assert reversal_calls(stripe) == calls
     refund = Refund.objects.get()
@@ -203,7 +205,80 @@ def test_a_call_in_flight_past_the_key_window_goes_to_staff_never_to_the_provide
     assert services.effective_external_ref(reversal_line(sub)) == ""
     stale = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_STALE)  # audited once
     assert stale.target_key == str(refund.public_id)
-    assert [alert.key for alert in alerts] == [f"refund-reversal-stale:{refund.public_id}"] * 2
+    # alerted once per repeat window, like the other ops alerts, not on every sweep
+    key = f"refund-reversal-stale:{refund.public_id}"
+    assert [alert.key for alert in alerts] == [key]
+    assert refund.reversal_stale_alerted_at is not None
+    window = dt.timedelta(hours=settings.OPS_ALERT_REPEAT_HOURS)
+    Refund.objects.update(reversal_stale_alerted_at=refund.reversal_stale_alerted_at - window)
+    assert refunds.retry_pending_reversals() == 0
+    assert [alert.key for alert in alerts] == [key, key]
+    assert reversal_calls(stripe) == calls
+
+
+def test_the_confirmed_reversal_is_audited_when_it_is_committed(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Step 3 is recorded before the ledger record: even if step 4 fails, the audit trail says
+    # the provider reversed, with its references.
+    pending_refund(stripe)
+    audit_changes = core_services.audit_changes
+
+    def broken(*args: Any, action: str, **kwargs: Any) -> Any:
+        if action == refunds.REFUND_REVERSAL_DONE:
+            raise RuntimeError("the audit write failed")
+        return audit_changes(*args, action=action, **kwargs)
+
+    monkeypatch.setattr(refunds, "audit_changes", broken)
+    refunds.retry_pending_reversals()
+    refund = Refund.objects.get()
+    confirmed = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_CONFIRMED)
+    assert confirmed.target_key == str(refund.public_id)
+    assert confirmed.after == {
+        "vendor": str(refund.vendor.public_id),
+        "reversal_refs": refund.reversal_refs,
+    }
+
+
+@pytest.mark.parametrize("committed", [None, ["trr_other"]])
+def test_an_answer_a_concurrent_run_already_committed_is_never_dropped_silently(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch, committed: list[str] | None
+) -> None:
+    # A request replay beside the sweep committed step 3 first: the same references are a
+    # no-op, other ones are kept as committed and flagged for staff.
+    pending_refund(stripe)
+    alerts: list[Alert] = []
+    monkeypatch.setattr(refunds, "raise_alert", lambda alert, **kwargs: alerts.append(alert))
+    original = stripe.create_transfer_reversal
+    answered: list[str] = []
+
+    def concurrent(**kwargs: Any) -> str:
+        ref = original(**kwargs)
+        answered.append(ref)
+        Refund.objects.update(
+            reversal_pending=False,
+            reversal_call_started_at=None,
+            reversal_refs=committed or [ref],
+            reversal_record_pending=True,
+        )
+        return ref
+
+    monkeypatch.setattr(stripe, "create_transfer_reversal", concurrent)
+    assert refunds.retry_pending_reversals() == 1
+    refund = Refund.objects.get()
+    differ = AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_REFS_DIFFER)
+    assert not AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_CONFIRMED).exists()
+    if committed is None:
+        assert not differ.exists()
+        assert alerts == []
+        return
+    assert refund.reversal_refs == committed  # kept as committed, not overwritten
+    assert differ.get().after == {
+        "vendor": str(refund.vendor.public_id),
+        "committed_refs": committed,
+        "answer_refs": answered,
+    }
+    assert [alert.key for alert in alerts] == [f"refund-reversal-refs:{refund.public_id}"]
 
 
 def test_the_migration_marks_pending_refunds_with_their_first_call(
@@ -611,3 +686,85 @@ def test_a_reference_named_by_two_refunds_is_a_conflict_for_both(
     assert conflicts[str(one.public_id)]["shared_with_refunds"] == [str(two.public_id)]
     assert conflicts[str(two.public_id)]["shared_with_refunds"] == [str(one.public_id)]
     assert {after["conflict"] for after in conflicts.values()} == {BACKFILL.CONFLICT_REF_SHARED}
+
+
+# --- the per-step commits, with real transactions ----------------------------------------------
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_lost_answer_commits_the_call_in_flight_and_is_replayed_once(
+    stripe: FakeStripeClient,
+) -> None:
+    sub = pending_refund(stripe)
+    stripe.lose_reversal_answers = 1
+    assert refunds.retry_pending_reversals() == 0
+    assert Refund.objects.get().reversal_call_started_at is not None  # committed for real
+    assert refunds.retry_pending_reversals() == 1
+    assert len(stripe.reversals) == 1
+    assert services.effective_external_ref(reversal_line(sub)).startswith("trr_")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_failed_record_leaves_the_confirmed_reversal_committed(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sub = pending_refund(stripe)
+    link = services.link_external_ref
+
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(services, "link_external_ref", broken)
+    assert refunds.retry_pending_reversals() == 0
+    refund = Refund.objects.get()
+    assert (refund.reversal_pending, refund.reversal_record_pending) == (False, True)
+    assert AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_CONFIRMED).count() == 1
+    assert not AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_DONE).exists()
+    calls = reversal_calls(stripe)
+    monkeypatch.setattr(services, "link_external_ref", link)
+    assert refunds.retry_pending_reversals() == 1
+    assert reversal_calls(stripe) == calls
+    assert services.effective_external_ref(reversal_line(sub)) == refund.reversal_refs[0]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_request_replay_racing_the_sweep_reverses_and_records_once(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sub = pay(stripe, place_409())
+    stripe.fail_reversals = 1
+    refund_through(sub, HALF, request_id="race-request-1")
+    assert Refund.objects.get().reversal_pending
+    original = stripe.create_transfer_reversal
+    raced: list[BaseException] = []
+    fired: list[bool] = []
+
+    def replay() -> None:
+        try:
+            refund_through(sub, HALF, request_id="race-request-1")
+        except BaseException as error:  # reported to the test thread
+            raced.append(error)
+        finally:
+            connections.close_all()
+
+    def racing(**kwargs: Any) -> str:
+        if not fired:
+            fired.append(True)
+            # the sweep is at its provider call, outside any transaction: the replay runs
+            # the same refund to the end on another connection
+            worker = threading.Thread(target=replay)
+            worker.start()
+            worker.join()
+        return original(**kwargs)
+
+    monkeypatch.setattr(stripe, "create_transfer_reversal", racing)
+    assert refunds.retry_pending_reversals() == 1
+    assert raced == []
+    refund = Refund.objects.get()
+    assert not refund.reversal_pending
+    assert not refund.reversal_record_pending
+    assert len(stripe.reversals) == 1  # one reversal at the provider, under the one key
+    assert AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_CONFIRMED).count() == 1
+    assert AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_DONE).count() == 1
+    assert not AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_REFS_DIFFER).exists()
+    assert services.effective_external_ref(reversal_line(sub)) == refund.reversal_refs[0]
