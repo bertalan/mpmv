@@ -69,3 +69,13 @@ def test_every_view_with_a_secret_in_its_url_opts_out_of_the_language_switch() -
             missing.append(route)
     assert seen >= 5  # the walk really finds the known secret URLs
     assert missing == [], f"add @language_switch_home (or an ALLOWED reason): {missing}"
+
+
+@pytest.mark.parametrize(
+    "template",
+    ["/it/account/password/reset/{k}/", "/it/account/link/{k}/", "/xx/account/cart-draft/{k}/"],
+)
+def test_the_generic_404_never_echoes_a_secret_shaped_path(client: Client, template: str) -> None:
+    key = secrets.token_hex(16)
+    html = client.get(template.format(k=key)).content.decode()
+    assert key not in html

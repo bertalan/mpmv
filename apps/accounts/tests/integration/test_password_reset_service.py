@@ -522,3 +522,22 @@ def test_a_refusal_found_under_the_lock_is_audited(customer: User, password: str
         for row in AuditLog.objects.filter(action="accounts.action_link.refused")
     ]
     assert reasons == ["used"]
+
+
+def test_a_race_loser_whose_winner_rolled_back_still_has_an_audit_reason(
+    customer: User, password: str
+) -> None:
+    token = issued_link(customer)
+    with (
+        mock.patch.object(reset, "spend_session_free_link", side_effect=ActionLinkSpent("used")),
+        pytest.raises(reset.InvalidResetLink),
+    ):
+        reset.complete_reset(token, new_password(), ctx=CTX)
+    customer.refresh_from_db()
+    assert customer.check_password(password)
+    assert not ActionLinkUse.objects.exists()
+    reasons = [
+        row.after["reason"]
+        for row in AuditLog.objects.filter(action="accounts.action_link.refused")
+    ]
+    assert reasons == ["used"]
