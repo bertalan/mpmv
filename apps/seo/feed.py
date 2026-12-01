@@ -6,7 +6,11 @@ A language lists the products with a published text of their own in it (the site
 primary language every product, Italian the ones with a published Italian text, the migrated
 ones included (D-18 bis). The price is the one a buyer in the operator's country pays
 (`current_operator()`); when the tax engine cannot decide, the product is left out, never listed
-net. The sale price is not published yet: the regular price is never below checkout.
+net. The sale price (`g:sale_price`, `g:sale_price_effective_date`) is the sale's net price through
+the same tax path, so it is gross; a variant with its own price override never gets the product's
+sale (owner decision Q1). It is published only while the checkout applies sales
+(`SALE_APPLIED_AT_CHECKOUT`, off today: the cart still charges the regular price), because a
+shown price is never below checkout.
 
 Which products a language shows is the sitemap's own predicate (`public_product_texts`). A
 simple product is one item; a variable product is one item per variant (`item_group_id` = the
@@ -15,13 +19,26 @@ or material as the Google attributes. A variable product without variants is not
 `image_link` is the absolute URL (`SITE_BASE_URL`) of the cover rendition, then up to ten
 `additional_image_link`; a product without an image is left out (Merchant rejects it). Images,
 variants and their options are prefetched: the query count does not grow with the products.
+
+Known limit: `not_deliverable_postal_codes` (shipping exclusions) are not in the item XML, because
+`g:shipping` has no exclusion attribute (lane-a decision, 2026-12-01). The operator sets them in the
+Merchant Center account's shipping settings (docs/dev/merchant-feed.md).
+
+The route (`feed_views`) serves `cached_feed_xml`: a cache keyed by language and a fingerprint of
+the catalogue (the sitemap version, the products and variants count and latest change) that a
+product or variant save moves, so a price, stock or status change purges it. A tax or shipping
+table change waits for the TTL (`CACHE_SECONDS`), which never outlives the next sale boundary, so a
+sale starts and ends on time. Follow-up: hook the SEO.6 purge when that lands.
 """
 
+import datetime as dt
+import hashlib
 from dataclasses import replace
 from decimal import Decimal
 
-from django.db.models import Prefetch, QuerySet
-from django.utils import translation
+from django.core.cache import cache
+from django.db.models import Count, Max, Min, Prefetch, Q, QuerySet
+from django.utils import timezone, translation
 from django.utils.html import strip_tags
 from django.utils.translation import gettext as _
 
@@ -33,6 +50,7 @@ from apps.core.images import prefetch_renditions, rendition_or_original
 from apps.core.money import CURRENCY
 from apps.core.services import current_operator
 from apps.core.site_url import absolute_url, site_root_url
+from apps.core.sitemap_version import sitemap_version
 from apps.tax.prices import PriceTables, PriceUnavailable, consumer_price, load_tables
 
 from . import feed_engine as engine
@@ -85,6 +103,8 @@ def feed_products(language: str) -> list[engine.FeedProduct]:
 
 
 IMAGE_FILTER = "width-1200"  # a rendition the image job makes (core.images.EXTRA_OPERATIONS)
+SALE_APPLIED_AT_CHECKOUT = False  # flip with the checkout (ORD.3) charging the sale price
+CACHE_SECONDS = 900
 GOOGLE_ATTRIBUTES = ("size", "color", "material")  # attribute codes with a Google name
 
 
@@ -121,6 +141,18 @@ def _attributes(variant: Variant, language: str) -> tuple[tuple[str, str], ...]:
     return tuple(found)
 
 
+def _sale(
+    product: Product, override: Decimal | None, country: str, tables: PriceTables | None
+) -> tuple[Decimal | None, dt.datetime | None, dt.datetime | None]:
+    if not SALE_APPLIED_AT_CHECKOUT or override is not None or product.sale_price_net is None:
+        return None, None, None
+    return (
+        _gross(product.sale_price_net, product, country, tables),
+        product.sale_from,
+        product.sale_to,
+    )
+
+
 def _snapshots(
     row: ProductTranslation,
     language: str,
@@ -151,6 +183,8 @@ def _snapshots(
         weight_kg=product.weight_kg,
         shipping=tuple(shipping.get(product.vendor_id, ())),
     )
+    sale_gross, sale_from, sale_to = _sale(product, None, country, tables)
+    base = replace(base, sale_price_gross=sale_gross, sale_from=sale_from, sale_to=sale_to)
     shared = catalog_engine.gallery_selection(gallery, language)
     if product.kind != Product.Kind.VARIABLE:
         link, more = _images(shared)
@@ -162,6 +196,7 @@ def _snapshots(
         shown = catalog_engine.variant_gallery(own, gallery, cover, language) or shared
         link, more = _images(shown)
         net = catalog_engine.public_variant_price(product, variant)
+        sale_gross, sale_from, sale_to = _sale(product, variant.price_net_override, country, tables)
         items.append(
             replace(
                 base,
@@ -170,6 +205,9 @@ def _snapshots(
                 legacy_id=None,
                 stock_status=variant.stock_status,
                 price_gross=_gross(net, product, country, tables),
+                sale_price_gross=sale_gross,
+                sale_from=sale_from,
+                sale_to=sale_to,
                 gtin=variant.gtin,
                 mpn=variant.mpn,
                 weight_kg=variant.weight_kg_override or product.weight_kg,
@@ -182,7 +220,34 @@ def _snapshots(
 
 
 def google_feed_xml(language: str, *, title: str = "") -> str:
-    items = engine.build_items(feed_products(language))
+    items = engine.build_items(feed_products(language), timezone.now())
     with translation.override(language):
         channel_title = title or str(_("Products"))
     return engine.feed_xml(items, title=channel_title, link=site_root_url(), language=language)
+
+
+def cache_seconds(now: dt.datetime) -> int:
+    """The TTL: `CACHE_SECONDS`, cut at the next sale start or end so no sale is shown late."""
+    edges = Product.objects.filter(sale_price_net__isnull=False).aggregate(
+        start=Min("sale_from", filter=Q(sale_from__gt=now)),
+        end=Min("sale_to", filter=Q(sale_to__gt=now)),
+    )
+    waits = [int((edge - now).total_seconds()) + 1 for edge in edges.values() if edge]
+    return max(1, min([CACHE_SECONDS, *waits]))
+
+
+def _fingerprint() -> str:
+    products = Product.objects.aggregate(n=Count("pk"), last=Max("updated_at"))
+    variants = Variant.objects.aggregate(n=Count("pk"), last=Max("updated_at"))
+    head = f"v{sitemap_version()}:{products['n']}:{products['last']}"
+    return f"{head}:{variants['n']}:{variants['last']}"
+
+
+def cached_feed_xml(language: str) -> str:
+    key = "seo:feed:" + hashlib.sha256(f"{language}:{_fingerprint()}".encode()).hexdigest()
+    xml: str | None = cache.get(key)
+    if xml is None:
+        now = timezone.now()
+        xml = google_feed_xml(language)
+        cache.set(key, xml, cache_seconds(now))
+    return xml

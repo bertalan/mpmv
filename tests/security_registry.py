@@ -305,7 +305,14 @@ SITEMAP = (
     "whoever asks."
 )
 
+FEED = (
+    "The Google product feed of a language (SEO.3) is public by design, takes a language code, "
+    "not an object, and lists only published products sold online; it is rate limited and "
+    "noindex, and an unknown language is a 404 whoever asks."
+)
+
 IDOR_REVIEWED: dict[str, str] = {
+    "google_feed": FEED,
     "customer_help_section": (
         "Public by design (ARC.37): the slug names a fixed section of the repository help text, "
         "the same for every visitor; an unknown slug is a 404 "
@@ -462,6 +469,7 @@ OBJECT_PATHS: dict[str, ObjectKwargs] = {
 # Routes with an identifier, called with placeholder parameters, that may answer 404 to a caller
 # who is not signed in or not allowed, with why that 404 hides nothing.
 PLACEHOLDER_404: dict[str, str] = {
+    "google_feed": FEED,
     "sitemap_section": SITEMAP,
     "llms_language": SITEMAP,
     "sitemap_part": SITEMAP,

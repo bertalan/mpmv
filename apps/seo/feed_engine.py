@@ -10,6 +10,7 @@ its own snapshot with `item_group_id` (the parent's public id) and Google attrib
 through `escape` and characters XML cannot hold are removed.
 """
 
+import datetime as dt
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -69,6 +70,9 @@ class FeedProduct:
     google_category_id: int | None = None
     weight_kg: Decimal | None = None
     shipping: tuple[FeedShipping, ...] = ()
+    sale_price_gross: Decimal | None = None  # gross, through the same tax path as the price
+    sale_from: dt.datetime | None = None
+    sale_to: dt.datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +93,8 @@ class FeedItem:
     google_category_id: int | None
     identifier_exists: bool
     shipping: tuple[FeedShipping, ...]
+    sale_price: str = ""  # "9.76 EUR", empty when no sale is listed
+    sale_window: str = ""  # ISO 8601 start/end, empty for an open-ended sale
 
 
 def item_id(product: FeedProduct) -> str:
@@ -127,9 +133,30 @@ def listed(product: FeedProduct) -> bool:
     )
 
 
-def build_item(product: FeedProduct) -> FeedItem | None:
+def _iso(moment: dt.datetime) -> str:
+    return moment.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M%z")
+
+
+def sale(product: FeedProduct, now: dt.datetime) -> tuple[str, str]:
+    """The sale price and its window as the feed writes them, or ("", ""). A sale is left out
+    when it is over, not below the regular price, or open-ended but not started (Google needs
+    both dates to hold a sale back). A sale with an end only starts now."""
+    price, regular = product.sale_price_gross, product.price_gross
+    if price is None or regular is None or not 0 < price < regular:
+        return "", ""
+    start, end = product.sale_from, product.sale_to
+    if end is not None and end <= now:
+        return "", ""
+    if end is None:
+        started = start is None or start <= now
+        return (money(price, product.currency), "") if started else ("", "")
+    return money(price, product.currency), f"{_iso(start or now)}/{_iso(end)}"
+
+
+def build_item(product: FeedProduct, now: dt.datetime | None = None) -> FeedItem | None:
     if not listed(product) or product.price_gross is None:
         return None
+    sale_price, sale_window = sale(product, now or dt.datetime.now(dt.UTC))
     return FeedItem(
         id=item_id(product),
         title=product.title.strip()[:MAX_TITLE],
@@ -147,11 +174,14 @@ def build_item(product: FeedProduct) -> FeedItem | None:
         google_category_id=product.google_category_id,
         identifier_exists=bool(product.gtin or (product.mpn and product.brand)),
         shipping=applicable_shipping(product.shipping, product.weight_kg),
+        sale_price=sale_price,
+        sale_window=sale_window,
     )
 
 
-def build_items(products: Iterable[FeedProduct]) -> list[FeedItem]:
-    return [item for item in map(build_item, products) if item is not None]
+def build_items(products: Iterable[FeedProduct], now: dt.datetime | None = None) -> list[FeedItem]:
+    moment = now or dt.datetime.now(dt.UTC)
+    return [item for p in products if (item := build_item(p, moment)) is not None]
 
 
 def _text(value: object) -> str:
@@ -186,6 +216,10 @@ def _item_xml(item: FeedItem) -> str:
         parts.append(_tag("image_link", item.image_link))
     parts += [_tag("additional_image_link", url) for url in item.additional_images]
     parts += [_tag("availability", item.availability), _tag("price", item.price)]
+    if item.sale_price:
+        parts.append(_tag("sale_price", item.sale_price))
+        if item.sale_window:
+            parts.append(_tag("sale_price_effective_date", item.sale_window))
     parts.append(_tag("condition", "new"))
     if item.item_group_id:
         parts.append(_tag("item_group_id", item.item_group_id))
