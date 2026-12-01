@@ -174,6 +174,7 @@ def test_every_signed_token_declaration_is_tested() -> None:
     }
     assert declared == {
         "action_link:continue",
+        "password:reset_set",  # CORE.33, tested in test_password_reset_views.py
         "vendors:apply_confirm",
         "vendors:apply_cancel",
         "vendor_claim:claim",
