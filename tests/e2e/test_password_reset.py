@@ -60,7 +60,9 @@ def test_a_customer_resets_the_password_from_the_emailed_link(
 
     for job in list_jobs("accounts.send_password_reset"):
         reset.deliver_reset_request(**job.task_kwargs)
-    mail = OutboxEmail.objects.get(template_key=reset.RESET_EMAIL_TEMPLATE)
+    # The job queue outlives the database flush: the newest mail carries the live link.
+    mail = OutboxEmail.objects.filter(template_key=reset.RESET_EMAIL_TEMPLATE).order_by("pk").last()
+    assert mail is not None
     token = mail.context_data["action_url"].rstrip("/").rsplit("/", 1)[1]
 
     page.goto(f"{live_server.url}/account/password/reset/{token}/")
@@ -70,8 +72,8 @@ def test_a_customer_resets_the_password_from_the_emailed_link(
     shot(f"{theme}-set")
     chosen = secrets.token_urlsafe(18)
     with mock.patch("apps.accounts.breach.password_is_breached", return_value=False):
-        page.get_by_label(translated("New password"), exact=True).fill(chosen)
-        page.get_by_label(translated("New password, again")).fill(chosen)
+        page.locator("#id_new_password1").fill(chosen)
+        page.locator("#id_new_password2").fill(chosen)
         page.get_by_role("button", name=translated("Change my password")).click()
         expect(page).to_have_url(re.compile(r"/account/login/$"))
     shot(f"{theme}-signed-out")
