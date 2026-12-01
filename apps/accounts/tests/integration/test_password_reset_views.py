@@ -21,13 +21,12 @@ from django.urls import reverse
 
 from apps.accounts import password_reset as reset
 from apps.accounts.models import User, UserSession
-from apps.accounts.services import issue_action_token, mfa_required
+from apps.accounts.services import issue_action_token
 from apps.accounts.tests.factories import TOTPDeviceFactory, UserFactory
 from apps.accounts.tests.fakes import FakeCaptchaVerifier
 from apps.accounts.tests.mfa import password_login
 from apps.core.models import OutboxEmail
 from apps.core.tasks import list_jobs
-from apps.vendors.tests.factories import VendorMemberFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -243,14 +242,14 @@ def test_a_post_checks_the_link_before_the_form(client: Client, customer: User) 
     assert token not in response.content.decode()
 
 
-@pytest.mark.parametrize("vendor_member", [False, True])
-def test_a_reset_leaves_the_second_factor_guarding_the_next_sign_in(
-    client: Client, vendor_member: bool
-) -> None:
-    user = VendorMemberFactory.create().user if vendor_member else UserFactory.create()
-    user.email = "mfa-user@example.com"
-    user.save()
+def test_a_reset_leaves_the_second_factor_guarding_the_next_sign_in(client: Client) -> None:
+    """A customer with a confirmed TOTP device (the vendor member case lives in
+    apps/vendors/tests/integration/test_member_reset_mfa.py: accounts never imports vendors)."""
+    user = UserFactory.create(email="mfa-user@example.com")
     device = TOTPDeviceFactory.create(user=user)
+    other_browser = Client()
+    other_browser.force_login(user)  # a signed-in session the reset has to end
+    assert UserSession.objects.filter(user=user).exists()
     token = link_token(user)
     open_link(client, token)
     chosen = secrets.token_urlsafe(18)
@@ -261,11 +260,8 @@ def test_a_reset_leaves_the_second_factor_guarding_the_next_sign_in(
     assert "_auth_user_id" not in client.session  # the reset signed nobody in
     device.refresh_from_db()
     assert device.confirmed  # the factor survived
-    assert user.totpdevice_set.filter(confirmed=True).exists()  # type: ignore[attr-defined]
-    assert not UserSession.objects.filter(user=user).exists()  # no session of the account is left
+    assert not UserSession.objects.filter(user=user).exists()  # the other session ended
     # The next password sign-in is password only: the second factor is still to be verified.
-    if vendor_member:
-        assert mfa_required(user)
     signed_in = Client()
     password_login(signed_in, User.objects.get(pk=user.pk))
     response = signed_in.get("/")
