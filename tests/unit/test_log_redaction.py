@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 from django.conf import settings
+from gunicorn.config import Config as GunicornConfig
 
 from mpmv.gunicorn_logging import RedactingLogger
 from mpmv.log_redaction import REDACTED, RedactSecretPaths, has_secret_path, redact_secret_paths
@@ -64,26 +65,58 @@ def test_settings_attach_the_filter_to_the_request_log_and_the_console() -> None
     assert name in config["handlers"]["console"]["filters"]
 
 
-def test_the_gunicorn_access_log_atoms_are_redacted() -> None:
-    token = fake_token()
-    path = f"/account/link/{token}/"
-    environ = {
+def _access_line(
+    environ: dict[str, str], headers: list[tuple[str, str]], log_format: str = ""
+) -> str:
+    """The access log line gunicorn writes, through the logger's own atoms wrapper."""
+    logger = RedactingLogger.__new__(RedactingLogger)  # atoms() needs no configuration
+    resp = SimpleNamespace(status="200 OK", headers=[], sent=10)
+    req = SimpleNamespace(headers=headers)
+    atoms = logger.atoms(resp, req, environ, dt.timedelta(seconds=1))
+    wrapped = RedactingLogger.atoms_wrapper_class(atoms)
+    return (log_format or GunicornConfig().access_log_format) % wrapped
+
+
+def _environ(path: str, referer: str = "", agent: str = "test") -> dict[str, str]:
+    return {
         "REQUEST_METHOD": "GET",
         "RAW_URI": path,
         "PATH_INFO": path,
         "SERVER_PROTOCOL": "HTTP/1.1",
-        "HTTP_REFERER": f"https://example.com{path}",
+        "HTTP_REFERER": referer,
+        "HTTP_USER_AGENT": agent,
         "REMOTE_ADDR": "192.0.2.1",
     }
-    resp = SimpleNamespace(status="200 OK", headers=[], sent=10)
-    req = SimpleNamespace(headers=[("REFERER", f"https://example.com{path}")])
-    logger = RedactingLogger.__new__(RedactingLogger)  # atoms() needs no configuration
 
-    atoms = logger.atoms(resp, req, environ, dt.timedelta(seconds=1))
 
-    assert token not in repr(atoms)
-    assert atoms["r"] == f"GET /account/link/{REDACTED}/ HTTP/1.1"
-    assert atoms["U"] == f"/account/link/{REDACTED}/"
+def test_the_gunicorn_access_line_is_redacted() -> None:
+    token = fake_token()
+    path = f"/account/link/{token}/"
+    line = _access_line(
+        _environ(path, referer=f'https://example.com{path}?q="x'),
+        [("REFERER", f"https://example.com{path}"), ("X-RELAY", f"/acc%6Funt/link/{token}")],
+        GunicornConfig().access_log_format + ' %(U)s "%({x-relay}i)s"',
+    )
+    assert token not in line
+    assert f'"GET /account/link/{REDACTED}/ HTTP/1.1"' in line
+    assert f' /account/link/{REDACTED}/ "{REDACTED}"' in line
+    assert '?q=\\"x"' in line  # quotes are still escaped, after the redaction
+
+
+def test_hostile_headers_cost_nothing_the_access_line_does_not_read() -> None:
+    """Only the atoms the access log format reads are redacted: a request with 100 headers full
+    of `a% ` words (the per-word decode pass) must not cost the worker real CPU time."""
+    hostile = "a% " * 2_700  # about 8 KB, gunicorn's default header field limit
+    headers = [(f"X-JUNK-{n}", hostile) for n in range(100)]
+    environ = _environ("/", referer=hostile, agent=hostile)
+    best = min(_timed(lambda: _access_line(environ, headers)) for _ in range(3))
+    assert best < 0.1, f"{best * 1000:.1f} ms"
+
+
+def _timed(action: Callable[[], object]) -> float:
+    start = time.perf_counter()
+    action()
+    return time.perf_counter() - start
 
 
 def test_the_web_role_runs_gunicorn_with_the_redacting_logger(tmp_path: Path) -> None:
@@ -198,33 +231,44 @@ def test_paths_without_a_secret_are_kept(path: str) -> None:
     assert redact_secret_paths(path) == path
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        "/" * 100_000,
-        "/account/" * 12_000,
-        "/vendor/apply/" * 8_000,
-        "/vendor/terms/" * 8_000,
-        "/account/link/continue" * 5_000,
-        "/vendor/claim/" + "a" * 100_000 + "\x00",
-        "GET /" + "x/" * 50_000 + " HTTP/1.1",
-        "/ACCOUNT/" * 12_000,
-        "/account" + "/" * 100_000 + "x",
-        "%2faccount" + "%2f" * 33_000 + "x",
-        "/vendor" + "%2F/" * 25_000 + "x",
-        "a" * 100_000 + " %",
-        "%" * 100_000,
-        "%25" * 33_000,
-        "/acc%6Funt" * 10_000,
-        "/account/link/" + "%2" * 33_000,
-    ],
-)
-def test_the_redaction_is_linear_on_long_hostile_text(text: str) -> None:
-    """A request line or header is attacker-controlled and the filter runs on every log record:
-    one pass over 100 KB must stay far below 50 ms (no nested or adjacent unbounded quantifiers
-    over the same characters)."""
-    best = min(_duration(text) for _ in range(3))
-    assert best < 0.05, f"{best * 1000:.1f} ms"
+# Attacker-controlled text of about `n` characters (a request line, a header, a log message).
+HOSTILE: dict[str, Callable[[int], str]] = {
+    "slashes": lambda n: "/" * n,
+    "account prefixes": lambda n: "/account/" * (n // 9),
+    "upper-case prefixes": lambda n: "/ACCOUNT/" * (n // 9),
+    "apply prefixes": lambda n: "/vendor/apply/" * (n // 14),
+    "terms prefixes": lambda n: "/vendor/terms/" * (n // 14),
+    "continue routes": lambda n: "/account/link/continue" * (n // 22),
+    "long segment": lambda n: "/vendor/claim/" + "a" * n + "\x00",
+    "request line": lambda n: "GET /" + "x/" * (n // 2) + " HTTP/1.1",
+    "slashes after a prefix": lambda n: "/account" + "/" * n + "x",
+    "encoded slashes": lambda n: "%2faccount" + "%2f" * (n // 3) + "x",
+    "mixed slashes": lambda n: "/vendor" + "%2F/" * (n // 4) + "x",
+    "long word then percent": lambda n: "a" * n + " %",
+    "percent run": lambda n: "%" * n,
+    "encoded percent run": lambda n: "%25" * (n // 3),
+    "encoded letters": lambda n: "/acc%6Funt" * (n // 10),
+    "broken escapes": lambda n: "/account/link/" + "%2" * (n // 2),
+    "short words with percent": lambda n: "a% " * (n // 3),
+}
+SMALL, LARGE = 25_000, 100_000
+
+
+@pytest.mark.parametrize("name", HOSTILE)
+def test_the_redaction_is_linear_on_long_hostile_text(name: str) -> None:
+    """A request line or header is attacker-controlled and the filter runs on every log record.
+    No nested or adjacent unbounded quantifiers over the same characters: 100 KB stays well
+    inside half a second, and four times the text costs at most about four times the time (8x
+    allowed for noise; the minimum of five runs, with a floor so that sub-millisecond runs do not
+    turn timer noise into a failure)."""
+    small = _best(HOSTILE[name](SMALL))
+    large = _best(HOSTILE[name](LARGE))
+    assert large < 0.5, f"{large * 1000:.1f} ms"
+    assert large <= 8 * max(small, 0.005), f"{small * 1000:.1f} ms, then {large * 1000:.1f} ms"
+
+
+def _best(text: str) -> float:
+    return min(_duration(text) for _ in range(5))
 
 
 def _duration(text: str) -> float:

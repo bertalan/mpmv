@@ -9,8 +9,12 @@ The same patterns keep such a path out of the HTML of a page that runs no view, 
 generic 404 of a mistyped link (`has_secret_path`, CORE.34). Every new token-bearing
 route belongs in `_SECRET_PATH`: the logs and the pages follow.
 
-Only shapes that route or answer the generic 404 are guaranteed. A `;x` parameter in a fixed
-segment or a backslash for a slash is not matched; the link is not live there.
+Covered: every shape that routes to a token view, and the mistyped shapes listed in
+`_SECRET_PATH` (any case, a language prefix, repeated or `%2F` slashes, percent-encoded letters,
+a query string, a trailing typo). Not covered, a known residual: a `;x` parameter in a fixed
+segment (`/account;x/link/<token>/`) or a backslash for a slash. Such a URL does not route to the
+link either, but it answers the generic 404, so its token can still reach the request log and
+that page's language switcher.
 """
 
 import logging
