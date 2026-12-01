@@ -20,6 +20,8 @@ from apps.core.outbound import open_url
 
 API_BASE = "https://api.stripe.com/v1"
 TIMEOUT_SECONDS = 20
+# PAY.9 read-back: 100 reversals a page; more than this on one transfer is refused, not read.
+MAX_REVERSAL_PAGES = 10
 
 
 class StripeError(Exception):
@@ -102,6 +104,15 @@ class StripeTransfer:
     payment_ref: str = ""  # the PaymentIntent id, from the transfer metadata
     transfer_group: str = ""
     vendor_order: str = ""  # the vendor order's public id, from the transfer metadata
+
+
+@dataclass(frozen=True)
+class StripeReversal:
+    id: str
+    amount_minor: int
+    currency: str
+    created: datetime
+    refund_ref: str = ""  # `metadata[refund]`: the refund public id it was made for (PAY.9)
 
 
 @dataclass(frozen=True)
@@ -189,8 +200,15 @@ class StripeClient(Protocol):
     ) -> StripeRefund: ...
 
     def create_transfer_reversal(
-        self, *, transfer_id: str, amount_minor: int, idempotency_key: str
+        self,
+        *,
+        transfer_id: str,
+        amount_minor: int,
+        idempotency_key: str,
+        metadata: Mapping[str, str] | None = None,
     ) -> str: ...
+
+    def list_transfer_reversals(self, transfer_id: str) -> Sequence[StripeReversal]: ...
 
     def create_account(
         self,
@@ -207,6 +225,20 @@ class StripeClient(Protocol):
 
 
 Transport = Callable[[urllib.request.Request], bytes]
+
+
+def _reversal(row: Any) -> StripeReversal:
+    try:
+        metadata = row.get("metadata") or {}
+        return StripeReversal(
+            id=str(row["id"]),
+            amount_minor=int(row["amount"]),
+            currency=str(row["currency"]).upper(),
+            created=datetime.fromtimestamp(int(row["created"]), tz=UTC),
+            refund_ref=str(metadata.get("refund", "")),
+        )
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError, OSError):
+        raise StripeError("Unexpected Stripe answer on a transfer's reversals") from None
 
 
 def _urlopen(request: urllib.request.Request) -> bytes:
@@ -401,15 +433,35 @@ class HttpStripeClient:
         )
 
     def create_transfer_reversal(
-        self, *, transfer_id: str, amount_minor: int, idempotency_key: str
+        self,
+        *,
+        transfer_id: str,
+        amount_minor: int,
+        idempotency_key: str,
+        metadata: Mapping[str, str] | None = None,
     ) -> str:
-        data = self._call(
-            "POST",
-            f"/transfers/{transfer_id}/reversals",
-            {"amount": amount_minor},
-            idempotency_key,
-        )
+        params: dict[str, Any] = {"amount": amount_minor}
+        if metadata:
+            params["metadata"] = dict(metadata)
+        data = self._call("POST", f"/transfers/{transfer_id}/reversals", params, idempotency_key)
         return str(data["id"])
+
+    def list_transfer_reversals(self, transfer_id: str) -> Sequence[StripeReversal]:
+        """Every reversal of one transfer (a read: no idempotency key), page by page, at most
+        `MAX_REVERSAL_PAGES` pages. A row of another shape, or more pages, is a `StripeError`:
+        the caller refuses rather than decide on a partial or misread list."""
+        params: dict[str, Any] = {"limit": 100}
+        found: list[StripeReversal] = []
+        for _ in range(MAX_REVERSAL_PAGES):
+            page = self._call("GET", f"/transfers/{transfer_id}/reversals", params)
+            rows = page.get("data", [])
+            if not isinstance(rows, list):
+                raise StripeError("Unexpected Stripe answer on a transfer's reversals")
+            found.extend(_reversal(row) for row in rows)
+            if not page.get("has_more") or not rows:
+                return found
+            params["starting_after"] = found[-1].id
+        raise StripeError("Too many reversals on one transfer to read back")
 
     def create_account(
         self,

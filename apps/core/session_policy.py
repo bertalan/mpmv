@@ -92,6 +92,8 @@ DEFAULT_CRITICAL_ACTIONS: Final = frozenset(
         "order_amend_address",
         "vendor_refund",
         "order_amend_cancel",
+        # PAY.9: staff settle a stale transfer reversal (it records or re-arms a money movement).
+        "stale_reversal_resolve",
     }
 )
 FLOOR_CRITICAL_ACTIONS: Final = frozenset(
@@ -107,6 +109,8 @@ FLOOR_CRITICAL_ACTIONS: Final = frozenset(
         "order_amend_address",
         "vendor_refund",
         "order_amend_cancel",
+        # PAY.9: staff settle a stale transfer reversal (it records or re-arms a money movement).
+        "stale_reversal_resolve",
     }
 )
 
