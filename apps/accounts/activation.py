@@ -322,7 +322,7 @@ def cancel_batch(
             batch.save(update_fields=["status", "updated_at"])
             pending.update(status=ActivationRecipient.Status.CANCELLED)
             for recipient in sent_links:
-                revoke_action_links(PURPOSE, str(recipient.user.public_id), recipient.user)
+                revoke_action_links(PURPOSE, str(recipient.user.public_id), recipient.user, ctx=ctx)
 
         return run_mutation(changes, apply, ctx=ctx, action=BATCH_CANCELLED, dry_run=dry_run)
 

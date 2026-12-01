@@ -19,7 +19,11 @@ from pytest_django.fixtures import Settings
 from apps.accounts import activation, services
 from apps.accounts.activation import ActivationRefused
 from apps.accounts.models import ActionLinkUse, ActivationBatch, ActivationRecipient, User
-from apps.accounts.tests.factories import UserFactory
+from apps.accounts.tests.factories import (
+    ActivationBatchFactory,
+    ActivationRecipientFactory,
+    UserFactory,
+)
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog, OutboxEmail
 from apps.manager.role_groups import sync_role_groups
@@ -470,3 +474,25 @@ def test_cancel_waits_for_a_send_in_progress_and_nothing_is_sent_after_it() -> N
     assert done.is_set()
     activation.send_due(ctx=CTX, now=T0)
     assert mails() == []
+
+
+def test_the_export_lists_service_messages_and_the_erasure_deletes_them() -> None:
+    from apps.compliance import gdpr
+
+    user = UserFactory.create()
+    row = ActivationRecipientFactory.create(
+        user=user, batch=ActivationBatchFactory.create(), status="sent", sent_at=T0
+    )
+    data = gdpr.export_customer_data(user, ctx=CTX)
+    assert data["service_messages"] == [
+        {
+            "kind": "notice",
+            "status": "sent",
+            "sent_at": T0.isoformat(),
+            "reminder_sent_at": None,
+        }
+    ]
+    assert row.user.email not in str(data["service_messages"])
+    gdpr.anonymise_customer(user, ctx=CTX)
+    assert not ActivationRecipient.objects.filter(user=user).exists()
+    assert ActivationBatch.objects.count() == 1  # the batch keeps its counts, no personal data
