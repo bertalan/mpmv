@@ -1,6 +1,7 @@
 """ReDoS sweep helpers (SEC.5, attack scenarios: resource abuse).
 
-`collect_patterns()` finds every regular expression the code under `apps/` can run:
+`collect_patterns()` finds every regular expression the code under `apps/` and `mpmv/` can run
+(CORE.34: `mpmv/log_redaction.py` runs on every request log line):
 
 - literal patterns passed to `re.compile/match/search/fullmatch/sub/subn/split/findall/finditer`,
   `RegexValidator` and `re_path` (AST scan of every module outside `tests/` and `migrations/`);
@@ -31,7 +32,12 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 APPS = ROOT / "apps"
-PROJECT = ROOT / "mpmv"  # the project package: settings, logging, middleware (also swept)
+PROJECT = ROOT / "mpmv"
+SOURCE_ROOTS = (APPS, PROJECT)
+# Modules under mpmv/ the sweep cannot import: settings modules read the environment of one
+# deployment and the server entry points build the application. None may run a regex
+# (`test_the_skipped_project_modules_run_no_regex` keeps it so).
+SKIPPED = frozenset({"mpmv/settings", "mpmv/asgi.py", "mpmv/wsgi.py"})
 
 # The method a call uses decides the attack: an unanchored scan retries at every offset.
 OPERATION_OF = {
@@ -88,14 +94,23 @@ def _module_name(path: Path) -> str:
     return ".".join(path.relative_to(ROOT).with_suffix("").parts)
 
 
+def _skipped(path: Path) -> bool:
+    relative = path.relative_to(ROOT).as_posix()
+    return any(relative == entry or relative.startswith(f"{entry}/") for entry in SKIPPED)
+
+
+def skipped_files() -> Iterator[Path]:
+    for path in sorted(PROJECT.rglob("*.py")):
+        if _skipped(path):
+            yield path
+
+
 def source_files() -> Iterator[Path]:
-    for base in (APPS, PROJECT):
-        for path in sorted(base.rglob("*.py")):
-            parts = path.relative_to(base).parts
-            if "tests" in parts or "migrations" in parts:
+    for root in SOURCE_ROOTS:
+        for path in sorted(root.rglob("*.py")):
+            parts = path.relative_to(root).parts
+            if "tests" in parts or "migrations" in parts or _skipped(path):
                 continue
-            if base == PROJECT and "settings" in parts:
-                continue  # env-dependent modules (the live one refuses to import in tests)
             yield path
 
 
@@ -180,7 +195,8 @@ def _arguments(call: ast.Call, kind: str) -> tuple[ast.expr | None, ast.expr | N
 
 
 def static_scan() -> tuple[list[Found], list[Unresolved]]:
-    """Literal patterns at every regex call site under apps/, and the sites that are not."""
+    """Literal patterns at every regex call site under apps/ and mpmv/, and the sites that are
+    not."""
     found: list[Found] = []
     unresolved: list[Unresolved] = []
     for path in source_files():
@@ -256,7 +272,7 @@ def _uses(tree: ast.Module) -> dict[str, set[str]]:
 
 
 def runtime_scan() -> tuple[list[Found], set[str]]:
-    """Compiled patterns held by modules under apps/ (module level and class bodies).
+    """Compiled patterns held by modules under apps/ and mpmv/ (module level and class bodies).
 
     Also returns every `file:line` inside the statements that hold them: a dynamic call site
     there (an f-string, a comprehension) is covered by the pattern it built.

@@ -10,7 +10,7 @@ import os
 import secrets
 import subprocess
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -120,6 +120,46 @@ def test_hostile_headers_cost_nothing_the_access_line_does_not_read() -> None:
     environ = _environ("/", referer=hostile, agent=hostile)
     best = min(_timed(lambda: _access_line(environ, headers)) for _ in range(3))
     assert best < 0.1, f"{best * 1000:.1f} ms"
+
+
+class _Records(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.records.append(record)
+
+
+def test_the_access_record_args_hold_no_token() -> None:
+    """A structured formatter or handler reads `record.args`, not the line: every way of reading
+    the atoms (items, values, a dict copy, repr) gives redacted values only."""
+    token = fake_token()
+    path = f"/account/link/{token}/"
+    config = GunicornConfig()
+    config.set("accesslog", "-")
+    logger = RedactingLogger(config)
+    records = _Records()
+    logger.access_log.addHandler(records)
+    try:
+        resp = SimpleNamespace(status="404 Not Found", headers=[("Location", path)], sent=10)
+        req = SimpleNamespace(headers=[("REFERER", f"https://example.com{path}")])
+        environ = _environ(path, referer=f"https://example.com/acc%6Funt/link/{token}")
+        logger.access(resp, req, environ, dt.timedelta(seconds=1))
+    finally:
+        logger.access_log.removeHandler(records)
+    [record] = records.records
+    args = record.args
+    assert isinstance(args, Mapping)
+    assert token not in record.getMessage()
+    assert token not in repr(args)
+    assert token not in repr(dict(args))
+    assert token not in repr(list(args.values()))
+    assert token not in repr(list(args.items()))
+    assert args["U"] == f"/account/link/{REDACTED}/"
+    assert args["{referer}i"] == f"https://example.com/account/link/{REDACTED}/"
+    assert "{raw_uri}e" in args
+    assert args["{no-such-header}i"] == "-"
 
 
 def _timed(action: Callable[[], object]) -> float:
