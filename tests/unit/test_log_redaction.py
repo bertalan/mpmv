@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from django.conf import settings
 
 from mpmv.gunicorn_logging import RedactingLogger
@@ -32,6 +33,39 @@ def test_the_link_segment_is_redacted_wherever_it_appears() -> None:
     redacted = redact_secret_paths(line)
     assert token not in redacted
     assert redacted.count(f"/account/link/{REDACTED}/") == 2
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "/account/password%2Freset/{t}/",
+        "/account/password%2freset/{t}/",
+        "/account%2Fpassword/reset/{t}/",
+        "/account//password/reset/{t}/",
+        "/account/password//reset/{t}/",
+        "/account/password/reset//{t}/",
+        "//account/link/{t}/",
+        "/Account/Password/Reset/{t}/",
+        "/ACCOUNT/LINK/{t}",
+        "/account/cart-draft/{t}?x=1",
+        "/account/link%2F{t}/",
+        "/account/password/reset/{t}#frag",
+        "/it/account/password/reset/{t}/extra/",
+    ],
+)
+def test_odd_url_shapes_never_keep_the_token(template: str) -> None:
+    token = fake_token()
+    line = f"GET {template.format(t=token)} HTTP/1.1"
+    assert token not in redact_secret_paths(line)
+    assert REDACTED in redact_secret_paths(line)
+
+
+def test_the_token_free_reset_pages_stay_readable() -> None:
+    for path in ("/account/password/reset/set/", "/account/password/reset/sent/"):
+        assert redact_secret_paths(f"GET {path} HTTP/1.1") == f"GET {path} HTTP/1.1"
+    assert redact_secret_paths("GET /account/password/reset/settle/") == (
+        f"GET /account/password/reset/{REDACTED}/"
+    )
 
 
 def test_the_continue_path_and_other_paths_are_kept() -> None:

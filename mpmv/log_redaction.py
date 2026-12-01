@@ -12,8 +12,13 @@ from typing import Final
 REDACTED: Final = "[redacted]"
 # The segment after /account/link/ (CORE.15), /account/cart-draft/ (ORD.32) or
 # /account/password/reset/ (CORE.33), except the fixed Continue route, which holds no secret.
+# Matching is deliberately tolerant: case-insensitive, repeated or percent-encoded slashes
+# (the WSGI layer decodes `%2F`, the raw request line in an access log does not).
+_SLASH: Final = r"(?:/|%2f)"
 _SECRET_PATH: Final = re.compile(
-    r"(/account/(?:link|cart-draft|password/reset)/)(?!continue(?:[/?#\s\"']|$))[^/?#\s\"']+"
+    rf"({_SLASH}+account{_SLASH}+(?:link|cart-draft|password{_SLASH}+reset){_SLASH}+)"
+    r"(?!(?:continue|set|sent)(?:[/?#\s\"']|%2f|$))(?:(?!%2f)[^/?#\s\"'])+",
+    re.IGNORECASE,
 )
 
 

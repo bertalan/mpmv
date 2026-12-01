@@ -24,6 +24,7 @@ The token is a credential: it is never logged or audited.
 
 import datetime as dt
 import logging
+from dataclasses import replace
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -37,7 +38,7 @@ from apps.core.services import consume_rate_limit
 from apps.core.tasks import enqueue
 from apps.core.throttling import ip_bucket
 
-from . import tasks
+from . import engine, tasks
 from .models import User, normalize_email_address
 from .services import (
     UNKNOWN_ACCOUNT,
@@ -114,12 +115,15 @@ def _usable(token: str, now: float | None) -> ActionLinkCheck | None:
     return check if check.claims.purpose == PURPOSE else None
 
 
-def _audit_refusal(token: str, ctx: AuditContext, now: float | None) -> None:
+def _audit_refusal(
+    token: str, ctx: AuditContext, now: float | None, fallback: str = engine.USED
+) -> None:
     """Audit a refused link of this purpose against its account (expired, used, revoked, no
     longer eligible); anything else is only logged by the CORE.15 service. Never the token."""
     check = check_action_token(token, now=now)
     if check.claims is not None and check.claims.purpose == PURPOSE:
-        audit_refused_action_link(check, ctx)
+        # A rolled-back race loser re-reads a link that looks valid again: keep a reason.
+        audit_refused_action_link(replace(check, refusal=check.refusal or fallback), ctx)
 
 
 def resolve_reset_link(token: str, *, now: float | None = None) -> User | None:
@@ -230,6 +234,7 @@ def complete_reset(
         _audit_refusal(token, ctx, now)
         raise InvalidResetLink
     refused = False
+    fallback = engine.USED
     with transaction.atomic():
         user = User.objects.select_for_update().get(pk=candidate.user.pk)
         check = _usable(token, now)
@@ -239,13 +244,14 @@ def complete_reset(
             complete_password_reset(user, new_password, ctx=ctx)
             try:
                 spend_session_free_link(check, ctx=ctx)
-            except ActionLinkSpent:
+            except ActionLinkSpent as spent:
                 transaction.set_rollback(True)  # undo the password change; audit outside
                 refused = True
+                fallback = str(spent) or engine.USED
             else:
                 record(ctx, RESET_COMPLETED, USER_MODEL, str(user.public_id), None, None)
     if refused:
         # Outside the atomic block: an audit row written inside would roll back with it.
-        _audit_refusal(token, ctx, now)
+        _audit_refusal(token, ctx, now, fallback)
         raise InvalidResetLink
     return user

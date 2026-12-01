@@ -15,6 +15,8 @@ from django.http import HttpRequest
 from django.urls import translate_url
 from django.utils import translation
 
+from mpmv.log_redaction import redact_secret_paths
+
 
 def language_choices() -> list[tuple[str, str]]:
     """`choices` for language fields, read from settings when used (I18N.2).
@@ -132,7 +134,13 @@ def language_switch_home[V: Callable[..., Any]](view: V) -> V:
 
 
 def switch_goes_home(request: HttpRequest | None) -> bool:
-    return bool(getattr(request, "language_switch_home", False))
+    """Whether the switcher must not write the current path: a marked view, or a path shaped like
+    a secret one (the generic 404 of `/it/account/password/reset/<token>/`, which no view marks)."""
+    if request is None:
+        return False
+    if getattr(request, "language_switch_home", False):
+        return True
+    return redact_secret_paths(request.path_info) != request.path_info
 
 
 def path_carries_secret(path: str) -> bool:
