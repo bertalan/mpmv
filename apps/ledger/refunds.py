@@ -46,6 +46,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q, QuerySet, Sum
@@ -102,6 +103,7 @@ REFUND_REVERSAL_PENDING = "ledger.refund_reversal_pending"
 REFUND_REVERSAL_DONE = "ledger.refund_reversal_done"
 REFUND_STATES_PENDING = "ledger.refund_states_pending"
 REFUND_REVERSAL_RETRY_FAILED = "ledger.refund_reversal_retry_failed"
+REFUND_REVERSAL_LINK_REFUSED = "ledger.refund_reversal_link_refused"
 ZERO = Decimal("0.00")
 MOVED = (RefundChannel.THROUGH_PLATFORM, RefundChannel.PLATFORM_INITIATED)
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_.-]{8,64}")
@@ -1191,12 +1193,45 @@ def _line_key(refund: Refund, kind: str) -> str:
 def _link_reversal_ref(refund: Refund, refs: Sequence[str], ctx: AuditContext) -> None:
     """PAY.8: the reversal line was posted without a reference when the first reversal failed;
     tie it to the reference the retry got (the first, as `_write_lines` stores it). The line is
-    append-only, so it is linked, never edited."""
+    append-only, so it is linked, never edited.
+
+    The provider has already reversed by now, so a link the ledger refuses (a reference linked
+    elsewhere, one too long) must not undo the cleared flag: that would make the sweep call the
+    provider again, past its key window, and risk a second reversal. The refusal rolls back only
+    the link, is audited and alerted for staff, and the refund is done."""
     line = LedgerEntry.objects.filter(
         idempotency_key=_line_key(refund, engine.TRANSFER_REVERSAL)
     ).first()
-    if refs and line is not None and not line.external_ref:
-        services.link_external_ref(line, refs[0], ctx=ctx)
+    if not refs or line is None or line.external_ref:
+        return
+    try:
+        with transaction.atomic():
+            services.link_external_ref(line, refs[0], ctx=ctx)
+    except (engine.IdempotencyConflict, engine.InvalidEntry) as error:
+        refused = ChangeSet()
+        refused.create(
+            REFUND_MODEL,
+            str(refund.public_id),
+            {
+                VENDOR_FIELD: str(refund.vendor.public_id),
+                "entry": str(line.public_id),
+                "reversal_refs": list(refs),
+                "error": type(error).__name__,
+            },
+        )
+        audit_changes(refused, ctx=ctx, action=REFUND_REVERSAL_LINK_REFUSED)
+        raise_alert(
+            Alert(
+                f"refund-reversal-link:{refund.public_id}",
+                "A transfer reversal succeeded but the ledger refused its provider reference; "
+                "staff must check the link (the provider is not called again)",
+                {
+                    "refund": str(refund.public_id),
+                    "order": refund.vendor_order.order.number,
+                    "error": type(error).__name__,
+                },
+            )
+        )
 
 
 def retry_pending_reversals() -> int:
@@ -1219,9 +1254,10 @@ def retry_pending_reversals() -> int:
     return cleared
 
 
-def _flag_retry_failed(key: str, error: Exception) -> None:
+def _flag_retry_failed(key: str, error: Exception, *, now: dt.datetime | None = None) -> None:
     """Audit and alert a refund the sweep could not finish. Only the error's type is kept: its
-    message may quote provider data."""
+    message may quote provider data. The same error on the same refund is audited once per
+    alert repeat window, not on every run of the sweep."""
     refund = (
         Refund.objects.select_related("vendor", "vendor_order__order")
         .filter(idempotency_key=key)
@@ -1231,14 +1267,23 @@ def _flag_retry_failed(key: str, error: Exception) -> None:
         logger.error("pending refund retry failed (%s); the refund is gone", type(error).__name__)
         return
     logger.error("pending refund %s retry failed (%s)", refund.public_id, type(error).__name__)
-    ctx = AuditContext(actor_label="system:refund-reversal", source=AuditLog.Source.SYSTEM)
-    flagged = ChangeSet()
-    flagged.create(
-        REFUND_MODEL,
-        str(refund.public_id),
-        {VENDOR_FIELD: str(refund.vendor.public_id), "error": type(error).__name__},
-    )
-    audit_changes(flagged, ctx=ctx, action=REFUND_REVERSAL_RETRY_FAILED)
+    window = dt.timedelta(hours=int(getattr(settings, "OPS_ALERT_REPEAT_HOURS", 6)))
+    already = AuditLog.objects.filter(
+        action=REFUND_REVERSAL_RETRY_FAILED,
+        target_model=REFUND_MODEL,
+        target_key=str(refund.public_id),
+        after__error=type(error).__name__,
+        created_at__gte=(now or timezone.now()) - window,
+    ).exists()
+    if not already:
+        ctx = AuditContext(actor_label="system:refund-reversal", source=AuditLog.Source.SYSTEM)
+        flagged = ChangeSet()
+        flagged.create(
+            REFUND_MODEL,
+            str(refund.public_id),
+            {VENDOR_FIELD: str(refund.vendor.public_id), "error": type(error).__name__},
+        )
+        audit_changes(flagged, ctx=ctx, action=REFUND_REVERSAL_RETRY_FAILED)
     raise_alert(
         Alert(
             f"refund-retry-failed:{refund.public_id}",

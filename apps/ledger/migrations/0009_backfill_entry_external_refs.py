@@ -7,8 +7,10 @@ so a link written here has no new audit entry.
 
 Nothing is guessed. An entry of another shape, a refund that does not resolve, a line already
 holding its own reference and the like are skipped, and each kind of skip is counted. A conflict
-(two retry entries of one refund naming different references, a reference already linked to
-another entry, a line already linked to another reference) links nothing for that refund: it is
+(two retry entries of one refund naming different references, one reference named by the
+entries of several refunds, a reference already linked to another entry, a line already linked
+to another reference) links nothing for that refund (for a shared reference: for any of the
+refunds that name it, since the audit order does not tell which one is right): it is
 counted and audited as `ledger.external_ref_backfill_conflict` for staff, and the migration
 completes (owner choice: a conflict is reported, it does not block the deploy). The counts are
 printed when the migration runs. Idempotent: a second run writes no link and no new conflict
@@ -43,6 +45,7 @@ SKIP_NO_LINE = "skipped_no_reversal_line"  # the refund posted no reversal line
 SKIP_OWN_REF = "skipped_line_has_own_ref"  # the reversal succeeded first time
 SKIP_LINKED = "skipped_already_linked"  # linked to this same reference already
 CONFLICT_REFS = "conflict_differing_refs"
+CONFLICT_REF_SHARED = "conflict_ref_shared_by_refunds"
 CONFLICT_REF_IN_USE = "conflict_ref_linked_elsewhere"
 CONFLICT_LINE_LINKED = "conflict_line_linked_to_other_ref"
 
@@ -76,6 +79,10 @@ def run(apps: Any) -> Counter[str]:
             counts[skip] += 1
         else:
             by_refund.setdefault(log.target_key, []).append((ref, log))
+    named_by: dict[str, set[str]] = {}
+    for target_key, found in by_refund.items():
+        for ref, _ in found:
+            named_by.setdefault(ref, set()).add(target_key)
     for target_key, found in by_refund.items():
         refs = list(dict.fromkeys(ref for ref, _ in found))
         sources = [log for _, log in found]
@@ -103,6 +110,10 @@ def run(apps: Any) -> Counter[str]:
             _conflict(audit_log, target_key, sources, CONFLICT_REFS, refs, counts)
             continue
         ref = refs[0]
+        if len(named_by[ref]) > 1:
+            shared = sorted(named_by[ref] - {target_key})
+            _conflict(audit_log, target_key, sources, CONFLICT_REF_SHARED, refs, counts, shared)
+            continue
         own = link_model.objects.filter(entry=line).first()
         if own is not None:
             if own.external_ref == ref:
@@ -128,14 +139,17 @@ def _conflict(
     kind: str,
     refs: list[str],
     counts: Counter[str],
+    shared_with: list[str] | None = None,
 ) -> None:
     """Count the conflict and audit it once for staff; the refund stays unlinked."""
     counts[kind] += 1
-    after = {
+    after: dict[str, object] = {
         "conflict": kind,
         "refs": refs,
         "audit_entries": [str(log.public_id) for log in sources],
     }
+    if shared_with:
+        after["shared_with_refunds"] = shared_with
     if audit_log.objects.filter(
         action=CONFLICT, target_model=REFUND_MODEL, target_key=target_key, after=after
     ).exists():

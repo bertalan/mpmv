@@ -22,6 +22,7 @@ from django.db import DatabaseError, IntegrityError, connection, transaction
 from apps.core import services as core_services
 from apps.core.audit import AuditContext, record
 from apps.core.models import AuditLog
+from apps.core.opschecks import Alert
 from apps.core.services import FLAG_CACHE
 from apps.core.tests.factories import PlatformOperatorFactory
 from apps.ledger import engine, refunds, services, settlement
@@ -138,31 +139,70 @@ def test_the_link_is_written_in_the_transaction_that_clears_the_pending_flag(
     assert failed["error"] == "RuntimeError"
 
 
-def test_a_link_that_fails_does_not_stop_the_sweep_for_the_next_refunds(
+def test_an_unexpected_error_on_one_refund_does_not_stop_the_sweep(
     stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     bad = pending_refund(stripe)
     good = pending_refund_of_another_order(stripe).vendor_order
     link = services.link_external_ref
 
-    def refused(entry: LedgerEntry, *args: Any, **kwargs: Any) -> Any:
+    def broken(entry: LedgerEntry, *args: Any, **kwargs: Any) -> Any:
         if entry.vendor_order_id == bad.pk:
-            raise engine.IdempotencyConflict("linked to another provider reference")
+            raise RuntimeError("the database went away")
         return link(entry, *args, **kwargs)
 
-    monkeypatch.setattr(services, "link_external_ref", refused)
+    monkeypatch.setattr(services, "link_external_ref", broken)
     assert refunds.retry_pending_reversals() == 1
-    # the refused one rolled back alone: still pending, no link, retried by the next sweep
+    # the broken one rolled back alone: still pending, no link, retried by the next sweep
     assert Refund.objects.get(vendor_order=bad).reversal_pending
     assert services.effective_external_ref(reversal_line(bad)) == ""
     assert not Refund.objects.get(vendor_order=good).reversal_pending
     assert services.effective_external_ref(reversal_line(good)).startswith("trr_")
     failed = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_RETRY_FAILED)
     assert failed.target_key == str(Refund.objects.get(vendor_order=bad).public_id)
-    assert failed.after == {
-        "vendor": str(bad.vendor.public_id),
-        "error": "IdempotencyConflict",
+    assert failed.after == {"vendor": str(bad.vendor.public_id), "error": "RuntimeError"}
+    # the next runs fail the same way: alerted again (deduplicated by the alert), audited once
+    # per repeat window, not on every run
+    assert refunds.retry_pending_reversals() == 0
+    assert AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_RETRY_FAILED).count() == 1
+
+
+@pytest.mark.parametrize(
+    "error", [engine.IdempotencyConflict("linked elsewhere"), engine.InvalidEntry("too long")]
+)
+def test_a_link_the_ledger_refuses_never_calls_the_provider_again(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    # The provider has reversed: undoing the cleared flag would make the sweep reverse again,
+    # past the provider's key window. The refusal is a link conflict for staff instead.
+    sub = pending_refund(stripe)
+    alerts: list[Alert] = []
+    monkeypatch.setattr(refunds, "raise_alert", lambda alert, **kwargs: alerts.append(alert))
+
+    def refused(*args: Any, **kwargs: Any) -> Any:
+        raise error
+
+    monkeypatch.setattr(services, "link_external_ref", refused)
+    assert refunds.retry_pending_reversals() == 1
+    refund = Refund.objects.get()
+    assert not refund.reversal_pending
+    assert not EntryExternalRef.objects.exists()
+    done = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_DONE).after
+    assert done is not None
+    conflict = AuditLog.objects.get(action=refunds.REFUND_REVERSAL_LINK_REFUSED)
+    assert conflict.target_key == str(refund.public_id)
+    assert conflict.after == {
+        "vendor": str(refund.vendor.public_id),
+        "entry": str(reversal_line(sub).public_id),
+        "reversal_refs": done["reversal_refs"],
+        "error": type(error).__name__,
     }
+    assert [alert.key for alert in alerts] == [f"refund-reversal-link:{refund.public_id}"]
+    assert not AuditLog.objects.filter(action=refunds.REFUND_REVERSAL_RETRY_FAILED).exists()
+    # the next sweep finds nothing pending: no second reversal at the provider
+    reversals = stripe.calls.count("create_transfer_reversal")
+    assert refunds.retry_pending_reversals() == 0
+    assert stripe.calls.count("create_transfer_reversal") == reversals
 
 
 def test_a_retry_of_the_same_request_also_writes_the_link(stripe: FakeStripeClient) -> None:
@@ -472,3 +512,23 @@ def pending_refund_of_another_order(stripe: FakeStripeClient) -> Refund:
     stripe.fail_reversals = 1
     refund_through(sub, HALF)
     return Refund.objects.get(vendor_order=sub)
+
+
+def test_a_reference_named_by_two_refunds_is_a_conflict_for_both(
+    stripe: FakeStripeClient,
+) -> None:
+    # The audit order does not tell which refund the reference belongs to: neither is linked.
+    first = pending_refund(stripe)
+    one = Refund.objects.get()
+    two = pending_refund_of_another_order(stripe)
+    past_retry(one, ["trr_shared"])
+    past_retry(two, ["trr_shared"])
+    assert backfill() == Counter({BACKFILL.CONFLICT_REF_SHARED: 2})
+    assert not EntryExternalRef.objects.exists()
+    assert services.effective_external_ref(reversal_line(first)) == ""
+    conflicts: dict[str, Any] = {
+        log.target_key: log.after for log in AuditLog.objects.filter(action=BACKFILL.CONFLICT)
+    }
+    assert conflicts[str(one.public_id)]["shared_with_refunds"] == [str(two.public_id)]
+    assert conflicts[str(two.public_id)]["shared_with_refunds"] == [str(one.public_id)]
+    assert {after["conflict"] for after in conflicts.values()} == {BACKFILL.CONFLICT_REF_SHARED}
