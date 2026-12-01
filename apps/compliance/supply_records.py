@@ -4,7 +4,8 @@ VAT directive art. 242a and Reg. 282/2011 art. 54c(2). The rows are built from w
 recorded (`supply_records_engine`): the current version of each paid vendor order and the vendor
 identity frozen in the order (`vendor_snapshot`: name, VAT number, country and, since CMP.12 2a,
 registered office and contact e-mail; for an older order these two are read from VEN.12 at export
-time and its rows say so in `supplier_contact_source`). The tax code and the IBAN are never
+time, an imported legacy order froze them on the import day, and the rows say which in
+`supplier_contact_source`). The tax code and the IBAN are never
 copied into the order (encrypted at rest, SEC.3): they are read from VEN.12. Nothing is
 recomputed.
 
@@ -13,7 +14,9 @@ CMP.4 erasure never touches (D-29, D-30) and the retention job anonymises only a
 `tax_retention_until`, keeping amounts, countries, dates, rates and nature codes. That date counts
 from the year of the order's latest tax date (the payment, or an amendment taxed later; orders
 migration 0025), so a record is never anonymised before 10 years from the end of the year of its
-transaction. An erasure leaves the records in place and no separate copy is kept.
+transaction. An erasure leaves the records in place and no separate copy is kept. The
+anonymisation of an order drops the supplier's frozen registered office and contact e-mail from
+its `vendor_snapshot` (orders migration 0026), keeping the name, VAT number and country.
 
 A vendor order is in the period when the tax date of its v1 (`versions.tax_date`: the payment
 day in the business time zone) falls in it. An export is a read: it is audited with the vendor,
@@ -68,7 +71,10 @@ def _supplier(sub: VendorOrder) -> engine.Supplier:
     vendor = sub.vendor
     office = frozen.get("registered_office")
     if isinstance(office, Mapping) and "contact_email" in frozen:
-        email, source = str(frozen["contact_email"] or ""), engine.CONTACT_FROM_ORDER
+        email = str(frozen["contact_email"] or "")
+        # An imported legacy order froze the profile of the import day, not of the order day.
+        imported = sub.order.legacy_wp_order_id is not None
+        source = engine.CONTACT_FROM_IMPORT if imported else engine.CONTACT_FROM_ORDER
     else:  # built before CMP.12 2a: the snapshot is never rewritten, so VEN.12 as it is today
         office, email = vendor.registered_office(), vendor.contact_email
         source = engine.CONTACT_FROM_PROFILE

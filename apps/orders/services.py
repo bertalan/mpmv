@@ -744,6 +744,30 @@ def _scrub_amendments(order: Order, changeset: ChangeSet) -> None:
         )
 
 
+# CMP.12 2a: the supplier's registered office and contact e-mail frozen in `vendor_snapshot`
+# (personal data of a sole proprietor, kept only for the tax retention).
+SUPPLIER_CONTACT_KEYS = ("registered_office", "contact_email")
+
+
+def _scrub_supplier_contact(order: Order, changeset: ChangeSet) -> None:
+    """Anonymisation drops the supplier contact from each vendor order's snapshot (the trigger
+    allows only this, and only on an anonymised order). The vendor's name, VAT number and country
+    stay: they identify a business, not a person. The audit records the fact, not the values."""
+    for sub in order.vendor_orders.select_for_update().select_related("vendor"):
+        frozen = dict(sub.vendor_snapshot or {})
+        if not any(key in frozen for key in SUPPLIER_CONTACT_KEYS):
+            continue
+        kept = {key: value for key, value in frozen.items() if key not in SUPPLIER_CONTACT_KEYS}
+        VendorOrder.objects.filter(pk=sub.pk).update(vendor_snapshot=kept)
+        flags = {VENDOR_FIELD: str(sub.vendor.public_id)}
+        changeset.update(
+            "orders.vendororder",
+            str(sub.public_id),
+            {**flags, "supplier_contact": True},
+            {**flags, "supplier_contact": False},
+        )
+
+
 def _scrub_order_events(order: Order, changeset: ChangeSet) -> None:
     """ORD.20 part 3b: a kept notice quotes the vendor's free-text reason, which may name the
     customer; anonymisation replaces its subject, text and amounts (the trigger allows only
@@ -841,6 +865,7 @@ def _scrub(
                 ).update(shipping_address=engine.ANONYMISED_ORDER_FIELDS["shipping_address"])
                 _scrub_amendments(locked, changeset)
                 _scrub_order_events(locked, changeset)
+                _scrub_supplier_contact(locked, changeset)
                 changeset.changes.extend(
                     scrub_order_emails(locked.public_id, recipient=engine.ANONYMISED_EMAIL).changes
                 )
@@ -881,11 +906,11 @@ def anonymise_order(
     order: Order, *, ctx: AuditContext, dry_run: bool = False, now: dt.datetime | None = None
 ) -> ChangeSet:
     """-> anonymized: replace the personal fields (name, VAT and tax ids, e-mail, addresses, VAT
-    validation log, buyer link) with fixed placeholders, keeping amounts, countries, dates and
-    tax rates. Allowed from the day after `tax_retention_until` (31 December of year 10, business
-    time zone), or at once for a cancelled or abandoned order that never reached `paid`
-    (`paid_at` is empty). Raises `ScrubNotDue` before
-    that. Idempotent."""
+    validation log, buyer link) with fixed placeholders and drop the supplier's frozen registered
+    office and contact e-mail (CMP.12), keeping amounts, countries, dates and tax rates. Allowed
+    from the day after `tax_retention_until` (31 December of year 10, business time zone), or at
+    once for a cancelled or abandoned order that never reached `paid` (`paid_at` is empty).
+    Raises `ScrubNotDue` before that. Idempotent."""
     return _scrub(order, "anonymized", reason="", ctx=ctx, dry_run=dry_run, now=now)
 
 

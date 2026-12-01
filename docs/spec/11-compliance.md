@@ -652,8 +652,12 @@ Seed obligations (first checklist version; staff can add more):
 - The supplier's name, VAT number, country, registered office and contact e-mail are frozen in the
   vendor order's `vendor_snapshot` at order build, so a later profile change never alters an old
   period. Orders built before the registered office and e-mail were frozen are never rewritten:
-  for them the export reads both from VEN.12 at export time, and the `supplier_contact_source`
-  column says so. The tax code and the IBAN are never copied into the order (encrypted at rest,
+  for them the export reads both from VEN.12 at export time. A legacy order imported later froze
+  the profile of the import day, not of the order day. The `supplier_contact_source` column says
+  which (`order`, `vendor_profile_at_import`, `vendor_profile_at_export`). The office and e-mail
+  of a sole proprietor are personal data kept only for the tax retention: anonymising the order
+  after `tax_retention_until` drops both from `vendor_snapshot` (the database allows only that
+  change, and only on an anonymised order), keeping the name, VAT number and country. The tax code and the IBAN are never copied into the order (encrypted at rest,
   SEC.3): the export reads them from VEN.12.
 
 ### Deemed-supplier rules: decision D-21

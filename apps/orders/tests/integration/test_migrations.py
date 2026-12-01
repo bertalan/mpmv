@@ -20,8 +20,10 @@ BEFORE_SPLIT = "0020_ord20_order_events"
 # which `create_order` never writes, so creating an order at 0020 still works. 0023 only changes
 # the state labels (I18N.10 follow-up): no column. 0024 (VEN.20) adds a nullable date that the
 # current model writes, so the test lends the 0020 table that column while it creates the order.
-# 0025 (CMP.12) replaces the order guard and adds a version trigger: no column.
-CHECKED_LEAF = "0025_cmp12_retention_from_tax_date"
+# 0025 (CMP.12) replaces the order guard and adds a version trigger: no column. 0026 (CMP.12 2a)
+# changes a help text and the vendor order guard (the anonymisation scrub may drop the supplier
+# contact from `vendor_snapshot`): no column.
+CHECKED_LEAF = "0026_cmp12_vendor_snapshot_contact"
 LATER_COLUMN = "expected_dispatch_on"
 TOTALS = (
     "SELECT goods_net, shipping_net, tax_total, gross_total, shipping_tax_rate,"

@@ -92,9 +92,11 @@ class Platform:
 
 
 # Where the supplier's postal and electronic address of a row come from: frozen in the order
-# (`vendor_snapshot`, orders built since CMP.12 2a), or the VEN.12 profile at export time for an
-# older order, whose snapshot is never rewritten.
+# (`vendor_snapshot`, orders built since CMP.12 2a); frozen when a legacy order was imported (the
+# VEN.12 profile of the import day, not of the order day); or the VEN.12 profile at export time
+# for an older order, whose snapshot is never rewritten.
 CONTACT_FROM_ORDER: Final = "order"
+CONTACT_FROM_IMPORT: Final = "vendor_profile_at_import"
 CONTACT_FROM_PROFILE: Final = "vendor_profile_at_export"
 
 
