@@ -294,6 +294,7 @@ def cancel_batch(
     if not is_platform_owner(actor):
         _check_section(actor)
     with transaction.atomic():
+        _lock()  # a send in progress finishes first; the next one sees the batch cancelled
         batch = ActivationBatch.objects.select_for_update().get(pk=batch.pk)
         if batch.status == ActivationBatch.Status.CANCELLED:
             raise ActivationRefused("the batch is already cancelled")

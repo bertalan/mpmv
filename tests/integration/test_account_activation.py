@@ -8,10 +8,12 @@ import secrets
 import threading
 
 import pytest
+from django.apps import apps as django_apps
 from django.conf import settings
 from django.contrib.auth.models import Group, Permission
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
-from django.db import connection
+from django.db import connection, transaction
 from pytest_django.fixtures import Settings
 
 from apps.accounts import activation, services
@@ -20,6 +22,7 @@ from apps.accounts.models import ActionLinkUse, ActivationBatch, ActivationRecip
 from apps.accounts.tests.factories import UserFactory
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog, OutboxEmail
+from apps.manager.role_groups import sync_role_groups
 from apps.vendors.tests.factories import VendorMemberFactory
 
 pytestmark = pytest.mark.django_db
@@ -433,3 +436,29 @@ def test_the_owner_may_approve_their_own_batch_and_it_is_audited_as_such(owner: 
     activation.approve_batch(batch, approver=owner, ctx=CTX, step_up_verified=True)
     assert AuditLog.objects.filter(action=activation.BATCH_SELF_APPROVED).count() == 1
     assert not AuditLog.objects.filter(action=activation.BATCH_APPROVED).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_cancel_waits_for_a_send_in_progress_and_nothing_is_sent_after_it() -> None:
+    # The transactional test before this one flushed the role groups: restore them.
+    sync_role_groups(Group, Permission, ContentType, django_apps.get_model)
+    owner = UserFactory.create(platform_role="owner", permissions=["core.platform_owner"])
+    batch = prepare(owner, customers(3))
+    done = threading.Event()
+
+    def cancel() -> None:
+        try:
+            activation.cancel_batch(batch, actor=owner, ctx=CTX)
+            done.set()
+        finally:
+            connection.close()
+
+    with transaction.atomic():
+        activation._lock()  # a sender holds the lock, as `send_due` does for its whole run
+        thread = threading.Thread(target=cancel)
+        thread.start()
+        assert not done.wait(timeout=1)  # the cancel waits for the sender
+    thread.join(timeout=30)
+    assert done.is_set()
+    activation.send_due(ctx=CTX, now=T0)
+    assert mails() == []
