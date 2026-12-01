@@ -52,6 +52,7 @@ from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.migrations.recorder import MigrationRecorder
 from django.db.models import Q, QuerySet, Sum
 from django.utils import timezone
 
@@ -1545,12 +1546,16 @@ def _check_at_provider(refund: Refund, outcome: str, ref: str) -> bool:
         str(refund.public_id),
     )
 
-    def for_this_refund(r: ReversalRecord) -> bool:
-        """Tagged with this refund (every call sends `metadata[refund]`); a reversal made
-        before the tag existed is matched by amount, in the refund's currency."""
+    def may_be_this_refunds(r: ReversalRecord) -> bool:
+        """Tagged with this refund (every call sends `metadata[refund]`); an untagged one (made
+        before the tag, or by hand on the dashboard) of the refund's amount and currency, made
+        no earlier than the refund. Blocking a re-arm, an untagged one counts whatever its
+        date after the refund: the safe side."""
         if r.currency.upper() != currency:
             return False
-        return r.refund_ref == mine if r.refund_ref else r.amount == amount
+        if r.refund_ref:
+            return r.refund_ref == mine
+        return r.amount == amount and r.created_at >= refund.created_at
 
     if outcome == STALE_REVERSED:
         match = next((r for r in shown if r.ref == ref), None)
@@ -1563,14 +1568,58 @@ def _check_at_provider(refund: Refund, outcome: str, ref: str) -> bool:
                 f"the provider shows this reversal for another amount ({match.amount} "
                 f"{match.currency}, the refund took back {amount} {currency})"
             )
+        if not match.refund_ref:
+            _check_untagged_claim(refund, match)
         return True
     recorded = _recorded_refs({r.ref for r in shown})
-    if any(for_this_refund(r) and r.ref not in recorded for r in shown):
+    if any(may_be_this_refunds(r) and r.ref not in recorded for r in shown):
         raise RefundRefused(
             "the provider shows a reversal for this refund that the ledger does not hold: "
             "record it as reversed instead of re-arming"
         )
     return True
+
+
+# PAY.9: the migration shipped with the reversal tag. Its `applied` time, recorded by Django in
+# each environment when the deploy ran it (before the new code serves), is the cutoff of the
+# untagged fallback: a reversal made after it carries the tag.
+TAG_MIGRATION = ("ledger", "0011_refund_reversal_rearms")
+
+
+def _tag_cutoff() -> dt.datetime | None:
+    """When the reversal tag was deployed here (None: unknown, so no untagged claim passes)."""
+    app, name = TAG_MIGRATION
+    found = MigrationRecorder.Migration.objects.filter(app=app, name=name)
+    applied: dt.datetime | None = found.values_list("applied", flat=True).first()
+    return applied
+
+
+def _check_untagged_claim(refund: Refund, reversal: ReversalRecord) -> None:
+    """Staff claim an untagged reversal for `refund`: only one made before the tag was deployed
+    (`_tag_cutoff`; after it every call is tagged, so an untagged one is a hand-made dashboard
+    reversal), no earlier than the refund itself, and one that no other refund still pending on
+    the same transfer, for the same amount and created no later than it, could own. Two stale
+    refunds A and B of one amount would otherwise let staff give A's reversal to B, and A's
+    re-arm would then reverse again."""
+    cutoff = _tag_cutoff()
+    if cutoff is None or reversal.created_at >= cutoff:
+        raise RefundRefused(
+            "this reversal carries no refund tag and was made after the tag was deployed: "
+            "it cannot be tied to this refund; reconcile it by hand"
+        )
+    if reversal.created_at < refund.created_at:
+        raise RefundRefused("the provider made this reversal before the refund existed")
+    rivals = Refund.objects.filter(
+        vendor_order=refund.vendor_order,
+        reversal_pending=True,
+        transfer_reversed=refund.transfer_reversed,
+        created_at__lte=reversal.created_at,
+    ).exclude(pk=refund.pk)
+    if rivals.exists():
+        raise RefundRefused(
+            "this untagged reversal could belong to another pending refund of the same amount "
+            "on this transfer; reconcile them by hand"
+        )
 
 
 def _recorded_refs(refs: set[str]) -> set[str]:

@@ -595,3 +595,80 @@ def test_a_malformed_read_back_refuses_the_resolution(
     with pytest.raises(refunds.RefundRefused, match="read back"):
         resolve(refund, NOT_REVERSED)
     assert resolved_entries() == []
+
+
+# --- the untagged fallback, bounded in time and by rival refunds ---------------------------------
+
+
+def tag_deployed(monkeypatch: pytest.MonkeyPatch, *, hours_from_now: int) -> None:
+    """Where the reversal tag's deploy sits (the applied time of `refunds.TAG_MIGRATION`)."""
+    cutoff = timezone.now() + dt.timedelta(hours=hours_from_now)
+    monkeypatch.setattr(refunds, "_tag_cutoff", lambda: cutoff)
+
+
+def test_an_untagged_reversal_from_before_the_tag_can_be_claimed(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sub, refund = stale_refund(stripe)
+    legacy = dashboard_reversal(stripe, sub, refund, tag="")
+    tag_deployed(monkeypatch, hours_from_now=1)  # the reversal predates the tag's deploy
+    resolve(refund, REVERSED, provider_ref=legacy)
+    assert services.effective_external_ref(base.reversal_line(sub)) == legacy
+
+
+def test_an_untagged_reversal_made_after_the_tag_cannot_be_claimed(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sub, refund = stale_refund(stripe)
+    tag_deployed(monkeypatch, hours_from_now=-1)
+    by_hand = dashboard_reversal(stripe, sub, refund, tag="")  # e.g. made on the dashboard
+    with pytest.raises(refunds.RefundRefused, match="after the tag"):
+        resolve(refund, REVERSED, provider_ref=by_hand)
+    with pytest.raises(refunds.RefundRefused, match="provider shows a reversal"):
+        resolve(refund, NOT_REVERSED)  # blocking a re-arm, it still counts: the safe side
+    assert resolved_entries() == []
+
+
+def test_an_untagged_reversal_older_than_the_refund_is_not_its(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sub, refund = stale_refund(stripe)
+    older = dashboard_reversal(stripe, sub, refund, tag="")
+    transfer, made = stripe.reversal_records[-1]
+    earlier = refund.created_at - dt.timedelta(minutes=1)
+    stripe.reversal_records[-1] = (transfer, dataclasses.replace(made, created=earlier))
+    tag_deployed(monkeypatch, hours_from_now=1)
+    with pytest.raises(refunds.RefundRefused, match="before the refund"):
+        resolve(refund, REVERSED, provider_ref=older)
+    resolve(refund, NOT_REVERSED)  # and it does not block this refund's re-arm
+    assert [entry["outcome"] for entry in resolved_entries()] == [NOT_REVERSED]
+
+
+def test_two_stale_refunds_of_one_amount_cannot_trade_an_untagged_reversal(
+    stripe: FakeStripeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Lane-b's case: refunds A and B of one amount on one transfer, both stale, and one
+    # untagged reversal that the provider made for A. Staff must not give it to B (A would
+    # then re-arm and reverse again), nor re-arm either of them while it is unrecorded.
+    sub = base.pay(stripe, refund_tests.place_409())
+    stripe.fail_reversals = 2
+    refund_tests.refund_through(sub, base.HALF)
+    refund_tests.refund_through(sub, base.HALF)
+    a, b = Refund.objects.filter(vendor_order=sub).order_by("id")
+    assert a.reversal_pending
+    assert b.reversal_pending
+    assert a.transfer_reversed == b.transfer_reversed
+    base.age_the_call(21)
+    age_the_last_call(21 * 60)
+    refunds.retry_pending_reversals()  # both go stale
+    for_a = dashboard_reversal(stripe, sub, a, tag="")
+    tag_deployed(monkeypatch, hours_from_now=1)
+    with pytest.raises(refunds.RefundRefused, match="another pending refund"):
+        resolve(b, REVERSED, provider_ref=for_a)
+    with pytest.raises(refunds.RefundRefused, match="another pending refund"):
+        resolve(a, REVERSED, provider_ref=for_a)  # ambiguous for A too: by hand
+    for refund in (a, b):
+        with pytest.raises(refunds.RefundRefused, match="provider shows a reversal"):
+            resolve(refund, NOT_REVERSED)
+    assert resolved_entries() == []
+    assert len(stripe.reversals) == 1
