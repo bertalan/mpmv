@@ -28,6 +28,8 @@ class SubProcessor:
     # The `INGEST_ENRICHER` value that enables a platform AI provider; "" for every other entry.
     # A platform AI provider is listed only while the operator has it enabled (F7).
     enabled_by: str = ""
+    # False while the location and safeguard of the entry are unconfirmed by the owner or counsel.
+    verified: bool = True
 
 
 REGISTER: tuple[SubProcessor, ...] = (
@@ -67,6 +69,7 @@ REGISTER: tuple[SubProcessor, ...] = (
         _("EU and USA"),
         _("DPA and standard contractual clauses"),
         enabled_by="gemini",
+        verified=False,  # PENDING owner/counsel verification of location and safeguard
     ),
     SubProcessor(
         "ai_claude",
@@ -77,6 +80,7 @@ REGISTER: tuple[SubProcessor, ...] = (
         _("USA"),
         _("DPA and standard contractual clauses"),
         enabled_by="claude",
+        verified=False,  # PENDING owner/counsel verification of location and safeguard
     ),
     SubProcessor(
         "ai_openai",
@@ -87,6 +91,7 @@ REGISTER: tuple[SubProcessor, ...] = (
         _("USA"),
         _("DPA and standard contractual clauses"),
         enabled_by="openai",
+        verified=False,  # PENDING owner/counsel verification of location and safeguard
     ),
     SubProcessor(
         "ai_vendor",
@@ -104,6 +109,7 @@ REGISTER: tuple[SubProcessor, ...] = (
             "as the vendor's processor"
         ),
         sub_processor=False,
+        verified=False,  # PENDING owner/counsel verification of the location
     ),
     SubProcessor(
         "hosting",
