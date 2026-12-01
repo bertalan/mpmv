@@ -201,6 +201,20 @@ def test_a_zone_inside_an_area_without_a_treatment_stays_at_the_normal_price() -
     assert checkout_net(m, (ISLAND,), "07100", "1") == D("10.00")
 
 
+def test_a_zone_pattern_inside_an_untreated_area_is_priced_beside_a_pattern_apart() -> None:
+    m = method({}, postcode_patterns=("07*", "20*"))
+    result = export(m, ISLAND)
+    assert all(e.not_deliverable_postal_codes == () for e in result.entries)
+    assert checkout_net(m, (ISLAND,), "07100", "1") == D("10.00")
+
+
+def test_a_zone_pattern_overlapping_an_untreated_area_stays_not_deliverable() -> None:
+    m = method({}, postcode_patterns=("07*", "0*"))
+    result = export(m, ISLAND)
+    assert result.entries
+    assert all(e.not_deliverable_postal_codes for e in result.entries)
+
+
 def test_a_zone_inside_an_extra_vat_area_without_a_treatment_is_not_exported() -> None:
     campione = SpecialAreaSnap("cam", engine.EXTRA_VAT, frozenset({"IT"}), ("22060",))
     m = method({}, postcode_patterns=("22060",))
