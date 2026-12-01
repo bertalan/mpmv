@@ -111,6 +111,7 @@ from apps.ingest.models import (
     SourceVariation,
     SupplierSource,
     VendorAIProvider,
+    VendorAIProviderAct,
 )
 from apps.ingest.tests.factories import (
     EnrichmentVersionFactory,
@@ -126,6 +127,7 @@ from apps.ingest.tests.factories import (
     SourceStateVersionFactory,
     SourceVariationFactory,
     SupplierSourceFactory,
+    VendorAIProviderActFactory,
     VendorAIProviderFactory,
 )
 from apps.ledger.models import LedgerEntry, Refund
@@ -294,6 +296,7 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     VendorGpsrDefaults: lambda vendor: VendorGpsrDefaultsFactory.create(vendor=vendor),
     SupplierSource: lambda vendor: SupplierSourceFactory.create(vendor=vendor),
     VendorAIProvider: lambda vendor: VendorAIProviderFactory.create(vendor=vendor),
+    VendorAIProviderAct: lambda vendor: VendorAIProviderActFactory.create(vendor=vendor),
     SourceItem: lambda vendor: SourceItemFactory.create(source__vendor=vendor),
     SourceObservation: lambda vendor: SourceObservationFactory.create(item__source__vendor=vendor),
     ProductDraft: lambda vendor: ProductDraftFactory.create(item__source__vendor=vendor),

@@ -29,6 +29,14 @@ from apps.ingest.tests.factories import (
 from apps.vendors.tests.factories import VendorFactory
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _acts_recorded(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about the key and the provider; the two-act gate is in test_provider_acts."""
+    monkeypatch.setattr(svc, "acts_recorded", lambda vendor: True)
+
+
 CTX = AuditContext(actor_label="staff:ingest", source="admin", ip="127.0.0.1")
 GOOD = {
     "title": "Ceramic mug",

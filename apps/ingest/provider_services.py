@@ -25,10 +25,16 @@ from apps.core.services import run_mutation
 from apps.vendors.models import Vendor
 from apps.vendors.services import has_vendor_permission
 
-from . import gemini
+from . import gemini, provider_terms
 from .enrichment import ProviderError, TextEnricher
 from .gemini import MODEL_NAME, GeminiEnricher
-from .models import AIProvider, EnrichmentVersion, VendorAIProvider
+from .models import (
+    AIProvider,
+    AIProviderAct,
+    EnrichmentVersion,
+    VendorAIProvider,
+    VendorAIProviderAct,
+)
 from .provider_http import Transport
 from .providers import ClaudeEnricher, OpenAIEnricher
 
@@ -40,6 +46,113 @@ SAVED = "ingest.provider.saved"
 KEY_SET = "ingest.provider.key_set"
 KEY_ROTATED = "ingest.provider.key_rotated"
 KEY_REMOVED = "ingest.provider.key_removed"
+ACT_RECORDED = "ingest.provider.act_recorded"
+
+ACT_ARTICLE = AIProviderAct.ARTICLE.value
+ACT_LIABILITY = AIProviderAct.LIABILITY.value
+
+
+def _text_key(act: str) -> str:
+    terms = provider_terms.current()
+    return {ACT_ARTICLE: terms.article_key, ACT_LIABILITY: terms.liability_key}[act]
+
+
+class ActsRequired(ProviderError):
+    """The vendor has not recorded both acts for the current text: no enrichment through its
+    own provider, and never through the platform's instead."""
+
+    notice = _(
+        "Your own AI provider is not active yet. Accept the vendor terms for it and approve its "
+        "limitation of liability on the AI provider page."
+    )
+
+
+def acts_recorded(vendor: Vendor) -> bool:
+    """Both acts exist for the current text version (an older version does not count)."""
+    found = set(
+        VendorAIProviderAct.objects.filter(
+            vendor=vendor, text_version=provider_terms.current().version
+        ).values_list("act", flat=True)
+    )
+    return found >= {ACT_ARTICLE, ACT_LIABILITY}
+
+
+def record_act(
+    vendor: Vendor,
+    act: str,
+    *,
+    language: str,
+    actor: User,
+    ctx: AuditContext,
+    passkey_confirmed: bool,
+    prevailing_acknowledged: bool = False,
+    dry_run: bool = False,
+) -> ChangeSet:
+    """Record ONE act: the vendor owner's acceptance of the terms article (with its annex) or,
+    in a separate call, the specific approval of its limitation of liability.
+
+    Each call writes one row with the text version, the language shown, the time and the user. A
+    caller records both acts with two requests; there is no way to record both at once. Recording
+    an act again for the same text version changes nothing.
+
+    Act (a) covers the annex to the clause under the same version and digest. A language whose
+    wording is not approved yet (`Terms.approved_languages`) is refused unless the vendor was
+    shown the Italian prevailing text and acknowledged it (`prevailing_acknowledged`, VEN.14).
+
+    `passkey_confirmed` is the CORE.25 step-up: the view that calls this MUST gate the request
+    with the group 2 action `ai_provider_key` (`apps/core/session_policy.py`) and pass True only
+    after that confirmation; this service cannot check a session itself.
+    """
+    if not passkey_confirmed:
+        raise PermissionDenied("Recording this act needs a passkey confirmation.")
+    if not has_vendor_permission(actor, vendor, "profile"):
+        raise PermissionDenied("Only the vendor owner records this act.")
+    terms = provider_terms.current()
+    errors: dict[str, StrOrPromise] = {}
+    if act not in (ACT_ARTICLE, ACT_LIABILITY):
+        errors["act"] = _("Choose one of the listed acts.")
+    if language not in terms.languages:
+        errors["language"] = _("Choose one of the listed languages.")
+    elif language not in terms.approved_languages and not prevailing_acknowledged:
+        errors["language"] = _(
+            "This wording is not approved yet. Read the Italian text, which prevails, and "
+            "confirm that you acknowledge it."
+        )
+    if errors:
+        raise ValidationError(errors)
+    changes = ChangeSet()
+    version = terms.version
+    digest = terms.digest()
+    acknowledged = prevailing_acknowledged and language not in terms.approved_languages
+    with transaction.atomic():
+        Vendor.objects.select_for_update().get(pk=vendor.pk)
+        if VendorAIProviderAct.objects.filter(
+            vendor=vendor, act=act, text_version=version
+        ).exists():
+            return changes
+        after = {
+            "vendor": str(vendor.public_id),
+            "act": act,
+            "text_key": _text_key(act),
+            "text_version": version,
+            "language": language,
+            "text_digest": digest,
+            "prevailing_acknowledged": acknowledged,
+        }
+        changes.create("ingest.vendoraiprovideract", f"{vendor.public_id}:{act}", after)
+        row = VendorAIProviderAct(
+            vendor=vendor,
+            act=act,
+            text_key=_text_key(act),
+            text_version=version,
+            language=language,
+            text_digest=digest,
+            prevailing_acknowledged=acknowledged,
+            accepted_at=timezone.now(),
+            accepted_by=actor,
+        )
+        run_mutation(changes, row.save, ctx=ctx, action=ACT_RECORDED, dry_run=dry_run)
+    return changes
 
 
 # The provider registry. Admission rule (counsel 2026-11-30, spec 08): a provider is listed only
@@ -110,6 +223,9 @@ def save_provider(
         MIN_KEY_LENGTH <= len(api_key) <= MAX_KEY_LENGTH and _KEY_SHAPE.match(api_key)
     ):
         errors["api_key"] = _("This does not look like an API key.")
+    if api_key and not acts_recorded(vendor):
+        # No key is kept for a provider the vendor has not been bound to (counsel 2026-11-30).
+        errors["api_key"] = ActsRequired.notice
     if errors:
         raise ValidationError(errors)
     with transaction.atomic():
@@ -173,6 +289,8 @@ def resolve_enricher(vendor: Vendor, *, transport: Transport | None = None) -> T
         raise ProviderError("the vendor key cannot be read") from None
     if row is None:
         return gemini.get_enricher(**extra)
+    if not acts_recorded(vendor):
+        raise ActsRequired("the vendor has not recorded both acts for its own provider")
     if not api_key:
         raise NoVendorKey("the vendor chose its own provider and has no key")
     return _ENRICHERS[row.provider](api_key, row.model, **extra)  # type: ignore[no-any-return]
