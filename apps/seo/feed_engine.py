@@ -45,7 +45,7 @@ class FeedShipping:
 class FeedProduct:
     """What the feed needs of a product in one language; the service fills it."""
 
-    product_id: int
+    public_id: str  # the product's public UUID, never the pk
     language: str
     status: str
     sales_mode: str
@@ -84,8 +84,8 @@ class FeedItem:
 
 def item_id(product: FeedProduct) -> str:
     """The legacy post id of the language when there is one (it keeps the old item's history),
-    else `mpmv-<id>`; one feed per language, so the two never meet."""
-    return str(product.legacy_id) if product.legacy_id else f"mpmv-{product.product_id}"
+    else `mpmv-<public_id>` (never the pk, which leaks the sequence); one feed per language."""
+    return str(product.legacy_id) if product.legacy_id else f"mpmv-{product.public_id}"
 
 
 def money(amount: Decimal, currency: str) -> str:

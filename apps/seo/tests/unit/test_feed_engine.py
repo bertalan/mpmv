@@ -14,7 +14,7 @@ NS = {"g": engine.NAMESPACE}
 
 def product(**kwargs: object) -> engine.FeedProduct:
     base = engine.FeedProduct(
-        product_id=7,
+        public_id="3f2c9a1e-0000-4000-8000-000000000007",
         language="en",
         status="published",
         sales_mode="buy",
@@ -51,9 +51,9 @@ def test_the_price_is_the_gross_amount_with_two_decimals_and_the_currency() -> N
     assert item.price == "12.20 EUR"
 
 
-def test_the_id_is_the_legacy_post_id_else_the_product_id() -> None:
+def test_the_id_is_the_legacy_post_id_else_the_public_id() -> None:
     assert engine.build_item(product(legacy_id=4412)).id == "4412"  # type: ignore[union-attr]
-    assert engine.build_item(product()).id == "mpmv-7"  # type: ignore[union-attr]
+    assert engine.build_item(product()).id == "mpmv-3f2c9a1e-0000-4000-8000-000000000007"  # type: ignore[union-attr]
 
 
 def test_the_mpn_is_the_product_field_and_a_product_without_identifiers_says_so() -> None:

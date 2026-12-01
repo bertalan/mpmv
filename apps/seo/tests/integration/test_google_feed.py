@@ -6,6 +6,8 @@ from typing import Any
 
 import pytest
 from defusedxml import ElementTree
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.catalog.models import Product, ProductTranslation
 from apps.catalog.tests.factories import ProductFactory, ProductTranslationFactory
@@ -108,3 +110,45 @@ def test_shipping_is_the_gross_entry_of_the_weight_band(vendor: Vendor) -> None:
     (found,) = _items("en")
     assert found.findtext("g:shipping/g:price", namespaces=NS) == "12.08 EUR"
     assert found.findtext("g:shipping/g:country", namespaces=NS) == "IT"
+
+
+def test_the_item_id_without_a_legacy_id_is_the_public_id_never_the_pk(vendor: Vendor) -> None:
+    item = _product(vendor)
+    (found,) = _items("en")
+    assert found.findtext("g:id", namespaces=NS) == f"mpmv-{item.public_id}"
+    assert str(found.findtext("g:id", namespaces=NS)) != f"mpmv-{item.pk}"
+
+
+@pytest.mark.parametrize("status", [Vendor.Status.CLOSED, Vendor.Status.SUSPENDED])
+def test_a_product_of_a_closed_or_suspended_vendor_is_not_in_the_feed(
+    vendor: Vendor, status: str
+) -> None:
+    _product(vendor)
+    other = VendorFactory.create(country="IT", status=status)
+    VendorTaxProfileFactory.create(vendor=other, oss=True, valid_from=SINCE)
+    _product(other)
+    assert len(_items("en")) == 1
+
+
+def test_the_channel_title_is_translated_per_feed_language(vendor: Vendor) -> None:
+    _product(vendor, ("en", "it"))
+    titles = {
+        language: ElementTree.fromstring(google_feed_xml(language).encode()).findtext(
+            "channel/title"
+        )
+        for language in ("en", "it")
+    }
+    assert titles["en"] == "Products"
+    assert titles["it"] == "Prodotti"
+
+
+def test_the_feed_reads_the_tax_tables_once_not_per_product(vendor: Vendor) -> None:
+    def count(n: int) -> int:
+        Product.objects.all().delete()
+        for _i in range(n):
+            _product(vendor, price_net=D("10.00"))
+        with CaptureQueriesContext(connection) as ctx:
+            google_feed_xml("en")
+        return len(ctx)
+
+    assert count(8) == count(2)
