@@ -262,14 +262,15 @@ def test_a_reset_leaves_the_second_factor_guarding_the_next_sign_in(
     device.refresh_from_db()
     assert device.confirmed  # the factor survived
     assert user.totpdevice_set.filter(confirmed=True).exists()  # type: ignore[attr-defined]
+    assert not UserSession.objects.filter(user=user).exists()  # no session of the account is left
     # The next password sign-in is password only: the second factor is still to be verified.
     if vendor_member:
-        signed_in = Client()
-        password_login(signed_in, User.objects.get(pk=user.pk))
         assert mfa_required(user)
-        response = signed_in.get("/")
-        assert response.status_code == 302
-        assert urlsplit(response["Location"]).path == reverse("mfa:verify")
+    signed_in = Client()
+    password_login(signed_in, User.objects.get(pk=user.pk))
+    response = signed_in.get("/")
+    assert response.status_code == 302
+    assert urlsplit(response["Location"]).path == reverse("mfa:verify")
 
 
 def test_setting_the_password_never_signs_in_and_the_link_works_once(
