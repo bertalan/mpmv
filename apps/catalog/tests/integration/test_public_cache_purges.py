@@ -8,7 +8,15 @@ import pytest
 
 from apps.catalog.models import Product
 from apps.catalog.services import set_product_price
-from apps.catalog.tests.factories import ProductFactory, VariantFactory
+from apps.catalog.tests.factories import (
+    BrandFactory,
+    ProductFactory,
+    ProductImageFactory,
+    ProductImageTranslationFactory,
+    ProductTranslationFactory,
+    VariantFactory,
+    VariantTranslationFactory,
+)
 from apps.core import public_cache
 from apps.core.audit import AuditContext
 
@@ -70,3 +78,33 @@ def test_a_variant_change_purges(
     with django_capture_on_commit_callbacks(execute=True):
         variant.save()
     assert purges == ["variant"]
+
+
+# Hooks with no service-level test of their own (SEO.6 2b): save, then delete, each purges.
+@pytest.mark.parametrize(
+    ("factory", "reason"),
+    [
+        (ProductTranslationFactory.create, "product text"),
+        (VariantTranslationFactory.create, "variant text"),
+        (ProductImageFactory.create, "product image"),
+        (ProductImageTranslationFactory.create, "product image text"),
+        (BrandFactory.create, "brand"),
+    ],
+)
+def test_a_save_and_a_delete_purge_each_hooked_model(
+    factory: Callable[[], Any],
+    reason: str,
+    purges: list[str],
+    django_capture_on_commit_callbacks: Commit,
+) -> None:
+    with django_capture_on_commit_callbacks(execute=True):
+        row = factory()
+    assert reason in purges
+    purges.clear()
+    with django_capture_on_commit_callbacks(execute=True):
+        row.save()
+    assert reason in purges
+    purges.clear()
+    with django_capture_on_commit_callbacks(execute=True):
+        row.delete()
+    assert reason in purges

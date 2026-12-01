@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from apps.core import public_cache
-from apps.tax.tests.factories import TaxRateFactory
+from apps.tax.tests.factories import TaxRateFactory, VendorTaxProfileFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -31,3 +31,26 @@ def test_a_tax_rate_change_purges(
     with django_capture_on_commit_callbacks(execute=True):
         rate.delete()
     assert purges == ["tax rate"]
+
+
+# Versioned rows are never saved in place: create, then delete, each purges (SEO.6 2b).
+@pytest.mark.parametrize(
+    ("factory", "reason"),
+    [
+        (TaxRateFactory.create, "tax rate"),
+        (VendorTaxProfileFactory.create, "vendor tax profile"),
+    ],
+)
+def test_a_create_and_a_delete_purge_each_versioned_model(
+    factory: Callable[[], Any],
+    reason: str,
+    purges: list[str],
+    django_capture_on_commit_callbacks: Commit,
+) -> None:
+    with django_capture_on_commit_callbacks(execute=True):
+        row = factory()
+    assert reason in purges
+    purges.clear()
+    with django_capture_on_commit_callbacks(execute=True):
+        row.delete()
+    assert reason in purges

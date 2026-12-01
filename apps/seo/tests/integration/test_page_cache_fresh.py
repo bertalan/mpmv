@@ -25,7 +25,7 @@ from apps.seo import page_cache
 from apps.seo import page_cache_engine as engine
 from apps.seo.tests.integration.test_page_cache import make_middleware, page_request
 from apps.tax.models import TaxRate
-from apps.tax.tests.factories import TaxRateFactory
+from apps.tax.tests.factories import TaxRateFactory, VendorTaxProfileFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory
 
@@ -201,3 +201,46 @@ def test_a_stored_page_expires_before_a_sale_ends(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(page_cache, "store", spy)
     ask(serve(lambda: "price"))
     assert 80 <= lifetimes[0] <= 90
+
+
+def test_a_stored_page_expires_before_a_tax_rate_starts(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = dt.datetime.now(dt.UTC)
+    TaxRateFactory.create(valid_from=now + dt.timedelta(seconds=90), valid_to=None)
+    lifetimes: list[int] = []
+    real = page_cache.store
+
+    def spy(request: HttpRequest, response: HttpResponse, **kwargs: Any) -> None:
+        lifetimes.append(kwargs["timeout"])
+        real(request, response, **kwargs)
+
+    monkeypatch.setattr(page_cache, "store", spy)
+    ask(serve(lambda: "gross price"))
+    assert 80 <= lifetimes[0] <= 90
+
+
+def test_a_stored_page_expires_before_a_tax_profile_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = dt.datetime.now(dt.UTC)
+    VendorTaxProfileFactory.create(
+        valid_from=now - dt.timedelta(days=1), valid_to=now + dt.timedelta(seconds=60)
+    )
+    lifetimes: list[int] = []
+    real = page_cache.store
+
+    def spy(request: HttpRequest, response: HttpResponse, **kwargs: Any) -> None:
+        lifetimes.append(kwargs["timeout"])
+        real(request, response, **kwargs)
+
+    monkeypatch.setattr(page_cache, "store", spy)
+    ask(serve(lambda: "gross price"))
+    assert 50 <= lifetimes[0] <= 60
+
+
+def test_a_page_rendered_across_a_boundary_is_not_stored(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps.seo import middleware
+
+    start = dt.datetime.now(dt.UTC)
+    TaxRateFactory.create(valid_from=start + dt.timedelta(seconds=30), valid_to=None)
+    readings = iter([start, start + dt.timedelta(seconds=100)] * 2)  # a render takes "100 s"
+    monkeypatch.setattr(middleware, "_now", lambda: next(readings))
+    assert ask(serve(lambda: "old gross price"))[0] == "MISS"
+    assert ask(serve(lambda: "old gross price"))[0] == "MISS"  # nothing was kept
