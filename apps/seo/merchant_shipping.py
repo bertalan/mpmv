@@ -30,7 +30,7 @@ what checkout compares, so the feed never promises free shipping before checkout
 """
 
 import datetime as dt
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -104,8 +104,20 @@ def _northern_ireland_share(pattern: PostcodePattern) -> str:
     return "maybe" if pattern.low <= top and high + "\U0010ffff" >= _NI_PREFIX else ""
 
 
-def _group(pairs: list[tuple[str, PostcodePattern]], *, ni: bool = False) -> _Group:
+def _territory_reach(pattern: PostcodePattern, territory: Sequence[str]) -> list[str]:
+    """The tax-territory postcodes a group's pattern can reach: the territory probes it matches,
+    and its own prefix or range low padded to the territory pattern's width (`91` is `9100`)."""
+    found = [probe for probe in territory if pattern.matches(probe)]
+    if pattern.kind != "exact":
+        found.extend(pattern.low.ljust(len(probe), "0") for probe in territory)
+    return found
+
+
+def _group(
+    pairs: list[tuple[str, PostcodePattern]], *, ni: bool = False, territory: Sequence[str] = ()
+) -> _Group:
     probes = [p for _, pattern in pairs for p in _probes(pattern)]
+    probes.extend(p for _, pattern in pairs for p in _territory_reach(pattern, territory))
     if ni or any(_northern_ireland_share(pattern) == "maybe" for _, pattern in pairs):
         probes.append(NORTHERN_IRELAND_PROBE)
     return _Group(tuple(c for c, _ in pairs), tuple(dict.fromkeys(probes)))
@@ -168,7 +180,7 @@ def _groups(
     pairs = list(zip(entry.postal_codes, entry.patterns, strict=True))
     extra = (territories or {}).get(entry.country, ())
     if entry.country != "GB":
-        return [_group(pairs)] if pairs else [_Group((), ("", *extra))]
+        return [_group(pairs, territory=extra)] if pairs else [_Group((), ("", *extra))]
     if not pairs:
         country = _Group((), ("", *extra))
         return [country, _Group(NORTHERN_IRELAND_CODES, (NORTHERN_IRELAND_PROBE,))][
@@ -176,7 +188,7 @@ def _groups(
         ]
     only = [pair for pair in pairs if _northern_ireland_share(pair[1]) == "only"]
     rest = [pair for pair in pairs if pair not in only]
-    return [_group(part, ni=part is only) for part in (rest, only) if part]
+    return [_group(part, ni=part is only, territory=extra) for part in (rest, only) if part]
 
 
 def merchant_shipping_gross(
