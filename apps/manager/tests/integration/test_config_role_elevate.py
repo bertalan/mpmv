@@ -96,12 +96,21 @@ def test_a_configuration_user_without_a_window_is_refused_until_the_step_up(
     client = login_with_role_only("config", level=levels.NO_WINDOW)
     url = reverse(NEW)
     refused = client.post(url, payload())
-    assert refused.status_code != 302
+    assert refused.status_code == 403
     assert TrustRules.objects.count() == 1
 
     request = RequestFactory().post(url, payload())
     request.session = client.session
     request.user = UserFactory._meta.model.objects.get(pk=client.session["_auth_user_id"])
-    levels.grant_single(request, "operator_config", levels.params_digest(request))
+    digest = levels.params_digest(request)
+    # The role is what lets this user ask for the "Do it once" passkey ceremony (the view checks
+    # `may_elevate`); a user without it is refused before any ceremony.
+    ask = client.post(
+        reverse("levels:once_options"),
+        {"action": "operator_config", "digest": digest},
+        content_type="application/json",
+    )
+    assert ask.status_code == 200
+    levels.grant_single(request, "operator_config", digest)
     assert client.post(url, payload()).status_code == 302
     assert TrustRules.objects.filter(version=2).exists()
