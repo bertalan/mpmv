@@ -19,8 +19,8 @@ class Migration(migrations.Migration):
                 ('public_id', models.UUIDField(default=uuid.uuid4, editable=False, unique=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
-                ('policy', models.JSONField(blank=True, default=dict)),
-                ('vendor', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='session_policy', to='vendors.vendor')),
+                ('policy', models.JSONField(blank=True, default=dict, help_text="The vendor's tightening of the platform session policy: shorter passkey-window timers and actions moved to a stricter group. Empty means the platform policy.")),
+                ('vendor', models.OneToOneField(help_text='The vendor this session policy belongs to.', on_delete=django.db.models.deletion.CASCADE, related_name='session_policy', to='vendors.vendor')),
             ],
             options={
                 'abstract': False,

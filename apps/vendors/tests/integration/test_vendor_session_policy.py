@@ -22,7 +22,7 @@ from apps.vendors.services import (
     effective_session_policy,
     set_vendor_session_policy,
 )
-from apps.vendors.tests.factories import VendorFactory
+from apps.vendors.tests.factories import VendorFactory, VendorSessionPolicyFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -134,3 +134,16 @@ def test_another_vendor_is_not_affected(operator: PlatformOperator) -> None:
     one, other = VendorFactory.create(), VendorFactory.create()
     set_vendor_session_policy(one, {"actions": {"export": "critical"}}, ctx=OWNER)
     assert effective_session_policy(other).group_of("export") == sp.GROUP_SENSITIVE
+
+
+def test_a_row_written_directly_cannot_loosen_the_platform(operator: PlatformOperator) -> None:
+    # No database constraint on the JSON mapping: `effective()` re-applies the stricter value.
+    tight = VendorSessionPolicyFactory.create()
+    assert effective_session_policy(tight.vendor).idle_minutes == 5
+    assert effective_session_policy(tight.vendor).group_of("export") == sp.GROUP_CRITICAL
+    loose = VendorSessionPolicyFactory.create(
+        policy={"idle_minutes": 600, "actions": {"export": "everyday"}}
+    )
+    policy = effective_session_policy(loose.vendor)
+    assert policy.idle_minutes == sp.DEFAULT_POLICY.idle_minutes
+    assert policy.group_of("export") == sp.DEFAULT_POLICY.group_of("export")
