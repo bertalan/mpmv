@@ -107,6 +107,11 @@ unpickled and a pre-created directory in a shared `/tmp` would run code. `seo.W0
 missing, unwritable, non-directory or non-private path. A failed purge (cache write fails on a full
 tmpfs) falls back to deleting the generation key, then to `clear()`, so old pages are never served.
 
+The check runs on every call (one `os.stat`). A missing directory is a miss for reads; only `set` and
+`add` create it (0o700) and verify it before writing. Residual: a few microseconds remain between the
+`stat` and the `open` that follows. Closing them fully needs a directory fd; it is not worth it because
+STAGE and LIVE run with a private tmpfs that no other user can reach.
+
 | Setting | Env | Default |
 |---|---|---|
 | `PAGE_CACHE_ENABLED` | `MPMV_PAGE_CACHE` | off |
@@ -164,14 +169,17 @@ generation write, so an import of N products in one transaction does about 2N ca
 commit. Measure it on the STAGE soak. If it needs deduplication, do it per outermost transaction
 only: a callback dropped together with a rolled-back savepoint must not swallow a later purge.
 
-**Clock boundaries:** a sale (`sale_from`, `sale_to`) and a tax version (`valid_from`, `valid_to`
-of `TaxRate` and `VendorTaxProfile`, which change the gross price) take effect with no write. Each
+**Clock boundaries:** a sale (`sale_from`, `sale_to`), a tax version (`valid_from`, `valid_to`
+of `TaxRate` and `VendorTaxProfile`, which change the gross price) and the platform operator
+record (its country decides the anonymous price) take effect with no write. Each
 app registers a provider with `apps.core.public_cache.register_boundary` (catalog:
-`next_sale_boundary`; tax: `tax.boundaries.next_validity_boundary`, from its `ready()`), so `seo`
+`next_sale_boundary`; tax: `tax.boundaries.next_validity_boundary`; core: the operator, through
+`versioned_boundary(PlatformOperator)`; each from its `ready()`), so `seo`
 imports neither. On a miss the middleware reads the earliest future boundary as of the render
 start and caps the stored lifetime to it (`page_cache_engine.cap_to_boundary`). A page rendered
-across a boundary is not stored, and a database error while reading boundaries means the page is
-not stored. Cost: one aggregate per provider on each miss, no memo (a memo would serve a stale
+across a boundary is not stored, and any error from a provider (logged) means the page is
+not stored, never a 500; the lifetime is rounded down and a page with under a second left is not
+stored. Cost: 4 aggregates on each miss (sales 1, tax 2, operator 1), no memo (a memo would serve a stale
 boundary). If `next_sale_boundary` shows up in the slow-query log, add a partial index on
 `sale_from`/`sale_to` `WHERE sale_price_net IS NOT NULL`.
 

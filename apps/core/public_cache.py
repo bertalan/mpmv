@@ -32,10 +32,27 @@ def register_boundary(provider: BoundaryProvider) -> None:
     A sale or a rate version starts and ends at a clock time with no write, so no purge fires
     there. Given `now`, the provider returns the nearest future moment at which what it owns
     changes what a page shows, or None. A page is never kept past the earliest of them. A provider
-    may raise `DatabaseError`; the caller then does not keep the page.
+    may raise: the caller then does not keep the page.
     """
     if provider not in _boundaries:
         _boundaries.append(provider)
+
+
+def versioned_boundary(*models: type[Model]) -> BoundaryProvider:
+    """A provider for versioned models: their nearest future `valid_from` / `valid_to`."""
+    from django.db.models import Min, Q
+
+    def provider(now: dt.datetime) -> dt.datetime | None:
+        found: list[dt.datetime] = []
+        for model in models:
+            row = model._default_manager.aggregate(
+                start=Min("valid_from", filter=Q(valid_from__gt=now)),
+                end=Min("valid_to", filter=Q(valid_to__gt=now)),
+            )
+            found.extend(value for value in (row["start"], row["end"]) if value is not None)
+        return min(found) if found else None
+
+    return provider
 
 
 def next_boundary(now: dt.datetime) -> dt.datetime | None:

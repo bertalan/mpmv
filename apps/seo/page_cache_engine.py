@@ -163,11 +163,12 @@ def cap_to_boundary(seconds: int, boundary: dt.datetime | None, now: dt.datetime
     """Shorten `seconds` so a page is never served past `boundary` (the next sale start or end).
 
     A sale starts and ends at a clock time with no write, so no purge fires there; the page must
-    expire first. A boundary in the past (or none) changes nothing. Only ever shortens.
+    expire first. Rounded down: 0 (do not store) when under a second remains. A boundary in the
+    past (or none) changes nothing. Only ever shortens.
     """
     if boundary is None or boundary <= now:
         return seconds
-    return min(seconds, max(1, math.ceil((boundary - now).total_seconds())))
+    return min(seconds, math.floor((boundary - now).total_seconds()))
 
 
 def _parse_target(value: str) -> dt.datetime | None:
