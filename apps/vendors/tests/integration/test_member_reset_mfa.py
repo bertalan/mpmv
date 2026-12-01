@@ -17,8 +17,8 @@ from django.urls import reverse
 from apps.accounts.models import User, UserSession
 from apps.accounts.services import mfa_required
 from apps.accounts.tests.factories import TOTPDeviceFactory
-from apps.accounts.tests.integration.test_password_reset_views import link_token, open_link
 from apps.accounts.tests.mfa import password_login
+from apps.accounts.tests.password_reset import link_token, open_link
 from apps.vendors.tests.factories import VendorMemberFactory
 
 pytestmark = pytest.mark.django_db

@@ -25,12 +25,12 @@ from apps.accounts.services import issue_action_token
 from apps.accounts.tests.factories import TOTPDeviceFactory, UserFactory
 from apps.accounts.tests.fakes import FakeCaptchaVerifier
 from apps.accounts.tests.mfa import password_login
+from apps.accounts.tests.password_reset import JOB, link_token, open_link, run_jobs
 from apps.core.models import OutboxEmail
 from apps.core.tasks import list_jobs
 
 pytestmark = pytest.mark.django_db
 
-JOB = "accounts.send_password_reset"
 CAPTCHA_ON = {
     "CAPTCHA_ENABLED": True,
     "CAPTCHA_VERIFIER": "apps.accounts.tests.fakes.FakeCaptchaVerifier",
@@ -47,29 +47,6 @@ def _no_breach_lookup() -> Iterator[None]:
 @pytest.fixture
 def customer() -> User:
     return UserFactory.create(email="rider@example.com", password=secrets.token_urlsafe(16))
-
-
-def run_jobs() -> None:
-    for job in list_jobs(JOB):
-        reset.deliver_reset_request(**job.task_kwargs)
-
-
-def link_token(user: User) -> str:
-    """Ask for a link through the page, run the queued job, read the token from the mail."""
-    Client().post(reverse("account_recovery:reset"), {"email": user.email})
-    run_jobs()
-    url = OutboxEmail.objects.filter(template_key=reset.RESET_EMAIL_TEMPLATE).last()
-    assert url is not None
-    match = re.fullmatch(
-        r"https?://[^/]+/account/password/reset/([^/]+)/", url.context_data["action_url"]
-    )
-    assert match
-    return match.group(1)
-
-
-def open_link(client: Client, token: str) -> None:
-    response = client.get(reverse("account_recovery:reset_link", args=[token]))
-    assert response.status_code == 302
 
 
 def assert_private(response: object, policy: str = "same-origin") -> None:
