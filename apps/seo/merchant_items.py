@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from apps.catalog.models import Category, Product, ProductStatus, SalesMode
 from apps.core.money import CURRENCY
+from apps.core.services import business_tz
 from apps.vendors.models import Vendor
 
 from . import feed
@@ -116,7 +117,7 @@ def merchant_items(
 ) -> PairItems:
     """The items of `pair` (anything with `country` and `language`) and the leave-out report."""
     country, language = pair.country, pair.language
-    today = today or timezone.localdate()
+    today = today or timezone.localdate(timezone=business_tz())
     countries = sorted({p.country for p in feed_pairs()} | {country})
     rows = feed.candidate_rows(language)
     vendors = {row.product.vendor_id: row.product.vendor for row in rows}
