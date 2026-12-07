@@ -13,7 +13,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser, Group, Permission
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.test import Client, override_settings
+from django.test import Client, RequestFactory, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -273,3 +273,59 @@ def test_reconfiguring_the_operator_carries_the_set_over(operator: PlatformOpera
 
     stored = PlatformOperator.objects.get(pk=relocated.pk)
     assert stored.allowed_vendor_countries == ["IT"]
+
+
+# --- CMP.18 (owner 2026-12-07): vendors are established in the EU only
+
+
+@pytest.mark.parametrize("dry_run", [False, True], ids=["write", "dry run"])
+@pytest.mark.parametrize("countries", [["IT", "GB"], ["US"], ["CH", "NO", "DE"]])
+def test_a_non_eu_country_is_refused_and_nothing_is_saved(
+    operator: PlatformOperator, countries: list[str], dry_run: bool
+) -> None:
+    with pytest.raises(ValidationError) as exc:
+        set_allowed_vendor_countries(
+            countries, actor=make_user(owner=True), reason=REASON, ctx=CTX, dry_run=dry_run
+        )
+    message = " ".join(exc.value.message_dict["allowed_vendor_countries"])
+    assert "EU countries only" in message
+    assert all(code in message for code in countries if code not in EU_MEMBER_STATES)
+    assert PlatformOperator.objects.count() == 1
+    assert not AuditLog.objects.exists()
+
+
+def test_every_eu_member_state_is_accepted(operator: PlatformOperator) -> None:
+    changeset = set_allowed_vendor_countries(
+        ["IT"], actor=make_user(owner=True), reason=REASON, ctx=CTX
+    )
+    assert not changeset.is_empty
+    assert allowed_vendor_countries() == {"IT"}
+
+
+def test_the_admin_keeps_the_field_read_only() -> None:
+    from django.contrib import admin
+
+    request = RequestFactory().get("/")
+    model_admin = admin.site._registry[PlatformOperator]
+    assert "allowed_vendor_countries" in model_admin.get_readonly_fields(request, operator_row())
+    assert not model_admin.has_change_permission(request)
+
+
+def operator_row() -> PlatformOperator:
+    return PlatformOperatorFactory.create(
+        valid_from=timezone.now() - dt.timedelta(days=30), open_ended=True
+    )
+
+
+def test_a_stored_non_eu_code_gives_a_system_check_warning(operator: PlatformOperator) -> None:
+    from apps.core.checks import check_vendor_countries_are_eu
+
+    assert check_vendor_countries_are_eu(None, databases=["default"]) == []
+    PlatformOperator.objects.filter(pk=operator.pk).update(
+        allowed_vendor_countries=[*EU_27, "GB", "US"]
+    )
+    messages = check_vendor_countries_are_eu(None, databases=["default"])
+    assert [m.id for m in messages] == ["core.W922"]
+    assert "GB, US" in messages[0].msg
+    assert allowed_vendor_countries() >= {"GB", "US"}, "stored values are not dropped"
+    assert check_vendor_countries_are_eu(None, databases=None) == []

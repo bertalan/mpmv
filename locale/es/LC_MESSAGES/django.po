@@ -1044,6 +1044,10 @@ msgstr ""
 "Un título que se muestra sobre los productos, por ejemplo «Nuestros favoritos». Hasta 120 "
 "caracteres. Si lo deja vacío, no se muestra ningún título."
 
+#: apps/manager/config_views.py
+msgid "A vendor may be based in one of these countries"
+msgstr "El vendedor puede tener su sede en uno de los siguientes países"
+
 #: apps/accounts/templates/email/accounts/breached_password/subject.txt
 msgid "A vendor or staff account signed in with a breached password"
 msgstr "Una cuenta de vendedor o del personal inició sesión con una contraseña filtrada"
@@ -1053,6 +1057,16 @@ msgid "A vendor's first events up to this number go through review."
 msgstr ""
 "Los primeros eventos de un vendedor, hasta este número, pasan por revisión antes de publicarse. "
 "Ejemplo: 3. Obligatorio."
+
+#: apps/manager/config_views.py
+msgid ""
+"A vendor's registered office or permanent establishment must be in one of these countries. This "
+"does not limit where goods ship from or to. Only the platform owner changes the list; removing a "
+"country suspends no vendor already there, staff review them."
+msgstr ""
+"La sede o el establecimiento permanente del vendedor debe estar en uno de estos países. No limita "
+"los países de envío ni de entrega. Solo el propietario de la plataforma cambia la lista; quitar un"
+" país no suspende a ningún vendedor ya establecido, el equipo los revisa."
 
 #: apps/manager/templates/manager/platform/terminations.html
 msgid ""
@@ -3053,10 +3067,6 @@ msgstr "Corregido como pidió el cliente"
 #: apps/manager/trust_views.py
 msgid "Countries served"
 msgstr "Países atendidos"
-
-#: apps/manager/config_views.py
-msgid "A vendor may be based in one of these countries"
-msgstr "El vendedor puede tener su sede en uno de los siguientes países"
 
 #: apps/manager/amendment_forms.py apps/manager/config_views.py apps/manager/event_forms.py
 #: apps/orders/ui/forms.py
@@ -6855,16 +6865,6 @@ msgstr "Solo el cliente que realizó el pedido puede responder a esta oferta."
 #: apps/catalog/templates/catalog/admin/rendition_monitor.html
 msgid "Only the newest %(scanned)s images were checked."
 msgstr "Solo se comprobaron las %(scanned)s imágenes más recientes."
-
-#: apps/manager/config_views.py
-msgid ""
-"A vendor's registered office or permanent establishment must be in one of these countries. This "
-"does not limit where goods ship from or to. Only the platform owner changes the list; removing a "
-"country suspends no vendor already there, staff review them."
-msgstr ""
-"La sede o el establecimiento permanente del vendedor debe estar en uno de estos países. No limita "
-"los países de envío ni de entrega. Solo el propietario de la plataforma cambia la lista; quitar un"
-" país no suspende a ningún vendedor ya establecido, el equipo los revisa."
 
 #: apps/orders/amendments.py
 msgid "Only the platform owner or Support may change an order from the platform side."
@@ -11535,6 +11535,14 @@ msgid ""
 msgstr ""
 "Los enlaces del menú, en el orden en que aparecen. Añada una página de este sitio o un enlace a "
 "otro sitio web. Si no añade ninguno, el menú queda vacío."
+
+#: apps/manager/templates/manager/platform/config.html
+msgid ""
+"The list of countries where a vendor may be based holds countries outside the EU: "
+"%(stray_countries)s. They are not accepted. A platform owner should remove them."
+msgstr ""
+"La lista de países donde un vendedor puede estar establecido contiene países fuera de la UE: "
+"%(stray_countries)s. No se aceptan. El titular de la plataforma debe eliminarlos."
 
 #: apps/catalog/models.py
 msgid "The longest side of the packed product in centimetres, for example 30. Optional."
