@@ -15,6 +15,7 @@ from typing import Any
 
 from django.conf import settings
 from django.forms import Media, Script
+from django.middleware.csp import get_nonce
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from wagtail.admin.panels import (
@@ -37,12 +38,21 @@ PICKER_INPUTS = ("latitude", "longitude", "street", "postcode", "city", "country
 PICKED_INPUTS = ("picked_latitude", "picked_longitude")
 
 
-class FitmentInlinePanel(NFCInlinePanel):  # type: ignore[misc]  # Wagtail is untyped
+class FitmentInlinePanel(NFCInlinePanel):
     """The vehicle tags of an event, whose chooser offers pickable nodes only (FIT.11).
 
     Wagtail builds the child form of an inline panel without the child model's
     `base_form_class`, so the panel passes `EventFitmentForm` as the formset's own form.
     """
+
+    class BoundPanel(NFCInlinePanel.BoundPanel):  # type: ignore[name-defined,misc]  # Wagtail is untyped
+        template_name = "events/panels/fitment_inline_panel.html"
+
+        def get_context_data(self, parent_context: Any = None) -> dict[str, Any]:
+            # A panel's template context has no request context processors: pass the nonce on.
+            context: dict[str, Any] = super().get_context_data(parent_context)
+            context["csp_nonce"] = get_nonce(self.request)
+            return context
 
     def get_form_options(self) -> dict[str, Any]:
         options: dict[str, Any] = super().get_form_options()
