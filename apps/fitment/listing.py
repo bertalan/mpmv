@@ -42,7 +42,12 @@ def _read_active_profile(request: HttpRequest) -> engine.Profile | None:
             .first()
         )
         return None if profile is None else engine.Profile(profile.node.path, profile.year)
-    vehicle = services.read_garage(request).active_snapshot()
+    try:
+        vehicle = services.read_garage(request).active_snapshot()
+    except services.FitmentError:
+        # No scheme row (migrations not run, or a flushed test database): the generic state, so a
+        # listing never fails on the garage.
+        return None
     if vehicle is None:
         return None
     root = (
