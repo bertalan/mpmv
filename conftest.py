@@ -26,6 +26,27 @@ if TYPE_CHECKING:
     from tests.tenancy import CrossTenant
 
 
+@pytest.fixture(autouse=True)
+def _migration_tests_restore_schema(request: pytest.FixtureRequest) -> "Iterator[None]":
+    """I18N.26: a migration test moves the shared test database back in time and restores it as
+    its last line. When an assertion failed first, the schema stayed old and every later
+    `transaction=True` test on the same xdist worker failed on a missing table or column. For the
+    modules that use `MigrationExecutor`, always migrate forward to the leaf nodes at teardown."""
+    module = request.module
+    uses_db = request.node.get_closest_marker("django_db") is not None
+    if "MigrationExecutor" not in vars(module) or not uses_db:
+        yield
+        return
+    request.getfixturevalue("transactional_db")  # set up first: this teardown runs before the flush
+    yield
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    executor = MigrationExecutor(connection)
+    executor.loader.build_graph()
+    executor.migrate(executor.loader.graph.leaf_nodes())
+
+
 @pytest.fixture
 def admin_open(settings: Any) -> None:
     """OPS.5: the technical admin answers every address, for tests of the sign-in protections
