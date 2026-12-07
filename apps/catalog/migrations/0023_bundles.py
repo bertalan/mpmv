@@ -115,7 +115,7 @@ DROP FUNCTION IF EXISTS catalog_bundle_needs_bundle_product();
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('catalog', '0021_ai_transparency'),
+        ('catalog', '0022_productimage_ai_origin_help'),
         ('vendors', '0013_crossvendorconsent'),
     ]
 
