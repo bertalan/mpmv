@@ -28,19 +28,31 @@ class PairSpec:
         return f"{self.country}-{self.language}"
 
 
+NOT_EU = "not_eu"
+UNKNOWN_LANGUAGE = "unknown_language"
+GATED_LANGUAGE = "gated_language"
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """Why a pair is refused: a code and the pair's parts, turned into text by the service."""
+
+    code: str
+    country: str
+    language: str
+
+
 def refusals(
     spec: PairSpec, *, site_languages: Collection[str], gated: Collection[str]
-) -> list[str]:
+) -> list[Refusal]:
     """Why `spec` cannot be a feed pair; empty when it can."""
-    reasons: list[str] = []
+    reasons: list[Refusal] = []
     if spec.country not in EU_MEMBER_STATES:
-        reasons.append(f"{spec.country} is not an EU country: v1 feed pairs are EU countries only.")
+        reasons.append(Refusal(NOT_EU, spec.country, spec.language))
     if spec.language not in site_languages and spec.language != SOURCE_LANGUAGE:
-        reasons.append(f"{spec.language} is not a language of this site.")
+        reasons.append(Refusal(UNKNOWN_LANGUAGE, spec.country, spec.language))
     elif spec.enabled and spec.language in gated:
-        reasons.append(
-            f"{spec.language} cannot be turned on: its translations are not reviewed yet (I18N.19)."
-        )
+        reasons.append(Refusal(GATED_LANGUAGE, spec.country, spec.language))
     return reasons
 
 

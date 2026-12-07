@@ -40,6 +40,12 @@ def test_refusals() -> None:
     kw = {"site_languages": ["en", "it", "de"], "gated": ["de"]}
     assert engine.refusals(PairSpec("IT", "it", True), **kw) == []
     assert engine.refusals(PairSpec("DE", "de", False), **kw) == []
-    assert "not reviewed" in engine.refusals(PairSpec("DE", "de", True), **kw)[0]
-    assert "not an EU country" in engine.refusals(PairSpec("CH", "en"), **kw)[0]
-    assert "not a language of this site" in engine.refusals(PairSpec("IT", "fr"), **kw)[0]
+    assert engine.refusals(PairSpec("DE", "de", True), **kw) == [
+        engine.Refusal(engine.GATED_LANGUAGE, "DE", "de")
+    ]
+    assert engine.refusals(PairSpec("CH", "en"), **kw) == [
+        engine.Refusal(engine.NOT_EU, "CH", "en")
+    ]
+    assert engine.refusals(PairSpec("IT", "fr"), **kw) == [
+        engine.Refusal(engine.UNKNOWN_LANGUAGE, "IT", "fr")
+    ]

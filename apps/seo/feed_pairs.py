@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from apps.core.audit import AuditContext
 from apps.core.changeset import ChangeSet
@@ -75,6 +76,27 @@ def missing_proposals() -> list[PairSpec]:
     return [spec for spec in proposed_pairs() if (spec.country, spec.language) not in known]
 
 
+def refusal_message(refusal: engine.Refusal) -> str:
+    """The staff-facing text of a refusal (formal register)."""
+    params = {"country": refusal.country, "language": refusal.language}
+    match refusal.code:
+        case engine.NOT_EU:
+            return (
+                _("%(country)s is not an EU country: feed pairs are limited to EU countries.")
+                % params
+            )
+        case engine.UNKNOWN_LANGUAGE:
+            return _("The language %(language)s is not a language of this site.") % params
+        case _:
+            return (
+                _(
+                    "The language %(language)s cannot be turned on: "
+                    "its translations have not been reviewed yet."
+                )
+                % params
+            )
+
+
 def _snapshot(spec: PairSpec) -> dict[str, object]:
     return {"country": spec.country, "language": spec.language, "enabled": spec.enabled}
 
@@ -95,11 +117,16 @@ def set_feed_pairs(
     """
     site, gated = _languages()
     specs = list({(s.country, s.language): s for s in wanted}.values())
-    errors = [r for spec in specs for r in engine.refusals(spec, site_languages=site, gated=gated)]
-    if errors:
-        raise ValidationError(errors)
+    found = [r for spec in specs for r in engine.refusals(spec, site_languages=site, gated=gated)]
+    if found:
+        raise ValidationError([ValidationError(refusal_message(r), code=r.code) for r in found])
     if not dry_run and not stepped_up:
-        raise StepUpRequired("Changing the feed pairs needs a recent second-factor check.")
+        raise StepUpRequired(
+            _(
+                "To change the feed pairs, please confirm your identity with your "
+                "second factor again."
+            )
+        )
 
     now = timezone.now()
     open_rows = {(p.country, p.language): p for p in current_pairs()}

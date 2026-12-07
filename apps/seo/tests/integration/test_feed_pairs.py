@@ -78,14 +78,16 @@ def test_proposals_leave_staffs_choice_alone() -> None:
 
 def test_enabling_a_gated_language_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(feed_pairs, "is_language_gated", lambda code: code == "de")
-    with pytest.raises(ValidationError, match="not reviewed"):
+    with pytest.raises(ValidationError) as raised:
         feed_pairs.set_feed_pairs([PairSpec("DE", "de", True)], ctx=CTX, stepped_up=True)
+    assert [e.code for e in raised.value.error_list] == ["gated_language"]
     assert not FeedPair.objects.exists()
 
 
 def test_a_non_eu_country_is_refused() -> None:
-    with pytest.raises(ValidationError, match="not an EU country"):
+    with pytest.raises(ValidationError) as raised:
         feed_pairs.set_feed_pairs([PairSpec("CH", "en", True)], ctx=CTX, stepped_up=True)
+    assert [e.code for e in raised.value.error_list] == ["not_eu"]
 
 
 def test_a_dry_run_shows_the_diff_and_writes_nothing() -> None:
