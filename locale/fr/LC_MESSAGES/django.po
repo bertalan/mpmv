@@ -1993,7 +1993,7 @@ msgstr "Se place sous"
 msgid "block %(number)s, %(label)s"
 msgstr "bloc %(number)s, %(label)s"
 
-#: apps/manager/templates/manager/platform/orders.html
+#: apps/manager/templates/manager/platform/orders.html apps/orders/simulator_views.py
 msgid "Blocked"
 msgstr "Bloqué"
 
@@ -5442,6 +5442,10 @@ msgstr ""
 "Ligne %(number)d : un identifiant de produit, une quantité et, facultativement, un identifiant de "
 "variante sont attendus."
 
+#: apps/orders/simulator_views.py
+msgid "Line %(number)d: the quantity must be 1 to %(max)d."
+msgstr "Ligne %(number)d : la quantité doit être comprise entre 1 et %(max)d."
+
 #: apps/orders/templates/orders/_cart_mini.html apps/orders/templates/orders/_package.html
 #: themes/base/templates/components/cart_line.html themes/ride/templates/components/cart_line.html
 #: themes/ride/templates/orders/_cart_mini.html themes/ride/templates/orders/_package.html
@@ -6572,9 +6576,12 @@ msgid "One or two sentences under the title. If you leave it empty, only the tit
 msgstr "Une ou deux phrases sous le titre. Si vous les laissez vides, seul le titre est affiché."
 
 #: apps/orders/simulator_views.py
-msgid "One per line: product id, quantity, and optionally a variant id."
+msgid ""
+"One per line: product id, quantity, and optionally a variant id. Draft and archived products can "
+"be simulated too."
 msgstr ""
-"Une par ligne : identifiant de produit, quantité et, facultativement, identifiant de variante."
+"Une par ligne : identifiant de produit, quantité et, facultativement, identifiant de variante. Les"
+" produits en brouillon et archivés peuvent aussi être simulés."
 
 #: apps/manager/forms.py
 msgid "Onerous clauses"
@@ -8175,6 +8182,10 @@ msgstr "remis en file"
 msgid "Quote in progress"
 msgstr "Devis en cours"
 
+#: apps/orders/simulator_views.py
+msgid "Quote needed"
+msgstr "Devis nécessaire"
+
 #: apps/orders/customer_views.py
 msgid "Quote requested"
 msgstr "Devis demandé"
@@ -8227,6 +8238,10 @@ msgstr "Lire cette version en ligne :"
 #: apps/seo/site_links.py
 msgid "Readiness probe"
 msgstr "Contrôle de disponibilité opérationnelle"
+
+#: apps/orders/simulator_views.py
+msgid "Ready"
+msgstr "Prêt"
 
 #: apps/compliance/templates/compliance/privacy_requests.html
 #: apps/compliance/templates/email/compliance/notice_decision/body.html
@@ -12323,6 +12338,11 @@ msgid ""
 msgstr ""
 "L'identifiant public du contenu, tel qu'il apparaît dans le Manager (un long code composé de "
 "lettres, de chiffres et de tirets)."
+
+#: apps/orders/simulator_views.py
+msgid "The quantity of one item must be 1 to %(max)d, summing repeated lines."
+msgstr ""
+"La quantité d'un article doit être comprise entre 1 et %(max)d, lignes répétées additionnées."
 
 #: apps/cms/blocks.py
 msgid ""

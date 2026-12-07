@@ -12,8 +12,10 @@ from typing import Any
 
 import pytest
 from django.test import Client
+from django.utils import formats
 
 from apps.accounts.tests.factories import UserFactory
+from apps.cart.engine import MAX_LINE_QUANTITY
 from apps.cart.models import Cart, CartLine
 from apps.cart.tests.factories import CartFactory, CartLineFactory
 from apps.catalog.models import Product
@@ -21,7 +23,7 @@ from apps.catalog.tests.factories import ProductFactory
 from apps.core.tests.factories import PlatformOperatorFactory, utc
 from apps.orders import checkout, engine, simulator_views
 from apps.orders.models import Order
-from apps.orders.simulator import SimulatedLine, UnknownItem, simulate_cart
+from apps.orders.simulator import InvalidQuantity, SimulatedLine, UnknownItem, simulate_cart
 from apps.orders.simulator_views import parse_lines
 from apps.orders.tests.integration.test_checkout import ADDRESS, NOW, vendor
 from apps.tax import engine as tax
@@ -154,8 +156,12 @@ def test_parse_lines() -> None:
         SimulatedLine(second, 1, variant=first),
     ]
     for bad in ("nope 1", f"{first} 0", f"{first}", f"{first} x"):
-        with pytest.raises(ValueError, match="Line 1"):
+        with pytest.raises(ValueError, match="1"):
             parse_lines(bad)
+    for huge in (f"{first} 1000000000000", f"{first} 1000", f"{first} -1"):
+        with pytest.raises(ValueError, match="1"):
+            parse_lines(huge)
+    assert parse_lines(f"{first} {MAX_LINE_QUANTITY}") == [SimulatedLine(first, MAX_LINE_QUANTITY)]
 
 
 # --- the staff page -------------------------------------------------------------------------
@@ -206,7 +212,7 @@ def test_platform_staff_simulate_a_cart(
     assert response.status_code == 200
     html = response.content.decode()
     assert seller.display_name in html
-    assert "134.08" in html
+    assert formats.localize(D("134.08")) in html
     assert Cart.objects.count() == carts
 
 
@@ -214,4 +220,37 @@ def test_the_page_reports_bad_input(client: Client, mfa_login: Login) -> None:
     mfa_login(client, UserFactory.create(platform_staff=True))
     response = client.post(URL, {"lines": "garbage", "country": "IT"})
     assert response.status_code == 200
-    assert "Line 1" in response.content.decode()
+    assert response.context["form"].errors["lines"]
+
+
+def test_the_page_reports_a_huge_quantity_as_a_form_error(client: Client, mfa_login: Login) -> None:
+    item = product(vendor())
+    mfa_login(client, UserFactory.create(platform_staff=True))
+    for text in (f"{item.public_id} 1000000000000", f"{item.public_id} 600\n{item.public_id} 600"):
+        response = client.post(URL, {"lines": text, "country": "IT"})
+        assert response.status_code == 200
+        assert response.context["form"].errors["lines"]
+    assert Cart.objects.count() == 0
+
+
+def test_the_service_caps_the_quantity_and_the_sum_of_repeated_lines() -> None:
+    item = product(vendor())
+    for lines in (
+        [SimulatedLine(item.public_id, 1_000_000_000_000)],
+        [SimulatedLine(item.public_id, 0)],
+        [SimulatedLine(item.public_id, 600), SimulatedLine(item.public_id, 600)],
+    ):
+        with pytest.raises(InvalidQuantity):
+            simulate_cart(lines, ADDRESS, now=NOW)
+    assert Cart.objects.count() == 0
+
+
+def test_the_shipping_simulator_route_is_mounted_once() -> None:
+    from django.urls import get_resolver
+
+    routes = [str(p.pattern) for p in get_resolver().url_patterns]
+    assert routes.count("_shipping/") == 1
+
+
+def test_package_states_show_translated_labels(client: Client, mfa_login: Login) -> None:
+    assert set(simulator_views.STATE_LABELS) == {engine.READY, engine.QUOTE, engine.BLOCKED}

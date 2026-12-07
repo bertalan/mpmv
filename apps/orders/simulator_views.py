@@ -17,13 +17,26 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from apps.cart.engine import MAX_LINE_QUANTITY
 from apps.core.public_forms import not_anonymous
 from apps.vendors.models import Vendor
 from apps.vendors.scoping import is_platform_staff
 
-from .simulator import SimulatedLine, UnknownItem, simulate_cart
+from . import engine
+from .simulator import InvalidQuantity, SimulatedLine, UnknownItem, simulate_cart
 
 MAX_LINES = 30
+
+
+class QuantityRange(ValueError):
+    """A quantity outside 1..MAX_LINE_QUANTITY; its message is already worded for staff."""
+
+
+STATE_LABELS = {
+    engine.READY: _("Ready"),
+    engine.QUOTE: _("Quote needed"),
+    engine.BLOCKED: _("Blocked"),
+}
 
 
 def parse_lines(text: str) -> list[SimulatedLine]:
@@ -40,8 +53,11 @@ def parse_lines(text: str) -> list[SimulatedLine]:
             if len(parts) not in (2, 3):
                 raise ValueError
             quantity = int(parts[1])
-            if quantity < 1:
-                raise ValueError
+            if not 1 <= quantity <= MAX_LINE_QUANTITY:
+                raise QuantityRange(
+                    _("Line %(number)d: the quantity must be 1 to %(max)d.")
+                    % {"number": number, "max": MAX_LINE_QUANTITY}
+                )
             lines.append(
                 SimulatedLine(
                     product=uuid.UUID(parts[0]),
@@ -49,6 +65,8 @@ def parse_lines(text: str) -> list[SimulatedLine]:
                     variant=uuid.UUID(parts[2]) if len(parts) == 3 else None,
                 )
             )
+        except QuantityRange:
+            raise
         except ValueError:
             raise ValueError(
                 _("Line %(number)d: expected a product id, a quantity and optionally a variant id.")
@@ -63,7 +81,10 @@ class SimulatorForm(forms.Form):
     lines = forms.CharField(
         label=_("Cart lines"),
         widget=forms.Textarea(attrs={"rows": 6}),
-        help_text=_("One per line: product id, quantity, and optionally a variant id."),
+        help_text=_(
+            "One per line: product id, quantity, and optionally a variant id. "
+            "Draft and archived products can be simulated too."
+        ),
     )
     country = forms.CharField(label=_("Country"), min_length=2, max_length=2)
     postcode = forms.CharField(label=_("Postcode"), required=False, max_length=16)
@@ -115,6 +136,12 @@ def simulator_page(request: HttpRequest) -> HttpResponse:
                     language=getattr(request, "LANGUAGE_CODE", "en"),
                     quotes_enabled=data["quotes_enabled"],
                 )
+            except InvalidQuantity:
+                form.add_error(
+                    "lines",
+                    _("The quantity of one item must be 1 to %(max)d, summing repeated lines.")
+                    % {"max": MAX_LINE_QUANTITY},
+                )
             except UnknownItem as exc:
                 form.add_error("lines", str(exc))
             else:
@@ -124,7 +151,12 @@ def simulator_page(request: HttpRequest) -> HttpResponse:
                 )
                 context["preview"] = preview
                 context["packages"] = [
-                    (names.get(p.vendor_id, str(p.vendor_id)), p) for p in preview.packages
+                    (
+                        names.get(p.vendor_id, str(p.vendor_id)),
+                        p,
+                        STATE_LABELS.get(p.state, p.state),
+                    )
+                    for p in preview.packages
                 ]
     else:
         form = SimulatorForm()

@@ -85,7 +85,6 @@ urlpatterns = [
     # Temporary staff "Site links" page for STAGE testing (OPS.12); remove before LIVE.
     path("_links/", include("apps.seo.urls")),
     path("_shipping/", include("apps.orders.simulator_urls")),  # staff cart simulator (SHP.7)
-    path("_shipping/", include("apps.orders.simulator_urls")),  # staff cart simulator (SHP.7)
     *i18n_patterns(
         path("vendor/apply/", include("apps.vendors.application_urls")),  # "Sell with us" (VEN.22)
         path("", include("apps.orders.ui.urls")),  # cart and checkout (ORD.5)

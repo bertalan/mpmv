@@ -14,9 +14,9 @@
     <section aria-labelledby="simulator-result">
       <h2 id="simulator-result">{% translate "Result" %}</h2>
       {% for block in preview.blocks %}<p role="alert" data-block="{{ block.code }}">{{ block.message }}</p>{% endfor %}
-      {% for vendor_name, package in packages %}
+      {% for vendor_name, package, state_label in packages %}
         <section class="package" data-state="{{ package.state }}">
-          <h3>{{ vendor_name }} <small>({{ package.state }})</small></h3>
+          <h3>{{ vendor_name }} <small>({{ state_label }})</small></h3>
           <ul>
             {% for line in package.lines %}<li>{{ line.quantity }} × {{ line.title }}: {{ line.unit_price_net }}{% if line.tax_rate is not None %} ({{ line.tax_rate }}%){% endif %}</li>{% endfor %}
           </ul>

@@ -1977,7 +1977,7 @@ msgstr "Pertenece a"
 msgid "block %(number)s, %(label)s"
 msgstr "bloque %(number)s, %(label)s"
 
-#: apps/manager/templates/manager/platform/orders.html
+#: apps/manager/templates/manager/platform/orders.html apps/orders/simulator_views.py
 msgid "Blocked"
 msgstr "Bloqueado"
 
@@ -5392,6 +5392,10 @@ msgid "Line %(number)d: expected a product id, a quantity and optionally a varia
 msgstr ""
 "Línea %(number)d: se esperan un id de producto, una cantidad y, opcionalmente, un id de variante."
 
+#: apps/orders/simulator_views.py
+msgid "Line %(number)d: the quantity must be 1 to %(max)d."
+msgstr "Línea %(number)d: la cantidad debe estar entre 1 y %(max)d."
+
 #: apps/orders/templates/orders/_cart_mini.html apps/orders/templates/orders/_package.html
 #: themes/base/templates/components/cart_line.html themes/ride/templates/components/cart_line.html
 #: themes/ride/templates/orders/_cart_mini.html themes/ride/templates/orders/_package.html
@@ -6520,8 +6524,12 @@ msgid "One or two sentences under the title. If you leave it empty, only the tit
 msgstr "Una o dos frases bajo el título. Si las deja vacías, solo se muestra el título."
 
 #: apps/orders/simulator_views.py
-msgid "One per line: product id, quantity, and optionally a variant id."
-msgstr "Una por línea: id de producto, cantidad y, opcionalmente, id de variante."
+msgid ""
+"One per line: product id, quantity, and optionally a variant id. Draft and archived products can "
+"be simulated too."
+msgstr ""
+"Una por línea: id de producto, cantidad y, opcionalmente, id de variante. También se pueden "
+"simular productos en borrador y archivados."
 
 #: apps/manager/forms.py
 msgid "Onerous clauses"
@@ -8114,6 +8122,10 @@ msgstr "de nuevo en cola"
 msgid "Quote in progress"
 msgstr "Presupuesto en curso"
 
+#: apps/orders/simulator_views.py
+msgid "Quote needed"
+msgstr "Presupuesto necesario"
+
 #: apps/orders/customer_views.py
 msgid "Quote requested"
 msgstr "Presupuesto solicitado"
@@ -8166,6 +8178,10 @@ msgstr "Leer esta versión en línea:"
 #: apps/seo/site_links.py
 msgid "Readiness probe"
 msgstr "Comprobación de disponibilidad"
+
+#: apps/orders/simulator_views.py
+msgid "Ready"
+msgstr "Listo"
 
 #: apps/compliance/templates/compliance/privacy_requests.html
 #: apps/compliance/templates/email/compliance/notice_decision/body.html
@@ -12220,6 +12236,10 @@ msgid ""
 msgstr ""
 "El id público del contenido, tal como aparece en el Manager (un código largo con letras, números y"
 " guiones)."
+
+#: apps/orders/simulator_views.py
+msgid "The quantity of one item must be 1 to %(max)d, summing repeated lines."
+msgstr "La cantidad de un artículo debe estar entre 1 y %(max)d, sumando las líneas repetidas."
 
 #: apps/cms/blocks.py
 msgid ""

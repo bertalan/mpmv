@@ -2000,7 +2000,7 @@ msgstr "Gehört unter"
 msgid "block %(number)s, %(label)s"
 msgstr "Block %(number)s, %(label)s"
 
-#: apps/manager/templates/manager/platform/orders.html
+#: apps/manager/templates/manager/platform/orders.html apps/orders/simulator_views.py
 msgid "Blocked"
 msgstr "Gesperrt"
 
@@ -5446,6 +5446,10 @@ msgid "Line %(number)d: expected a product id, a quantity and optionally a varia
 msgstr ""
 "Zeile %(number)d: erwartet werden eine Produkt-ID, eine Menge und optional eine Varianten-ID."
 
+#: apps/orders/simulator_views.py
+msgid "Line %(number)d: the quantity must be 1 to %(max)d."
+msgstr "Zeile %(number)d: Die Menge muss zwischen 1 und %(max)d liegen."
+
 #: apps/orders/templates/orders/_cart_mini.html apps/orders/templates/orders/_package.html
 #: themes/base/templates/components/cart_line.html themes/ride/templates/components/cart_line.html
 #: themes/ride/templates/orders/_cart_mini.html themes/ride/templates/orders/_package.html
@@ -6581,8 +6585,12 @@ msgstr ""
 "Ein oder zwei Sätze unter dem Titel. Wenn Sie das Feld leer lassen, wird nur der Titel angezeigt."
 
 #: apps/orders/simulator_views.py
-msgid "One per line: product id, quantity, and optionally a variant id."
-msgstr "Eine pro Zeile: Produkt-ID, Menge und optional Varianten-ID."
+msgid ""
+"One per line: product id, quantity, and optionally a variant id. Draft and archived products can "
+"be simulated too."
+msgstr ""
+"Eine pro Zeile: Produkt-ID, Menge und optional Varianten-ID. Auch Entwürfe und archivierte "
+"Produkte lassen sich simulieren."
 
 #: apps/manager/forms.py
 msgid "Onerous clauses"
@@ -8184,6 +8192,10 @@ msgstr "erneut eingereiht"
 msgid "Quote in progress"
 msgstr "Angebot in Arbeit"
 
+#: apps/orders/simulator_views.py
+msgid "Quote needed"
+msgstr "Angebot erforderlich"
+
 #: apps/orders/customer_views.py
 msgid "Quote requested"
 msgstr "Angebot angefordert"
@@ -8236,6 +8248,10 @@ msgstr "Diese Version online lesen:"
 #: apps/seo/site_links.py
 msgid "Readiness probe"
 msgstr "Bereitschaftsprüfung"
+
+#: apps/orders/simulator_views.py
+msgid "Ready"
+msgstr "Bereit"
 
 #: apps/compliance/templates/compliance/privacy_requests.html
 #: apps/compliance/templates/email/compliance/notice_decision/body.html
@@ -12346,6 +12362,11 @@ msgid ""
 msgstr ""
 "Die öffentliche ID des Inhalts, wie sie im Manager angezeigt wird (ein langer Code aus Buchstaben,"
 " Zahlen und Bindestrichen)."
+
+#: apps/orders/simulator_views.py
+msgid "The quantity of one item must be 1 to %(max)d, summing repeated lines."
+msgstr ""
+"Die Menge eines Artikels muss zwischen 1 und %(max)d liegen, wiederholte Zeilen werden addiert."
 
 #: apps/cms/blocks.py
 msgid ""
