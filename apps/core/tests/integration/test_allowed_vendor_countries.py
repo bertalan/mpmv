@@ -294,12 +294,13 @@ def test_a_non_eu_country_is_refused_and_nothing_is_saved(
     assert not AuditLog.objects.exists()
 
 
-def test_every_eu_member_state_is_accepted(operator: PlatformOperator) -> None:
+@pytest.mark.parametrize("code", sorted(EU_MEMBER_STATES))
+def test_every_eu_member_state_is_accepted(operator: PlatformOperator, code: str) -> None:
     changeset = set_allowed_vendor_countries(
-        ["IT"], actor=make_user(owner=True), reason=REASON, ctx=CTX
+        [code], actor=make_user(owner=True), reason=REASON, ctx=CTX
     )
-    assert not changeset.is_empty
-    assert allowed_vendor_countries() == {"IT"}
+    assert not changeset.is_empty or code in operator.allowed_vendor_countries
+    assert allowed_vendor_countries() == {code}
 
 
 def test_the_admin_keeps_the_field_read_only() -> None:
@@ -327,5 +328,9 @@ def test_a_stored_non_eu_code_gives_a_system_check_warning(operator: PlatformOpe
     messages = check_vendor_countries_are_eu(None, databases=["default"])
     assert [m.id for m in messages] == ["core.W922"]
     assert "GB, US" in messages[0].msg
-    assert allowed_vendor_countries() >= {"GB", "US"}, "stored values are not dropped"
+    assert PlatformOperator.objects.get(pk=operator.pk).allowed_vendor_countries[-2:] == [
+        "GB",
+        "US",
+    ], "stored values are not dropped"
+    assert allowed_vendor_countries() == set(EU_27), "but never offered to a vendor"
     assert check_vendor_countries_are_eu(None, databases=None) == []

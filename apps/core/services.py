@@ -34,6 +34,7 @@ from . import crypto, encryption, flags, mail
 from .audit import VENDOR_MODEL, AuditContext, record, user_context
 from .changeset import ChangeSet, to_jsonable
 from .countries import (
+    EU_MEMBER_STATES,
     InvalidCountry,
     default_allowed_vendor_countries,
     non_eu_countries,
@@ -416,13 +417,15 @@ def holds_permission(user: AbstractBaseUser | AnonymousUser, *labels: str) -> bo
 def allowed_vendor_countries(at: dt.datetime | None = None) -> frozenset[str]:
     """The countries where a vendor may be established at `at` (default: now).
 
-    Before any operator is configured, the default (the EU-27) applies.
+    Before any operator is configured, the default (the EU-27) applies. Only EU member states
+    are returned (D-59, CMP.18): a non-EU code left in the stored set stays visible to the
+    platform owner (config page, system check) but is never offered or accepted for a vendor.
     """
     try:
         countries = current_operator(at).allowed_vendor_countries
     except NoPlatformOperator:
         countries = default_allowed_vendor_countries()
-    return frozenset(countries)
+    return frozenset(countries) & EU_MEMBER_STATES
 
 
 def vendors_outside(countries: frozenset[str]) -> list[dict[str, str]]:
