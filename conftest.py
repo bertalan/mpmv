@@ -182,7 +182,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         item.add_marker(getattr(pytest.mark, suite))
         if "security" in Path(str(item.path)).parts[:-1]:
             item.add_marker(pytest.mark.security)
-        if _runs_migrations(item) and _flushes_database(item):
+        if _runs_migrations(item):
             item.add_marker(pytest.mark.slow)
         if _flushes_database(item):
             # Under xdist (--dist loadgroup) a transactional test flushes the rows its worker's
@@ -325,8 +325,15 @@ def _module_seed(
     the module. A test of the module that does not ask for `demo_seed` would see the seeded rows:
     `_no_unseeded_test_in_a_seeded_module` fails it, so such tests go before the first seeded one
     or into their own module.
+
+    A module that uses `demo_seed` must not hold a `transaction=True` test or import
+    `MigrationExecutor`: their flush or DDL would run inside the open module transaction
+    (guarded: the fixture and `_no_unseeded_test_in_a_seeded_module` fail loudly).
     """
     from django.db import transaction
+
+    if "MigrationExecutor" in vars(request.module):
+        pytest.fail("a module that uses `demo_seed` must not import MigrationExecutor (OPS.7)")
 
     from apps.seed.services import TEST_CONTEXT, seed
 
@@ -344,6 +351,19 @@ def _module_seed(
 
 @pytest.fixture(autouse=True)
 def _no_unseeded_test_in_a_seeded_module(request: pytest.FixtureRequest) -> None:
+    """Fail a test that would see the module's shared seed without asking for it.
+
+    The guard depends on test order: it trips for a non-seed test that runs after the first
+    seeded test of its module. CI (xdist `load`/`loadgroup`, collection order) never does that,
+    but local reordering does (`--ff`, `--lf`, a hand-picked node-id order, pytest-randomly):
+    such a failure is this guard, not a broken test. Run the module in file order instead.
+    A `transaction=True` test in a seeded module fails too: its flush would wipe the seed.
+    """
+    if getattr(request.module, "_MODULE_SEED_ACTIVE", False) and _flushes_database(request.node):
+        pytest.fail(
+            "a transaction=True test cannot share a module with `demo_seed`: its flush would "
+            "truncate inside the module's open transaction; move it to another module"
+        )
     if getattr(request.module, "_MODULE_SEED_ACTIVE", False) and "demo_seed" not in (
         request.fixturenames
     ):
