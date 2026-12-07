@@ -6,12 +6,14 @@ severity; counts; and, for a failed nuclei run, a coarse error class taken from 
 evidence, parameters and raw scanner output are never printed.
 
     python3 -I tools/stage_scan_report.py zap-check REPORT     exit 3 when missing or malformed
-    python3 -I tools/stage_scan_report.py zap-list REPORT      alert lines
-    python3 -I tools/stage_scan_report.py zap-counts REPORT    "high medium low"
+    python3 -I tools/stage_scan_report.py zap-list REPORT [RULES]    alert lines
+    python3 -I tools/stage_scan_report.py zap-counts REPORT [RULES]  "high medium low"
     python3 -I tools/stage_scan_report.py nuclei-list REPORT   finding lines
     python3 -I tools/stage_scan_report.py nuclei-counts REPORT "critical high medium"
     python3 -I tools/stage_scan_report.py nuclei-error LOG     error class, one word
 """
+
+from __future__ import annotations
 
 import json
 import re
@@ -75,6 +77,22 @@ def zap_alerts(path: Path) -> list[tuple[str, str, str]]:
     return alerts
 
 
+def ignored_plugins(rules: Path | None) -> set[str]:
+    """Plugin ids with an IGNORE action in a ZAP rules file (tab-separated, # comments).
+
+    ZAP's baseline `-c` file only silences the console output of the tool: the JSON report still
+    holds every alert, so the accepts must be applied again when the report is counted.
+    """
+    if rules is None or not rules.is_file():
+        return set()
+    ids = set()
+    for line in rules.read_text().splitlines():
+        fields = line.split("\t")
+        if not line.startswith("#") and len(fields) >= 2 and fields[1].strip() == "IGNORE":
+            ids.add(fields[0].strip())
+    return ids
+
+
 def nuclei_findings(path: Path) -> list[tuple[str, str]]:
     """(template id, severity) per finding; empty when the report is missing."""
     if not path.is_file():
@@ -101,16 +119,18 @@ def nuclei_error_class(path: Path) -> str:
     return "unknown"
 
 
-def zap_alerts_or_none(path: Path) -> list[tuple[str, str, str]]:
-    """zap_alerts, but a malformed report gives no alerts; zap-check reports the error."""
+def zap_alerts_or_none(path: Path, rules: Path | None = None) -> list[tuple[str, str, str]]:
+    """zap_alerts minus the accepted plugins; a malformed report gives no alerts (zap-check)."""
+    ignored = ignored_plugins(rules)
     try:
-        return zap_alerts(path)
+        return [a for a in zap_alerts(path) if a[0] not in ignored]
     except (ValueError, AttributeError):
         return []
 
 
 def main(argv: list[str]) -> int:
     command, path = argv[1], Path(argv[2])
+    rules = Path(argv[3]) if len(argv) > 3 else None
     if command == "zap-check":
         # A missing or malformed report is a scanner error. Nothing of the file is printed.
         if not path.is_file():
@@ -122,10 +142,15 @@ def main(argv: list[str]) -> int:
             print("report unreadable")
             return 3
     elif command == "zap-list":
-        for plugin, risk, name in zap_alerts_or_none(path):
+        for plugin, risk, name in zap_alerts_or_none(path, rules):
             print(f"ZAP alert: plugin {plugin}, risk {risk}, {name}")
+        # Accepts stay visible in the log, but are not alerts and are not counted.
+        ignored = ignored_plugins(rules)
+        for plugin, risk, name in zap_alerts_or_none(path):
+            if plugin in ignored:
+                print(f"accepted: plugin {plugin} {name} ({risk})")
     elif command == "zap-counts":
-        risks = [risk for _, risk, _ in zap_alerts_or_none(path)]
+        risks = [risk for _, risk, _ in zap_alerts_or_none(path, rules)]
         print(*(risks.count(r) for r in ("high", "medium", "low")))
     elif command == "nuclei-list":
         for template, severity in nuclei_findings(path):
