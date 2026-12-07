@@ -25,7 +25,8 @@ _spec.loader.exec_module(lint)
 def _hits(tmp_path: Path, source: str) -> list[str]:
     path = tmp_path / "t.html"
     path.write_text(source, encoding="utf-8")
-    return lint.bare_text(path)
+    hits: list[str] = lint.bare_text(path)
+    return hits
 
 
 @pytest.mark.parametrize(
