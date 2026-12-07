@@ -25,6 +25,7 @@ from apps.core.geocoding import AddressQuery, engine
 from apps.core.tests.factories import GeocodeCacheEntryFactory
 from apps.events.models import EventPage
 from apps.events.tests.factories import EventPageFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -130,7 +131,7 @@ def test_the_where_panel_renders_the_picker_for_the_map_module(
     assert f'data-find-url="{reverse("geocoding_find")}"' in html
     assert 'data-tile-url="/maps/tiles/{z}/{x}/{y}.png"' in html
     assert "OpenStreetMap contributors" in html
-    assert "Find coordinates" in html
+    assert translated("Find coordinates") in html
 
 
 def test_the_picker_loads_the_vendored_leaflet_and_the_map_module(client: Client) -> None:

@@ -18,7 +18,7 @@ from apps.accounts.tests.factories import TOTPDeviceFactory, UserFactory
 from apps.accounts.tests.mfa import password_login
 from apps.cms.services import seed_site
 from apps.core.i18n import primary_language
-from tests.i18n import other_language
+from tests.i18n import other_language, translated
 
 pytestmark = pytest.mark.django_db
 
@@ -99,7 +99,7 @@ def test_the_header_has_a_labelled_disclosure_navigation(
 ) -> None:
     html, _ = rendered_page
     header = html.split('<header class="site-header">', 1)[1].split("</header>", 1)[0]
-    nav = re.search(r'<nav id="site-nav"[^>]*aria-label="Main"', header)
+    nav = re.search(rf'<nav id="site-nav"[^>]*aria-label="{translated("Main")}"', header)
     assert nav is not None
     button = re.search(r"<button[^>]*aria-controls=\"site-nav\"[^>]*>", header)
     assert button is not None
@@ -112,7 +112,8 @@ def test_the_header_has_a_labelled_disclosure_navigation(
 def test_the_header_has_the_language_switcher(rendered_page: tuple[str, list[str]]) -> None:
     html, _ = rendered_page
     header = html.split('<header class="site-header">', 1)[1].split("</header>", 1)[0]
-    assert re.search(r'<nav class="language-switcher" aria-label="Language"', header)
+    label = translated("Language")
+    assert re.search(rf'<nav class="language-switcher" aria-label="{label}"', header)
     for code in (primary_language(), other_language()):
         assert f'name="language" value="{code}"' in header
 
