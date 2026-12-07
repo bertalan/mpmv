@@ -46,7 +46,7 @@ class FitmentInlinePanel(NFCInlinePanel):
     """
 
     class BoundPanel(NFCInlinePanel.BoundPanel):  # type: ignore[name-defined,misc]  # Wagtail is untyped
-        template_name = "events/panels/fitment_inline_panel.html"
+        template_name = "events/admin/fitment_inline_panel.html"
 
         def get_context_data(self, parent_context: Any = None) -> dict[str, Any]:
             # A panel's template context has no request context processors: pass the nonce on.
