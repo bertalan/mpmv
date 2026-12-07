@@ -124,7 +124,7 @@ msgid_plural "%(counter)s items"
 msgstr[0] "%(counter)s articolo"
 msgstr[1] "%(counter)s articoli"
 
-#: apps/themes/admin_views.py
+#: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid "%(counter)s pair fails."
 msgid_plural "%(counter)s pairs fail."
 msgstr[0] "%(counter)s coppia non è conforme."
@@ -1978,6 +1978,10 @@ msgstr "blocco %(number)s, %(label)s"
 msgid "Blocked"
 msgstr "Bloccato"
 
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Body text with a %(link)s."
+msgstr "Testo del corpo con un %(link)s."
+
 #: apps/events/templates/events/event_page.html
 msgid "Booth %(booth)s"
 msgstr "Stand %(booth)s"
@@ -2354,6 +2358,10 @@ msgstr "Chat o messaggio"
 msgid "check"
 msgstr "da verificare"
 
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Check contrast"
+msgstr "Verifichi il contrasto"
+
 #: apps/manager/templates/manager/platform/stray_payments.html
 msgid "Check now"
 msgstr "Verifica ora"
@@ -2603,6 +2611,16 @@ msgstr ""
 msgid "Choose the shop the card leads to. A card to a shop that is not open is left out."
 msgstr ""
 "Scegli il negozio a cui porta la scheda. Una scheda verso un negozio non aperto viene omessa."
+
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid ""
+"Choose up to three base colours. Every other colour is derived from them, and every pair of text "
+"and background is checked against the contrast minimums of WCAG 2.2 AA. A palette that fails a "
+"pair cannot be saved."
+msgstr ""
+"Scelga fino a tre colori di base. Tutti gli altri colori ne derivano e ogni coppia di testo e "
+"sfondo viene verificata rispetto ai minimi di contrasto WCAG 2.2 AA. Una palette in cui una coppia"
+" non è conforme non può essere salvata."
 
 #: apps/events/models.py
 msgid ""
@@ -2945,6 +2963,14 @@ msgstr "Vai al riepilogo"
 #: apps/accounts/templates/accounts/action_link/continue.html
 msgid "Continue to your request"
 msgstr "Continua con la tua richiesta"
+
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Contrast checks"
+msgstr "Verifiche del contrasto"
+
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Contrast of every pair of colours"
+msgstr "Contrasto di ogni coppia di colori"
 
 #: apps/seo/templates/seo/consent/_categories.html
 msgid "Cookie categories"
@@ -3716,6 +3742,14 @@ msgstr "Richieste di cancellazione"
 msgid "Error"
 msgstr "Errore"
 
+#: apps/orders/ui/present.py
+msgid "estimated delivery from %(first)s to %(last)s"
+msgstr "consegna prevista dal %(first)s al %(last)s"
+
+#: apps/orders/ui/present.py
+msgid "estimated delivery on %(day)s"
+msgstr "consegna prevista il %(day)s"
+
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
 msgstr "Evento"
@@ -3730,6 +3764,7 @@ msgstr "Viste degli eventi"
 
 #: apps/events/feeds.py apps/events/templates/events/_results.html apps/manager/sections.py
 #: apps/manager/site_map.py apps/manager/templates/manager/shop/events.html
+#: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Events"
 msgstr "Eventi"
 
@@ -3782,7 +3817,7 @@ msgstr "Ogni mese, in un giorno"
 msgid "Every other session has ended. The platform staff were told."
 msgstr "Tutte le altre sessioni sono terminate. Lo staff della piattaforma è stato avvisato."
 
-#: apps/themes/admin_views.py
+#: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid "Every pair passes."
 msgstr "Tutte le coppie sono conformi."
 
@@ -3885,7 +3920,7 @@ msgstr "Fatti e circostanze"
 msgid "Facts and circumstances relied on"
 msgstr "Fatti e circostanze su cui si fonda la decisione"
 
-#: apps/themes/admin_views.py
+#: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid "Fail"
 msgstr "Non conforme"
 
@@ -3893,7 +3928,7 @@ msgstr "Non conforme"
 msgid "Failed render jobs"
 msgstr "Elaborazioni di immagini non riuscite"
 
-#: apps/cms/templates/cms/vendor_landing_page.html
+#: apps/cms/templates/cms/vendor_landing_page.html apps/seo/page_builders.py
 #: themes/ride/templates/cms/vendor_landing_page.html
 msgid "Featured products"
 msgstr "Prodotti in evidenza"
@@ -4023,6 +4058,10 @@ msgstr "Si adatta a tutto"
 #: apps/catalog/templates/catalog/includes/product_fitment.html
 msgid "Fits everything."
 msgstr "Adatto a tutto."
+
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Fix"
+msgstr "Correzione"
 
 #: themes/base/templates/components/footer.html themes/ride/templates/components/footer.html
 msgid "Footer"
@@ -5352,6 +5391,10 @@ msgstr "Righe"
 msgid "Link"
 msgstr "Link"
 
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "link"
+msgstr "link"
+
 #: apps/cms/blocks.py
 msgid "Link after the launch"
 msgstr "Link dopo il lancio"
@@ -5380,6 +5423,10 @@ msgstr "Link all'elenco completo"
 #: apps/seo/site_links.py
 msgid "Liveness probe"
 msgstr "Controllo di attività"
+
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Load colours"
+msgstr "Carichi i colori"
 
 #: themes/base/templates/components/button.html
 msgid "Loading"
@@ -5567,6 +5614,10 @@ msgstr "Prezzo massimo"
 msgid "Menu"
 msgstr "Menu"
 
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Menu on the band"
+msgstr "Menu sulla fascia"
+
 #: apps/catalog/templates/admin/catalog/brand/merge.html
 msgid "Merge"
 msgstr "Unisci"
@@ -5594,6 +5645,10 @@ msgstr "Unisci i marchi selezionati in un altro marchio"
 #: apps/orders/templates/orders/customer_order.html
 msgid "Messages we sent you about this package"
 msgstr "Messaggi che ti abbiamo inviato su questo pacco"
+
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Minimum"
+msgstr "Minimo"
 
 #: apps/catalog/templates/catalog/includes/listing_filters.html
 #: themes/ride/templates/catalog/includes/listing_filters.html
@@ -5749,6 +5804,7 @@ msgstr "Mai"
 msgid "never used"
 msgstr "mai usata"
 
+#: apps/themes/templates/themes/admin/palette_builder.html
 #: themes/base/templates/components/badge.html
 msgid "New"
 msgstr "Novità"
@@ -5865,7 +5921,7 @@ msgstr "Questo autore non ha ancora articoli."
 msgid "No articles have been published yet."
 msgstr "Non è ancora stato pubblicato nessun articolo."
 
-#: apps/themes/admin_views.py
+#: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid "No base colour to change for this pair."
 msgstr "Nessun colore di base da modificare per questa coppia."
 
@@ -6182,6 +6238,10 @@ msgstr ""
 #: apps/orders/customer_views.py
 msgid "not yet"
 msgstr "non ancora"
+
+#: apps/accounts/views.py themes/base/templates/layouts/base.html
+msgid "Not yet available in this language; shown in %(endonym)s"
+msgstr "Non ancora disponibile in questa lingua; mostrato in %(endonym)s"
 
 #: apps/manager/fitment_shop_forms.py apps/manager/staff_draft_views.py
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
@@ -7150,6 +7210,10 @@ msgstr ""
 "Pacchi pagati non ancora spediti, dal più vecchio. I pacchi spediti o chiusi si trovano con il "
 "numero d'ordine qui sopra."
 
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Pair"
+msgstr "Coppia"
+
 #: apps/themes/admin_views.py
 msgid "Palette %(name)s saved."
 msgstr "Palette %(name)s salvata."
@@ -7166,7 +7230,7 @@ msgstr "Nome della palette"
 msgid "Partly refunded"
 msgstr "Rimborsato in parte"
 
-#: apps/themes/admin_views.py
+#: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid "Pass"
 msgstr "Conforme"
 
@@ -7670,6 +7734,7 @@ msgstr "Carrelli preparati"
 #: apps/manager/templates/manager/platform/trust_rule_new.html
 #: apps/manager/templates/manager/shop/fitment_bulk.html
 #: apps/manager/templates/manager/shop/fitment_product.html
+#: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Preview"
 msgstr "Anteprima"
 
@@ -7798,6 +7863,10 @@ msgstr "Prezzo con IVA"
 msgid "Primary"
 msgstr "Primario"
 
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Primary button"
+msgstr "Pulsante principale"
+
 #: apps/vendors/templates/vendors/terms/read.html
 msgid "Print"
 msgstr "Stampa"
@@ -7833,6 +7902,10 @@ msgstr "Produttore: realizziamo i prodotti"
 #: apps/manager/templates/manager/amendment.html apps/manager/templates/manager/shop/order.html
 msgid "Product"
 msgstr "Prodotto"
+
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Product card"
+msgstr "Scheda prodotto"
 
 #: apps/manager/event_block_forms.py
 msgid "Product cards"
@@ -8026,6 +8099,10 @@ msgstr "Preventivo richiesto"
 #: themes/base/templates/components/rating.html
 msgid "Rated %(value)s out of 5"
 msgstr "Valutazione %(value)s su 5"
+
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Ratio"
+msgstr "Rapporto"
 
 #: apps/seo/templates/seo/consent/banner.html themes/ride/templates/seo/consent/banner.html
 msgid "Read more and choose"
@@ -8251,7 +8328,7 @@ msgstr "Rifiuta le proposte selezionate"
 msgid "Rejected"
 msgstr "Rifiutata"
 
-#: apps/cms/templates/cms/includes/term_landing_after.html
+#: apps/cms/templates/cms/includes/term_landing_after.html apps/seo/page_builders.py
 #: themes/ride/templates/cms/includes/term_landing_after.html
 msgid "Related articles"
 msgstr "Articoli correlati"
@@ -8456,6 +8533,10 @@ msgstr "Limita e invia la motivazione"
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
 msgid "Restriction"
 msgstr "Restrizione"
+
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Result"
+msgstr "Esito"
 
 #: themes/base/templates/components/launch_countdown.html
 #: themes/ride/templates/components/launch_countdown.html
@@ -8672,7 +8753,7 @@ msgstr "Salva il blocco"
 msgid "Save draft"
 msgstr "Salva la bozza"
 
-#: apps/themes/admin_views.py
+#: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid ""
 "Save is off while a pair fails. Use the suggested shade or pick another colour, then check again."
 msgstr ""
@@ -8687,6 +8768,10 @@ msgstr "Salva logo"
 #: themes/ride/templates/seo/consent/banner.html
 msgid "Save my choices"
 msgstr "Salva le mie scelte"
+
+#: apps/themes/templates/themes/admin/palette_builder.html
+msgid "Save palette"
+msgstr "Salvi la palette"
 
 #: apps/manager/templates/manager/shop/closure_form.html
 #: apps/manager/templates/manager/shop/closures.html
@@ -9070,6 +9155,7 @@ msgstr "Spedizione: %(shipping)s EUR"
 #: apps/manager/product_views.py apps/manager/templates/manager/amendment.html
 #: apps/manager/templates/manager/layout.html apps/manager/templates/manager/platform/orders.html
 #: apps/manager/templates/manager/platform/product.html
+#: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Shop"
 msgstr "Negozio"
 
@@ -9489,9 +9575,9 @@ msgstr "Clausola tipo su legge applicabile e foro"
 msgid "Stars from which a review is shown"
 msgstr "Stelle da cui una recensione viene mostrata"
 
-#: apps/themes/admin_views.py
+#: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid "Start from"
-msgstr "Parti da"
+msgstr "Parta da"
 
 #: apps/manager/templates/manager/platform/notice_detail.html
 msgid "Start review"
@@ -12346,6 +12432,11 @@ msgstr ""
 "Il venditore ti dirà come restituire la merce. Conserva questo messaggio come prova del tuo "
 "recesso."
 
+#: apps/orders/templates/email/orders/order_confirmation/body.html
+#: apps/orders/templates/email/orders/order_confirmation/body.txt
+msgid "The seller's shop is closed: your package will be dispatched from %(dispatch_on)s."
+msgstr "Il negozio del venditore è chiuso: il tuo pacco sarà spedito a partire dal %(dispatch_on)s."
+
 #: apps/vendors/models.py
 msgid "The seller."
 msgstr "Il venditore."
@@ -13297,10 +13388,6 @@ msgstr ""
 "Confermiamo che il %(submitted_at)s hai dichiarato, con la funzione di recesso del nostro sito, di"
 " recedere dal contratto per le seguenti parti dell'ordine %(order_number)s:"
 
-#: apps/accounts/views.py
-msgid "This content is not available in this language."
-msgstr "Questo contenuto non è disponibile in questa lingua."
-
 #: apps/orders/ui/forms.py
 msgid "This does not look like an EU VAT number. Check the prefix and the digits."
 msgstr "Questa non sembra una partita IVA dell'UE. Controlla il prefisso e le cifre."
@@ -13542,11 +13629,6 @@ msgid ""
 msgstr ""
 "Questo pacco è %(state)s: un ordine si può modificare solo prima della spedizione, mentre il pacco"
 " è in attesa o accettato."
-
-#: apps/catalog/templates/catalog/listing.html apps/catalog/templates/catalog/product.html
-#: themes/ride/templates/catalog/listing.html themes/ride/templates/catalog/product.html
-msgid "This page is not available in your language yet."
-msgstr "Questa pagina non è ancora disponibile nella tua lingua."
 
 #: apps/manager/fitment_forms.py
 msgid "This parent does not exist."
@@ -14023,6 +14105,12 @@ msgstr ""
 "dati del venditore nella conferma d'ordine (pagina ed e-mail) e nel riepilogo dell'ordine al "
 "momento dell'acquisto)"
 
+#: apps/accounts/forms.py
+msgid "Too many attempts. Please try again in %(minutes)s minute."
+msgid_plural "Too many attempts. Please try again in %(minutes)s minutes."
+msgstr[0] "Troppi tentativi. Riprovi tra %(minutes)s minuto."
+msgstr[1] "Troppi tentativi. Riprovi tra %(minutes)s minuti."
+
 #: apps/accounts/action_link_views.py apps/accounts/decorators.py apps/manager/stray_views.py
 #: apps/orders/customer_views.py apps/vendors/views.py
 msgid "Too many attempts. Please try again later."
@@ -14369,9 +14457,9 @@ msgstr "Usa il valore predefinito del negozio"
 msgid "Use this device's screen lock or a security key."
 msgstr "Usi il blocco schermo di questo dispositivo o una chiave di sicurezza."
 
-#: apps/themes/admin_views.py
+#: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid "Use this: %(colour)s for %(field)s"
-msgstr "Usa questo: %(colour)s per %(field)s"
+msgstr "Usi questo: %(colour)s per %(field)s"
 
 #: apps/manager/fitment_views.py apps/manager/templates/manager/platform/fitment_node.html
 msgid "Used by"
@@ -16302,6 +16390,14 @@ msgstr ""
 "Il Suo negozio non ha un numero di telefono. Chi vende a consumatori deve indicarlo: gli "
 "acquirenti lo vedono nelle informazioni sul recesso e nella conferma d’ordine. Lo invii allo staff"
 " della piattaforma; fino ad allora non può pubblicare prodotti."
+
+#: apps/orders/templates/email/orders/vendor_new_order/body.html
+#: apps/orders/templates/email/orders/vendor_new_order/body.txt
+msgid ""
+"Your shop is closed: the buyer was told that the package will be dispatched from %(dispatch_on)s."
+msgstr ""
+"Il Suo negozio è chiuso: all'acquirente è stato comunicato che il pacco sarà spedito a partire dal"
+" %(dispatch_on)s."
 
 #: apps/manager/event_views.py
 msgid "Your shop is not active yet, so events cannot be changed."
