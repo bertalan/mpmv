@@ -1,15 +1,19 @@
 """I18N.15 (3): removing a language or changing the primary one is a command with redirects.
 
 Dry run by default, a ChangeSet, `AuditLog` entries, prefix redirects for the old URLs; a
-settings-only removal or primary change is refused by `core.E914`.
+settings-only removal or primary change is refused by `core.E914`. A primary language without its
+Wagtail locale is refused by `core.E916` (every page header would fail on `Locale.get_active()`).
 """
 
 from io import StringIO
+from typing import Any
 
 import pytest
 from django.core import checks
 from django.core.management import CommandError, call_command
+from django.db.utils import OperationalError
 from django.test import Client
+from wagtail.models import Locale
 
 from apps.core.audit import AuditContext
 from apps.core.language_checks import check_language_state
@@ -54,11 +58,45 @@ def test_a_settings_only_primary_change_is_refused(settings) -> None:  # type: i
 
 def test_adding_a_language_by_settings_is_accepted_and_recorded(settings) -> None:  # type: ignore[no-untyped-def]
     settings.LANGUAGES = [("en", "English"), ("it", "Italiano"), ("de", "Deutsch")]
+    settings.WAGTAIL_CONTENT_LANGUAGES = settings.LANGUAGES
     settings.LANGUAGE_CODE = "en"
+    Locale.objects.get_or_create(language_code="en")  # the it,de job migrates only `it`
     _record(["en", "it"])
     assert check_language_state(None, databases=["default"]) == []
     sync_language_state()
     assert current_language_codes() == ["en", "it", "de"]
+
+
+def test_a_primary_language_without_its_wagtail_locale_is_refused(settings) -> None:  # type: ignore[no-untyped-def]
+    settings.LANGUAGES = [("nl", "Nederlands"), ("en", "English")]
+    settings.WAGTAIL_CONTENT_LANGUAGES = settings.LANGUAGES
+    settings.LANGUAGE_CODE = "nl"
+    _record(["nl", "en"])  # applied with change_languages: no settings conflict
+    assert not Locale.objects.filter(language_code="nl").exists()
+
+    messages = check_language_state(None, databases=["default"])
+
+    assert [m.id for m in messages] == ["core.E916"]
+    assert isinstance(messages[0], checks.Error)
+    assert "'nl'" in messages[0].msg
+    Locale.objects.create(language_code="nl")
+    assert check_language_state(None, databases=["default"]) == []
+
+
+def test_the_locale_check_is_silent_when_the_database_is_not_reachable(
+    settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.LANGUAGES = [("nl", "Nederlands"), ("en", "English")]
+    settings.WAGTAIL_CONTENT_LANGUAGES = settings.LANGUAGES
+    settings.LANGUAGE_CODE = "nl"
+    _record(["nl", "en"])
+
+    def unreachable(cls: type[Locale]) -> Locale:
+        raise OperationalError("the database is not reachable")
+
+    monkeypatch.setattr(Locale, "get_default", classmethod(unreachable))
+
+    assert check_language_state(None, databases=["default"]) == []
 
 
 def test_the_check_does_nothing_without_a_database_request() -> None:
@@ -187,7 +225,9 @@ def test_manager_api_and_admin_paths_are_never_redirected(path: str) -> None:
 
 def test_apply_records_the_removed_language_and_settings_must_drop_it(settings) -> None:  # type: ignore[no-untyped-def]
     settings.LANGUAGES = [("en", "English"), ("it", "Italiano"), ("de", "Deutsch")]
+    settings.WAGTAIL_CONTENT_LANGUAGES = settings.LANGUAGES
     settings.LANGUAGE_CODE = "en"
+    Locale.objects.get_or_create(language_code="en")  # the it,de job migrates only `it`
     _record(["en", "it", "de"])
     call_command("change_languages", "--to", "en,it", "--apply", stdout=StringIO())
     assert SiteLanguages.objects.get().removed == ["de"]
@@ -198,7 +238,9 @@ def test_apply_records_the_removed_language_and_settings_must_drop_it(settings) 
 
 def test_re_enabling_by_the_command_clears_the_removed_record(settings) -> None:  # type: ignore[no-untyped-def]
     settings.LANGUAGES = [("en", "English"), ("it", "Italiano"), ("de", "Deutsch")]
+    settings.WAGTAIL_CONTENT_LANGUAGES = settings.LANGUAGES
     settings.LANGUAGE_CODE = "en"
+    Locale.objects.get_or_create(language_code="en")  # the it,de job migrates only `it`
     _record(["en", "it", "de"])
     call_command("change_languages", "--to", "en,it", "--apply", stdout=StringIO())
     call_command("change_languages", "--to", "en,it,de", "--apply", stdout=StringIO())
