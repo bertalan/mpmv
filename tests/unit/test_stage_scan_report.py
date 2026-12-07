@@ -70,6 +70,41 @@ def test_zap_counts_match_the_listing(zap_report: Path) -> None:
     assert run("zap-counts", zap_report).split() == ["0", "1", "2"]
 
 
+def _tool(command: str, report: Path, rules: Path) -> str:
+    return subprocess.run(  # noqa: S603 - fixed argv, synthetic fixtures
+        [sys.executable, "-I", str(TOOL), command, str(report), str(rules)],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+
+def test_accepted_plugins_are_neither_listed_nor_counted(zap_report: Path, tmp_path: Path) -> None:
+    rules = tmp_path / "rules.tsv"
+    rules.write_text(
+        "# comment line\n10038\tIGNORE\t(accepted medium)\n10020\tWARN\t(not ignored)\n"
+    )
+    assert _tool("zap-counts", zap_report, rules).split() == ["0", "0", "2"]
+    listing = _tool("zap-list", zap_report, rules)
+    assert "ZAP alert: plugin 10038" not in listing
+    assert "accepted: plugin 10038 Content Security Policy Header Not Set (medium)" in listing
+    assert "ZAP alert: plugin 10020" in listing
+    assert "accepted: plugin 10020" not in listing
+    assert SECRET_HOST not in listing
+
+
+def test_repository_rules_file_accepts_csrf_but_not_other_mediums(tmp_path: Path) -> None:
+    alerts = [
+        {"pluginid": "10202", "riskcode": "2", "name": "Anti-CSRF"},
+        {"pluginid": "10038", "riskcode": "2", "name": "CSP"},
+    ]
+    report = tmp_path / "accepted.json"
+    report.write_text(json.dumps({"site": [{"alerts": alerts}]}))
+    rules = ROOT / "deploy" / "ci" / "zap-rules.tsv"
+    assert _tool("zap-counts", report, rules).split() == ["0", "1", "0"]
+    assert run("zap-counts", report).split() == ["0", "2", "0"]  # no rules file: both count
+
+
 def test_missing_reports_count_as_zero(tmp_path: Path) -> None:
     assert run("zap-counts", tmp_path / "none.json").split() == ["0", "0", "0"]
     assert run("nuclei-counts", tmp_path / "none.jsonl").split() == ["0", "0", "0"]
