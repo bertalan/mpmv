@@ -3,9 +3,11 @@ every other case is a 404, and canonical and hreflang use the new slug."""
 
 import pytest
 from django.apps import apps
+from django.conf import settings
 from django.test import Client
 from wagtail.models import Site
 
+from apps.catalog import slugs
 from apps.core.audit import AuditContext
 from apps.vendors.models import Vendor
 from apps.vendors.services import change_vendor_slug
@@ -35,8 +37,12 @@ def test_the_old_address_keeps_query_and_language_prefix(client: Client) -> None
     _renamed()
     plain = client.get("/shop/old-shop/?page=2&q=x")
     assert (plain.status_code, plain["Location"]) == (301, "/shop/new-shop/?page=2&q=x")
-    prefixed = client.get("/it/shop/old-shop/")
-    assert (prefixed.status_code, prefixed["Location"]) == (301, "/it/shop/new-shop/")
+    other = next(code for code, _name in settings.LANGUAGES if code != settings.LANGUAGE_CODE)
+    default = settings.LANGUAGE_CODE
+    old = slugs.vendor_path(other, "old-shop", default_language=default)
+    new = slugs.vendor_path(other, "new-shop", default_language=default)
+    prefixed = client.get(old)
+    assert (prefixed.status_code, prefixed["Location"]) == (301, new)
 
 
 def test_head_follows_the_same_rule(client: Client) -> None:

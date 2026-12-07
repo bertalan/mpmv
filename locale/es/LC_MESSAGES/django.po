@@ -3748,6 +3748,14 @@ msgstr "Solicitudes de supresión"
 msgid "Error"
 msgstr "Error"
 
+#: apps/orders/ui/present.py
+msgid "estimated delivery from %(first)s to %(last)s"
+msgstr "entrega prevista del %(first)s al %(last)s"
+
+#: apps/orders/ui/present.py
+msgid "estimated delivery on %(day)s"
+msgstr "entrega prevista el %(day)s"
+
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
 msgstr "Evento"
@@ -3923,7 +3931,7 @@ msgstr "No conforme"
 msgid "Failed render jobs"
 msgstr "Procesos de imagen fallidos"
 
-#: apps/cms/templates/cms/vendor_landing_page.html
+#: apps/cms/templates/cms/vendor_landing_page.html apps/seo/page_builders.py
 #: themes/ride/templates/cms/vendor_landing_page.html
 msgid "Featured products"
 msgstr "Productos destacados"
@@ -8331,7 +8339,7 @@ msgstr "Rechazar las propuestas seleccionadas"
 msgid "Rejected"
 msgstr "Rechazada"
 
-#: apps/cms/templates/cms/includes/term_landing_after.html
+#: apps/cms/templates/cms/includes/term_landing_after.html apps/seo/page_builders.py
 #: themes/ride/templates/cms/includes/term_landing_after.html
 msgid "Related articles"
 msgstr "Artículos relacionados"
@@ -9979,7 +9987,9 @@ msgstr "La dirección de su tienda ha sido cambiada."
 msgid ""
 "The address of your shop page. Change it with care: links and bookmarks to the old address are "
 "forwarded to the new one, but the old address can never be used again."
-msgstr "La dirección de la página de su tienda. Cámbiela con cuidado: los enlaces y favoritos a la dirección antigua se redirigen a la nueva, pero la dirección antigua no podrá usarse nunca más."
+msgstr ""
+"La dirección de la página de su tienda. Cámbiela con cuidado: los enlaces y favoritos a la "
+"dirección antigua se redirigen a la nueva, pero la dirección antigua no podrá usarse nunca más."
 
 #: apps/ingest/models.py
 msgid "The address that answered."
@@ -11154,7 +11164,10 @@ msgid ""
 "The last part of your shop's web address: lowercase letters, digits and hyphens. The old address "
 "keeps working and forwards visitors to the new one, but you cannot go back to an address you have "
 "used before. Required."
-msgstr "La última parte de la dirección web de su tienda: letras minúsculas, cifras y guiones. La dirección antigua sigue funcionando y redirige a los visitantes a la nueva, pero no puede volver a una dirección que ya haya usado. Obligatorio."
+msgstr ""
+"La última parte de la dirección web de su tienda: letras minúsculas, cifras y guiones. La "
+"dirección antigua sigue funcionando y redirige a los visitantes a la nueva, pero no puede volver a"
+" una dirección que ya haya usado. Obligatorio."
 
 #: apps/events/models.py
 msgid "The last time a change that matters to calendars was published. The platform fills it in."
@@ -12441,6 +12454,11 @@ msgstr ""
 "El vendedor te dirá cómo devolver la mercancía. Conserva este mensaje como prueba de tu "
 "desistimiento."
 
+#: apps/orders/templates/email/orders/order_confirmation/body.html
+#: apps/orders/templates/email/orders/order_confirmation/body.txt
+msgid "The seller's shop is closed: your package will be dispatched from %(dispatch_on)s."
+msgstr "La tienda del vendedor está cerrada: tu paquete se enviará a partir del %(dispatch_on)s."
+
 #: apps/vendors/models.py
 msgid "The seller."
 msgstr "El vendedor."
@@ -12515,7 +12533,9 @@ msgstr ""
 msgid ""
 "The shop page and its products move to the new address. The old address forwards to it "
 "permanently."
-msgstr "La página de la tienda y sus productos pasan a la nueva dirección. La dirección antigua redirige a ella de forma permanente."
+msgstr ""
+"La página de la tienda y sus productos pasan a la nueva dirección. La dirección antigua redirige a"
+" ella de forma permanente."
 
 #: apps/events/models.py
 msgid ""
@@ -16413,6 +16433,14 @@ msgstr ""
 "Su tienda no tiene número de teléfono. Quien vende a consumidores debe indicar uno: los "
 "compradores lo ven en la información sobre el desistimiento y en la confirmación del pedido. "
 "Envíelo al personal de la plataforma; hasta entonces no puede publicar productos."
+
+#: apps/orders/templates/email/orders/vendor_new_order/body.html
+#: apps/orders/templates/email/orders/vendor_new_order/body.txt
+msgid ""
+"Your shop is closed: the buyer was told that the package will be dispatched from %(dispatch_on)s."
+msgstr ""
+"Su tienda está cerrada: se ha informado al comprador de que el paquete se enviará a partir del "
+"%(dispatch_on)s."
 
 #: apps/manager/event_views.py
 msgid "Your shop is not active yet, so events cannot be changed."
