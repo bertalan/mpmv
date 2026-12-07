@@ -183,11 +183,35 @@ def test_a_non_staff_editor_still_updates_translation_drafts_without_publishing(
     page, _english = _live_translated()
     assert page.vendor is not None
     VendorEventPolicy.objects.filter(vendor=page.vendor).update(mode=PolicyMode.ALWAYS_REVIEW)
-    verified_login(client, _editor())
+    editor = _editor()
+    # wagtail-localize 1.15 asks for edit permission on the source page: the "Page editors" role
+    # edits no event, so this editor is given "change" on the pages, and no "publish".
+    group = Group.objects.create(name=f"Event editors {secrets.token_hex(4)}")
+    GroupPagePermission.objects.create(
+        group=group,
+        page=Page.get_first_root_node(),
+        permission=Permission.objects.get(
+            content_type__app_label="wagtailcore", codename="change_page"
+        ),
+    )
+    editor.groups.add(group)
+    verified_login(client, editor)
     assert client.get(_update_url(page)).status_code == 200
     response = client.post(_update_url(page), {})
     assert response.status_code == 302
     assert not _refused(response)
+
+
+def test_an_editor_who_cannot_edit_events_cannot_update_their_translations(
+    client: Client,
+) -> None:
+    """wagtail-localize 1.15 refuses "Update translations" to a user who cannot edit the source
+    page. The "Page editors" role edits no event: it is not widened to keep the old behaviour."""
+    page, _english = _live_translated()
+    assert not page.permissions_for_user(_editor()).can_edit()
+    verified_login(client, _editor())
+    assert _refused(client.get(_update_url(page)))
+    assert _refused(client.post(_update_url(page), {}))
 
 
 def test_staff_still_use_update_translations_on_a_hidden_event(client: Client) -> None:
