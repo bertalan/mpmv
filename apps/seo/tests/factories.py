@@ -1,15 +1,18 @@
 """Factories for the SEO app's models."""
 
+import datetime as dt
 import uuid
 from typing import Any
 
 import factory
+from django.utils import timezone
 from factory.django import DjangoModelFactory
 from wagtail.models import Site
 
+from apps.core.countries import EU_MEMBER_STATES
 from apps.core.i18n import primary_language
 from apps.seo import engine
-from apps.seo.models import ConsentLog, SeoSettings
+from apps.seo.models import ConsentLog, FeedPair, SeoSettings
 
 
 class SeoSettingsFactory(DjangoModelFactory[SeoSettings]):
@@ -45,3 +48,15 @@ class ConsentLogFactory(DjangoModelFactory[ConsentLog]):
     banner_version = engine.BANNER_VERSION
     provider = "self-hosted"
     language = factory.LazyFunction(primary_language)
+
+
+class FeedPairFactory(DjangoModelFactory[FeedPair]):
+    """A current (open-ended) feed pair, off unless asked; pass `country` and `language`."""
+
+    class Meta:
+        model = FeedPair
+
+    country = factory.Iterator(sorted(EU_MEMBER_STATES))
+    language = factory.Sequence(lambda n: f"x{n}")
+    enabled = False
+    valid_from = factory.LazyFunction(lambda: timezone.now() - dt.timedelta(days=1))

@@ -18,6 +18,8 @@ from wagtail.contrib.settings.models import BaseSiteSetting
 from wagtail.images import get_image_model_string
 from wagtail.models import Site
 
+from apps.core.models import Versioned, valid_period_check
+
 from . import engine
 
 
@@ -90,3 +92,27 @@ class ConsentLog(models.Model):
         if not self._state.adding:
             raise ValueError("A consent log row is never changed; add a new one.")
         super().save(*args, **kwargs)
+
+
+class FeedPair(Versioned):
+    """A (target country, language) pair of the Google feed, with the switch that says whether
+    items are published for it (SEO.20). A change is a new row, never an edit (ARC.24 flow in
+    `seo.feed_pairs`); the open-ended row is the current one."""
+
+    country = models.CharField(max_length=2)
+    language = models.CharField(max_length=16)
+    enabled = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["country", "language", "-valid_from"]
+        constraints = [
+            valid_period_check("seo_feedpair_valid_to_after_valid_from"),
+            models.UniqueConstraint(
+                fields=["country", "language"],
+                condition=models.Q(valid_to__isnull=True),
+                name="seo_feedpair_one_current_version",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.country}/{self.language} ({'on' if self.enabled else 'off'})"

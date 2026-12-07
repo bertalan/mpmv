@@ -198,6 +198,28 @@ def delete_config(
 # --- Zones a vendor can use, as snapshots for `engine.resolve_zone`
 
 
+def destination_countries(candidates: Iterable[str]) -> frozenset[str]:
+    """The `candidates` that at least one active vendor's method ships to (SEO.20).
+
+    A method counts when its vendor is active, its carrier is active and its zone covers the
+    country, by an explicit code, by a country group or by the rest of the world. Read by the
+    feed pairs of `seo` (shipping never imports seo): the caller passes the countries it cares
+    about, so the answer never lists countries it did not ask for.
+    """
+    wanted = frozenset(candidates)
+    groups = {group.code: frozenset(group.countries) for group in CountryGroup.objects.all()}
+    zones = ShippingZone.objects.filter(
+        methods__vendor__status=Vendor.Status.ACTIVE, methods__carrier__is_active=True
+    ).distinct()
+    found: set[str] = set()
+    for zone in zones:
+        covered = frozenset(zone.countries).union(
+            *(groups.get(code, frozenset()) for code in zone.country_groups)
+        )
+        found |= wanted if shipping_engine.WORLD in covered else wanted & covered
+    return frozenset(found)
+
+
 def zones_available_to(vendor: Vendor) -> "models.QuerySet[ShippingZone]":
     """The platform zones and `vendor`'s own zones: never another vendor's."""
     return ShippingZone.objects.filter(Q(vendor__isnull=True) | Q(vendor=vendor))
