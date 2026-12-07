@@ -32,7 +32,11 @@ operator's invoicing software (§Accounting connector below); the platform still
 The platform keeps its own legal duties, which are reporting and verification, not accounting:
 DAC7 reporting (CMP.1), DSA notice and action and trader traceability (CMP.5, CMP.11), the GPSR
 marketplace duties (CMP.3), the VAT records of facilitated supplies (CMP.12), and the marketplace
-checks of the Batteries Regulation, PPWR and national EPR laws (CMP.11). Obligations that belong
+checks of the Batteries Regulation, PPWR and national EPR laws (CMP.11). The CMP.12 records are a
+record-keeping duty: they are kept and given to the tax authorities on request. The platform
+produces no VAT-return data, files no OSS or IOSS return and handles no deemed-supplier VAT (owner
+decision 2026-12-07); each vendor files its own returns, and TAX.10 only exports the vendor's own
+sales for that purpose. Obligations that belong
 to the vendor are listed in the vendor obligations checklist and confirmed by the vendor under its
 own responsibility (CMP.10).
 
@@ -82,10 +86,11 @@ own responsibility (CMP.10).
   commissions of the period. The total of a period never goes below zero: an excess larger than
   the vendor's commissions of the whole period carries over to the next period as a vendor credit
   against future commissions, and no cash is paid out (owner, 2026-11-11).
-- Statement content (tax adviser opinion 2026-11-15, D-46). The operator invoices each vendor with
-  a monthly deferred summary invoice (art. 21 c. 4 D.P.R. 633/1972), issued by the 15th of the
-  following month by the operator's own invoicing program from the CMP.2 export. The statement and
-  export carry:
+- Statement content (tax adviser opinion 2026-11-15, D-46). MPMV produces a monthly commission
+  statement per vendor; the invoice for the commission is issued by the owner's accounting system,
+  outside the platform (D-46, owner wording 2026-12-07). That invoice is a monthly deferred summary
+  invoice (art. 21 c. 4 D.P.R. 633/1972), issued by the 15th of the following month from the CMP.2
+  export. The statement and export carry:
   1. the vendor's fiscal data: legal name, registered address, codice fiscale, VAT number with
      the country prefix and the VIES result (status and check date), SDI recipient code or PEC,
      and the fiscal category `IT_ORD`, `IT_FORF`, `EU_VIES` or `EXTRA_UE` (VEN.34);
@@ -649,6 +654,12 @@ Seed obligations (first checklist version; staff can add more):
   years from the end of the year of the transaction and made available electronically on request.
 - Built from the order snapshots (ORD.2) and the VEN.12 identity: an export per vendor and period,
   and a retention rule that keeps the data out of CMP.4 erasure. This is a record, not bookkeeping.
+- **What stays and what goes (owner decision 2026-12-07).** Keeping these records is a duty of
+  every electronic interface that facilitates supplies, like DAC7 reporting, and it does not depend
+  on the deemed-supplier rule: CMP.12 keeps them and exports them to the tax authorities on
+  request. What is removed is the platform producing VAT-return data (OSS union or IOSS returns)
+  and handling deemed-supplier VAT (CMP.18): the platform files no VAT return, and the vendor's own
+  OSS return is fed by the TAX.10 data export.
 
 ### Deemed-supplier rules: decision D-21
 Under article 14a of the VAT directive the platform itself becomes the VAT supplier when a vendor
@@ -661,7 +672,10 @@ answers to Q-65 and Q-66):
 
 - **EU**: at go-live only vendors established in the EU can sell (CMP.13). Non-EU vendors (for
   example from Serbia or China) come later; the opening is designed now as P2 rows CMP.17 to
-  CMP.22 and switched on only with the tax advisor ⚖️ (L).
+  CMP.22 and switched on only with the tax advisor ⚖️ (L). Owner decision 2026-12-07: the
+  platform is not the seller, so the deemed-supplier flows are removed while every vendor is
+  established in an EU country (CMP.18). The rule applies only to sales by non-EU sellers or to
+  imported goods; admitting non-EU vendors needs a new owner decision first.
 - **United Kingdom**: B2C consignments to Great Britain of £135 or less are not sold on the
   platform. The buyer sends an order request to the vendor, who completes the sale outside the
   platform (CMP.14). ⚖️ (L) The tax advisor confirms before go-live that this design is not
@@ -741,28 +755,34 @@ answers to Q-65 and Q-66):
 ### Opening to non-EU vendors `[P2]`
 Designed now, implemented later (D-21). None of this is active at go-live: CMP.13 keeps non-EU
 vendors out until the owner, with the tax advisor, widens the allowed set. Each row is switched on
-by its own setting, off by default.
+by its own setting, off by default. Owner decision 2026-12-07: no row of this section other than
+the CMP.18 guard starts without a new owner decision on admitting non-EU vendors, because a non-EU seller of goods already
+in the EU, or an import of €150 or less, would make the platform the deemed supplier, against the
+principle that the platform is not the seller.
 
 - **CMP.17 — Non-EU origin in shipping.** The ship-from country is stored per shipping method or
   stock location and travels with the package to the tax and shipping engines. It decides whether a
   sale is an import or a supply of goods already in the EU. Zones, indicative delivery times and
   extra days for customs are configured per origin, on top of the shipping methods and special
   areas of SHP.12 and SHP.14.
-- **CMP.18 — Deemed-supplier VAT flows.** Covers goods already in the EU sold by a non-EU vendor
-  (article 14a(2)) and imports in consignments of €150 or less (article 14a(1), IOSS). The tax
-  engine gets a `deemed_supplier` outcome. The order snapshot records the two supplies: vendor to
-  platform, exempt under article 136a, and platform to customer at the destination rate. The VAT
-  of a deemed supply is withheld from the vendor transfer and recorded in the ledger as a
-  `deemed_vat` row. The marketplace issues no invoices: the platform produces the deemed-supplier
-  VAT data and records (the article 242a records of CMP.12, plus OSS union and IOSS return data per
-  member state and period), and the operator's accountant does the fiscal side (registration,
-  returns, payment). ⚖️ (L) Turning the flow on is an owner step with the tax advisor.
-- **CMP.19 — Imports above €150 and IOSS per order.** Before payment the buyer sees who pays
+- **CMP.18 — No deemed-supplier flows (owner decision 2026-12-07; replaces the deemed-supplier
+  VAT flows).** The platform is not the seller and does no bookkeeping, so it never becomes the
+  VAT supplier and produces no OSS or IOSS return data. The deemed-supplier rule (article 14a)
+  applies only to goods already in the EU sold by a non-EU seller (article 14a(2)) and to imports
+  in consignments of €150 or less (article 14a(1)). While every vendor is established in an EU
+  country and dispatches from inside the EU, neither case can arise: the tax engine has no
+  `deemed_supplier` outcome and the ledger no `deemed_vat` kind. CMP.18 makes the condition hold
+  in code: `set_allowed_vendor_countries` (CMP.13) refuses a country outside the EU with a
+  message that a new owner decision is needed, and a package dispatched from outside the EU in a
+  consignment of €150 or less is blocked at checkout once CMP.17 stores the ship-from country (until
+  then the DISPATCH obligation of CMP.10 covers it). If non-EU vendors are ever admitted, a new
+  owner decision, with the tax advisor ⚖️ (L), comes first.
+- **CMP.19 — Imports above €150.** Before payment the buyer sees who pays
   import VAT, customs duty and the carrier's clearance fee: at delivery (DAP, the default) or
-  included in the price (DDP, flag per shipping method, shared with CMP.14). The low-value duty of
-  €3 per item and the €2 handling fee of the EU customs reform are shown where they apply. For
-  consignments of €150 or less under CMP.18, the IOSS number is recorded per order and passed only
-  to the carrier and the vendor for the customs declaration, never shown to buyers.
+  included in the price (DDP, flag per shipping method, shared with CMP.14). Consignments of €150
+  or less from outside the EU are not sold (CMP.18), so no IOSS number is recorded and the €3
+  low-value duty and €2 handling fee of the EU customs reform never apply (owner decision
+  2026-12-07).
 - **CMP.20 — GPSR for products of non-EU manufacturers sold by non-EU vendors.** A product of a
   non-EU manufacturer needs an economic operator established in the EU (GPSR article 16, Market
   Surveillance Regulation article 4): manufacturer, importer, authorised representative or
@@ -877,12 +897,12 @@ regulatory check and when the platform grows.
   (adviser opinion 2026-11-11): no PSD2 licence while every customer payment goes through Stripe Connect.
 - ViDA (directive (EU) 2025/516): Single VAT Registration from 2028-07-01, intra-EU digital
   reporting and e-invoicing from 2030-07-01, both vendor duties. The article 14a change from
-  2027-01-01 does not apply at go-live, since CMP.13 admits only EU-established vendors; CMP.18
-  handles it when non-EU vendors are admitted.
+  2027-01-01 does not apply, since CMP.13 admits only EU-established vendors (CMP.18); admitting
+  non-EU vendors needs a new owner decision.
 - EU customs reform: a €3 duty per item on low-value consignments from 2026-07-01 (regulation (EU)
   2026/382) and a €2 handling fee per item from 2026-11-01 apply to imports only. At go-live D-21
-  admits only EU-established vendors, so they matter only after the opening to non-EU vendors
-  (CMP.19).
+  admits only EU-established vendors, and consignments of €150 or less from outside the EU are not
+  sold (CMP.18, CMP.19), so they do not apply.
 
 ### CMP.28 — Vendors in special territories `[P1]` (follow-up of D-26.3, D-28)
 
@@ -912,14 +932,14 @@ regulatory check and when the platform grows.
 | CMP.9 | WCAG 2.2 SC 3.3.8 (accessible authentication) on the authentication templates of CORE.4 and CORE.5: paste allowed in every password and code field, `autocomplete` tokens (`current-password`, `new-password`, `one-time-code`, `username webauthn`), passkeys offered, Turnstile without a puzzle | P1 | 3 | CORE.4, CORE.5, THM.3 | e2e test pastes a password and a TOTP code; the template lint finds the `autocomplete` tokens; Turnstile runs in managed or invisible mode |
 | CMP.10 | Vendor obligations checklist with self-attestation: versioned `VendorObligation` data with applicability rules, three answers (yes, no, in progress with date) as append-only attestations, date-based and "no" reminders with one-click links, staff flags after N unanswered reminders, optional VEN.16 consequence per obligation, staff view of open answers, seed obligations; email wording approved by counsel through CMP.24 (L); reminder emails link through CORE.15 secure action links | P1 | 24 | VEN.12, VEN.16, ARC.16, ARC.9, CORE.9, SEC.4, CORE.15 | A seed vendor sees only the obligations that apply to it; an "in progress" answer without a date is refused; changing an answer adds a row and an AuditLog entry; a "no" answer sends reminders at the configured cadence that stop when the answer becomes "in progress" or "yes"; an overdue date and N unanswered reminders flag the vendor to staff; every reminder is in the audit log and the outbox; suspension is mentioned only when a consequence is configured |
 | CMP.11 | DSA articles 30–32 (trader data, display on offers, compliance by design, buyer notification) and EPR registration checks per vendor, stream and destination country (Batteries art. 62(6), PPWR art. 45(4), DE/FR/ES national checks), vendor identification on request for product liability; per-country activation off by default, proposed by staff and approved by a platform owner, both steps audited | P1 | 19 | VEN.12, CMP.3, CMP.10, CAT.1, CMP.13 | An offer in a category mapped to an EPR stream is not sold into a country whose check is active without the vendor's registration number there; every country's check is off until a platform owner approves a staff proposal, the proposer cannot approve it, both steps are in the audit log and the setting shows who approved it and when; the trader data shows on the offer; an illegal-product decision produces the list of buyers of the last 6 months to inform |
-| CMP.12 | VAT records of facilitated supplies (art. 242a VAT directive, art. 54c Reg. 282/2011): export per vendor and period, 10-year retention outside CMP.4 erasure | P1 | 4 | ORD.2, VEN.12 | The export of a seed period holds every field of article 54c(2) and an erasure request leaves the records in place |
+| CMP.12 | VAT records of facilitated supplies (art. 242a VAT directive, art. 54c Reg. 282/2011): export per vendor and period, 10-year retention outside CMP.4 erasure; a record-keeping duty of the platform like DAC7, independent of the deemed-supplier rule, given to the tax authorities on request; no VAT-return data (owner decision 2026-12-07) | P1 | 4 | ORD.2, VEN.12 | The export of a seed period holds every field of article 54c(2) and an erasure request leaves the records in place |
 | CMP.13 | Vendor establishment gate (D-21): `PlatformOperator.allowed_vendor_countries` seeded with the EU-27, changed only through an audited service with the platform owner permission; `vendor_establishment()` from the VEN.12 registered office and permanent establishment; VEN.5 activation refused outside the allowed set | P1 | 5 | VEN.5, VEN.12, ARC.7, SEC.4 | A vendor with its registered office in a non-EU country (RS, CN) and no permanent establishment in the allowed set cannot be activated and gets a clear message, while an IT vendor can; the default set is the EU-27; changing the set writes an AuditLog entry with before and after, a dry run writes nothing, and a user without the platform owner permission is refused |
 | CMP.14 | UK B2C consignments of £135 or less per vendor as lead-only `VendorLead` requests (D-21): checkout notice, no charge, no order, no ledger or commission, buyer contact passed to the vendor only after confirmation and logged, vendor email and vendor area entry, HMRC VAT number check for B2B, HMRC monthly rate as data, rule rows as data; DAP or DDP notice per shipping method for UK orders above £135; ⚖️ (L) tax advisor confirms the no-facilitation test before go-live | P1 | 12 | ORD.3, SHP.9, SHP.10, TAX.5 | A GB consumer cart with a £100 consignment from one vendor and a £200 one from another creates one lead and one paid order; the lead has no PaymentIntent, ledger row or commission; the vendor receives the request only after the buyer confirms the data transfer, and the transfer is in the audit log; a buyer with a valid UK VAT number pays normally; the £200 order shows the DAP notice |
 | CMP.15 | Swiss small-consignment counter: yearly turnover of consignments to Swiss consumers with import tax of CHF 5 or less, CHF rate as data, alerts to owner and staff at configurable levels (default 70% and 90% of CHF 100,000), levels changed through an audited service | P1 | 4 | ORD.2, ARC.9, ARC.16 | Seed orders above and below the CHF 5 import tax limit count correctly; crossing 70% and then 90% sends one alert each, once a year; the counter restarts on 1 January |
 | CMP.16 | Swiss threshold response, ⚖️ (L) decided with the tax advisor: Swiss VAT registration as supplier, or a Swiss row in the CMP.14 lead-only rules | P2 | 3 | CMP.14, CMP.15 | With the Swiss rule active, a Swiss consumer's small consignment becomes a lead and a larger one stays a normal order; the customer terms mention Switzerland |
 | CMP.17 | Non-EU origin in shipping: ship-from country per shipping method or stock location passed to the tax and shipping engines, zones, indicative delivery times and customs extra days per origin, built on SHP.12 and SHP.14 | P2 | 6 | SHP.3, SHP.4, SHP.12, SHP.14, CMP.13 | A package shipped from RS to IT carries its origin to the tax context and shows the customs extra days; a method without a ship-from country is refused |
-| CMP.18 | Deemed-supplier VAT flows for non-EU vendors (art. 14a(1) and (2)): `deemed_supplier` tax outcome, two-supply snapshot (art. 136a exempt vendor supply, platform supply at the destination rate), VAT withheld from the vendor transfer as a `deemed_vat` ledger row, OSS union and IOSS return data per member state and period added to the CMP.12 records, no invoices; ⚖️ (L) switched on by the owner with the tax advisor | P2 | 20 | TAX.3, TAX.10, CMP.12, CMP.17, VEN.4, PAY.3 | With the flow on, a non-EU vendor's sale of goods in an IT warehouse to a DE consumer and a €100 import to an FR consumer get the `deemed_supplier` outcome; the transfer leaves out the VAT; the ledger, the CMP.12 export and the OSS and IOSS data agree to the cent; with the flow off such a checkout is blocked |
-| CMP.19 | Imports into the EU: buyer information on import VAT, duty, carrier clearance fee, the €3 low-value duty and €2 handling fee, DAP (default) or DDP per shipping method; IOSS number recorded per order for consignments of €150 or less and passed only to the carrier and vendor | P2 | 12 | CMP.18, CMP.14, CMP.6, ORD.3 | A €300 import shows the DAP charges before payment and a DDP method shows none; a €100 IOSS consignment stores the IOSS number on the order and the shipping data, and the number never appears on buyer pages or emails |
+| CMP.18 | No deemed-supplier flows (owner decision 2026-12-07; replaces the deemed-supplier VAT flows of D-21): the platform is not the seller, never becomes the VAT supplier and produces no OSS or IOSS return data; the rule (VAT directive art. 14a) applies only to non-EU sellers or imported goods of €150 or less, so it cannot arise while every vendor is established in an EU country and dispatches from inside the EU; the guard: `set_allowed_vendor_countries` (CMP.13) refuses a country outside the EU with a message that a new owner decision is needed, and once CMP.17 stores the ship-from country a package dispatched from outside the EU in a consignment of €150 or less is blocked at checkout; no `deemed_supplier` tax outcome and no `deemed_vat` ledger kind; admitting non-EU vendors needs a new owner decision | P2 | 3 | CMP.13, CMP.17 | Adding a non-EU country (for example RS) to the allowed set is refused with the message and leaves the set and the audit log unchanged; an EU country is still accepted; a €100 package shipped from RS to IT is blocked at checkout with a message and the other vendors' packages are unchanged; the tax engine and the ledger have no deemed-supplier outcome or kind |
+| CMP.19 | Imports into the EU above €150: buyer information on import VAT, duty and carrier clearance fee, DAP (default) or DDP per shipping method; consignments of €150 or less from outside the EU are not sold (CMP.18), so no IOSS number, €3 low-value duty or €2 handling fee is handled (owner decision 2026-12-07) | P2 | 8 | CMP.18, CMP.14, CMP.6, ORD.3 | A €300 import shows the DAP charges before payment and a DDP method shows none; a €100 consignment from outside the EU is blocked by CMP.18 and no order stores an IOSS number |
 | CMP.20 | GPSR for non-EU vendors: EU economic operator (GPSR art. 16, Market Surveillance Regulation art. 4) with type, EU country and mandate or contract evidence on `GpsrInfo`; a non-EU vendor cannot be its own importer; listing blocked without it, pipelines included | P2 | 6 | CMP.3, CMP.13 | A non-EU vendor's product of a non-EU manufacturer without a valid EU operator cannot be published or imported, with one it shows the operator on the product page |
 | CMP.21 | DSA art. 30 trader traceability for non-EU traders (identity document, third-country trade register, checks without VIES, documents in the original language) and EU consolidated financial sanctions screening of the vendor and its legal representative at activation and on each list update, matches to staff review | P2 | 8 | CMP.11, CMP.13, ARC.9 | A non-EU test vendor cannot be activated without its article 30 data; a name on a test sanctions list blocks activation and opens a staff review; a list update re-screens active vendors |
 | CMP.22 | Stripe Connect for non-EU vendor countries: supported connected-account and cross-border payout countries (recipient service agreement) as data, EUR charges and transfers, payout currency per account; an unsupported country keeps the vendor `on_request` | P2 | 6 | VEN.6, PAY.3, CMP.13 | A vendor from a country marked unsupported cannot sell online and shows as on request; a supported cross-border country gets a recipient account and its EUR transfers reconcile with the ledger |
