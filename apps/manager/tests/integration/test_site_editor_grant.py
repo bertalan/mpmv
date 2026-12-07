@@ -13,7 +13,7 @@ MODELS = (Group, Permission, Page, GroupPagePermission, ContentType)
 
 
 def _grants() -> int:
-    return GroupPagePermission.objects.filter(group__name=GROUP).count()
+    return int(GroupPagePermission.objects.filter(group__name=GROUP).count())
 
 
 def test_it_grants_once_and_a_second_run_changes_nothing() -> None:
