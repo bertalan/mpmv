@@ -739,16 +739,10 @@ class Vendor(BaseModel):
             return
         if self.slug in reserved_slugs():
             raise ValidationError({"slug": "This word is reserved: choose another."})
-        # A vendor may take back one of its own old slugs (a typo undone): the row goes, so the
-        # slug is current again and no longer redirects. Another vendor's old slug stays refused.
-        history = VendorSlugHistory.objects.filter(slug=self.slug)
-        if self._state.adding:
-            if history.exists():
-                raise ValidationError({"slug": "This web address was used before: choose another."})
-        else:
-            if history.exclude(vendor_key=self.public_id).exists():
-                raise ValidationError({"slug": "This web address was used before: choose another."})
-            history.filter(vendor_key=self.public_id).delete()
+        # An old slug stays reserved for good, the vendor's own included (Q-23): history rows
+        # are never deleted.
+        if VendorSlugHistory.objects.filter(slug=self.slug).exists():
+            raise ValidationError({"slug": "This web address was used before: choose another."})
         if not self._state.adding and stored:
             VendorSlugHistory.objects.get_or_create(
                 slug=stored, defaults={"vendor": self, "vendor_key": self.public_id}

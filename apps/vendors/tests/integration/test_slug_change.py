@@ -77,33 +77,29 @@ def test_any_history_row_reserves_its_slug() -> None:
     assert other.slug == "other-shop"
 
 
-def test_a_vendor_may_take_back_its_own_old_slug(client: Client) -> None:
-    """Lane-a decision on #1200: undo a typo. The row of the taken-back slug goes, the slug it
-    leaves redirects, and another vendor still cannot take either."""
+def test_a_vendor_cannot_take_back_its_own_old_slug() -> None:
+    """Q-23: an old slug stays reserved, the vendor's own included, and its row stays."""
     vendor = _active(slug="x-shop")
     change_vendor_slug(vendor, "y-shop", ctx=CTX)
-    change_vendor_slug(vendor, "x-shop", ctx=CTX)
+    with pytest.raises(ValidationError):
+        change_vendor_slug(vendor, "x-shop", ctx=CTX)
     vendor.refresh_from_db()
-    assert vendor.slug == "x-shop"
-    assert not VendorSlugHistory.objects.filter(slug="x-shop").exists()
-    assert client.get("/shop/x-shop/").status_code == 200
-    response = client.get("/shop/y-shop/")
-    assert response.status_code == 301
-    assert response["Location"] == "/shop/x-shop/"
-    assert AuditLog.objects.filter(action=SLUG_CHANGED).count() == 2
+    assert vendor.slug == "y-shop"
+    assert VendorSlugHistory.objects.filter(slug="x-shop").exists()
+    assert AuditLog.objects.filter(action=SLUG_CHANGED).count() == 1
     other = _active(slug="other-shop")
     with pytest.raises(ValidationError):
-        change_vendor_slug(other, "y-shop", ctx=CTX)
+        change_vendor_slug(other, "x-shop", ctx=CTX)
 
 
-def test_taking_back_an_old_slug_keeps_the_other_old_slugs_redirecting() -> None:
-    vendor = _active(slug="a-shop")
-    change_vendor_slug(vendor, "b-shop", ctx=CTX)
-    change_vendor_slug(vendor, "c-shop", ctx=CTX)
-    change_vendor_slug(vendor, "a-shop", ctx=CTX)
-    assert vendor_by_old_slug("b-shop") == vendor
-    assert vendor_by_old_slug("c-shop") == vendor
-    assert vendor_by_old_slug("a-shop") is None
+def test_a_direct_save_cannot_take_back_an_own_old_slug_and_the_row_stays() -> None:
+    vendor = _active(slug="x-shop")
+    vendor.slug = "y-shop"
+    vendor.save()
+    vendor.slug = "x-shop"
+    with pytest.raises(ValidationError):
+        vendor.save()
+    assert VendorSlugHistory.objects.filter(slug="x-shop").exists()
 
 
 def test_a_current_slug_of_another_vendor_is_refused() -> None:

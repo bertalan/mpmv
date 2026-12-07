@@ -442,9 +442,8 @@ def change_vendor_slug(
     """Give `vendor` the slug `new_slug`; its old slug goes to the history and answers a 301.
 
     Raises `ValidationError` (also on dry-run) for a malformed or reserved slug, a slug of
-    another vendor, or an old slug of another vendor. The vendor may take back one of its own
-    old slugs: that history row is dropped (the slug is current again), the slug it leaves
-    goes to the history, and every other old slug keeps redirecting.
+    another vendor, or any old slug (the vendor's own included: a history row is never deleted
+    and an old slug is never reused).
     The step-up (fresh second factor) is the caller's gate, not checked here. A change to the
     slug the vendor has is a no-op.
     """
@@ -457,10 +456,8 @@ def change_vendor_slug(
             *Vendor.objects.exclude(pk=current.pk)
             .filter(slug=new_slug)
             .values_list("slug", flat=True),
-            # Another vendor's old slug stays reserved; the vendor's own may be taken back.
-            *VendorSlugHistory.objects.filter(slug=new_slug)
-            .exclude(vendor_key=current.public_id)
-            .values_list("slug", flat=True),
+            # Every old slug stays reserved for good, the vendor's own included (Q-23).
+            *VendorSlugHistory.objects.filter(slug=new_slug).values_list("slug", flat=True),
         }
         error = engine.slug_error(new_slug, taken, reserved_slugs())
         if error is not None:
