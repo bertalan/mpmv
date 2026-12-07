@@ -157,6 +157,19 @@ def test_the_review_list_shows_images_without_metadata(client: Client) -> None:
     assert f"/admin/images/{legacy.pk}/" in html
 
 
+def test_the_image_preview_endpoint_answers_an_editor_who_may_choose_images(
+    client: Client,
+) -> None:
+    """OPS.7: the permission check goes through Wagtail's policy registry."""
+    image = MediaImageFactory.create(title="Preview me")
+    verified_login(client, UserFactory.create(superuser=True))
+
+    response = client.get(f"/admin/api/main/images/{image.pk}/")
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "Preview me"
+
+
 def test_unclassified_images_cannot_be_chosen_for_new_content() -> None:
     legacy = MediaImageFactory.create(licence=None, author="")
     classified = MediaImageFactory.create()
