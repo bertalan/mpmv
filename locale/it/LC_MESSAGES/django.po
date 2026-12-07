@@ -13012,6 +13012,10 @@ msgid "The vendor this consent belongs to."
 msgstr "Il venditore a cui appartiene questo consenso."
 
 #: apps/vendors/models.py
+msgid "The vendor this session policy belongs to."
+msgstr "Il venditore a cui appartiene questa politica di sessione."
+
+#: apps/vendors/models.py
 msgid "The vendor this setting applies to."
 msgstr "Il venditore a cui si applica questa impostazione."
 
@@ -13040,6 +13044,15 @@ msgstr "Il venditore a cui appartiene questo flusso del fornitore."
 msgid "The vendor's newest products shown after the story; 0 shows none."
 msgstr ""
 "I prodotti più recenti del venditore mostrati dopo la storia. Con 0 non se ne mostra nessuno."
+
+#: apps/vendors/models.py
+msgid ""
+"The vendor's tightening of the platform session policy: shorter passkey-window timers and actions "
+"moved to a stricter group. Empty means the platform policy."
+msgstr ""
+"La restrizione della politica di sessione della piattaforma decisa dal venditore: timer più brevi "
+"per la finestra passkey e azioni spostate in un gruppo più severo. Vuota significa la politica "
+"della piattaforma."
 
 #: apps/accounts/decorators.py apps/compliance/views.py apps/orders/ui/views.py
 msgid "The verification failed. Please reload the page and try again."
