@@ -17,11 +17,13 @@ from django.db.models import ProtectedError, Q
 
 from apps.core.audit import VENDOR_FIELD, AuditContext
 from apps.core.changeset import ChangeSet
+from apps.core.countries import EU_MEMBER_STATES
 from apps.core.models import TranslationStatus
 from apps.core.services import run_mutation, save_audited
 from apps.core.translations import source_language
 from apps.vendors.models import Vendor, VendorClosure
 
+from . import engine as shipping_engine
 from .engine import (
     AreaTreatment,
     BandSnap,
@@ -419,3 +421,67 @@ def closure_notices(vendor_ids: Iterable[int], today: dt.date) -> dict[int, Clos
 def closure_notice(vendor_id: int, today: dt.date) -> ClosureNotice | None:
     """The neutral notice of one vendor on `today`, or None (see `closure_notices`)."""
     return closure_notices([vendor_id], today)[vendor_id]
+
+
+# --- The daily health check (SHP.8): read-only, runs the seven pure checks of the engine -------
+
+
+def run_health_check(
+    products_without_weight: Iterable[shipping_engine.ProductRef] = (),
+) -> shipping_engine.HealthReport:
+    """Run the seven checks over the whole shipping configuration. The published-products check
+    needs the catalog, which `shipping` never imports: the caller (the `cart` layer) passes the
+    products without a weight in."""
+    e = shipping_engine
+    active = [
+        e.VendorRef(pk, name)
+        for pk, name in Vendor.objects.filter(status=Vendor.Status.ACTIVE).values_list(
+            "pk", "display_name"
+        )
+    ]
+    facts = [
+        e.MethodFacts(
+            pk=method.pk,
+            vendor_id=method.vendor_id,
+            vendor_name=method.vendor.display_name,
+            zone_id=method.zone_id,
+            zone_code=method.zone.code,
+            key=method.key,
+            is_default=method.is_default,
+            bands=tuple((b.from_kg, b.to_kg) for b in method.bands.all()),
+        )
+        for method in ShippingMethod.objects.select_related("vendor", "zone").prefetch_related(
+            "bands"
+        )
+    ]
+    active_ids = {v.pk for v in active}
+    findings = [
+        *e.vendors_without_zones(active, {m.vendor_id for m in facts}),
+        *e.uncovered_countries(EU_MEMBER_STATES, _zone_coverage()),
+        *e.empty_bands(facts),
+        *e.band_gaps(facts),
+        *e.products_without_weight(products_without_weight),
+        *e.inactive_vendor_zones(facts, active_ids),
+        *e.no_default_method(facts),
+    ]
+    return e.HealthReport(tuple(findings))
+
+
+def _zone_coverage() -> list[shipping_engine.ZoneCoverage]:
+    """Zones with a method of an active carrier; zones narrowed by postcode or province cover
+    only part of a country and are left out."""
+    zones = list(
+        ShippingZone.objects.filter(
+            methods__carrier__is_active=True, postcode_patterns=[], states=[]
+        ).distinct()
+    )
+    codes = {code for zone in zones for code in zone.country_groups}
+    members = {g.code: frozenset(g.countries) for g in CountryGroup.objects.filter(code__in=codes)}
+    return [
+        shipping_engine.ZoneCoverage(
+            frozenset(zone.countries).union(
+                *(members.get(code, frozenset()) for code in zone.country_groups)
+            )
+        )
+        for zone in zones
+    ]

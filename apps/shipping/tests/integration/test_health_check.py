@@ -5,9 +5,9 @@ from decimal import Decimal
 import pytest
 
 from apps.core.countries import EU_MEMBER_STATES
-from apps.shipping import health
-from apps.shipping.health_services import run_health_check
+from apps.shipping import engine as health
 from apps.shipping.models import ShippingMethod
+from apps.shipping.services import run_health_check
 from apps.shipping.tests.factories import (
     CarrierFactory,
     CountryGroupFactory,
@@ -117,5 +117,13 @@ def test_a_zone_without_a_default_method_is_reported() -> None:
 
 def test_products_without_weight_are_passed_through() -> None:
     healthy_method(active_vendor())
-    report = run_health_check([("Vendor A", "SKU-1")])
+    report = run_health_check([health.ProductRef(1, "SKU-1", "Vendor A")])
     assert [f.subject for f in report.of(health.PRODUCTS_WITHOUT_WEIGHT)] == ["SKU-1"]
+
+
+def test_vendors_with_the_same_display_name_are_told_apart() -> None:
+    served = VendorFactory.create(status=Vendor.Status.ACTIVE, display_name="Same Name")
+    lonely = VendorFactory.create(status=Vendor.Status.ACTIVE, display_name="Same Name")
+    healthy_method(served)
+    report = run_health_check()
+    assert [f.ref for f in report.of(health.VENDORS_WITHOUT_ZONES)] == [f"vendor:{lonely.pk}"]
