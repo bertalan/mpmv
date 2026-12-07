@@ -154,6 +154,7 @@ def _in_shard(item: pytest.Item, index: int, total: int) -> bool:
     return zlib.crc32(item.nodeid.encode()) % total == index - 1
 
 
+@pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     # SEC.5: `security_slow` cases (the 100 KB ReDoS sweep) run only when `-m` names the marker
     # (`make test-security-nightly`); the security directory would put them in `make test`.
@@ -187,6 +188,23 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             # keeps that order: the group starts only after every other test is handed out, and
             # a worker that ran it takes no ordinary test afterwards.
             item.add_marker(pytest.mark.xdist_group(name=f"flush-{item.nodeid}"))
+    _flush_last(items)
+
+
+def _flush_last(items: list[pytest.Item]) -> None:
+    """Run the tests that truncate the database after every other test (stable).
+
+    A transactional test (transaction=True, a migration test, a live server) leaves the tables
+    empty: the rows the migrations seed (CMS home page, fitment scheme, activation requirements,
+    ...) are gone for whoever runs next. pytest-django's own reorder cannot be relied on (a
+    `-k onboarding` run over all paths put the e2e test first and two vendor tests failed), so
+    the order is fixed here, last of all the hooks (`trylast`).
+    """
+    items.sort(
+        key=lambda item: (
+            _flushes_database(item) or "live_server" in getattr(item, "fixturenames", ())
+        )
+    )
 
 
 def _flushes_database(item: pytest.Item) -> bool:
