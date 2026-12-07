@@ -29,7 +29,7 @@ non-fiscal documents, and whoever is legally responsible invoices afterwards wit
   document". The vendor issues the invoice or receipt.
 - MPMV produces a monthly commission statement per vendor (CMP.2), labelled "non-fiscal document,
   not an invoice", for the operator and the vendor; the invoice for the commission is issued by the
-  owner's accounting system, outside the platform (D-46).
+  operator's accounting system, outside the platform (D-46).
 - Payout statements and ledger extracts are non-fiscal too.
 
 Every such document, as PDF and as data export, carries the label "Documento non fiscale /
