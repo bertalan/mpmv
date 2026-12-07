@@ -1215,6 +1215,10 @@ msgstr "Añade otro factor antes de eliminar el último."
 msgid "Add another passkey"
 msgstr "Añadir otra clave de acceso (passkey)"
 
+#: apps/orders/simulator_views.py
+msgid "Add at least one line."
+msgstr "Añada al menos una línea."
+
 #: apps/manager/event_block_forms.py
 msgid "Add at least one question with its answer."
 msgstr "Añada al menos una pregunta con su respuesta."
@@ -1731,6 +1735,10 @@ msgstr "Pregunte al vendedor por este producto: no se vende en línea."
 msgid "At a drop-off point"
 msgstr "En un punto de entrega"
 
+#: apps/orders/simulator_views.py
+msgid "At most %(max)d lines."
+msgstr "Como máximo %(max)d líneas."
+
 #: apps/orders/amendment_engine.py
 msgid "at the new address %(why)s"
 msgstr "en la nueva dirección %(why)s"
@@ -2202,6 +2210,10 @@ msgstr "Transportista: %(carrier)s. Número de seguimiento: %(tracking_number)s.
 msgid "Cart"
 msgstr "Carrito"
 
+#: apps/orders/simulator_views.py
+msgid "Cart lines"
+msgstr "Líneas del carrito"
+
 #: apps/orders/ui/views.py
 msgid "Cart updated."
 msgstr "Carrito actualizado."
@@ -2650,7 +2662,8 @@ msgstr "Elegir: {label}"
 msgid "Chosen: {name}"
 msgstr "Elegido: {name}"
 
-#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/ui/forms.py
+#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/simulator_views.py
+#: apps/orders/ui/forms.py
 msgid "City"
 msgstr "Ciudad"
 
@@ -3009,7 +3022,8 @@ msgstr "Corregido como pidió el cliente"
 msgid "Countries served"
 msgstr "Países atendidos"
 
-#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/ui/forms.py
+#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/simulator_views.py
+#: apps/orders/ui/forms.py
 msgid "Country"
 msgstr "País"
 
@@ -3124,6 +3138,10 @@ msgstr "Día y hora de fin del evento, posterior al inicio. No para eventos de t
 #: apps/manager/event_forms.py
 msgid "Day of the month"
 msgstr "Día del mes"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "days"
+msgstr "días"
 
 #: apps/vendors/models.py
 msgid "Days a consumer has to send goods back. Never fewer than 14."
@@ -4266,6 +4284,10 @@ msgstr "Ir a la diapositiva %(count)s de %(total)s"
 msgid "Go to the home page"
 msgstr "Ir a la página de inicio"
 
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Goods (net)"
+msgstr "Mercancía (neto)"
+
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid ""
 "Goods sold to consumers have a legal guarantee of conformity of %(months)s months from delivery. "
@@ -5364,6 +5386,11 @@ msgstr "Niveles del esquema"
 #: apps/manager/event_image_form.py
 msgid "Licence"
 msgstr "Licencia"
+
+#: apps/orders/simulator_views.py
+msgid "Line %(number)d: expected a product id, a quantity and optionally a variant id."
+msgstr ""
+"Línea %(number)d: se esperan un id de producto, una cantidad y, opcionalmente, un id de variante."
 
 #: apps/orders/templates/orders/_cart_mini.html apps/orders/templates/orders/_package.html
 #: themes/base/templates/components/cart_line.html themes/ride/templates/components/cart_line.html
@@ -6491,6 +6518,10 @@ msgstr ""
 #: apps/cms/blocks.py
 msgid "One or two sentences under the title. If you leave it empty, only the title."
 msgstr "Una o dos frases bajo el título. Si las deja vacías, solo se muestra el título."
+
+#: apps/orders/simulator_views.py
+msgid "One per line: product id, quantity, and optionally a variant id."
+msgstr "Una por línea: id de producto, cantidad y, opcionalmente, id de variante."
 
 #: apps/manager/forms.py
 msgid "Onerous clauses"
@@ -7679,7 +7710,8 @@ msgstr "Puntos de contacto"
 msgid "Position"
 msgstr "Posición"
 
-#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/ui/forms.py
+#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/simulator_views.py
+#: apps/orders/ui/forms.py
 msgid "Postcode"
 msgstr "Código postal"
 
@@ -8085,6 +8117,10 @@ msgstr "Presupuesto en curso"
 #: apps/orders/customer_views.py
 msgid "Quote requested"
 msgstr "Presupuesto solicitado"
+
+#: apps/orders/simulator_views.py
+msgid "Quotes enabled"
+msgstr "Presupuestos activados"
 
 #: themes/base/templates/components/rating.html
 msgid "Rated %(value)s out of 5"
@@ -8524,6 +8560,7 @@ msgstr "Restringir y enviar la exposición de motivos"
 msgid "Restriction"
 msgstr "Restricción"
 
+#: apps/orders/templates/orders/staff/simulator.html
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Result"
 msgstr "Resultado"
@@ -8685,6 +8722,14 @@ msgstr "Filas a la espera de un elemento no aprobado"
 #: apps/events/templates/events/_subscribe.html
 msgid "RSS feed"
 msgstr "Canal RSS"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid ""
+"Runs a virtual cart through the checkout: the same shipping quote and VAT as a real order. Nothing"
+" is saved."
+msgstr ""
+"Pasa un carrito virtual por el checkout: el mismo presupuesto de envío y el mismo IVA que un "
+"pedido real. No se guarda nada."
 
 #: apps/compliance/templates/compliance/subprocessors.html
 msgid "Safeguard"
@@ -9089,6 +9134,14 @@ msgstr "Enviado"
 msgid "Shipping"
 msgstr "Envío"
 
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Shipping (net)"
+msgstr "Envío (neto)"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Shipping and cart simulator"
+msgstr "Simulador de envío y carrito"
+
 #: apps/manager/templates/manager/amendment.html
 msgid "Shipping cost the shop absorbs"
 msgstr "Coste de envío a cargo de la tienda"
@@ -9112,6 +9165,10 @@ msgstr "Método de envío"
 #: apps/orders/amendment_notices.py
 msgid "Shipping method changed to %(method)s"
 msgstr "Método de envío cambiado a %(method)s"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Shipping options"
+msgstr "Opciones de envío"
 
 #: apps/manager/forms.py
 msgid "Shipping policy"
@@ -9359,6 +9416,10 @@ msgid ""
 msgstr ""
 "Simple es un producto con un solo precio y una sola existencia. Variable existe en varias "
 "versiones, como tallas o colores, que añade una por una como variantes."
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Simulate"
+msgstr "Simular"
 
 #: apps/ingest/models.py
 msgid "Since when the item is no longer in the feed. Empty while it is there."
@@ -14117,6 +14178,7 @@ msgstr "Nivel superior"
 #: apps/manager/templates/manager/platform/orders.html
 #: apps/manager/templates/manager/shop/orders.html apps/orders/templates/orders/customer_order.html
 #: apps/orders/templates/orders/customer_orders.html
+#: apps/orders/templates/orders/staff/simulator.html
 #: themes/base/templates/components/order_summary.html
 #: themes/ride/templates/components/order_summary.html
 #: themes/ride/templates/orders/customer_order.html
@@ -14135,6 +14197,10 @@ msgstr "Total después"
 #: apps/manager/templates/manager/amendment.html
 msgid "Total before"
 msgstr "Total antes"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Total of the ready packages"
+msgstr "Total de los paquetes listos"
 
 #: apps/manager/templates/manager/amendment.html
 msgid "Total with VAT"
@@ -14480,7 +14546,8 @@ msgstr "Válido hasta"
 msgid "Value in force"
 msgstr "Valor en vigor"
 
-#: apps/orders/ui/present.py apps/orders/ui/views.py
+#: apps/orders/templates/orders/staff/simulator.html apps/orders/ui/present.py
+#: apps/orders/ui/views.py
 msgid "VAT"
 msgstr "IVA"
 

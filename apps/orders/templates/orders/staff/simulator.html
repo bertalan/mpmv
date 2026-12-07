@@ -1,0 +1,46 @@
+{% extends "layouts/base.html" %}{% load i18n seo_robots %}
+{% block title %}{% translate "Shipping and cart simulator" %} · {{ site_name }}{% endblock %}
+{% block description %}{% robots_meta "noindex, nofollow" %}{% endblock %}
+{% block content %}
+<article class="simulator">
+  <h1>{% translate "Shipping and cart simulator" %}</h1>
+  <p>{% translate "Runs a virtual cart through the checkout: the same shipping quote and VAT as a real order. Nothing is saved." %}</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <button type="submit" class="button">{% translate "Simulate" %}</button>
+  </form>
+  {% if preview %}
+    <section aria-labelledby="simulator-result">
+      <h2 id="simulator-result">{% translate "Result" %}</h2>
+      {% for block in preview.blocks %}<p role="alert" data-block="{{ block.code }}">{{ block.message }}</p>{% endfor %}
+      {% for vendor_name, package in packages %}
+        <section class="package" data-state="{{ package.state }}">
+          <h3>{{ vendor_name }} <small>({{ package.state }})</small></h3>
+          <ul>
+            {% for line in package.lines %}<li>{{ line.quantity }} × {{ line.title }}: {{ line.unit_price_net }}{% if line.tax_rate is not None %} ({{ line.tax_rate }}%){% endif %}</li>{% endfor %}
+          </ul>
+          {% if package.shipping_options %}
+            <p>{% translate "Shipping options" %}:</p>
+            <ul>
+              {% for option in package.shipping_options %}<li{% if option.key == package.selected_shipping %} data-selected="true"{% endif %}>{{ option.label }}: {{ option.net }}{% if option.min_days is not None %} ({{ option.min_days }}-{{ option.max_days }} {% translate "days" %}){% endif %}</li>{% endfor %}
+            </ul>
+          {% endif %}
+          {% for block in package.blocks %}<p data-block="{{ block.code }}">{{ block.message }}</p>{% endfor %}
+          {% if package.totals %}
+            <dl>
+              <dt>{% translate "Goods (net)" %}</dt><dd>{{ package.totals.goods_net }}</dd>
+              <dt>{% translate "Shipping (net)" %}</dt><dd>{{ package.totals.shipping_net }}</dd>
+              <dt>{% translate "VAT" %}</dt><dd>{{ package.totals.tax_total }}</dd>
+              <dt>{% translate "Total" %}</dt><dd>{{ package.totals.grand_total }}</dd>
+            </dl>
+          {% endif %}
+        </section>
+      {% endfor %}
+      {% if preview.totals %}
+        <p><strong>{% translate "Total of the ready packages" %}: {{ preview.totals.grand_total }}</strong></p>
+      {% endif %}
+    </section>
+  {% endif %}
+</article>
+{% endblock %}
