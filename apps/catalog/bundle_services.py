@@ -3,13 +3,14 @@
 from typing import Any
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.utils.translation import gettext as _
 
 from apps.core.audit import AuditContext
 from apps.core.changeset import ChangeSet
 from apps.core.services import audit_changes
 
-from .bundles import Bundle, BundleComponent, component_optin_error
+from .bundles import Bundle, BundleComponent, component_error
 from .models import Product
 from .services import require_catalog_editor
 
@@ -64,18 +65,20 @@ def add_component(
 
     Refused with ValidationError (also on dry-run) when the product is the bundle itself, is
     already a component, has a quantity below 1, or belongs to another vendor than the bundle's
-    whose `CrossVendorConsent.in_bundles` is not in force. One AuditLog row per component.
+    whose `CrossVendorConsent.in_bundles` is not in force; also when it is a bundle, not published
+    or of a vendor that is not active (later changes to a component are CAT.17's).
+    One AuditLog row per component.
     """
     require_catalog_editor(ctx)
     errors: dict[str, str] = {}
     if quantity < 1:
-        errors["quantity"] = "The quantity must be at least 1."
+        errors["quantity"] = _("The quantity must be at least 1.")
     if product.pk == bundle.product_id:
-        errors["product"] = "A bundle cannot contain itself."
+        errors["product"] = _("A bundle cannot contain itself.")
     elif BundleComponent.objects.filter(bundle=bundle, product=product).exists():
-        errors["product"] = "This product is already in the bundle."
+        errors["product"] = _("This product is already in the bundle.")
     else:
-        message = component_optin_error(bundle.product.vendor_id, product)
+        message = component_error(bundle.product.vendor_id, product)
         if message:
             errors["product"] = message
     if errors:
@@ -94,7 +97,27 @@ def add_component(
     )
     if dry_run:
         return changes
-    with transaction.atomic():
-        component.save()
-        audit_changes(changes, ctx=ctx, action=BUNDLE_COMPONENT_ADDED)
+    try:
+        with transaction.atomic():
+            component.save()
+            audit_changes(changes, ctx=ctx, action=BUNDLE_COMPONENT_ADDED)
+    except IntegrityError as exc:  # a race with another add, or a rule only the database holds
+        raise ValidationError(
+            {"product": _("This product cannot be added to the bundle.")}
+        ) from exc
     return changes
+
+
+def bundle_publication_messages(product: Product) -> list[str]:
+    """Why a `bundle` product cannot go live yet: it needs terms and at least two components.
+
+    Registered as a publication check. Until CAT.17 (price and checkout of bundles) a bundle
+    product must not be published, so nobody can buy it as if it were a simple product."""
+    if product.kind != Product.Kind.BUNDLE:
+        return []
+    messages: list[str] = []
+    if not Bundle.objects.filter(product=product).exists():
+        messages.append(_("A bundle needs its list price and discount terms."))
+    if BundleComponent.objects.filter(bundle__product=product).count() < 2:
+        messages.append(_("A bundle needs at least two components."))
+    return messages

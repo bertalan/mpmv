@@ -50,9 +50,60 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER catalog_bundlecomponent_not_self
     BEFORE INSERT OR UPDATE OF bundle_id, product_id ON catalog_bundlecomponent
     FOR EACH ROW EXECUTE FUNCTION catalog_bundlecomponent_not_self();
+
+CREATE FUNCTION catalog_bundlecomponent_insert_rules() RETURNS trigger AS $$
+DECLARE
+    bundle_vendor bigint;
+    component_vendor bigint;
+    component_kind varchar;
+BEGIN
+    SELECT cp.vendor_id, cp.kind INTO component_vendor, component_kind
+        FROM catalog_product cp WHERE cp.id = NEW.product_id;
+    IF component_kind = 'bundle' THEN
+        RAISE EXCEPTION 'catalog_bundlecomponent: a bundle cannot contain another bundle'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT bp.vendor_id INTO bundle_vendor
+        FROM catalog_bundle b JOIN catalog_product bp ON bp.id = b.product_id
+        WHERE b.id = NEW.bundle_id;
+    IF component_vendor <> bundle_vendor AND NOT COALESCE((
+        SELECT c.in_bundles FROM vendors_crossvendorconsent c
+        WHERE c.vendor_id = component_vendor AND c.valid_from <= clock_timestamp()
+        ORDER BY c.valid_from DESC LIMIT 1
+    ), false) THEN
+        RAISE EXCEPTION 'catalog_bundlecomponent: the shop of this product has not agreed to bundles'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER catalog_bundlecomponent_insert_rules
+    BEFORE INSERT ON catalog_bundlecomponent
+    FOR EACH ROW EXECUTE FUNCTION catalog_bundlecomponent_insert_rules();
+
+CREATE FUNCTION catalog_product_component_not_bundle() RETURNS trigger AS $$
+BEGIN
+    IF NEW.kind = 'bundle' AND EXISTS (
+        SELECT 1 FROM catalog_bundlecomponent WHERE product_id = NEW.id
+    ) THEN
+        RAISE EXCEPTION 'catalog_product: a component of a bundle cannot become a bundle'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER catalog_product_component_not_bundle
+    BEFORE UPDATE OF kind ON catalog_product
+    FOR EACH ROW EXECUTE FUNCTION catalog_product_component_not_bundle();
 """
 
 ALLOW = """
+DROP TRIGGER IF EXISTS catalog_product_component_not_bundle ON catalog_product;
+DROP FUNCTION IF EXISTS catalog_product_component_not_bundle();
+DROP TRIGGER IF EXISTS catalog_bundlecomponent_insert_rules ON catalog_bundlecomponent;
+DROP FUNCTION IF EXISTS catalog_bundlecomponent_insert_rules();
 DROP TRIGGER IF EXISTS catalog_bundlecomponent_not_self ON catalog_bundlecomponent;
 DROP FUNCTION IF EXISTS catalog_bundlecomponent_not_self();
 DROP TRIGGER IF EXISTS catalog_product_bundle_kind_stays ON catalog_product;
@@ -65,7 +116,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('catalog', '0021_ai_transparency'),
-        ('vendors', '0040_vendor_closure'),
+        ('vendors', '0013_crossvendorconsent'),
     ]
 
     operations = [

@@ -8,8 +8,9 @@ The database enforces the shape (positive prices, a discount that is complete an
 price, a window that ends after it starts, positive limits, one row per component product, a
 bundle that is a `bundle` product, a component that is not the bundle itself). The bundle opt-in
 (`CrossVendorConsent.in_bundles`) is versioned in time, so it is checked when a component is
-added (`clean` and `bundle_services.add_component`), not by a trigger: a later opt-out must not
-break a bundle that already exists.
+added: `clean`, `bundle_services.add_component` and an insert-only trigger (never on update or
+delete), so a later opt-out keeps the rows that exist. The same trigger refuses a component that
+is a bundle (no nesting); a trigger on products refuses turning a component into a bundle.
 """
 
 from typing import Any, ClassVar
@@ -20,29 +21,41 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.fields import MoneyField
 from apps.core.models import BaseModel
+from apps.vendors.scoping import VendorScopedManager
 from apps.vendors.services import in_bundles_allowed
 
 
 class DiscountType(models.TextChoices):
-    PERCENT = "percent", "Percentage of the list price"
-    FIXED = "fixed", "Fixed amount"
+    PERCENT = "percent", _("Percentage of the list price")
+    FIXED = "fixed", _("Fixed amount")
 
 
-def component_optin_error(bundle_vendor_id: int, component_product: Any) -> str:
+def component_error(bundle_vendor_id: int, component_product: Any) -> str:
     """Why `component_product` may not join a bundle of `bundle_vendor_id`; empty when it may.
 
-    A vendor's own products always may; another vendor's only with `in_bundles` in force."""
+    Refused: a bundle (no nesting, so no cycle), a product that is not published, a product of a
+    vendor that is not active, and another vendor's product unless `in_bundles` is in force.
+    What happens to a bundle when a component is later retired or its vendor suspended is
+    CAT.17's to decide; slice 1 only checks at add time."""
+    if component_product.kind == "bundle":
+        return str(_("A bundle cannot contain another bundle."))
+    if component_product.status != "published":
+        return str(_("Only a published product can be added to a bundle."))
+    if component_product.vendor.status != "active":
+        return str(_("This product's shop is not active."))
     if component_product.vendor_id == bundle_vendor_id:
         return ""
     if in_bundles_allowed(component_product.vendor):
         return ""
-    return "This product's shop has not agreed to bundles."
+    return str(_("This product's shop has not agreed to bundles."))
 
 
 class Bundle(BaseModel):
     """List price and discount of a `bundle` product."""
 
     Discount = DiscountType
+    vendor_scope: ClassVar[str] = "product__vendor"
+    objects = VendorScopedManager()
 
     product = models.OneToOneField(
         "catalog.Product",
@@ -87,7 +100,7 @@ class Bundle(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(list_price__gt=0),
                 name="catalog_bundle_list_price_positive",
-                violation_error_message="The list price must be above 0.00.",
+                violation_error_message=_("The list price must be above 0.00."),
             ),
             models.CheckConstraint(
                 condition=models.Q(discount_type__in=["", *DiscountType.values]),
@@ -101,20 +114,20 @@ class Bundle(BaseModel):
                     & models.Q(discount_value__gt=0)
                 ),
                 name="catalog_bundle_discount_complete",
-                violation_error_message=(
+                violation_error_message=_(
                     "A discount needs a type and a value above 0; no type means no value."
                 ),
             ),
             models.CheckConstraint(
                 condition=~models.Q(discount_type="percent") | models.Q(discount_value__lte=100),
                 name="catalog_bundle_percent_at_most_100",
-                violation_error_message="A percentage discount cannot exceed 100.",
+                violation_error_message=_("A percentage discount cannot exceed 100."),
             ),
             models.CheckConstraint(
                 condition=~models.Q(discount_type="fixed")
                 | models.Q(discount_value__lt=models.F("list_price")),
                 name="catalog_bundle_fixed_below_list_price",
-                violation_error_message="A fixed discount must be below the list price.",
+                violation_error_message=_("A fixed discount must be below the list price."),
             ),
             models.CheckConstraint(
                 condition=models.Q(discount_type__gt="")
@@ -125,25 +138,25 @@ class Bundle(BaseModel):
                     & models.Q(max_uses_per_customer__isnull=True)
                 ),
                 name="catalog_bundle_window_and_limits_need_discount",
-                violation_error_message="A window or a usage limit needs a discount.",
+                violation_error_message=_("A window or a usage limit needs a discount."),
             ),
             models.CheckConstraint(
                 condition=models.Q(valid_from__isnull=True)
                 | models.Q(valid_to__isnull=True)
                 | models.Q(valid_to__gt=models.F("valid_from")),
                 name="catalog_bundle_window_ends_after_start",
-                violation_error_message="The discount must end after it starts.",
+                violation_error_message=_("The discount must end after it starts."),
             ),
             models.CheckConstraint(
                 condition=models.Q(max_uses__isnull=True) | models.Q(max_uses__gt=0),
                 name="catalog_bundle_max_uses_positive",
-                violation_error_message="The usage limit must be above 0.",
+                violation_error_message=_("The usage limit must be above 0."),
             ),
             models.CheckConstraint(
                 condition=models.Q(max_uses_per_customer__isnull=True)
                 | models.Q(max_uses_per_customer__gt=0),
                 name="catalog_bundle_max_uses_per_customer_positive",
-                violation_error_message="The usage limit per customer must be above 0.",
+                violation_error_message=_("The usage limit per customer must be above 0."),
             ),
         ]
 
@@ -152,7 +165,7 @@ class Bundle(BaseModel):
 
     def clean(self) -> None:
         if self.product_id is not None and self.product.kind != "bundle":
-            raise ValidationError({"product": "Only a bundle product has bundle terms."})
+            raise ValidationError({"product": _("Only a bundle product has bundle terms.")})
 
 
 class BundleComponent(BaseModel):
@@ -173,6 +186,9 @@ class BundleComponent(BaseModel):
             "itself."
         ),
     )
+    vendor_scope: ClassVar[str] = "bundle__product__vendor"
+    objects = VendorScopedManager()
+
     quantity = models.PositiveIntegerField(
         default=1, help_text=_("How many units of the product the bundle holds, at least 1.")
     )
@@ -185,7 +201,7 @@ class BundleComponent(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(quantity__gt=0),
                 name="catalog_bundlecomponent_quantity_positive",
-                violation_error_message="The quantity must be at least 1.",
+                violation_error_message=_("The quantity must be at least 1."),
             ),
         ]
 
@@ -197,9 +213,9 @@ class BundleComponent(BaseModel):
             return
         errors: dict[str, str] = {}
         if self.product_id == self.bundle.product_id:
-            errors["product"] = "A bundle cannot contain itself."
+            errors["product"] = str(_("A bundle cannot contain itself."))
         else:
-            message = component_optin_error(self.bundle.product.vendor_id, self.product)
+            message = component_error(self.bundle.product.vendor_id, self.product)
             if message and self._state.adding:
                 errors["product"] = message
         if errors:

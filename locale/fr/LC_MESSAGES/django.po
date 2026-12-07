@@ -425,6 +425,22 @@ msgid "A blocking case stops its run from ending as succeeded until it is decide
 msgstr ""
 "Un cas bloquant empêche son exécution de se terminer comme réussie tant qu'il n'a pas été tranché."
 
+#: apps/catalog/bundles.py
+msgid "A bundle cannot contain another bundle."
+msgstr "Un lot ne peut pas contenir un autre lot."
+
+#: apps/catalog/bundle_services.py apps/catalog/bundles.py
+msgid "A bundle cannot contain itself."
+msgstr "Un lot ne peut pas se contenir lui-même."
+
+#: apps/catalog/bundle_services.py
+msgid "A bundle needs at least two components."
+msgstr "Un lot doit comporter au moins deux composants."
+
+#: apps/catalog/bundle_services.py
+msgid "A bundle needs its list price and discount terms."
+msgstr "Un lot doit avoir son prix catalogue et ses conditions de remise."
+
 #: apps/orders/amendments.py
 msgid "A cancellation the customer asked for needs the request's %(fields)s."
 msgstr ""
@@ -470,6 +486,11 @@ msgstr "Une fermeture terminée reste ici comme historique et ne peut pas être 
 #: apps/compliance/templates/email/compliance/termination_notice/body.txt
 msgid "A court"
 msgstr "Un tribunal"
+
+#: apps/catalog/bundles.py
+msgid "A discount needs a type and a value above 0; no type means no value."
+msgstr ""
+"Une remise nécessite un type et une valeur supérieure à 0 ; sans type, il n'y a pas de valeur."
 
 #: apps/ingest/models.py
 msgid ""
@@ -536,6 +557,10 @@ msgstr ""
 msgid "A fingerprint of the data. The same data is stored once per item."
 msgstr ""
 "Une empreinte des données. Les mêmes données ne sont enregistrées qu'une seule fois par article."
+
+#: apps/catalog/bundles.py
+msgid "A fixed discount must be below the list price."
+msgstr "Une remise fixe doit être inférieure au prix catalogue."
 
 #: apps/manager/event_forms.py
 msgid "A free event has no price: leave it empty."
@@ -644,6 +669,10 @@ msgid ""
 msgstr ""
 "Un document PDF, par exemple votre politique de retour. Il est enregistré dans la collection de "
 "votre boutique et aucune autre boutique ne peut le voir."
+
+#: apps/catalog/bundles.py
+msgid "A percentage discount cannot exceed 100."
+msgstr "Une remise en pourcentage ne peut pas dépasser 100."
 
 #: apps/vendors/models.py
 msgid ""
@@ -1074,6 +1103,10 @@ msgstr ""
 "Le service d'un vendeur prend fin au moins %(min_days)s jours après la notification, sauf si l'une"
 " des exceptions listées s'applique. Jusque-là, le vendeur continue de vendre et peut télécharger "
 "ses données."
+
+#: apps/catalog/bundles.py
+msgid "A window or a usage limit needs a discount."
+msgstr "Une période ou une limite d'utilisation nécessite une remise."
 
 #: apps/compliance/views.py
 msgid "A withdrawal for that part was already recorded."
@@ -4100,6 +4133,10 @@ msgstr "Convient à tout."
 msgid "Fix"
 msgstr "Correction"
 
+#: apps/catalog/bundles.py
+msgid "Fixed amount"
+msgstr "Montant fixe"
+
 #: themes/base/templates/components/footer.html themes/ride/templates/components/footer.html
 msgid "Footer"
 msgstr "Pied de page"
@@ -6582,6 +6619,10 @@ msgstr ""
 msgid "Online sale"
 msgstr "Vente en ligne"
 
+#: apps/catalog/bundles.py
+msgid "Only a bundle product has bundle terms."
+msgstr "Seul un produit de type lot a des conditions de lot."
+
 #: apps/orders/amendments.py
 msgid "Only a draft can be applied; this one is %(state)s."
 msgstr "Seul un brouillon peut être appliqué ; celui-ci est %(state)s."
@@ -6606,6 +6647,10 @@ msgstr "Seul un préavis en cours peut être retiré."
 #: apps/manager/event_forms.py
 msgid "Only a postponed event has a previous start."
 msgstr "Seul un événement reporté a un début précédent."
+
+#: apps/catalog/bundles.py
+msgid "Only a published product can be added to a bundle."
+msgstr "Seul un produit publié peut être ajouté à un lot."
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -7445,6 +7490,10 @@ msgstr "En attente"
 #: apps/catalog/taxonomy.py
 msgid "Pending review"
 msgstr "En attente de vérification"
+
+#: apps/catalog/bundles.py
+msgid "Percentage of the list price"
+msgstr "Pourcentage du prix catalogue"
 
 #: apps/catalog/bundles.py
 msgid "Percentage of the list price or a fixed amount. Leave empty for no discount."
@@ -10736,6 +10785,10 @@ msgid "The discount ends at this time. Empty: no end."
 msgstr "La remise se termine à ce moment. Vide : pas de fin."
 
 #: apps/catalog/bundles.py
+msgid "The discount must end after it starts."
+msgstr "La remise doit se terminer après son début."
+
+#: apps/catalog/bundles.py
 msgid "The discount starts at this time. Empty: no start."
 msgstr "La remise commence à ce moment. Vide : pas de début."
 
@@ -11400,6 +11453,10 @@ msgid ""
 msgstr ""
 "Les liens du menu, dans l'ordre d'affichage. Ajoutez une page de ce site ou un lien vers un autre "
 "site web. Si vous n'en ajoutez pas, le menu reste vide."
+
+#: apps/catalog/bundles.py
+msgid "The list price must be above 0.00."
+msgstr "Le prix catalogue doit être supérieur à 0,00."
 
 #: apps/catalog/models.py
 msgid "The longest side of the packed product in centimetres, for example 30. Optional."
@@ -12310,6 +12367,10 @@ msgstr ""
 "L'identifiant public du contenu, tel qu'il apparaît dans le Manager (un long code composé de "
 "lettres, de chiffres et de tirets)."
 
+#: apps/catalog/bundle_services.py apps/catalog/bundles.py
+msgid "The quantity must be at least 1."
+msgstr "La quantité doit être d'au moins 1."
+
 #: apps/cms/blocks.py
 msgid ""
 "The question as a customer would ask it, for example 'How long does delivery take?'. Required: the"
@@ -13029,6 +13090,14 @@ msgstr ""
 #: apps/orders/amendment_engine.py
 msgid "The unit price must be an amount above zero, in cents."
 msgstr "Le prix unitaire doit être un montant supérieur à zéro, en centimes."
+
+#: apps/catalog/bundles.py
+msgid "The usage limit must be above 0."
+msgstr "La limite d'utilisation doit être supérieure à 0."
+
+#: apps/catalog/bundles.py
+msgid "The usage limit per customer must be above 0."
+msgstr "La limite d'utilisation par client doit être supérieure à 0."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -13777,6 +13846,10 @@ msgstr "Ce parent n'existe pas."
 msgid "This password has appeared in a known data breach. Please choose a different one."
 msgstr "Ce mot de passe figure dans une fuite de données connue. Veuillez en choisir un autre."
 
+#: apps/catalog/bundle_services.py
+msgid "This product cannot be added to the bundle."
+msgstr "Ce produit ne peut pas être ajouté au lot."
+
 #: apps/compliance/templates/compliance/includes/destination_notice.html
 msgid ""
 "This product cannot be shipped to %(country)s: its safety warnings are not yet available in a "
@@ -13786,9 +13859,21 @@ msgstr ""
 "encore disponibles dans une langue de ce pays (%(languages)s). Tu peux toujours l'acheter pour une"
 " livraison dans d'autres pays."
 
+#: apps/catalog/bundle_services.py
+msgid "This product is already in the bundle."
+msgstr "Ce produit est déjà dans le lot."
+
 #: apps/catalog/templates/catalog/product.html themes/ride/templates/catalog/product.html
 msgid "This product is no longer available."
 msgstr "Ce produit n'est plus disponible."
+
+#: apps/catalog/bundles.py
+msgid "This product's shop has not agreed to bundles."
+msgstr "La boutique de ce produit n'a pas accepté les lots."
+
+#: apps/catalog/bundles.py
+msgid "This product's shop is not active."
+msgstr "La boutique de ce produit n'est pas active."
 
 #: apps/orders/ui/present.py
 msgid ""

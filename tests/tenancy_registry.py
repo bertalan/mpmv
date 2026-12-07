@@ -34,6 +34,8 @@ from apps.cart.models import CartLine
 from apps.cart.tests.factories import CartLineFactory
 from apps.catalog.models import (
     BrandBatch,
+    Bundle,
+    BundleComponent,
     PriceHistory,
     Product,
     ProductAttribute,
@@ -48,6 +50,8 @@ from apps.catalog.models import (
 )
 from apps.catalog.tests.factories import (
     BrandBatchFactory,
+    BundleComponentFactory,
+    BundleFactory,
     PriceHistoryFactory,
     ProductAttributeFactory,
     ProductFactory,
@@ -272,6 +276,9 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     ),
     BrandBatch: lambda vendor: BrandBatchFactory.create(vendor=vendor),
     SkuAlias: lambda vendor: renamed_product_alias(vendor),
+    # CAT.16: a bundle belongs to the vendor of its product; a component row to the bundle's.
+    Bundle: lambda vendor: BundleFactory.create(product__vendor=vendor),
+    BundleComponent: lambda vendor: BundleComponentFactory.create(bundle__product__vendor=vendor),
     ProductImage: lambda vendor: ProductImageFactory.create(
         product=ProductFactory.create(vendor=vendor)
     ),
