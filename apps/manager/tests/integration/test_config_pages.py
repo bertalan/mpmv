@@ -24,7 +24,7 @@ from apps.core.tests.factories import PlatformOperatorFactory
 from apps.manager import config_views
 from apps.vendors.tests.factories import VendorMemberFactory
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("english_interface")]
 
 OVERVIEW = "manager:platform:config"
 IDENTITY = "manager:platform:config_identity"

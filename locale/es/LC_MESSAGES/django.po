@@ -2331,8 +2331,8 @@ msgid ""
 "Change what you need. The result is a new version from the date you choose; the version in force "
 "ends then and is never edited. You see the change before anything is saved."
 msgstr ""
-"Cambia lo que necesites. El resultado es una versión nueva desde la fecha que elijas; la versión "
-"en vigor termina entonces y nunca se modifica. Ves el cambio antes de que se guarde nada."
+"Cambie lo que necesite. El resultado es una versión nueva desde la fecha que elija; la versión "
+"en vigor termina entonces y nunca se modifica. Verá el cambio antes de que se guarde nada."
 
 #: apps/accounts/templates/accounts/password/change.html
 #: themes/ride/templates/accounts/password/change.html
@@ -6341,7 +6341,7 @@ msgstr "No se ha encontrado nada"
 
 #: apps/manager/templates/manager/platform/config_preview.html
 msgid "Nothing has changed yet. Check the change below, then confirm."
-msgstr "Todavía no ha cambiado nada. Revisa el cambio de abajo y luego confirma."
+msgstr "Todavía no ha cambiado nada. Revise el cambio de abajo y luego confirme."
 
 #: apps/manager/templates/manager/bulk_preview.html
 #: apps/manager/templates/manager/platform/fitment_preview.html
