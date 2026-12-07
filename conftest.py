@@ -16,6 +16,8 @@ import factory.random
 import pytest
 from hypothesis import HealthCheck, settings
 
+from tests._flush_last_plugin import flushes_database
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
@@ -125,6 +127,9 @@ for _name, _profile in HYPOTHESIS_PROFILES.items():
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "ci"))
 
 
+pytest_plugins = ["tests._flush_last_plugin"]
+
+
 def suite_for(path: Path) -> str | None:
     """Return the suite a test file belongs to, from its parent directories."""
     for part in reversed(path.parts[:-1]):
@@ -154,7 +159,6 @@ def _in_shard(item: pytest.Item, index: int, total: int) -> bool:
     return zlib.crc32(item.nodeid.encode()) % total == index - 1
 
 
-@pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     # SEC.5: `security_slow` cases (the 100 KB ReDoS sweep) run only when `-m` names the marker
     # (`make test-security-nightly`); the security directory would put them in `make test`.
@@ -182,42 +186,12 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         item.add_marker(getattr(pytest.mark, suite))
         if "security" in Path(str(item.path)).parts[:-1]:
             item.add_marker(pytest.mark.security)
-        if _flushes_database(item):
+        if flushes_database(item):
             # Under xdist (--dist loadgroup) a transactional test flushes the rows its worker's
             # database got from data migrations. pytest-django runs those tests last; the group
             # keeps that order: the group starts only after every other test is handed out, and
             # a worker that ran it takes no ordinary test afterwards.
             item.add_marker(pytest.mark.xdist_group(name=f"flush-{item.nodeid}"))
-    _flush_last(items)
-
-
-def _flush_last(items: list[pytest.Item]) -> None:
-    """Run the tests that truncate the database after every other test (stable).
-
-    A transactional test (transaction=True, a migration test, a live server) leaves the tables
-    empty: the rows the migrations seed (CMS home page, fitment scheme, activation requirements,
-    ...) are gone for whoever runs next. pytest-django's own reorder cannot be relied on (a
-    `-k onboarding` run over all paths put the e2e test first and two vendor tests failed), so
-    the order is fixed here, last of all the hooks (`trylast`).
-    """
-    items.sort(
-        key=lambda item: (
-            _flushes_database(item) or "live_server" in getattr(item, "fixturenames", ())
-        )
-    )
-
-
-def _flushes_database(item: pytest.Item) -> bool:
-    """True for a test that truncates the database (transaction=True, TransactionTestCase)."""
-    marker = item.get_closest_marker("django_db")
-    if marker is not None and marker.kwargs.get("transaction"):
-        return True
-    cls = getattr(item, "cls", None)
-    if cls is not None:
-        from django.test import TestCase, TransactionTestCase
-
-        return issubclass(cls, TransactionTestCase) and not issubclass(cls, TestCase)
-    return "transactional_db" in getattr(item, "fixturenames", ())
 
 
 def pytest_report_header() -> str:
@@ -251,7 +225,7 @@ def _migration_tests_start_from_flushed_tables(request: pytest.FixtureRequest) -
     anyway, and these tests run last (see `xdist_group` above).
     """
     module = request.module
-    if "MigrationExecutor" not in vars(module) or not _flushes_database(request.node):
+    if "MigrationExecutor" not in vars(module) or not flushes_database(request.node):
         return
     request.getfixturevalue("transactional_db")
     from django.core.management import call_command
