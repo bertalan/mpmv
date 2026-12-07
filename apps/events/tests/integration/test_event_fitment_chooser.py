@@ -77,3 +77,20 @@ def test_a_saved_row_keeps_its_node_after_the_node_is_retired() -> None:
     )
     assert node.pk in offered
     assert form.is_valid(), form.errors
+
+
+def test_every_inline_script_of_the_edit_page_carries_the_csp_nonce(client: Any) -> None:
+    """Wagtail's inline panel starts with an inline script: without a nonce the CSP blocks it."""
+    from re import findall
+
+    from django.urls import reverse
+
+    _staff(client)
+    page = EventPageFactory.create()
+    html = client.get(reverse("wagtailadmin_pages:edit", args=(page.pk,))).content.decode()
+    bare = [
+        tag
+        for tag in findall(r"<script(?![^>]*\b(?:src=|type=\"application/json\"))[^>]*>", html)
+        if "nonce=" not in tag
+    ]
+    assert bare == []

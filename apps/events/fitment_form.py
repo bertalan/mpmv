@@ -11,7 +11,7 @@ from apps.core.nfc_forms import NFCModelForm
 from apps.fitment.models import FitmentNode
 
 
-class EventFitmentForm(NFCModelForm):  # type: ignore[misc]  # Wagtail is untyped
+class EventFitmentForm(NFCModelForm):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         choices = FitmentNode.objects.pickable()
