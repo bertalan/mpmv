@@ -10,6 +10,7 @@ the report is SEO.21.
 from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.utils.translation import gettext as _
 
 from apps.catalog.models import Category, Product, ProductImage
 from apps.core.audit import AuditContext, user_context
@@ -55,7 +56,7 @@ def _key(category: Category | None, product: Product | None) -> str:
 
 def _guard(actor: Any) -> None:
     if not is_platform_staff(actor):
-        raise PermissionDenied("only platform staff change the feed exclusions")
+        raise PermissionDenied(_("Only platform staff can change the feed exclusions."))
 
 
 def set_feed_exclusion(
@@ -72,17 +73,25 @@ def set_feed_exclusion(
     _guard(actor)
     key = _key(category, product)
     if mode not in engine.MODES:
-        raise ValidationError(f"Unknown feed rule {mode!r}.")
+        raise ValidationError(
+            _("Unknown feed rule: %(mode)s."), code="unknown_mode", params={"mode": mode}
+        )
     try:
         codes = normalize_countries(countries or [])
     except InvalidCountry as error:
-        raise ValidationError(str(error)) from error
+        raise ValidationError(
+            _("%(country)s is not a country code (two letters, for example DE)."),
+            code="invalid_country",
+            params={"country": str(error).split(" is not")[0]},
+        ) from error
     if mode == engine.COUNTRIES and not codes:
-        raise ValidationError("Name at least one country.")
+        raise ValidationError(_("Name at least one country."), code="countries_required")
     if mode != engine.COUNTRIES:
         codes = []
     if mode == engine.ALLOW and product is None:
-        raise ValidationError("A category cannot be 'allowed': remove its rule instead.")
+        raise ValidationError(
+            _("A category cannot be allowed: remove its rule instead."), code="category_allow"
+        )
     lookup = {"category": category} if category is not None else {"product": product}
     existing = FeedExclusion.objects.filter(**lookup).first()
     affected = affected_products(category=category, product=product)

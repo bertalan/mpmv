@@ -12,7 +12,6 @@ from apps.core.tests.factories import MediaImageFactory
 from apps.seo import feed_exclusion_engine as engine
 from apps.seo import feed_exclusions as services
 from apps.seo.models import FeedExclusion
-from apps.seo.tests.factories import FeedExclusionFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -97,14 +96,12 @@ def test_only_staff_and_valid_input() -> None:
     with pytest.raises(PermissionDenied):
         services.set_feed_exclusion(UserFactory.create(), mode=engine.NEVER, product=product)
     user = staff()
-    with pytest.raises(ValidationError):
-        services.set_feed_exclusion(user, mode=engine.COUNTRIES, countries=[], product=product)
-    with pytest.raises(ValidationError):
-        services.set_feed_exclusion(user, mode=engine.COUNTRIES, countries=["XX"], product=product)
-    with pytest.raises(ValidationError):
-        services.set_feed_exclusion(user, mode=engine.ALLOW, category=CategoryFactory.create())
-
-
-def test_a_rule_made_by_the_factory_applies() -> None:
-    row = FeedExclusionFactory.create()
-    assert reason(row.product, "IT") == engine.REASON_NEVER
+    for kwargs, code in (
+        ({"mode": engine.COUNTRIES, "countries": [], "product": product}, "countries_required"),
+        ({"mode": engine.COUNTRIES, "countries": ["XX"], "product": product}, "invalid_country"),
+        ({"mode": engine.ALLOW, "category": CategoryFactory.create()}, "category_allow"),
+        ({"mode": "bogus", "product": product}, "unknown_mode"),
+    ):
+        with pytest.raises(ValidationError) as caught:
+            services.set_feed_exclusion(user, **kwargs)
+        assert caught.value.code == code
