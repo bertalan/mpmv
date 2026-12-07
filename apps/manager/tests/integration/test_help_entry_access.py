@@ -152,14 +152,19 @@ def _file_row() -> HelpEntry:
     from apps.cms import help_sync
 
     help_sync.sync_help()
-    return HelpEntry.objects.get(kind="general", locale__language_code="en", source="file")
+    return HelpEntry.objects.get(
+        kind="general", locale__language_code=primary_language(), source="file"
+    )
 
 
 def _staff_row() -> HelpEntry:
     from wagtail.models import Locale
 
     return HelpEntry.objects.create(
-        locale=Locale.objects.get(language_code="en"), kind="route", key="x:y", title="Mine"
+        locale=Locale.objects.get(language_code=primary_language()),
+        kind="route",
+        key="x:y",
+        title="Mine",
     )
 
 
