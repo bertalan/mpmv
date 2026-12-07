@@ -405,6 +405,11 @@ LOCALE_PATHS = [BASE_DIR / "locale"]
 # provider webhook (`/webhooks/email/`) is off while MPMV_EMAIL_WEBHOOK_SECRET is empty. Empty
 # variables mean the defaults below; settings holding live data refuse the console sender and a
 # localhost address (system checks core.E501, core.E502).
+# Django's own mail layer (OPS.7): set explicitly, because the implicit default mailer goes away
+# in Django 2028 (RemovedInDjango2028Warning). Only Wagtail's admin mail uses it (Wagtail email
+# management is off); everything we send goes through EMAIL_SENDER. Same backend as the old
+# implicit default, so behaviour does not change.
+MAILERS = {"default": {"BACKEND": "django.core.mail.backends.smtp.EmailBackend"}}
 EMAIL_SENDER = env_str("MPMV_EMAIL_SENDER", "") or "apps.core.mail.ConsoleEmailSender"
 DEFAULT_FROM_EMAIL = env_str("MPMV_EMAIL_FROM", "") or "no-reply@localhost"
 EMAIL_WEBHOOK_SECRET = env_str("MPMV_EMAIL_WEBHOOK_SECRET", "")
