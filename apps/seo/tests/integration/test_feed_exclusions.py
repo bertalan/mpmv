@@ -41,8 +41,8 @@ def test_a_product_under_a_banned_category_is_out_in_every_country_and_descendan
 
 def test_a_factory_rule_keeps_its_product_out_in_every_country() -> None:
     rule = FeedExclusionFactory.create()
-    assert reason(rule.product, "IT") == engine.REASON_NEVER  # type: ignore[arg-type]
-    assert reason(rule.product, "DE") == engine.REASON_NEVER  # type: ignore[arg-type]
+    assert reason(rule.product, "IT") == engine.REASON_NEVER
+    assert reason(rule.product, "DE") == engine.REASON_NEVER
 
 
 def test_restricted_in_de_is_in_for_it_and_out_for_de() -> None:
