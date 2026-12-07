@@ -244,3 +244,43 @@ def test_a_start_in_the_past_needs_a_reason(current: PlatformOperator) -> None:
     )
     assert done.status_code == 302
     assert PlatformOperator.objects.count() == 2
+
+
+def test_the_italian_overview_shows_translated_values_and_country_names() -> None:
+    PlatformOperatorFactory.create(
+        country="IT",
+        dac7_authority_country="IT",
+        allowed_vendor_countries=["IT", "FR"],
+        tax_regime=PlatformOperator.TaxRegime.SMALL_BUSINESS,
+        commission_vat_mode=PlatformOperator.CommissionVatMode.NONE,
+        valid_from=timezone.now() - dt.timedelta(days=30),
+        open_ended=True,
+    )
+    client = Client()
+    user = UserFactory.create(platform_role="config", preferred_language="it")
+    verified_login(client, user)
+    body = client.get(reverse(OVERVIEW)).text
+    assert "Regime forfettario / piccole imprese (IVA non addebitata)" in body
+    assert "Nessuna IVA su commissioni e competenze" in body
+    assert "Small-business" not in body
+    assert "Italia (IT)" in body
+    assert "Italia (IT), Francia (FR)" in body
+    assert "Modifica identità e contatti" in body
+    assert "(Europe/Rome)" not in body, "the zone is named in the caption, not in each cell"
+    assert "Europe/Rome" in body
+
+
+def test_the_preview_names_the_zone_and_builds_its_sentence_without_a_double_period(
+    current: PlatformOperator,
+) -> None:
+    client = login("config")
+    past = stamp(-dt.timedelta(days=2))
+    body = client.post(reverse(IDENTITY), form(valid_from=past, reason="Registry fix")).text
+    start = body.split("data-config-start")[1].split("</dl>")[0]
+    assert "(Europe/Rome)" in start
+    assert "Registry fix" in start
+    assert ".." not in start
+    assert "Who runs the platform and how people" not in body.split("data-config-diff")[0], (
+        "the group description lives on the form page, not between the warning and the diff"
+    )
+    assert "Who runs the platform and how people" in client.get(reverse(IDENTITY)).text

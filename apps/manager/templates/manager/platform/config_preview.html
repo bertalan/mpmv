@@ -4,9 +4,11 @@
 {% block manager_content %}
   <h1>{{ title }}</h1>
   <p class="manager-lead">{% translate "Nothing has changed yet. Check the change below, then confirm." %}</p>
-  <p>{% blocktranslate with start=valid_from|date:"SHORT_DATETIME_FORMAT" %}The new version is valid from {{ start }}.{% endblocktranslate %}{% if reason %} {% translate "Reason" %}: {{ reason }}{% endif %}</p>
+  <dl class="manager-facts" data-config-start>
+    <dt>{% translate "Valid from" %}</dt><dd>{{ valid_from|date:"SHORT_DATETIME_FORMAT" }} ({{ zone }})</dd>
+    {% if reason %}<dt>{% translate "Reason" %}</dt><dd>{{ reason }}</dd>{% endif %}
+  </dl>
   {% if in_past %}{% include "components/alert.html" with level="warning" message=_("This version starts in the past. Orders, ledger lines and DAC7 figures already computed keep their snapshot and are not recomputed.") only %}{% endif %}
-  <p data-config-impact>{{ impact }}</p>
   {% if diff %}
     <div class="table-scroll" role="region" aria-labelledby="config-diff-caption" tabindex="0">
       <table class="table" data-config-diff>

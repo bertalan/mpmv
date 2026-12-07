@@ -1425,10 +1425,6 @@ msgstr "Consenti ai motori di ricerca di indicizzare questo sito"
 msgid "allow search engines to index this site"
 msgstr "consenti ai motori di ricerca di indicizzare questo sito"
 
-#: apps/manager/config_views.py
-msgid "Allowed vendor establishment countries"
-msgstr "Paesi di stabilimento ammessi per i venditori"
-
 #: apps/manager/event_block_forms.py
 msgid "Alt text"
 msgstr "Testo alternativo"
@@ -1751,6 +1747,10 @@ msgstr "Tentativi"
 msgid "Attendance"
 msgstr "Partecipazione"
 
+#: apps/manager/country_names.py
+msgid "Austria"
+msgstr "Austria"
+
 #: apps/accounts/templates/accounts/mfa/totp.html apps/accounts/templates/accounts/mfa/verify.html
 #: apps/vendors/templates/vendors/claim/account.html
 #: apps/vendors/templates/vendors/claim/sign_in.html themes/ride/templates/accounts/mfa/totp.html
@@ -1969,6 +1969,10 @@ msgstr "Prima di aprire la piattaforma"
 msgid "Being prepared"
 msgstr "In preparazione"
 
+#: apps/manager/country_names.py
+msgid "Belgium"
+msgstr "Belgio"
+
 #: apps/manager/fitment_shop_forms.py
 msgid "Belongs under"
 msgstr "Appartiene a"
@@ -2008,6 +2012,10 @@ msgstr "Marchio non approvato: i Suoi prodotti richiedono un altro marchio"
 #: themes/base/templates/components/breadcrumb.html
 msgid "Breadcrumb"
 msgstr "Percorso di navigazione"
+
+#: apps/manager/country_names.py
+msgid "Bulgaria"
+msgstr "Bulgaria"
 
 #: apps/manager/money_views.py
 msgid "Bundle discount funded by the platform"
@@ -2279,7 +2287,6 @@ msgstr "Causa: il cliente ha chiesto di annullare."
 msgid "Cause: the shop cannot fulfil the order."
 msgstr "Causa: il negozio non può evadere l’ordine."
 
-#: apps/manager/templates/manager/platform/config.html
 #: apps/manager/templates/manager/platform/fitment_node.html
 #: themes/base/templates/components/garage_banner.html
 msgid "Change"
@@ -2288,6 +2295,10 @@ msgstr "Modifica"
 #: apps/orders/templates/orders/_review_body.html themes/ride/templates/orders/_review_body.html
 msgid "Change details"
 msgstr "Modifica i dati"
+
+#: apps/manager/config_views.py
+msgid "Change identity and contact"
+msgstr "Modifica identità e contatti"
 
 #: apps/manager/templates/manager/amendment.html
 msgid "Change order %(number)s"
@@ -2332,8 +2343,8 @@ msgid ""
 "Change what you need. The result is a new version from the date you choose; the version in force "
 "ends then and is never edited. You see the change before anything is saved."
 msgstr ""
-"Modifichi ciò che Le serve. Il risultato è una nuova versione dalla data che sceglie; la versione in"
-" vigore finisce allora e non si modifica mai. Vede la modifica prima che venga salvato qualcosa."
+"Modifichi ciò che Le serve. Il risultato è una nuova versione dalla data che sceglie; la versione "
+"in vigore finisce allora e non si modifica mai. Vede la modifica prima che venga salvato qualcosa."
 
 #: apps/accounts/templates/accounts/password/change.html
 #: themes/ride/templates/accounts/password/change.html
@@ -3040,6 +3051,10 @@ msgstr "Corretto come chiesto dal cliente"
 msgid "Countries served"
 msgstr "Paesi serviti"
 
+#: apps/manager/config_views.py
+msgid "Countries where vendors may be based"
+msgstr "Paesi in cui i venditori possono avere sede"
+
 #: apps/manager/amendment_forms.py apps/manager/config_views.py apps/manager/event_forms.py
 #: apps/orders/ui/forms.py
 msgid "Country"
@@ -3059,7 +3074,7 @@ msgstr "Paese a cui inviare i resi"
 
 #: apps/vendors/forms.py
 msgid "Country where your business is established"
-msgstr "Paese in cui è stabilita la Sua attività"
+msgstr "Paese in cui ha sede la Sua attività"
 
 #: apps/events/models.py
 msgid ""
@@ -3084,6 +3099,10 @@ msgstr "Riga di credito"
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "Credits"
 msgstr "Accrediti"
+
+#: apps/manager/country_names.py
+msgid "Croatia"
+msgstr "Croazia"
 
 #: apps/manager/templates/manager/shop/closures.html
 msgid "Current and upcoming closures"
@@ -3123,6 +3142,14 @@ msgid "Customers see this text. A change is live at once and the moderators are 
 msgstr ""
 "I clienti vedono questo testo. Una modifica è visibile subito e i moderatori vengono avvisati."
 
+#: apps/manager/country_names.py
+msgid "Cyprus"
+msgstr "Cipro"
+
+#: apps/manager/country_names.py
+msgid "Czechia"
+msgstr "Cechia"
+
 #: apps/manager/config_views.py
 msgid "DAC7 reporting country"
 msgstr "Paese della comunicazione DAC7"
@@ -3143,6 +3170,10 @@ msgstr "Dati"
 #: themes/ride/templates/orders/customer_orders.html
 msgid "Date"
 msgstr "Data"
+
+#: apps/manager/config_forms.py
+msgid "Date and time in the business time zone, %(zone)s."
+msgstr "Data e ora nel fuso orario aziendale, %(zone)s."
 
 #: apps/events/models.py
 msgid ""
@@ -3289,6 +3320,10 @@ msgstr "Tempo di consegna in giorni"
 #: apps/vendors/templates/vendors/terms/read.html
 msgid "Delivery, returns and law"
 msgstr "Consegna, resi e legge"
+
+#: apps/manager/country_names.py
+msgid "Denmark"
+msgstr "Danimarca"
 
 #: apps/cms/blocks.py
 msgid ""
@@ -3789,6 +3824,10 @@ msgstr "consegna prevista dal %(first)s al %(last)s"
 msgid "estimated delivery on %(day)s"
 msgstr "consegna prevista il %(day)s"
 
+#: apps/manager/country_names.py
+msgid "Estonia"
+msgstr "Estonia"
+
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
 msgstr "Evento"
@@ -4043,6 +4082,10 @@ msgstr "Cerca l'ordine"
 msgid "Fingerprint %(hash)s."
 msgstr "Impronta %(hash)s."
 
+#: apps/manager/country_names.py
+msgid "Finland"
+msgstr "Finlandia"
+
 #: apps/manager/forms.py
 msgid "First closed day"
 msgstr "Primo giorno di chiusura"
@@ -4156,6 +4199,10 @@ msgstr "Campi del modulo"
 msgid "form page"
 msgstr "pagina con modulo"
 
+#: apps/manager/country_names.py
+msgid "France"
+msgstr "Francia"
+
 #: apps/events/templates/events/event_page.html apps/manager/event_forms.py
 msgid "Free entry"
 msgstr "Ingresso gratuito"
@@ -4231,6 +4278,10 @@ msgstr "Generando nuovi codici, tutti i codici precedenti smettono di funzionare
 #: apps/fitment/templates/fitment/garage_choose.html
 msgid "Generic (show all)"
 msgstr "Generico (mostra tutto)"
+
+#: apps/manager/country_names.py
+msgid "Germany"
+msgstr "Germania"
 
 #: apps/compliance/templates/compliance/privacy_account.html
 #: themes/ride/templates/compliance/privacy_account.html
@@ -4330,6 +4381,10 @@ msgstr "Legge applicabile"
 #: apps/vendors/templates/vendors/terms/read.html
 msgid "Governing law: %(country)s."
 msgstr "Legge applicabile: %(country)s."
+
+#: apps/manager/country_names.py
+msgid "Greece"
+msgstr "Grecia"
 
 #: apps/manager/event_block_forms.py
 msgid "Grid"
@@ -4803,6 +4858,10 @@ msgstr ""
 "Finché il tuo conto per i pagamenti non è pronto, il tuo negozio è su richiesta qualunque sia la "
 "tua scelta."
 
+#: apps/manager/country_names.py
+msgid "Hungary"
+msgstr "Ungheria"
+
 #: apps/orders/ui/forms.py
 msgid "I am buying for a business"
 msgstr "Acquisto per un'azienda"
@@ -5066,6 +5125,10 @@ msgstr "Codice non valido. Riprova."
 msgid "Invoice"
 msgstr "Fattura"
 
+#: apps/manager/country_names.py
+msgid "Ireland"
+msgstr "Irlanda"
+
 #: apps/accounts/templates/accounts/levels/_banner.html
 msgid "It also closes when you sign out or after inactivity."
 msgstr "Si chiude anche quando esci o dopo un periodo di inattività."
@@ -5089,6 +5152,10 @@ msgid "It is critical: it asks for a passkey of its own each time, even with a p
 msgstr ""
 "È un'azione critica: chiede ogni volta una passkey dedicata, anche con una finestra passkey "
 "aperta."
+
+#: apps/manager/country_names.py
+msgid "Italy"
+msgstr "Italia"
 
 #: apps/vendors/models.py
 msgid ""
@@ -5282,6 +5349,10 @@ msgstr "Anno più recente, anni da adesso"
 msgid "Latitude"
 msgstr "Latitudine"
 
+#: apps/manager/country_names.py
+msgid "Latvia"
+msgstr "Lettonia"
+
 #: apps/cms/blocks.py
 msgid "Launch countdown"
 msgstr "Conto alla rovescia del lancio"
@@ -5460,6 +5531,10 @@ msgstr "Collega uno dei tuoi eventi al posto di un indirizzo web."
 msgid "Link to the full listing"
 msgstr "Link all'elenco completo"
 
+#: apps/manager/country_names.py
+msgid "Lithuania"
+msgstr "Lituania"
+
 #: apps/seo/site_links.py
 msgid "Liveness probe"
 msgstr "Controllo di attività"
@@ -5557,6 +5632,10 @@ msgstr "Lettere minuscole, cifre, - e _. Non si può cambiare in seguito."
 msgid "Lowest price in the last 30 days:"
 msgstr "Prezzo più basso negli ultimi 30 giorni:"
 
+#: apps/manager/country_names.py
+msgid "Luxembourg"
+msgstr "Lussemburgo"
+
 #: apps/catalog/templates/catalog/includes/brand_profile.html
 msgid "Made by %(name)s"
 msgstr "Prodotto da %(name)s"
@@ -5569,6 +5648,10 @@ msgstr "Principale"
 #: themes/ride/templates/fitment/garage_account.html
 msgid "Make active"
 msgstr "Rendi attivo"
+
+#: apps/manager/country_names.py
+msgid "Malta"
+msgstr "Malta"
 
 #: apps/accounts/templates/accounts/mfa/overview.html
 #: themes/ride/templates/accounts/mfa/overview.html
@@ -5837,6 +5920,10 @@ msgstr "Serve per rivedere o pubblicare un testo scritto da una macchina."
 #: apps/catalog/templates/catalog/product.html themes/ride/templates/catalog/product.html
 msgid "Needed with this product"
 msgstr "Ti serve insieme a questo prodotto"
+
+#: apps/manager/country_names.py
+msgid "Netherlands"
+msgstr "Paesi Bassi"
 
 #: apps/manager/templates/manager/platform/user_sessions.html
 msgid "Network"
@@ -6141,6 +6228,10 @@ msgstr "Nessun avviso di pagamento anomalo è aperto."
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "No threshold differs from the version in force."
 msgstr "Nessuna soglia differisce dalla versione in vigore."
+
+#: apps/manager/config_views.py
+msgid "No VAT on commissions and fees"
+msgstr "Nessuna IVA su commissioni e competenze"
 
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
@@ -6669,8 +6760,8 @@ msgid ""
 "Only for regime RF20: the number ending in EX that your country of establishment issued for the "
 "cross-border VAT franchise, for example DE123456789EX."
 msgstr ""
-"Solo per il regime RF20: il numero che termina con EX rilasciato dal tuo paese di stabilimento per"
-" il regime di franchigia IVA transfrontaliera, per esempio DE123456789EX."
+"Solo per il regime RF20: il numero che termina con EX rilasciato dal paese in cui hai sede per il "
+"regime di franchigia IVA transfrontaliera, per esempio DE123456789EX."
 
 #: apps/cms/models.py
 msgid ""
@@ -6881,8 +6972,9 @@ msgid "Operations alert: %(summary)s"
 msgstr "Avviso operativo: %(summary)s"
 
 #: apps/manager/templates/manager/platform/config.html
-msgid "Operator versions, newest first"
-msgstr "Versioni del gestore, dalla più recente"
+msgid "Operator versions, newest first. Dates and times are in the business time zone, %(zone)s."
+msgstr ""
+"Versioni del gestore, dalla più recente. Date e ore sono nel fuso orario aziendale, %(zone)s."
 
 #: apps/seo/templates/seo/consent/preferences.html
 msgid "Optional cookies on:"
@@ -7770,6 +7862,14 @@ msgstr "Punto impostato dal luogo scelto."
 #: themes/ride/templates/compliance/contact_points.html
 msgid "Points of contact"
 msgstr "Punti di contatto"
+
+#: apps/manager/country_names.py
+msgid "Poland"
+msgstr "Polonia"
+
+#: apps/manager/country_names.py
+msgid "Portugal"
+msgstr "Portogallo"
 
 #: apps/catalog/taxonomy_admin.py apps/manager/templates/manager/platform/fitment_scheme.html
 msgid "Position"
@@ -8778,6 +8878,10 @@ msgstr "Ruolo"
 msgid "Roles"
 msgstr "Ruoli"
 
+#: apps/manager/country_names.py
+msgid "Romania"
+msgstr "Romania"
+
 #: apps/manager/event_block_forms.py
 msgid "Row"
 msgstr "Riga"
@@ -9532,6 +9636,18 @@ msgstr ""
 "Solo slider con cambio automatico: quanto resta una slide, in millisecondi, tra 3000 e 20000. "
 "Esempio: 6000 sono sei secondi."
 
+#: apps/manager/country_names.py
+msgid "Slovakia"
+msgstr "Slovacchia"
+
+#: apps/manager/country_names.py
+msgid "Slovenia"
+msgstr "Slovenia"
+
+#: apps/manager/config_views.py
+msgid "Small-business / flat-rate scheme (no VAT charged)"
+msgstr "Regime forfettario / piccole imprese (IVA non addebitata)"
+
 #: apps/manager/trust_views.py
 msgid "Smallest gap between two orders"
 msgstr "Intervallo minimo tra due ordini"
@@ -9640,6 +9756,10 @@ msgstr "origine"
 msgid "Source address"
 msgstr "Indirizzo della fonte"
 
+#: apps/manager/country_names.py
+msgid "Spain"
+msgstr "Spagna"
+
 #: apps/orders/templates/orders/_legal_boxes.html themes/ride/templates/orders/_legal_boxes.html
 msgid "Specific approval of onerous clauses (articles 1341 and 1342 of the Italian Civil Code)"
 msgstr "Approvazione specifica delle clausole onerose (artt. 1341 e 1342 del codice civile)"
@@ -9676,6 +9796,10 @@ msgstr ""
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid "Standard clause on applicable law and court"
 msgstr "Clausola tipo su legge applicabile e foro"
+
+#: apps/manager/config_views.py
+msgid "Standard VAT regime"
+msgstr "Regime IVA ordinario"
 
 #: apps/manager/trust_views.py
 msgid "Stars from which a review is shown"
@@ -9884,6 +10008,10 @@ msgstr "Email dell'assistenza"
 #: apps/manager/templates/manager/platform/notice_detail.html
 msgid "Suspected criminal offence (DSA article 18)"
 msgstr "Sospetto reato (DSA articolo 18)"
+
+#: apps/manager/country_names.py
+msgid "Sweden"
+msgstr "Svezia"
 
 #: apps/manager/templates/manager/layout.html
 msgid "Switch"
@@ -11688,10 +11816,6 @@ msgstr ""
 #: apps/manager/trust_edit_views.py
 msgid "The new trust rules version is saved."
 msgstr "La nuova versione delle regole di fiducia è salvata."
-
-#: apps/manager/templates/manager/platform/config_preview.html
-msgid "The new version is valid from %(start)s."
-msgstr "La nuova versione è valida dal %(start)s."
 
 #: apps/manager/trust_forms.py
 msgid "The new version starts then and the one in force ends. Not in the past."
@@ -14615,6 +14739,7 @@ msgid "Uses a year"
 msgstr "Usa un anno"
 
 #: apps/manager/config_forms.py apps/manager/templates/manager/platform/config.html
+#: apps/manager/templates/manager/platform/config_preview.html
 #: apps/manager/templates/manager/platform/trust_rules.html apps/manager/trust_forms.py
 msgid "Valid from"
 msgstr "Valida dal"
@@ -14672,6 +14797,10 @@ msgstr "Partita IVA o codice fiscale (TIN)"
 #: apps/manager/config_views.py
 msgid "VAT on commissions and fees"
 msgstr "IVA su commissioni e costi"
+
+#: apps/manager/config_views.py
+msgid "VAT on commissions and fees under the general rules"
+msgstr "IVA su commissioni e competenze secondo le regole generali"
 
 #: apps/manager/config_views.py
 msgid "VAT regime"

@@ -7,8 +7,10 @@ from typing import Any, Final
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
+from apps.core import services
 from apps.core.models import PlatformOperator
 from apps.core.nfc_forms import NFCForm
 
@@ -62,6 +64,9 @@ class OperatorVersionForm(NFCForm):
             labels={name: str(LABELS[name]) for name in self.group_fields},
         )
         self.fields = {**own, **self.fields}
+        zone = str(services.business_tz())
+        zone_note = gettext("Date and time in the business time zone, %(zone)s.") % {"zone": zone}
+        self.fields["valid_from"].help_text = f"{self.fields['valid_from'].help_text} {zone_note}"
 
     def changes(self) -> dict[str, Any]:
         return {name: self.cleaned_data[name] for name in self.group_fields}

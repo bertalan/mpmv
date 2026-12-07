@@ -14,7 +14,7 @@
         {% for row in group.rows %}<dt>{{ row.label }}</dt><dd>{{ row.value }}</dd>{% endfor %}
       </dl>
       {% if group.note %}<p>{{ group.note }}</p>{% endif %}
-      {% if group.url %}<p>{% include "components/button.html" with label=_("Change") url=group.url only %}</p>{% endif %}
+      {% if group.url %}<p>{% include "components/button.html" with label=group.action url=group.url only %}</p>{% endif %}
     {% endfor %}
   {% else %}
     {% include "components/alert.html" with level="info" message=_("No operator version is configured yet.") only %}
@@ -22,7 +22,7 @@
   <h2>{% translate "Versions" %}</h2>
   <div class="table-scroll" role="region" aria-labelledby="config-history-caption" tabindex="0">
     <table class="table" data-config-history>
-      <caption id="config-history-caption">{% translate "Operator versions, newest first" %}</caption>
+      <caption id="config-history-caption">{% blocktranslate %}Operator versions, newest first. Dates and times are in the business time zone, {{ zone }}.{% endblocktranslate %}</caption>
       <thead><tr>
         <th scope="col">{% translate "Valid from" %}</th>
         <th scope="col">{% translate "Valid to" %}</th>

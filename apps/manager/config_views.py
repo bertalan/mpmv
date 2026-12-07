@@ -29,6 +29,7 @@ from apps.core.audit import audit_context
 from apps.core.models import PlatformOperator
 
 from .config_forms import IDENTITY_FIELDS, LABELS, IdentityContactForm
+from .country_names import country_label
 from .fitment_views import echo, writer
 from .middleware import manager_context
 from .trust_edit_views import soon
@@ -43,12 +44,38 @@ READ_ONLY_LABELS: Final = {
     "commission_vat_mode": gettext_lazy("VAT on commissions and fees"),
     "dac7_authority_country": gettext_lazy("DAC7 reporting country"),
     "business_time_zone": gettext_lazy("Business time zone"),
-    "allowed_vendor_countries": gettext_lazy("Allowed vendor establishment countries"),
+    "allowed_vendor_countries": gettext_lazy("Countries where vendors may be based"),
 }
 
-#: (heading, fields, URL name of the page that edits them or "", note) in page order.
+#: The model's choice labels are English only: these are the translated ones, by stored value.
+CHOICE_LABELS: Final = {
+    "tax_regime": {
+        PlatformOperator.TaxRegime.STANDARD.value: gettext_lazy("Standard VAT regime"),
+        PlatformOperator.TaxRegime.SMALL_BUSINESS.value: gettext_lazy(
+            "Small-business / flat-rate scheme (no VAT charged)"
+        ),
+    },
+    "commission_vat_mode": {
+        PlatformOperator.CommissionVatMode.NONE.value: gettext_lazy(
+            "No VAT on commissions and fees"
+        ),
+        PlatformOperator.CommissionVatMode.STANDARD.value: gettext_lazy(
+            "VAT on commissions and fees under the general rules"
+        ),
+    },
+}
+COUNTRY_FIELDS: Final = ("country", "dac7_authority_country", "allowed_vendor_countries")
+
+#: (heading, fields, URL name of the page that edits them or "", note, button label) in page
+#: order. The button says what it edits: several groups will have one.
 GROUPS: Final = (
-    (gettext_lazy("Identity and contact"), IDENTITY_FIELDS, "manager:platform:config_identity", ""),
+    (
+        gettext_lazy("Identity and contact"),
+        IDENTITY_FIELDS,
+        "manager:platform:config_identity",
+        "",
+        gettext_lazy("Change identity and contact"),
+    ),
     (
         gettext_lazy("Tax position"),
         (
@@ -61,23 +88,32 @@ GROUPS: Final = (
         ),
         "",
         gettext_lazy("Read only on this page for now."),
+        "",
     ),
     (
         gettext_lazy("Set by the platform owner"),
         ("allowed_vendor_countries",),
         "",
         gettext_lazy("Only the platform owner changes these countries."),
+        "",
     ),
 )
 
 
-def shown(operator: PlatformOperator, name: str) -> str:
-    """A setting as staff read it: the choice label, a list joined by commas, a dash if empty."""
-    display = getattr(operator, f"get_{name}_display", None)
-    value = display() if callable(display) else getattr(operator, name)
-    if isinstance(value, list | tuple):
+def render_value(name: str, value: Any) -> str:
+    """A setting as staff read it: translated choice label, country name, list joined by commas."""
+    if name in COUNTRY_FIELDS:
+        codes = value if isinstance(value, list | tuple) else [value]
+        value = ", ".join(country_label(str(code)) for code in codes if code)
+    elif name in CHOICE_LABELS:
+        value = CHOICE_LABELS[name].get(value, value)
+    elif isinstance(value, list | tuple):
         value = ", ".join(str(item) for item in value)
     return str(value) if value not in (None, "") else "—"
+
+
+def shown(operator: PlatformOperator, name: str) -> str:
+    return render_value(name, getattr(operator, name))
 
 
 def label(name: str) -> str:
@@ -94,6 +130,11 @@ class BusinessZoneView(ManagerView):
             if isinstance(response, TemplateResponse):
                 response.render()  # the template renders lazily: do it inside the zone
             return response
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["zone"] = str(services.business_tz())  # shown next to every date and time
+        return context
 
 
 class ConfigOverviewView(BusinessZoneView):
@@ -114,10 +155,12 @@ class ConfigOverviewView(BusinessZoneView):
         can_edit = writer(SECTION)(self.manager)
         groups = []
         if operator is not None:
-            for heading, names, url_name, note in GROUPS:
+            for heading, names, url_name, note, action in GROUPS:
                 rows = [{"label": label(n), "value": shown(operator, n)} for n in names]
                 url = reverse(url_name) if url_name and can_edit else ""
-                groups.append({"heading": heading, "rows": rows, "url": url, "note": note})
+                groups.append(
+                    {"heading": heading, "rows": rows, "url": url, "note": note, "action": action}
+                )
         context.update(
             operator=operator,
             in_force=in_force,
@@ -160,7 +203,9 @@ class IdentityContactView(BusinessZoneView):
             latest = self.latest()
             initial = {n: getattr(latest, n) for n in self.form_class.group_fields}
             context["form"] = self.form_class(initial={**initial, "valid_from": soon()})
-        context.update(title=self.heading, overview_url=reverse("manager:platform:config"))
+        context.update(
+            title=self.heading, impact=self.impact, overview_url=reverse("manager:platform:config")
+        )
         return context
 
     @requires_level_method("operator_config")  # group 2: a passkey once, or an open window
@@ -198,7 +243,7 @@ class IdentityContactView(BusinessZoneView):
             {
                 "label": label(name),
                 "before": shown(latest, name),
-                "after": str(fields[name][1]) if fields[name][1] not in (None, "") else "—",
+                "after": render_value(name, fields[name][1]),
             }
             for name in form.group_fields
             if name in fields
@@ -211,7 +256,6 @@ class IdentityContactView(BusinessZoneView):
             valid_from=start,
             in_past=start < timezone.now() - services.PAST_START_TOLERANCE,
             reason=form.cleaned_data["reason"],
-            impact=self.impact,
             echo=echo(request),
             cancel_url=request.path,
         )
