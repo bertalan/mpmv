@@ -6,8 +6,8 @@
 
 ## Summary
 
-- Micro-tasks: **502** in **22** macro areas
-- Estimated hours (development + automated tests, AI-assisted development): **3747 h** (P1 2733 h · P2 913 h · P3 101 h)
+- Micro-tasks: **503** in **22** macro areas
+- Estimated hours (development + automated tests, AI-assisted development): **3755 h** (P1 2741 h · P2 913 h · P3 101 h)
 - P1 critical path (schedule lower bound with full parallelism): **197 h** — ARC.1 → ARC.3 → ARC.6 → VEN.1 → CAT.1 → ORD.1 → ORD.2 → ORD.4 → PAY.1 → PAY.2 → PAY.3 → PAY.4 → PAY.7 → ORD.20 → ORD.21 → ORD.22 → ORD.23
 
 ## By macro area
@@ -24,7 +24,7 @@
 | PAY | Payments (Stripe Connect) | 7 | 46 | 4 | 16 | 66 |
 | PRM | Coupons and cart recovery | 16 | 0 | 143 | 10 | 153 |
 | ING | Supplier import and pipelines | 15 | 92 | 41 | 0 | 133 |
-| I18N | Multilingual | 25 | 115 | 17 | 0 | 132 |
+| I18N | Multilingual | 26 | 123 | 17 | 0 | 140 |
 | CMS | Wagtail content | 18 | 67 | 29 | 0 | 96 |
 | EVT | Events, feeds and maps | 17 | 111 | 12 | 0 | 123 |
 | TRU | Trust, reviews and community (D-37 proposal) | 11 | 0 | 70 | 16 | 86 |
@@ -36,7 +36,7 @@
 | SEC | Security | 13 | 82 | 0 | 0 | 82 |
 | OPS | Operations | 17 | 25 | 48 | 9 | 82 |
 | MIG | Migration and cutover | 23 | 157 | 29 | 0 | 186 |
-| **Total** | | **502** | **2733** | **913** | **101** | **3747** |
+| **Total** | | **503** | **2741** | **913** | **101** | **3755** |
 
 ## By phase
 
@@ -122,7 +122,7 @@
 | OPS.13 | Scanner container for uploads (lane-a deploys, ADR-0009): ClamAV-class scanner image in its own container with its own Quadlet unit on STAGE and LIVE, reachable only on the private network or loopback by the app and worker, no published port, read-only root filesystem, memory and CPU limits, a persistent volume for signatures only; automatic signature updates (freshclam-style, at least every 6 hours, from the official mirrors, failure alerts after 24 h without a successful update); health check (scanner answers a ping and a scan of the EICAR string) feeding the OPS.2 alerts: scanner down, signatures older than 48 h, scan latency over threshold; documented in the deploy docs and an OPS.3 runbook (restart, manual update, what uploads do while it is down) | P1 | 5 | ARC.13, OPS.2 | On STAGE the unit starts after the app network, answers a ping, detects the EICAR string, and has no host port; stopping it raises an OPS.2 alert and the app refuses uploads (SEC.15); a stale signature database raises the alert; a signature update is applied without restarting the app; the runbook exists |
 | OPS.14 | Staff-only release indicator (owner, 2026-11-13): the deployed version from `MPMV_VERSION` (baked into the release image, `dev` locally) shown to staff only, never to anonymous users or customers: a small muted "Version X" in the Manager footer and in the account menu of the header; the value comes from a context processor that returns nothing for anyone but an active staff user; no public footer, meta tag or header carries it | P1 | 1 | OPS.1, CORE.17 | Staff see the version string on a Manager page and in the storefront account menu; an anonymous visitor and a signed-in non-staff customer never get the value in the HTML; with `MPMV_VERSION` unset the value is `dev`; no inline script or style |
 
-### F1 — Catalog, import, base frontend (76 tasks, 583 h)
+### F1 — Catalog, import, base frontend (77 tasks, 591 h)
 
 | ID | Micro-task | Pri | Hours | Depends on | Done when |
 |---|---|---|---:|---|---|
@@ -174,6 +174,7 @@
 | I18N.23 | British English interface 1/3 (owner decision 2026-11-21, §9.2 content variants): a fixed word list of US spellings with their British forms (for example color → colour, catalog → catalogue, center → centre; text only, never identifiers, URLs or API field names) in `tools/`; a check run by `make check` over the EN msgids and the seed texts of the apps already swept (an allow-list of apps that grows with each slice); the sweep of `core`, `accounts`, `manager`, `api` and `mcp`: msgids renamed in the source and every `.po` file updated in the same PR so no translation is lost | P1 | 4 | I18N.7, ARC.10 | The check fails on a msgid containing a listed US spelling in a swept app and passes after the sweep; every `.po` file has the same number of translated entries before and after (no translation lost); `compilemessages` and the i18n catalog tests pass; the diff stays near 400 lines |
 | I18N.24 | British English interface 2/3 (owner decision 2026-11-21): the I18N.23 sweep of `catalog`, `cart`, `orders`, `payments`, `shipping`, `tax`, `ledger`, `vendors` and `compliance`, added to the check's allow-list, `.po` files updated in the same PR | P1 | 4 | I18N.23 | The check passes with these apps on the allow-list; every `.po` file keeps its number of translated entries; `compilemessages` and the i18n catalog tests pass |
 | I18N.25 | British English interface 3/3 (owner decision 2026-11-21): the I18N.23 sweep of `cms`, `seo`, `events`, `fitment`, `trust`, `ingest`, `themes` (theme templates included) and the `seed` texts; the allow-list becomes every app, so new US spellings fail CI everywhere | P1 | 4 | I18N.24 | The check runs over every app and the seed and passes; a new msgid with a listed US spelling anywhere fails `make check`; every `.po` file keeps its number of translated entries; `compilemessages` and the i18n catalog tests pass |
+| I18N.26 | Integration suite green under `MPMV_LANGUAGES=it,de`: burn down English-text assertions per area (lane-a decision 2026-12-01; follow-up of I18N.15). The nightly run found 527 failures and 27 errors, mostly tests that assert English text. Owners per area: lane-a takes `orders`, `manager`, `payments`, `ledger`, `compliance` and `vendors`; lane-b takes `cms`, `events` and the `tests/integration` guards of its areas (themes, CMS, events, SEO, i18n). Meanwhile a ratchet keeps the count from growing: `tools/itde_ratchet.py` compares the failures and errors in `itde-junit.xml` with the checked-in `tests/i18n_itde_baseline.txt`, and the nightly fails when the total goes up | P1 | 8 | I18N.15 | The nightly `it,de` integration job has no failures and `continue-on-error` is removed from its pytest step; the tests assert structure or translated text (`translated`, `translated_plural` from `tests/i18n.py`), never English literals; until then the ratchet step fails the nightly when failures plus errors exceed the baseline, and the baseline only goes down |
 | CMS.1 | Wagtail: site, locales, base page types, per-language navigation and footer | P1 | 8 | ARC.3 | Home and static pages in every configured language |
 | FIT.1 | Scheme and nodes (D-38, slice FIT-a): `FitmentScheme`, `FitmentLevel` (up to 4 node levels, translated labels), `FitmentNode` tree with status, aliases, optional translated names, `FitmentNote`; Manager platform pages for the scheme (Configuration and tax, step-up, dry run, no reorder or removal when nodes exist) and for nodes (Catalogue and moderation: CRUD, merge with references moved, retire, proposals queue); the fitment-relevant categories as an operator setting seeded with none, bulk-settable, stored as `FitmentCategory` rows in the fitment app (a row means relevant) so the catalog never depends on fitment | P1 | 16 | CAT.2, CORE.17, CORE.18, I18N.2 | A two-level and a four-level scheme are created in two sectors' vocabularies; a scheme change that would orphan nodes is refused; a node merge moves the references; a proposed node is invisible to pickers until approved |
 | FIT.2 | Product declaration (D-38, slice FIT-a): `ProductFitmentState`, `ProductFitment` with year range, exclusion, note, source, constraints, validation rules of §17.2.4, pure `fitment/engine.py` (`fits`, `check`, `no`, `unknown`), `set_product_fitment` with dry run, ChangeSet and AuditLog, `always_visible` and `rows_version` upkeep | P1 | 16 | FIT.1, CAT.14 | The regression cases 1 to 3 of §17.11 pass as unit tests with no database; an overlapping contradictory row is refused; a replace of several rows writes one AuditLog entry |
