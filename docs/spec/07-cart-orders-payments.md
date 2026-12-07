@@ -108,6 +108,28 @@ def on_payment_succeeded(event) -> None:  # idempotent per event.id
     customer and vendor emails."""
 ```
 
+**Go on without the blocked items (ORD.43, owner decision 2026-12-07).** One vendor's problem never
+stops the others. A package that needs a quote already leaves the payment (SHP.16, [06](06-shipping-and-quotes.md)).
+A package or a line that is blocked (shipping `Blocked` when quotes are off or a special area is
+blocked, a business-only seller for a consumer (VEN.41), out of stock, not for sale, on request, no
+price, VAT that cannot be calculated) otherwise makes the whole checkout unplaceable, and the customer
+has to find and remove those items by hand. Instead:
+
+- The cart and the checkout summary name each blocked item with its reason and offer one action,
+  **"Go on without these items"**, which moves every blocked line to the cart's **Saved for later**
+  list in one step and recomputes the checkout on what is left (shipping, VAT, coupons and
+  free-shipping thresholds). Each blocked line can also be moved on its own.
+- **Saved for later** is a part of the cart (a flag on `CartLine`), so it works for guests and
+  signed-in customers alike and follows the cart when a guest signs in. Saved lines are not priced,
+  reserved or paid; their stock reservation is released when they move. A saved line shows the
+  current price and availability and a "Move to cart" button, which runs the normal checks again.
+- Cart-level blocks (checkout off, empty cart, missing address) are not affected: there is nothing
+  to leave out.
+- The pay button is never shown while a blocked line is still in the cart; nothing is moved without
+  the customer's click.
+- The customer account's wish and gift lists (ORD.11, P2) will reuse this list rather than add a
+  second one: "Saved for later" is their first, cart-side piece.
+
 ### Payments: abstraction and Stripe Connect
 
 ```python
@@ -927,3 +949,4 @@ rules, tax and ledger) is enforced in the service and tested there, never only i
 | ORD.39 | Orders API as a sold add-on, v2 (MQ-56): the orders API code is packaged as an ARC.33 module that is installed separately, with a download, a version range and integration instructions; the `orders_api` entitlement stays the switch | P3 | 5 | ORD.38, ARC.33 | A platform without the module has no order write routes; installing it adds them, and its entitlement check still applies |
 | ORD.40 | Cart line thumbnails (owner decision 2026-11-25, follow-up of THM.27): the cart and checkout line data (`apps/orders/ui/present.py`) carry `image_url` and `image_alt` for each line, taken from the cover of the gallery the current language shows (spec 03 §3.2: the variant's gallery if it has images, else the product's; a language with dedicated images shows only those, every other language the neutral ones), as a small Wagtail rendition (THM.12 formats, width and height set); a line whose product has no image carries none and shows no `<img>`. Presentation only: no price, tax, stock or order-snapshot change, and the confirmation and order documents are unchanged | P2 | 2 | THM.27 | Cart and checkout lines show the thumbnail in the ride and base themes with the product name as alt text, or `alt=""` when the name is already in the line; an integration test covers a line with a variant image, one with only a product image, one whose language has a dedicated image, and one with none; the cart page query count does not grow per line (one prefetch); the THM.10 cart baselines show the thumbnails; axe `wcag22aa` stays clean |
 | ORD.41 | Order triggers read the business time zone (follow-up of ARC.27, owner 2026-11-25: Europe/Rome only from the configuration): the retention and scrub guard triggers of orders migrations 0006, 0008 and 0010 compute "today" and the end of the tenth fiscal year with `AT TIME ZONE 'Europe/Rome'` frozen in their SQL; a migration rewrites them to read the zone of the operator row valid at the time (one SQL function, `business_time_zone_at(ts)`, the database twin of `business_tz()`), so the Python dates and the database guards always agree; `orders.tz.TRIGGER_TIME_ZONE`, its zone guard on the operator configuration and the orders.E101 check (which until then stops `migrate` on any other zone) go away; tax and orders code, flagged for owner review | P1 | 4 | ARC.27 | With the operator in Europe/Rome the guards behave as today (the existing retention and scrub tests pass unchanged); with the operator in UTC an order created at 23:30 UTC on 31 Dec has the tenth-year end of that UTC year in both Python and the trigger, and a scrub before it is refused; no `Europe/Rome` literal is left in the orders migrations' current triggers or in `apps/` code |
+| ORD.43 | Go on without the blocked items (owner decision 2026-12-07, §Checkout): blocked packages or lines (shipping `Blocked`, business-only seller, out of stock, not for sale, on request, no price, VAT not computable) no longer stop the other vendors; one action "Go on without these items" in the cart and the checkout summary moves every blocked line to a **Saved for later** list (a `CartLine` flag, for guests and signed-in customers), and each blocked line can be moved on its own; saved lines are not priced, reserved or paid and their stock reservation is released; "Move to cart" runs the checks again; the later wish lists (ORD.11, P2) reuse this list | P1 | 8 | ORD.5, ORD.19, SHP.3, VEN.41 | Regression tests: a two-vendor cart where one package is `Blocked` places a paid order for the other vendor after one click, with shipping, VAT, coupon and threshold recomputed on what is left; the blocked lines are in Saved for later with their reason; a business-only and an out-of-stock line move the same way; cart-level blocks offer no such action; nothing moves without the click; the reservation of a saved line is released; Move to cart brings a line back and re-checks it; a guest's saved lines follow the cart on sign-in; e2e screenshots of the cart and the summary in it and en, axe clean, keyboard-accessible; strings in all catalogs |
