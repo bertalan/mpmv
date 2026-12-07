@@ -31,17 +31,24 @@ def zone(**kwargs: object) -> ZoneSnap:
     return ZoneSnap(**values)  # type: ignore[arg-type]
 
 
-def export(*methods: MethodSnap) -> engine.MerchantExport:
-    return merchant_shipping(methods, currency="EUR", ship_from="IT")
+WEIGHTS = {7: (D("2"), D("10")), 3: (D("2"), D("10"))}  # a light and a heavy one
 
 
-def test_one_entry_per_country_and_weight_band_with_the_band_price() -> None:
+def export(
+    *methods: MethodSnap, weights: dict[int, tuple[Decimal, ...]] | None = None
+) -> engine.MerchantExport:
+    return merchant_shipping(
+        methods, currency="EUR", ship_from="IT", weights=WEIGHTS if weights is None else weights
+    )
+
+
+def test_one_entry_per_country_and_product_weight_with_the_price_of_its_band() -> None:
     result = export(method(zone(countries=frozenset({"IT", "FR"}))))
-    assert [(e.country, e.min_weight_kg, e.max_weight_kg, e.price_net) for e in result.entries] == [
-        ("FR", D("0"), D("5"), D("9.90")),
-        ("FR", D("5"), None, D("16.00")),
-        ("IT", D("0"), D("5"), D("9.90")),
-        ("IT", D("5"), None, D("16.00")),
+    assert [(e.country, e.weight_kg, e.max_weight_kg, e.price_net) for e in result.entries] == [
+        ("FR", D("2.000"), D("5"), D("9.90")),
+        ("FR", D("10.000"), None, D("16.00")),
+        ("IT", D("2.000"), D("5"), D("9.90")),
+        ("IT", D("10.000"), None, D("16.00")),
     ]
     first = result.entries[0]
     assert (first.currency, first.ship_from, first.vendor_id) == ("EUR", "IT", 7)
@@ -93,11 +100,40 @@ def test_what_cannot_be_expressed_is_reported_never_silently_dropped() -> None:
     }
 
 
-def test_a_weight_above_the_last_band_gets_no_entry() -> None:
+def test_a_light_product_in_a_wide_band_is_priced_like_checkout_not_at_the_band_top() -> None:
+    wide = (BandSnap(D("0"), D("30"), D("12.81")),)
+    result = export(method(zone(), bands=wide), weights={7: (D("0.350"),)})
+    assert [(e.weight_kg, e.price_net) for e in result.entries] == [(D("0.350"), D("12.81"))]
+
+
+def test_the_weight_a_product_has_is_the_key_of_the_entry_as_checkout_rounds_it() -> None:
+    result = export(method(zone()), weights={7: (D("0.3504"), D("0.3496"), D("0.3500"))})
+    assert [e.weight_kg for e in result.entries] == [D("0.350")]
+
+
+def test_a_weight_no_band_prices_gets_no_entry_and_the_country_is_reported() -> None:
     capped = (BandSnap(D("0"), D("5"), D("9.90")),)
-    for policy in ("", engine.QUOTE, engine.LAST_BAND, engine.BLOCK):
+    for policy in ("", engine.QUOTE, engine.BLOCK):
         result = export(method(zone(), bands=capped, over_max_weight=policy))
-        assert [e.max_weight_kg for e in result.entries] == [D("5")], policy
+        assert [e.weight_kg for e in result.entries] == [D("2.000")], policy
+        assert [(s.reason, s.country) for s in result.skipped] == [
+            (engine.SKIP_WEIGHT_NOT_PRICED, "IT")
+        ], policy
+
+
+def test_the_last_band_policy_prices_a_heavy_product_at_the_last_band_like_checkout() -> None:
+    capped = (BandSnap(D("0"), D("5"), D("9.90")),)
+    result = export(method(zone(), bands=capped, over_max_weight=engine.LAST_BAND))
+    assert [(e.weight_kg, e.price_net) for e in result.entries] == [
+        (D("2.000"), D("9.90")),
+        (D("10.000"), D("9.90")),
+    ]
+    assert result.skipped == ()
+
+
+def test_a_missing_or_zero_weight_is_not_priced() -> None:
+    assert export(method(zone()), weights={7: (D("0"),)}).entries == ()
+    assert export(method(zone()), weights={}).entries == ()
 
 
 def test_the_export_is_stable_across_input_order() -> None:
