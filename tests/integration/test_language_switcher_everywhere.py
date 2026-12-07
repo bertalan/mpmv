@@ -98,12 +98,18 @@ class Case:
     secret: str = ""  # must never appear in the page or in the page after the switch
     no_switcher: bool = False
     landing_status: int = 200  # what the page after the switch answers
+    # Pages a signed-in visitor is sent away from (sign-in, action links): only the anonymous
+    # sweep (plain GET links, SEO.6 3/3) covers them.
+    anonymous_only: bool = False
+    # An account-area page (no translated URL, not cacheable) keeps the POST switcher for everyone.
+    posts_for_anonymous: bool = False
+    same_path: bool = False  # a page with no object: each language keeps the page's own route
     status: int = 200  # what the page itself answers (an error page, an invalid secret key)
 
     @classmethod
     def same_everywhere(cls, url: str, **kw: Any) -> "Case":
         """A page with no object: each language keeps the page's own path, no notice."""
-        return cls(url, {code: (url, False) for code in LANGUAGES}, **kw)
+        return cls(url, {code: (url, False) for code in LANGUAGES}, same_path=True, **kw)
 
 
 # --- Reading the switcher like a browser
@@ -159,9 +165,13 @@ def notice_text(code: str) -> str:
         return gettext(NOTICE_MSGID).split("%(endonym)s")[0]  # the endonym depends on the page
 
 
-def client_for(case: Case) -> Client:
+def client_for(case: Case, *, anonymous: bool = False) -> Client:
     client = Client(enforce_csrf_checks=True)  # the real CSRF check, as in a browser
-    if case.user is not None:
+    if anonymous:
+        return client
+    if case.user is None:  # an anonymous visitor's switcher is links: the POST one is for users
+        client.force_login(UserFactory.create())
+    else:
         if case.mfa:
             verified_login(client, case.user)
         else:
@@ -173,6 +183,8 @@ def client_for(case: Case) -> Client:
 
 
 def sweep(case: Case, language: str) -> None:
+    if case.anonymous_only:
+        pytest.skip("only the anonymous sweep applies")
     client = client_for(case)
     page = client.get(case.url, follow=True)
     assert page.status_code == case.status, (case.url, page.status_code)
@@ -514,12 +526,14 @@ def not_found() -> Case:
 # Secret-bearing pages: the switch goes to the target home, no notice, the key never echoed.
 
 
-def _secret(url: Callable[[str], str], status: int = 200) -> Callable[[], Case]:
+def _secret(
+    url: Callable[[str], str], status: int = 200, *, posts: bool = False
+) -> Callable[[], Case]:
     def build() -> Case:
         seed_site()
         key = secrets.token_hex(16)
         expect = {code: (home_of(code), False) for code in LANGUAGES}
-        return Case(url(key), expect, secret=key, status=status)
+        return Case(url(key), expect, secret=key, status=status, posts_for_anonymous=posts)
 
     return build
 
@@ -535,7 +549,7 @@ def sell_with_us_form() -> Case:
 
 def sign_in_page() -> Case:
     seed_site()
-    return Case.same_everywhere(reverse("login"))
+    return Case.same_everywhere(reverse("login"), anonymous_only=True, posts_for_anonymous=True)
 
 
 def mfa_overview() -> Case:
@@ -596,8 +610,8 @@ CASES: dict[str, tuple[Callable[[], Case], list[Any]]] = {
     "error-404-keeps-its-path": (not_found, []),
     "secret-vendor-apply-cancel": (_secret(lambda k: f"/vendor/apply/cancel/{k}/"), []),
     "secret-vendor-apply-confirm": (_secret(lambda k: f"/vendor/apply/confirm/{k}/", 403), []),
-    "secret-vendor-claim": (_secret(lambda k: f"/vendor/claim/{k}/", 403), []),
-    "secret-action-link": (_secret(lambda k: f"/account/link/{k}/"), []),
+    "secret-vendor-claim": (_secret(lambda k: f"/vendor/claim/{k}/", 403, posts=True), []),
+    "secret-action-link": (_secret(lambda k: f"/account/link/{k}/", posts=True), []),
     "sell-with-us-form": (sell_with_us_form, []),
     "unprefixed-sign-in-anonymous": (sign_in_page, []),
     "unprefixed-mfa-signed-in": (mfa_overview, []),
@@ -631,3 +645,51 @@ def test_every_route_class_of_the_sweep_is_registered() -> None:
     """Guard against a silently emptied sweep."""
     assert len(CASES) >= 35
     assert re.fullmatch(r"[a-z]{2}", LANGUAGES[0])
+
+
+LINKS = "a[href]"
+
+
+def anonymous_links(page: Any) -> dict[str, str]:
+    nav = _soup(page).find("nav", class_="language-switcher")
+    assert nav is not None
+    assert nav.find("form") is None, "an anonymous switcher must have no form"
+    assert "csrfmiddlewaretoken" not in str(nav)
+    return {str(a["lang"]): str(a["href"]) for a in nav.select(LINKS)}
+
+
+def anonymous_sweep(case: Case, language: str) -> None:
+    """SEO.6 3/3: an anonymous visitor gets plain GET links built from the page's own URLs."""
+    if case.user is not None or case.posts_for_anonymous:
+        pytest.skip("signed in, or an account-area page: the POST switcher")
+    client = client_for(case, anonymous=True)
+    page = client.get(case.url, follow=True)
+    assert page.status_code == case.status, (case.url, page.status_code)
+    if case.no_switcher:
+        assert _soup(page).find("nav", class_="language-switcher") is None
+        return
+    found = anonymous_links(page)
+    current = html_lang(page)
+    assert set(found) == set(LANGUAGES) - {current}, (case.url, sorted(found))
+    if language == current:
+        pytest.skip("the current language is not a link")
+    href = found[language]
+    path, _notice = case.expect[language]
+    allowed = {home_of(language), path}  # the translation, or (no translation) the home
+    assert href.split("?")[0] in allowed or case.same_path, (case.url, language, href)
+    assert "next=" not in href
+    if case.secret:
+        assert not leaks(page, case.secret), "a secret is written into the page"
+    if case.status != 200:
+        return
+    response = client.get(href, follow=True)
+    assert response.status_code == 200, (case.url, language, href)
+    assert html_lang(response) == language
+    if case.secret:
+        assert not leaks(response, case.secret)
+
+
+@pytest.mark.parametrize(("name", "language"), PARAMS)
+def test_an_anonymous_visitor_gets_plain_links_to_the_same_page(name: str, language: str) -> None:
+    builder, _marks = CASES[name]
+    anonymous_sweep(builder(), language)

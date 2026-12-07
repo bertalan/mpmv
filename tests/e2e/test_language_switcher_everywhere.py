@@ -43,7 +43,7 @@ def _about(code: str) -> str:
 
 
 def _switch(page: Page, code: str) -> None:
-    page.locator(f'nav.language-switcher button[value="{code}"]').click()
+    page.locator(f'nav.language-switcher [lang="{code}"]').click()
 
 
 def _lang(page: Page, code: str) -> None:

@@ -34,7 +34,7 @@ def test_the_switch_stays_on_the_same_term_page(
     page.goto(f"{live_server.url}/compatibility/maker/?colour=red")
     switcher = page.locator("nav.language-switcher")
     shot("switch-primary")
-    switcher.locator(f'button[value="{second}"]').click()
+    switcher.locator(f'[lang="{second}"]').click()
     expect(page).to_have_url(
         f"{live_server.url}{language_prefix(second)}/compatibilita/marca/?colore=rosso"
     )
@@ -54,7 +54,7 @@ def test_a_language_without_the_term_stays_on_the_page_with_the_fallback_notice(
     TermTranslation.objects.filter(term__taxonomy__code="compat", language=second).delete()
     TaxonomyTranslation.objects.filter(taxonomy__code="compat", language=second).delete()
     page.goto(f"{live_server.url}/compatibility/maker/?colour=red")
-    page.locator("nav.language-switcher").locator(f'button[value="{second}"]').click()
+    page.locator("nav.language-switcher").locator(f'[lang="{second}"]').click()
     # I18N.22: the same term page under the new prefix (never the home), in the primary language.
     expect(page).to_have_url(
         re.compile(rf"^{re.escape(live_server.url + language_prefix(second))}/[^/?]+/.*colo?u?r=")

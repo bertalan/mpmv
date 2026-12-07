@@ -114,7 +114,7 @@ def test_the_header_has_the_language_switcher(rendered_page: tuple[str, list[str
     header = html.split('<header class="site-header">', 1)[1].split("</header>", 1)[0]
     assert re.search(r'<nav class="language-switcher" aria-label="Language"', header)
     for code in (primary_language(), other_language()):
-        assert f'name="language" value="{code}"' in header
+        assert f'lang="{code}"' in header  # a link, or a form button for a signed-in user
 
 
 def test_the_help_link_sits_in_the_header_and_the_footer(

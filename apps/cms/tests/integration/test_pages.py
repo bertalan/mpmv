@@ -13,6 +13,7 @@ from django.test import Client
 from django.urls import reverse
 from wagtail.models import Site
 
+from apps.accounts.tests.factories import UserFactory
 from apps.cms.seed import seed_text
 from apps.cms.services import SeedReport
 from apps.cms.tests.factories import StandardPageFactory
@@ -129,11 +130,12 @@ def test_the_switcher_offers_the_same_page_in_each_language(
 ) -> None:
     html = client.get(path).content.decode()
     for code, target in targets.items():
+        if target == path:  # the current language: not a link
+            assert re.search(rf'<span lang="{code}" aria-current="true">', html)
+            continue
         assert re.search(
-            rf'name="next" value="{re.escape(target)}">\s*<button type="submit" '
-            rf'name="language" value="{code}"',
-            html,
-        ), f"no switch to {code} leading to {target}"
+            rf'<a href="{re.escape(target)}" lang="{code}" hreflang="{code}">', html
+        ), f"no link to {code} leading to {target}"
 
 
 def test_switching_language_on_a_static_page_follows_the_translated_slug(
@@ -151,6 +153,9 @@ def test_switching_language_on_a_static_page_follows_the_translated_slug(
 def test_a_page_without_translation_stays_on_the_page_in_the_other_language(
     client: Client, seeded: SeedReport
 ) -> None:
+    client.force_login(
+        UserFactory.create()
+    )  # the POST switcher keeps the query; plain links do not
     home = Site.objects.get(is_default_site=True).root_page
     StandardPageFactory.create(title="Only in English", parent=home)
     html = client.get("/only-in-english/?page=2").content.decode()

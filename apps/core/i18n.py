@@ -70,6 +70,10 @@ class LanguageLink:
     # True: the switch itself flashes the "not yet available" notice, as `url` is a page in
     # another language (an event: no fallback). A served fallback shows its own notice.
     notice: bool = False
+    # True: an anonymous visitor's switcher is a plain GET link to `url` (SEO.6 3/3: no form, so
+    # no CSRF token and the page can be cached); False: the CSRF-protected POST to
+    # `switch_language`, which also stores the preference.
+    plain: bool = False
 
 
 def hreflang_alternates(urls: Mapping[str, str]) -> list[tuple[str, str]]:
@@ -90,6 +94,8 @@ def switcher_links(
     current: str,
     home: Callable[[str], str],
     stay: Callable[[str], tuple[str, bool] | None] | None = None,
+    *,
+    plain: bool = False,
 ) -> list[LanguageLink]:
     """One switcher entry per configured language for an object with translations `urls`
     (`{language: URL}`, the mapping of `hreflang_alternates`): the translation where there is
@@ -112,6 +118,7 @@ def switcher_links(
                 current=code == current,
                 available=code in urls,
                 notice=notice,
+                plain=plain,
             )
         )
     return links

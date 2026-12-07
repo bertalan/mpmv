@@ -3,6 +3,11 @@ Language switcher (THM.3): one button per language, each in its own small form t
 `switch_language`, so it works without JavaScript. The current language is marked
 `aria-current` and disabled.
 
+An anonymous visitor (SEO.6 3/3) gets plain links instead (`language.plain`): the page's own URL
+in that language, built on the server, so the page carries no CSRF token and can be cached. The
+current language is then a non-interactive `<span aria-current="true">`. Signed-in users and the
+Manager keep the forms.
+
 Context: `languages`, either the CMS `LanguageLink`s (`code`, `name`, `url`, `current`) or
 Django's language info dicts (`code`, `name_local`) together with `current_language` and
 `next_url` (pages without a translated URL, such as the account area).
@@ -10,13 +15,14 @@ Django's language info dicts (`code`, `name_local`) together with `current_langu
   <ul>
     {% for language in languages %}
       <li>
-        <form action="{% url 'switch_language' %}" method="post">
+        {% if language.plain %}{% firstof language.name_local language.name as label %}{% if language.current %}<span lang="{{ language.code }}" aria-current="true">{{ label|capfirst }}</span>{% else %}<a href="{{ language.url }}" lang="{{ language.code }}" hreflang="{{ language.code }}">{{ label|capfirst }}</a>{% endif %}
+        {% else %}<form action="{% url 'switch_language' %}" method="post">
           {% csrf_token %}
           {% if language.url %}<input type="hidden" name="exact" value="1">
           <input type="hidden" name="notice" value="{% if language.notice %}1{% else %}0{% endif %}">
           {% endif %}<input type="hidden" name="next" value="{% firstof language.url next_url %}">
           {% firstof language.name_local language.name as label %}<button type="submit" name="language" value="{{ language.code }}" lang="{{ language.code }}"{% if language.current or language.code == current_language %} aria-current="true" disabled{% endif %}>{{ label|capfirst }}</button>
-        </form>
+        </form>{% endif %}
       </li>
     {% endfor %}
   </ul>

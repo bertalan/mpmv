@@ -23,7 +23,9 @@ def test_each_language_home_is_served(
 ) -> None:
     page.goto(f"{live_server.url}{path}")
     expect(page.locator("html")).to_have_attribute("lang", language)
-    expect(page.locator(f'button[value="{language}"]')).to_have_attribute("aria-current", "true")
+    expect(page.locator(f'nav.language-switcher [lang="{language}"]')).to_have_attribute(
+        "aria-current", "true"
+    )
     shot(language)
 
 
@@ -35,11 +37,11 @@ def test_visitor_switches_language_and_stays_on_the_page(
     for code in configured_languages():
         if code == primary_language():
             continue
-        page.locator(f'button[value="{code}"]').click()
+        page.locator(f'nav.language-switcher [lang="{code}"]').click()
         expect(page).to_have_url(re.compile(rf"/{code}/\?page=2$"))
         expect(page.locator("html")).to_have_attribute("lang", code)
         shot(code)
-    page.locator(f'button[value="{primary_language()}"]').click()
+    page.locator(f'nav.language-switcher [lang="{primary_language()}"]').click()
     expect(page).to_have_url(re.compile(r"^http://[^/]+/\?page=2$"))
     expect(page.locator("html")).to_have_attribute("lang", primary_language())
     shot("back-to-primary")

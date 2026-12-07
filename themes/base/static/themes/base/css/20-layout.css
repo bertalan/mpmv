@@ -187,7 +187,20 @@
     margin: 0;
   }
 
-  .language-switcher button {
+  /* The anonymous switcher (SEO.6 3/3) is links, not buttons: same look. */
+  .language-switcher a,
+  .language-switcher span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--button-radius);
+    text-decoration: none;
+  }
+
+  .language-switcher button,
+  .language-switcher a,
+  .language-switcher span {
     min-block-size: var(--target-min);
     min-inline-size: var(--target-min);
     padding: var(--space-xs) var(--space-s);
@@ -197,11 +210,12 @@
     font-weight: 400;
   }
 
-  .language-switcher button:hover {
+  .language-switcher button:hover,
+  .language-switcher a:hover {
     background: var(--color-accent-tint);
   }
 
-  .language-switcher button[aria-current="true"] {
+  .language-switcher [aria-current="true"] {
     color: var(--color-text);
     border-color: var(--color-text);
     font-weight: 700;

@@ -177,6 +177,35 @@ def _stay(
     return stay
 
 
+def _anonymous(request: HttpRequest | None) -> bool:
+    """No session cookie: the visitor cannot be signed in. Reading `request.user` would touch the
+    session and add `Vary: Cookie`, which keeps the page out of the page cache (SEO.6)."""
+    return request is not None and settings.SESSION_COOKIE_NAME not in request.COOKIES
+
+
+def _plain_links(context: dict[str, Any], request: HttpRequest | None) -> list[LanguageLink]:
+    """The anonymous switcher (see `language_links`): a URL per language, none from the request."""
+    current = translation.get_language()
+    urls: Mapping[str, str] | None = context.get("language_urls")
+    page: Page | None = context.get("page")
+    if urls is None and page is not None:
+        urls = services.page_language_urls(page, request)
+    elif urls is None:
+        resolved = request is not None and getattr(request, "resolver_match", None) is not None
+        if (
+            request is None
+            or switch_goes_home(request)
+            or not resolved
+            or context.get("error_page")
+        ):
+            urls = {}
+        else:  # a view with no object: its own route (the path is re-reversed, not copied)
+            urls = {
+                code: translate_path(request.path_info, code) for code in configured_languages()
+            }
+    return switcher_links(urls, current, _home, plain=True)
+
+
 @register.simple_tag(takes_context=True)
 def language_links(context: dict[str, Any]) -> list[LanguageLink]:
     """One entry per configured language: where the switcher takes the visitor.
@@ -190,8 +219,16 @@ def language_links(context: dict[str, Any]) -> list[LanguageLink]:
     text), the page the visitor is on, with the switch flashing the notice. A view with no object
     (search, cart, account, 404) keeps its own path in the other language, no notice; a page
     marked `language_switch_home` (secret URL) goes to the target home, no notice.
+
+    An anonymous visitor gets plain GET links (`plain`, SEO.6 3/3, owner decision 2026-12-07): no
+    form, so no CSRF token and the page is cacheable. They are built only from the page's own
+    translated URLs, never from the request's query string, `next` or Referer; an untranslated
+    object leads to the target home (the notice needs the session), and so does a request that
+    matched no route (404, CSRF failure). Signed-in users keep the POST switcher.
     """
     request: HttpRequest | None = context.get("request")
+    if _anonymous(request):
+        return _plain_links(context, request)
     current = translation.get_language()
     query = request.META.get("QUERY_STRING", "") if request is not None else ""
     suffix = f"?{query}" if query else ""
