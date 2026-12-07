@@ -20,7 +20,7 @@ from apps.core.audit import AuditContext
 from apps.fitment import engine, garage
 from apps.fitment import services as services_fitment
 from apps.fitment.listing import listing_predicate
-from apps.fitment.models import FitmentCategory
+from apps.fitment.models import FitmentCategory, FitmentScheme
 from apps.fitment.tests.factories import (
     FitmentNodeFactory,
     GarageProfileFactory,
@@ -142,6 +142,14 @@ def test_no_garage_or_generic_state_changes_nothing(tree: dict[str, Any], releva
     assert _listed(_request()) == everything
     assert _listed(_request(ROADSTER, active=None)) == everything
     assert _listed(_request(garage.Vehicle("Nobody", "Unknown", ""))) == everything
+
+
+def test_a_missing_scheme_row_is_the_generic_state_not_an_error(
+    tree: dict[str, Any], relevant: Any
+) -> None:
+    ProductFactory.create(category=relevant)
+    FitmentScheme.objects.all().delete()
+    assert len(_listed(_request(ROADSTER))) == 1
 
 
 def test_the_survivors_keep_the_listing_order(tree: dict[str, Any], relevant: Any) -> None:

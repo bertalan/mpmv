@@ -416,6 +416,8 @@ def test_every_model_pointing_at_the_user_has_an_export_and_erasure_decision() -
         "orders.staffdraft": "customer link and staff author (SET_NULL): the draft copies no "
         "personal data (product, variant, quantity only); the user row stays as the tombstone "
         "(ORD.32)",
+        "orders.shippingquote": "vendor or staff author of a shipping quote (SET_NULL, SHP.9): "
+        "a vendor or staff reference, not the customer's data; the quote row stays",
         "orders.orderamendment": "actor: a vendor member or staff (refused like vendor users); the "
         "customer's new address and words are anonymised with the order (ORD.20, D-29)",
         "accounts.passkeydevice": "exported by name, deleted",
