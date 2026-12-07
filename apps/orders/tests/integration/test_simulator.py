@@ -26,6 +26,7 @@ from apps.orders.models import Order
 from apps.orders.simulator import InvalidQuantity, SimulatedLine, UnknownItem, simulate_cart
 from apps.orders.simulator_views import parse_lines
 from apps.orders.tests.integration.test_checkout import ADDRESS, NOW, vendor
+from apps.orders.ui.present import money
 from apps.tax import engine as tax
 from apps.tax.tests.factories import TaxRateFactory
 from apps.vendors.models import Vendor
@@ -355,6 +356,6 @@ def test_every_amount_carries_the_currency_symbol(
 def test_an_unpriced_line_shows_a_dash_not_a_free_price() -> None:
     assert simulator_views.unit_price_text(Decimal("0.00"), None) == "\u2014"
     priced = simulator_views.unit_price_text(Decimal("18.50"), Decimal("22"))
-    assert priced == simulator_views.money(Decimal("18.50"))
+    assert priced == money(Decimal("18.50"))
     waiting_for_quote = simulator_views.unit_price_text(Decimal("18.50"), None)
-    assert waiting_for_quote == simulator_views.money(Decimal("18.50"))
+    assert waiting_for_quote == money(Decimal("18.50"))
