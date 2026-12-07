@@ -23,6 +23,7 @@ from apps.core.audit import AuditContext, user_context
 from apps.core.models import AuditLog
 from apps.vendors.models import Vendor
 from apps.vendors.services import set_cross_vendor_consent
+from apps.vendors.tests.factories import VendorMemberFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -205,6 +206,20 @@ def test_add_component_needs_a_catalog_editor() -> None:
     with pytest.raises(PermissionDenied):
         save_bundle(bundle, ctx=support)
     assert not BundleComponent.objects.exists()
+
+
+def test_a_vendor_member_cannot_change_another_vendors_bundle() -> None:
+    bundle = _saved()
+    own = _component(bundle.product.vendor)
+    outsider = user_context(VendorMemberFactory.create().user, None)
+    with pytest.raises(PermissionDenied):
+        add_component(bundle, own, ctx=outsider)
+    with pytest.raises(PermissionDenied):
+        save_bundle(bundle, ctx=outsider)
+    assert not BundleComponent.objects.exists()
+    member = user_context(VendorMemberFactory.create(vendor=bundle.product.vendor).user, None)
+    add_component(bundle, own, ctx=member)
+    assert BundleComponent.objects.count() == 1
 
 
 def test_save_bundle_audits_creation_and_change_with_dry_run() -> None:

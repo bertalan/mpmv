@@ -2,13 +2,17 @@
 
 from typing import Any
 
-from django.core.exceptions import ValidationError
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils.translation import gettext as _
 
 from apps.core.audit import AuditContext
 from apps.core.changeset import ChangeSet
 from apps.core.services import audit_changes
+from apps.vendors import services as vendors_services
+from apps.vendors.models import VendorMember
+from apps.vendors.scoping import is_platform_staff
 
 from .bundles import Bundle, BundleComponent, component_error
 from .models import Product
@@ -33,6 +37,21 @@ def _terms(bundle: Bundle) -> dict[str, Any]:
     return {name: getattr(bundle, name) for name in BUNDLE_TERMS}
 
 
+def _require_bundle_vendor(bundle: Bundle, ctx: AuditContext) -> None:
+    """Raise PermissionDenied when a vendor member acts on another vendor's bundle.
+
+    Platform staff and actors without a user (commands, pipelines) are not vendor-scoped."""
+    if ctx.actor_id is None:
+        return
+    user = get_user_model().objects.filter(pk=ctx.actor_id).first()
+    if user is None or is_platform_staff(user):
+        return
+    if VendorMember.objects.filter(user_id=user.pk).exists() and (
+        vendors_services.member_role(user, bundle.product.vendor) is None
+    ):
+        raise PermissionDenied("You cannot change another vendor's bundle.")
+
+
 def save_bundle(bundle: Bundle, *, ctx: AuditContext, dry_run: bool = False) -> ChangeSet:
     """Create or update the list price and discount of `bundle`, audited (CAT.16).
 
@@ -40,6 +59,7 @@ def save_bundle(bundle: Bundle, *, ctx: AuditContext, dry_run: bool = False) -> 
     enforces. Slice 1 stores the terms only: no price is computed from them.
     """
     require_catalog_editor(ctx)
+    _require_bundle_vendor(bundle, ctx)
     bundle.full_clean()
     changes = ChangeSet()
     key = str(bundle.public_id)
@@ -70,6 +90,7 @@ def add_component(
     One AuditLog row per component.
     """
     require_catalog_editor(ctx)
+    _require_bundle_vendor(bundle, ctx)
     errors: dict[str, str] = {}
     if quantity < 1:
         errors["quantity"] = _("The quantity must be at least 1.")
