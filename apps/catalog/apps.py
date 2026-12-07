@@ -21,6 +21,9 @@ class CatalogConfig(AppConfig):
         "brandbatch",
         "manufacturer",
         "productimage",
+        # CAT.16: bundle terms and components, written by catalog.bundle_services.
+        "bundle",
+        "bundlecomponent",
     )
     unaudited_models = {
         "pricehistory": "append-only record of price settings; every one is written by the audited "

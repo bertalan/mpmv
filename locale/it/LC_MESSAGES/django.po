@@ -705,6 +705,12 @@ msgstr ""
 "Un promemoria privato sul perché esiste la regola, fino a 200 caratteri. I visitatori non lo "
 "vedono mai."
 
+#: apps/catalog/bundles.py
+msgid "A product of this shop or of another shop that agreed to bundles. Not the bundle itself."
+msgstr ""
+"Un prodotto di questo negozio o di un altro negozio che ha accettato i pacchetti. Non il pacchetto"
+" stesso."
+
 #: apps/fitment/garage_views.py
 msgid "A profile name has at most %(max)d characters."
 msgstr "Il nome di un profilo ha al massimo %(max)d caratteri."
@@ -4628,6 +4634,10 @@ msgstr ""
 "Quanti prodotti mostrare, da 1 fino al massimo consentito. Se lo lasci vuoto, si usa il numero "
 "predefinito."
 
+#: apps/catalog/bundles.py
+msgid "How many units of the product the bundle holds, at least 1."
+msgstr "Quante unità del prodotto contiene il pacchetto, almeno 1."
+
 #: apps/catalog/models.py
 msgid "How many units of this version you have now, for example 5. Not negative."
 msgstr "Quante unità di questa versione hai adesso, per esempio 5. Non può essere negativo."
@@ -5702,6 +5712,14 @@ msgstr "Altro aiuto"
 #: apps/manager/templates/manager/shop/_fitment_rows.html
 msgid "More items exist than are shown."
 msgstr "Esistono più voci di quelle mostrate."
+
+#: apps/catalog/bundles.py
+msgid "Most times one customer can use the discount."
+msgstr "Numero massimo di volte in cui un cliente può usare lo sconto."
+
+#: apps/catalog/bundles.py
+msgid "Most times the discount can be used in total."
+msgstr "Numero massimo di volte in cui lo sconto può essere usato in totale."
 
 #: apps/manager/templates/manager/shop/_event_blocks.html
 msgid "Move down"
@@ -7366,6 +7384,10 @@ msgstr "In attesa"
 #: apps/catalog/taxonomy.py
 msgid "Pending review"
 msgstr "In attesa di revisione"
+
+#: apps/catalog/bundles.py
+msgid "Percentage of the list price or a fixed amount. Leave empty for no discount."
+msgstr "Percentuale del prezzo di listino o importo fisso. Lascia vuoto per nessuno sconto."
 
 #: apps/manager/event_image_form.py
 msgid "Permission reference"
@@ -10110,6 +10132,15 @@ msgstr ""
 "Il sito web del marchio, un indirizzo https. È collegato dalla pagina del marchio e comunicato ai "
 "motori di ricerca. Esempio: https://acme.example/."
 
+#: apps/catalog/bundles.py
+msgid "The bundle product these terms belong to. It must be of kind bundle."
+msgstr ""
+"Il prodotto pacchetto a cui si riferiscono queste condizioni. Deve essere di tipo pacchetto."
+
+#: apps/catalog/bundles.py
+msgid "The bundle this product is part of."
+msgstr "Il pacchetto di cui fa parte questo prodotto."
+
 #: apps/cms/blocks.py
 msgid "The button visitors click. Required."
 msgstr "Il pulsante su cui clicca il visitatore. Obbligatorio."
@@ -10627,6 +10658,14 @@ msgid "The destination country, as a two-letter code such as 'IT'. Each country 
 msgstr ""
 "Il paese di destinazione, come codice di due lettere, per esempio 'IT'. Ogni paese ha una sola "
 "riga."
+
+#: apps/catalog/bundles.py
+msgid "The discount ends at this time. Empty: no end."
+msgstr "Lo sconto termina a questo momento. Vuoto: nessuna fine."
+
+#: apps/catalog/bundles.py
+msgid "The discount starts at this time. Empty: no start."
+msgstr "Lo sconto inizia a questo momento. Vuoto: nessun inizio."
 
 #: apps/manager/amendment_views.py
 msgid "The draft is discarded. Nothing changed in the order."
@@ -11862,6 +11901,14 @@ msgstr ""
 msgid "The PDF is not available right now. Please try again later."
 msgstr "Il PDF non è disponibile in questo momento. Riprova più tardi."
 
+#: apps/catalog/bundles.py
+msgid ""
+"The percentage (above 0 up to 100) or the amount in EUR (above 0.00, below the list price). Set "
+"together with the discount type."
+msgstr ""
+"La percentuale (sopra 0 fino a 100) o l'importo in EUR (sopra 0,00 e sotto il prezzo di listino). "
+"Si imposta insieme al tipo di sconto."
+
 #: apps/compliance/models.py
 msgid ""
 "The person or company in the EU who answers for the product when the manufacturer is outside the "
@@ -12061,6 +12108,10 @@ msgid ""
 msgstr ""
 "Il prezzo di un biglietto in euro. Se lo lasci vuoto, non viene mostrato alcun prezzo. Per "
 "l'ingresso gratuito, spunta invece \"ingresso gratuito\"."
+
+#: apps/catalog/bundles.py
+msgid "The price of the whole bundle before any discount, above 0.00. Required."
+msgstr "Il prezzo dell'intero pacchetto prima di qualsiasi sconto, sopra 0,00. Obbligatorio."
 
 #: apps/orders/templates/email/orders/staff_draft_link/body.html
 #: apps/orders/templates/email/orders/staff_draft_link/body.txt

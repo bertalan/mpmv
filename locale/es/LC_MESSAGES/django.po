@@ -704,6 +704,11 @@ msgstr ""
 "Un recordatorio privado de por qué existe la regla, de hasta 200 caracteres. Los visitantes nunca "
 "lo ven."
 
+#: apps/catalog/bundles.py
+msgid "A product of this shop or of another shop that agreed to bundles. Not the bundle itself."
+msgstr ""
+"Un producto de esta tienda o de otra tienda que ha aceptado los paquetes. No el paquete en sí."
+
 #: apps/fitment/garage_views.py
 msgid "A profile name has at most %(max)d characters."
 msgstr "El nombre de un perfil tiene como máximo %(max)d caracteres."
@@ -4632,6 +4637,10 @@ msgstr ""
 "Cuántos productos se muestran, desde 1 hasta el máximo permitido. Si lo deja vacío, se usa el "
 "número predeterminado."
 
+#: apps/catalog/bundles.py
+msgid "How many units of the product the bundle holds, at least 1."
+msgstr "Cuántas unidades del producto contiene el paquete, al menos 1."
+
 #: apps/catalog/models.py
 msgid "How many units of this version you have now, for example 5. Not negative."
 msgstr "Cuántas unidades de esta versión tiene ahora, por ejemplo 5. No puede ser negativo."
@@ -5704,6 +5713,14 @@ msgstr "Más ayuda"
 #: apps/manager/templates/manager/shop/_fitment_rows.html
 msgid "More items exist than are shown."
 msgstr "Hay más elementos de los que se muestran."
+
+#: apps/catalog/bundles.py
+msgid "Most times one customer can use the discount."
+msgstr "Número máximo de veces que un cliente puede usar el descuento."
+
+#: apps/catalog/bundles.py
+msgid "Most times the discount can be used in total."
+msgstr "Número máximo de veces que el descuento se puede usar en total."
 
 #: apps/manager/templates/manager/shop/_event_blocks.html
 msgid "Move down"
@@ -7371,6 +7388,10 @@ msgstr "Pendiente"
 #: apps/catalog/taxonomy.py
 msgid "Pending review"
 msgstr "Pendiente de revisión"
+
+#: apps/catalog/bundles.py
+msgid "Percentage of the list price or a fixed amount. Leave empty for no discount."
+msgstr "Porcentaje del precio de lista o importe fijo. Déjelo vacío para no tener descuento."
 
 #: apps/manager/event_image_form.py
 msgid "Permission reference"
@@ -10121,6 +10142,14 @@ msgstr ""
 "El sitio web propio de la marca, una dirección https. Se enlaza desde la página de la marca y se "
 "comunica a los buscadores. Ejemplo: https://acme.example/."
 
+#: apps/catalog/bundles.py
+msgid "The bundle product these terms belong to. It must be of kind bundle."
+msgstr "El producto paquete al que se refieren estas condiciones. Debe ser de tipo paquete."
+
+#: apps/catalog/bundles.py
+msgid "The bundle this product is part of."
+msgstr "El paquete del que forma parte este producto."
+
 #: apps/cms/blocks.py
 msgid "The button visitors click. Required."
 msgstr "El botón en el que hacen clic los visitantes. Obligatorio."
@@ -10622,6 +10651,14 @@ msgstr "El plazo de entrega que se compromete a cumplir, en días desde el pedid
 msgid "The destination country, as a two-letter code such as 'IT'. Each country has one row."
 msgstr ""
 "El país de destino, como código de dos letras, por ejemplo «IT». Cada país tiene una sola fila."
+
+#: apps/catalog/bundles.py
+msgid "The discount ends at this time. Empty: no end."
+msgstr "El descuento termina en este momento. Vacío: sin final."
+
+#: apps/catalog/bundles.py
+msgid "The discount starts at this time. Empty: no start."
+msgstr "El descuento empieza en este momento. Vacío: sin inicio."
 
 #: apps/manager/amendment_views.py
 msgid "The draft is discarded. Nothing changed in the order."
@@ -11852,6 +11889,14 @@ msgstr ""
 msgid "The PDF is not available right now. Please try again later."
 msgstr "El PDF no está disponible en este momento. Inténtalo más tarde."
 
+#: apps/catalog/bundles.py
+msgid ""
+"The percentage (above 0 up to 100) or the amount in EUR (above 0.00, below the list price). Set "
+"together with the discount type."
+msgstr ""
+"El porcentaje (por encima de 0 hasta 100) o el importe en EUR (por encima de 0,00 y por debajo del"
+" precio de lista). Se fija junto con el tipo de descuento."
+
 #: apps/compliance/models.py
 msgid ""
 "The person or company in the EU who answers for the product when the manufacturer is outside the "
@@ -12052,6 +12097,10 @@ msgid ""
 msgstr ""
 "El precio de una entrada en euros. Si lo dejas vacío, no se muestra ningún precio. Para entrada "
 "gratuita, marca en cambio «Entrada gratuita»."
+
+#: apps/catalog/bundles.py
+msgid "The price of the whole bundle before any discount, above 0.00. Required."
+msgstr "El precio de todo el paquete antes de cualquier descuento, por encima de 0,00. Obligatorio."
 
 #: apps/orders/templates/email/orders/staff_draft_link/body.html
 #: apps/orders/templates/email/orders/staff_draft_link/body.txt
