@@ -1002,6 +1002,24 @@ ENDPOINTS: dict[str, Access] = {
     "manager:platform:ingest_source_new": StaffOnly(
         "New source from a sample (ING.13): Catalogue writes, Support and the owner get 403."
     ),
+    # VEN.20 slice 3b: Support and the platform owner manage any shop's closures.
+    "manager:platform:shop_closures": StaffOnly(
+        "Shop picker (VEN.20): Support and the platform owner; a vendor member gets the platform "
+        "gate's 403 and other roles 404. It lists shop names only."
+    ),
+    "manager:platform:shop_closures_vendor": StaffOnly(
+        "One shop's closures, named by the URL (VEN.20): staff span shops by design; an unknown "
+        "shop is a 404.",
+        kwargs={"vendor_id": NIL_UUID},
+    ),
+    "manager:platform:shop_closure_edit": StaffOnly(
+        "Edit a closure (VEN.20): the closure must belong to the shop in the URL, else 404.",
+        kwargs={"vendor_id": NIL_UUID, "public_id": NIL_UUID},
+    ),
+    "manager:platform:shop_closure_remove": StaffOnly(
+        "Remove a closure (VEN.20): the closure must belong to the shop in the URL, else 404.",
+        kwargs={"vendor_id": NIL_UUID, "public_id": NIL_UUID},
+    ),
     "manager:platform:order_drafts": StaffOnly(
         "Prepared carts (ORD.32): Support and the platform owner only; a vendor member gets the "
         "platform gate's refusal and other roles 404 (test_staff_drafts)."
@@ -1350,6 +1368,19 @@ API_OPERATIONS: dict[str, Access] = {
     ),
     "GET /api/v1/catalog/products/{public_id}": VendorScoped(
         make=lambda vendor: ProductFactory.create(vendor=vendor)
+    ),
+    # ING.12
+    "POST /api/v1/import/products": NoVendorData(
+        "Upserts products of the caller's own vendor only; a platform key is refused and a row "
+        "naming another vendor gets 404. Shows only the ChangeSet of what it writes."
+    ),
+    "PUT /api/v1/import/stock": NoVendorData(
+        "Sets stock of the caller's own vendor's SKUs only; another vendor's SKU gets 404 and "
+        "nothing is written. A platform key is refused. Shows only the ChangeSet."
+    ),
+    "PUT /api/v1/import/prices": NoVendorData(
+        "Sets net prices of the caller's own vendor's SKUs only; another vendor's SKU gets 404 "
+        "and nothing is written. A platform key is refused. Shows only the ChangeSet."
     ),
     # CAT.15
     "GET /api/v1/catalog/products/{public_id}/other-sellers": VendorScoped(

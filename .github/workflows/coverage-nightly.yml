@@ -2,6 +2,8 @@
 # job never fails the build on a coverage number. Branch tracing is off (it roughly doubles the
 # run time, which is why ci.yml runs without coverage). Run it by hand: Actions > Coverage
 # nightly > Run workflow, or `gh workflow run coverage-nightly.yml`.
+# The single job hit its 60 minute timeout from 29 Nov (suite growth), so the run is sharded like
+# ci.yml (ARC.34, MPMV_TEST_SHARD=i/N) and the per-shard data is combined in a final job.
 name: Coverage nightly
 
 on:
@@ -23,10 +25,14 @@ env:
   DATABASE_URL: postgres://mpmv@localhost:5432/mpmv
 
 jobs:
-  coverage:
-    name: Line coverage (unit + integration)
+  tests:
+    name: Coverage shard ${{ matrix.shard }}/4
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:17
@@ -40,7 +46,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
       - run: uv sync
@@ -54,26 +60,62 @@ jobs:
           mkdir -p build/reports
           printf '[run]\nsource = apps,mpmv\nbranch = false\n' > build/reports/coveragerc
       # Test failures do not fail this job either: the coverage report is what it is for (ci.yml
-      # is the gate). A failing run is flagged in the summary.
-      - name: Pytest with coverage
+      # is the gate). A failing shard is flagged in the summary.
+      - name: Pytest with coverage (shard ${{ matrix.shard }}/4)
         id: pytest
         continue-on-error: true
+        env:
+          MPMV_TEST_SHARD: ${{ matrix.shard }}/4
+          COVERAGE_FILE: ${{ github.workspace }}/build/reports/.coverage.shard${{ matrix.shard }}
         run: >-
           uv run pytest -n auto --dist loadgroup -m "unit or integration"
-          --cov --cov-config=build/reports/coveragerc
-          --cov-report=term --cov-report=xml:build/reports/coverage.xml
-          --cov-report=html:build/reports/coverage-html
-      - name: Job summary
+          --cov --cov-config=build/reports/coveragerc --cov-report=
+      - name: Flag a failed shard
+        if: steps.pytest.outcome != 'success'
+        run: echo "shard ${{ matrix.shard }} did not finish green" > build/reports/failed-shard${{ matrix.shard }}.txt
+      - name: Store coverage data
         if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-data-${{ matrix.shard }}
+          path: |
+            build/reports/.coverage.shard${{ matrix.shard }}
+            build/reports/failed-shard${{ matrix.shard }}.txt
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  report:
+    name: Line coverage (unit + integration)
+    needs: tests
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-data-*
+          path: build/reports
+          merge-multiple: true
+      - name: Combine and report
         run: |
+          printf '[run]\nsource = apps,mpmv\nbranch = false\n' > build/reports/coveragerc
           {
             echo "## Line coverage (unit + integration)"
             echo
-            if [ "${{ steps.pytest.outcome }}" != "success" ]; then
-              echo "Warning: the test run did not finish green; the numbers may be partial."
+            if ls build/reports/failed-shard*.txt >/dev/null 2>&1; then
+              echo "Warning: a shard did not finish green or is missing; the numbers may be partial."
               echo
             fi
-            if [ -f build/reports/coverage.xml ]; then
+            if ls build/reports/.coverage.shard* >/dev/null 2>&1; then
+              export COVERAGE_FILE=build/reports/.coverage
+              uv run coverage combine --rcfile=build/reports/coveragerc build/reports/.coverage.shard*
+              uv run coverage xml --rcfile=build/reports/coveragerc -o build/reports/coverage.xml
+              uv run coverage html --rcfile=build/reports/coveragerc -d build/reports/coverage-html
               uv run coverage report --rcfile=build/reports/coveragerc --format=markdown \
                 --skip-covered --sort=cover || true
             else
