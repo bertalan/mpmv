@@ -50,6 +50,15 @@ def rate_text(rate: Decimal | None) -> str:
     return f"{number_format(plain, use_l10n=True)}%"
 
 
+def unit_price_text(amount: Decimal, rate: Decimal | None) -> str:
+    """A line's net unit price, or a dash when the checkout priced nothing (zero price and no VAT
+    decision: an on-request or not-for-sale item), so a blocked line never reads as a free one. A
+    priced line whose package waits for a quote keeps its price."""
+    if rate is None and not amount:
+        return "\u2014"
+    return money(amount)
+
+
 def package_view(vendor_name: str, package: engine.PackageSummary) -> dict[str, Any]:
     """One vendor's package as the template shows it. Its messages are shown under the vendor
     only, with the checkout's wording, never twice."""
@@ -67,7 +76,7 @@ def package_view(vendor_name: str, package: engine.PackageSummary) -> dict[str, 
             {
                 "title": line.title,
                 "quantity": line.quantity,
-                "unit_price": money(line.unit_price_net),
+                "unit_price": unit_price_text(line.unit_price_net, line.tax_rate),
                 "rate": rate_text(line.tax_rate),
             }
             for line in package.lines

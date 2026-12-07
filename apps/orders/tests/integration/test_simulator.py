@@ -350,3 +350,11 @@ def test_every_amount_carries_the_currency_symbol(
     total = re.search(r"<strong>[^<]*</strong>", html)
     assert total is not None
     assert CURRENCY_SIGN in total.group(0)
+
+
+def test_an_unpriced_line_shows_a_dash_not_a_free_price() -> None:
+    assert simulator_views.unit_price_text(Decimal("0.00"), None) == "\u2014"
+    priced = simulator_views.unit_price_text(Decimal("18.50"), Decimal("22"))
+    assert priced == simulator_views.money(Decimal("18.50"))
+    waiting_for_quote = simulator_views.unit_price_text(Decimal("18.50"), None)
+    assert waiting_for_quote == simulator_views.money(Decimal("18.50"))
