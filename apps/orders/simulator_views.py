@@ -6,6 +6,7 @@ and the blocking messages. It reads only: `simulate_cart` saves nothing (see `si
 """
 
 import uuid
+from decimal import Decimal
 from typing import Any
 
 from django import forms
@@ -13,6 +14,7 @@ from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
+from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
@@ -24,6 +26,7 @@ from apps.vendors.scoping import is_platform_staff
 
 from . import engine
 from .simulator import InvalidQuantity, SimulatedLine, UnknownItem, simulate_cart
+from .ui.present import block_message, cart_blocks, money
 
 MAX_LINES = 30
 
@@ -37,6 +40,60 @@ STATE_LABELS = {
     engine.QUOTE: _("Quote needed"),
     engine.BLOCKED: _("Blocked"),
 }
+
+
+def rate_text(rate: Decimal | None) -> str:
+    """A VAT rate without trailing zeros: `22%`, `0%`, `7.7%`."""
+    if rate is None:
+        return ""
+    plain = Decimal(format(rate.normalize(), "f"))
+    return f"{number_format(plain, use_l10n=True)}%"
+
+
+def package_view(vendor_name: str, package: engine.PackageSummary) -> dict[str, Any]:
+    """One vendor's package as the template shows it. Its messages are shown under the vendor
+    only, with the checkout's wording, never twice."""
+    totals = package.totals
+    messages: list[tuple[str, str]] = []
+    for block in package.blocks:
+        entry = (block.code, block_message(block))
+        if entry not in messages:
+            messages.append(entry)
+    return {
+        "vendor": vendor_name,
+        "state": package.state,
+        "state_label": STATE_LABELS.get(package.state, package.state),
+        "lines": [
+            {
+                "title": line.title,
+                "quantity": line.quantity,
+                "unit_price": money(line.unit_price_net),
+                "rate": rate_text(line.tax_rate),
+            }
+            for line in package.lines
+        ],
+        "options": [
+            {
+                "label": option.label,
+                "price": money(option.net),
+                "min_days": option.min_days,
+                "max_days": option.max_days,
+                "selected": option.key == package.selected_shipping,
+            }
+            for option in package.shipping_options
+        ],
+        "messages": messages,
+        "totals": (
+            {
+                "goods_net": money(totals.goods_net),
+                "shipping_net": money(totals.shipping_net),
+                "tax_total": money(totals.tax_total),
+                "grand_total": money(totals.grand_total),
+            }
+            if totals is not None
+            else None
+        ),
+    }
 
 
 def parse_lines(text: str) -> list[SimulatedLine]:
@@ -150,12 +207,10 @@ def simulator_page(request: HttpRequest) -> HttpResponse:
                     Vendor.objects.filter(pk__in=vendor_ids).values_list("pk", "display_name")
                 )
                 context["preview"] = preview
+                context["grand_total"] = money(preview.totals.grand_total) if preview.totals else ""
+                context["cart_messages"] = cart_blocks(preview)
                 context["packages"] = [
-                    (
-                        names.get(p.vendor_id, str(p.vendor_id)),
-                        p,
-                        STATE_LABELS.get(p.state, p.state),
-                    )
+                    package_view(names.get(p.vendor_id, str(p.vendor_id)), p)
                     for p in preview.packages
                 ]
     else:

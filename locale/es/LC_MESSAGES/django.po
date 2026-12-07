@@ -5406,6 +5406,10 @@ msgstr "Total de la línea"
 msgid "Lines"
 msgstr "Líneas"
 
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Lines of %(vendor)s"
+msgstr "Líneas de %(vendor)s"
+
 #: apps/manager/templates/manager/platform/order_draft.html
 #: apps/manager/templates/manager/platform/order_drafts.html
 msgid "Link"
@@ -7930,6 +7934,7 @@ msgid "Producer: we make the products"
 msgstr "Productor: fabricamos los productos"
 
 #: apps/manager/templates/manager/amendment.html apps/manager/templates/manager/shop/order.html
+#: apps/orders/templates/orders/staff/simulator.html
 msgid "Product"
 msgstr "Producto"
 
@@ -8088,6 +8093,7 @@ msgstr ""
 #: apps/manager/templates/manager/amendment.html
 #: apps/manager/templates/manager/platform/order_draft.html
 #: apps/manager/templates/manager/shop/order.html apps/orders/templates/orders/customer_order.html
+#: apps/orders/templates/orders/staff/simulator.html
 #: themes/base/templates/components/quantity_stepper.html
 #: themes/ride/templates/components/quantity_stepper.html
 #: themes/ride/templates/orders/customer_order.html
@@ -9183,8 +9189,8 @@ msgid "Shipping method changed to %(method)s"
 msgstr "Método de envío cambiado a %(method)s"
 
 #: apps/orders/templates/orders/staff/simulator.html
-msgid "Shipping options"
-msgstr "Opciones de envío"
+msgid "Shipping option"
+msgstr "Opción de envío"
 
 #: apps/manager/forms.py
 msgid "Shipping policy"
@@ -14369,7 +14375,7 @@ msgstr "Bajo %(name)s. El nivel viene de su lugar en el árbol."
 msgid "Under which licence you may use the image. Your own photo is Own work. Required."
 msgstr "Con qué licencia puede usar la imagen. Una foto suya es Obra propia. Obligatorio."
 
-#: apps/manager/templates/manager/amendment.html
+#: apps/manager/templates/manager/amendment.html apps/orders/templates/orders/staff/simulator.html
 msgid "Unit price net"
 msgstr "Precio unitario neto"
 
@@ -14599,6 +14605,10 @@ msgstr "Número de IVA"
 #: apps/vendors/templates/vendors/claim/identity.html
 msgid "VAT number or TIN"
 msgstr "Número de IVA o identificación fiscal (TIN)"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "VAT rate"
+msgstr "Tipo de IVA"
 
 #: apps/catalog/templates/catalog/includes/listing_filters.html
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.html

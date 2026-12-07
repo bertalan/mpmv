@@ -254,3 +254,80 @@ def test_the_shipping_simulator_route_is_mounted_once() -> None:
 
 def test_package_states_show_translated_labels(client: Client, mfa_login: Login) -> None:
     assert set(simulator_views.STATE_LABELS) == {engine.READY, engine.QUOTE, engine.BLOCKED}
+
+
+# --- presentation ---------------------------------------------------------------------------
+
+
+def post_cart(
+    client: Client, monkeypatch: pytest.MonkeyPatch, items: list[tuple[Product, int]], **form: Any
+) -> Any:
+    monkeypatch.setattr(
+        simulator_views,
+        "simulate_cart",
+        lambda lines, address, **kw: simulate_cart(lines, address, now=NOW, **kw),
+    )
+    text = "\n".join(f"{item.public_id} {quantity}" for item, quantity in items)
+    data = {"lines": text, "country": "IT", "postcode": "00100", "city": "Roma", **form}
+    return client.post(URL, data)
+
+
+def test_a_vendor_message_shows_once_under_its_vendor(
+    client: Client, mfa_login: Login, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = vendor(), vendor()
+    items = [(product(first), 1), (product(second), 1)]
+    mfa_login(client, UserFactory.create(platform_staff=True))
+    response = post_cart(client, monkeypatch, items, country="JP", quotes_enabled="")
+    preview = response.context["preview"]
+    vendor_blocks = [b for b in preview.blocks if b.vendor_id is not None]
+    assert len(vendor_blocks) >= 2
+    html = response.content.decode()
+    assert html.count("data-block=") == len(
+        {(p.vendor_id, b.code) for p in preview.packages for b in p.blocks}
+    )
+    assert response.context["cart_messages"] == []
+    assert "data-cart-message" not in html
+
+
+def test_cart_level_messages_show_at_the_top_once(
+    client: Client, mfa_login: Login, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    item = product(vendor())
+    mfa_login(client, UserFactory.create(platform_staff=True))
+    response = post_cart(client, monkeypatch, [(item, 1)], country="IT", postcode="", city="")
+    preview = response.context["preview"]
+    cart_level = [b for b in preview.blocks if b.vendor_id is None]
+    assert len(response.context["cart_messages"]) == len({b.message for b in cart_level})
+    assert response.content.decode().count("data-cart-message") == len(
+        response.context["cart_messages"]
+    )
+
+
+def test_each_vendor_is_a_table_with_lines_options_and_totals(
+    client: Client, mfa_login: Login, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    items = [(product(vendor()), 2), (product(vendor()), 1)]
+    mfa_login(client, UserFactory.create(platform_staff=True))
+    response = post_cart(client, monkeypatch, items)
+    html = response.content.decode()
+    assert html.count('<table class="table">') == 2
+    assert html.count("<tr data-line>") == 2
+    assert html.count("data-shipping-option") >= 2
+    assert html.count('data-selected="true"') == 2
+    assert "<dl>" not in html
+
+
+def test_the_vat_rate_has_no_trailing_zeros() -> None:
+    assert simulator_views.rate_text(D("22.0000")) == "22%"
+    assert simulator_views.rate_text(D("0.0000")) == "0%"
+    assert simulator_views.rate_text(D("100")) == "100%"
+    assert simulator_views.rate_text(None) == ""
+    assert "22.0000" not in simulator_views.rate_text(D("22.0000"))
+
+
+def test_the_quotes_checkbox_sits_inline_with_its_label(client: Client, mfa_login: Login) -> None:
+    mfa_login(client, UserFactory.create(platform_staff=True))
+    html = client.get(URL).content.decode()
+    assert 'class="field field--check"' in html
+    assert html.count('<div class="field__check">') == 1

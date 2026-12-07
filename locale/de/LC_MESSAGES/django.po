@@ -5460,6 +5460,10 @@ msgstr "Zeilensumme"
 msgid "Lines"
 msgstr "Zeilen"
 
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Lines of %(vendor)s"
+msgstr "Positionen von %(vendor)s"
+
 #: apps/manager/templates/manager/platform/order_draft.html
 #: apps/manager/templates/manager/platform/order_drafts.html
 msgid "Link"
@@ -8000,6 +8004,7 @@ msgid "Producer: we make the products"
 msgstr "Hersteller: Wir stellen die Produkte her"
 
 #: apps/manager/templates/manager/amendment.html apps/manager/templates/manager/shop/order.html
+#: apps/orders/templates/orders/staff/simulator.html
 msgid "Product"
 msgstr "Produkt"
 
@@ -8158,6 +8163,7 @@ msgstr ""
 #: apps/manager/templates/manager/amendment.html
 #: apps/manager/templates/manager/platform/order_draft.html
 #: apps/manager/templates/manager/shop/order.html apps/orders/templates/orders/customer_order.html
+#: apps/orders/templates/orders/staff/simulator.html
 #: themes/base/templates/components/quantity_stepper.html
 #: themes/ride/templates/components/quantity_stepper.html
 #: themes/ride/templates/orders/customer_order.html
@@ -9257,8 +9263,8 @@ msgid "Shipping method changed to %(method)s"
 msgstr "Versandart geändert auf %(method)s"
 
 #: apps/orders/templates/orders/staff/simulator.html
-msgid "Shipping options"
-msgstr "Versandoptionen"
+msgid "Shipping option"
+msgstr "Versandoption"
 
 #: apps/manager/forms.py
 msgid "Shipping policy"
@@ -14539,7 +14545,7 @@ msgstr ""
 "Unter welcher Lizenz Sie das Bild verwenden dürfen. Ein eigenes Foto ist Eigenes Werk. "
 "Pflichtfeld."
 
-#: apps/manager/templates/manager/amendment.html
+#: apps/manager/templates/manager/amendment.html apps/orders/templates/orders/staff/simulator.html
 msgid "Unit price net"
 msgstr "Stückpreis netto"
 
@@ -14774,6 +14780,10 @@ msgstr "USt-IdNr."
 #: apps/vendors/templates/vendors/claim/identity.html
 msgid "VAT number or TIN"
 msgstr "USt-IdNr. oder Steuernummer (TIN)"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "VAT rate"
+msgstr "Mehrwertsteuersatz"
 
 #: apps/catalog/templates/catalog/includes/listing_filters.html
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.html
