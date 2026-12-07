@@ -110,7 +110,7 @@ def test_the_page_never_echoes_the_referer(client: Client, owner: User, vendor: 
 def test_the_post_needs_a_csrf_token(client: Client, owner: User, vendor: Vendor) -> None:
     old = vendor.slug
     _signed_in(client, owner, vendor)
-    client.handler.enforce_csrf_checks = True  # type: ignore[attr-defined]
+    client.handler.enforce_csrf_checks = True
     assert client.post(URL, {"slug": "brand-new-shop"}).status_code == 403
     vendor.refresh_from_db()
     assert vendor.slug == old
