@@ -6760,7 +6760,7 @@ msgid ""
 "Only for regime RF20: the number ending in EX that your country of establishment issued for the "
 "cross-border VAT franchise, for example DE123456789EX."
 msgstr ""
-"Solo per il regime RF20: il numero che termina con EX rilasciato dal paese in cui hai sede per il "
+"Solo per il regime RF20: il numero che termina con EX rilasciato dal paese in cui ha sede per il "
 "regime di franchigia IVA transfrontaliera, per esempio DE123456789EX."
 
 #: apps/cms/models.py
@@ -6805,8 +6805,8 @@ msgid ""
 "Only if you are established outside the EU and have appointed a fiscal representative in Italy: "
 "their name, as in the appointment. Otherwise leave it empty."
 msgstr ""
-"Solo se hai sede fuori dall'UE e hai nominato un rappresentante fiscale in Italia: il suo nome, "
-"come nella nomina. Altrimenti lascialo vuoto."
+"Solo se ha sede fuori dall'UE e ha nominato un rappresentante fiscale in Italia: il suo nome, come"
+" nella nomina. Altrimenti lo lasci vuoto."
 
 #: apps/vendors/models.py
 msgid ""
