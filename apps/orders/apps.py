@@ -19,6 +19,9 @@ class OrdersConfig(AppConfig):
         "orderamendment",
         "staffdraft",
         "staffdraftline",
+        "quoterequest",
+        "shippingquote",
+        "quotelink",
     )
     unaudited_models = {
         "ordernumbersequence": "a counter row locked while a number is taken; the number is "
