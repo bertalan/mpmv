@@ -87,3 +87,5 @@ between files (module globals, fixed ports, fixed file names): use `tmp_path` an
 
 Tag only a green `main` commit by its full SHA; STAGE first, LIVE on the owner's go, no hand edits
 on servers. The rules are in [docs/dev/release.md](docs/dev/release.md).
+
+Incident and data breach runbooks: [docs/ops/README.md](docs/ops/README.md).
