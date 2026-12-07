@@ -108,11 +108,12 @@ class Money:
     amount: Decimal            # refuses float (to_decimal)
     currency: str              # ISO 4217, three capital letters; today always CURRENCY
 
-def format_money(value: Money, *, locale: str | None = None) -> str
+def format_money(value: Money, *, locale: str | None = None, style: str = "symbol") -> str
     # number format of the locale (grouping, decimal mark), the currency's own symbol where it is
     # unambiguous in that locale, otherwise the ISO code; symbol placement from the locale's
     # pattern (CLDR); decimals from CLDR until the registry (CUR.4, 19.4). locale=None: the active
-    # language (pages) or the recipient's language (emails).
+    # language (pages) or the recipient's language (emails). style="code": the ISO 4217 code in
+    # the symbol's place ("1.250,00 EUR" in it, "EUR 1,250.00" in en).
 def format_indicative(value: Money, *, locale: str | None = None) -> str   # "≈ 11,61 €" (CUR.9)
 ```
 
@@ -121,6 +122,17 @@ def format_indicative(value: Money, *, locale: str | None = None) -> str   # "�
 - CLDR data gives the locale patterns. Babel (BSD) is the proposed dependency; an implementer may
   instead keep a small pattern table for the enabled languages (it, en, de, fr, es) if the outputs
   match. Either way a unit test pins the output per language for EUR, HUF and JPY.
+- Placement (owner, 2026-12-07): the page language decides, never the currency, and there is no
+  per-language override. Italian, German, French and Spanish put the symbol after the figure
+  ("1.250,00 €"; French groups with a narrow space); English puts it before ("€1,250.00"). This is
+  the CLDR pattern, which matches the EU Interinstitutional Style Guide. The common Italian shop
+  form "€ 1.250,00" is not used.
+- The space between figure and symbol or code is a no-break space (U+00A0, or the CLDR character),
+  so the symbol never wraps alone onto the next line on a narrow screen.
+- Symbol or code: shop pages, cart and checkout use the symbol (`style="symbol"`). Order and
+  amendment emails, plain-text exports (CSV, statements) and API text use the ISO code
+  (`style="code"`), which stays unambiguous where symbols are shared (`$`, `kr`) and survives any
+  encoding. The platform issues no invoices (vendors do), so no invoice format is defined here.
 - Visible change: today's "€ 12,50" and "12.50 EUR" become the locale's pattern. The PR shows
   e2e screenshots of the cart, an order email and a product page in Italian and English so the
   owner sees the result.
@@ -306,7 +318,7 @@ the questions to answer when D-50 opens a phase.
 
 | Case | Scenario | Expected |
 |---|---|---|
-| CUR-FMT | EUR 1234.50, HUF 4500, JPY 1200 formatted in it, en, de, fr and es | The pinned CLDR outputs; no "EUR" literal; `kr` never shown alone |
+| CUR-FMT | EUR 1234.50, HUF 4500, JPY 1200 formatted in it, en, de, fr and es | The pinned CLDR outputs for both styles (symbol after the figure in it, de, fr and es, before it in en; no-break space); no "EUR" literal; `kr` never shown alone |
 | CUR-CONV | HUF 4 500, rate 387.65 HUF per EUR | Indicative EUR 11.61 (11.6084 rounded half up); the note names the source and the date |
 | CUR-STALE | The newest HUF rate is older than the D-53 limit | Vendor price shown alone, no indicative total, staff alert; nothing else blocked |
 | CUR-MIX | Cart with a HUF package (4 500 Ft) and a EUR package (20,00 €) | Two subtotals; one indicative total labelled as such; no unlabelled "Total" |
@@ -328,7 +340,7 @@ and, where named, by a further decision. When D-50 opens a phase, its rows are r
 
 | ID | Micro-task | Pri | Hours | Depends on | Done when |
 |---|---|---|---|---|---|
-| CUR.1 | Money value and the single formatter, part 1 (owner decision 2026-12-07, §19.3; no blocking decision): `Money` in `core/money.py`, `format_money` with locale patterns from CLDR (dependency choice recorded in the PR), `money` filter and tag in a `core` template library; orders, payments and manager callers switched (`present.money`, `customer_views._money`, `amendment_notices._money`, `notifications._money`, `amendment_views._money`, `staff_draft_views._money`), order and amendment email templates without the literal "EUR"; amounts unchanged | P1 | 8 | ORD.5, ORD.9 | A unit table pins the output of EUR, HUF and JPY amounts in it, en, de, fr and es (CUR-FMT); the six helpers are gone (grep); every order email template renders through the filter; e2e screenshots of cart, checkout and an order email in Italian and English; no amount, total or test expectation of a figure changes |
+| CUR.1 | Money value and the single formatter, part 1 (owner decision 2026-12-07, §19.3; no blocking decision): `Money` in `core/money.py`, `format_money` with locale patterns from CLDR (dependency choice recorded in the PR), `money` filter and tag in a `core` template library; orders, payments and manager callers switched (`present.money`, `customer_views._money`, `amendment_notices._money`, `notifications._money`, `amendment_views._money`, `staff_draft_views._money`), order and amendment email templates without the literal "EUR" (they render the ISO code through the filter, `style="code"`); amounts unchanged | P1 | 8 | ORD.5, ORD.9 | A unit table pins the output of EUR, HUF and JPY amounts in it, en, de, fr and es (CUR-FMT); the six helpers are gone (grep); every order email template renders through the filter; e2e screenshots of cart, checkout and an order email in Italian and English; no amount, total or test expectation of a figure changes |
 | CUR.2 | Money formatter, part 2, and the currency literal guard (§19.3; no blocking decision): catalog, CMS blocks, events, search page, listing filter label, `tax/templatetags/consumer_prices.py` and the shop money statement through the formatter; one currency source: `ledger/engine.py`, `ledger/settlement.py`, the `PriceHistory.currency` default and `catalog/engine.py` import `CURRENCY` from `core.money` (still a code constant, owner 2026-12-07) instead of repeating it; `tests/unit/test_no_currency_literal.py` (like the country guard) refuses `"EUR"`, `'EUR'` and `€` in application code and templates outside `core/money.py`; tests and migrations excluded | P1 | 6 | CUR.1, CAT.8 | The guard passes and fails on a planted literal; product page, listing and an event page show the formatter's output (e2e screenshots, axe clean); `apps/ledger/engine.py` has no own `CURRENCY`; lane-b review of the template changes |
 | CUR.3 | Money value in small slices (owner decision 2026-12-07, §19.3; no blocking decision, EUR only, no behaviour change): values leaving engines and services for presenters, emails, statements and serializers become `Money`; one PR of about 400 lines per part, merged in order: (a) orders presenters, notices and emails, (b) ledger statements and Manager money views, (c) catalog, CMS and events price contexts, (d) API and MCP serializers (currency field kept or added backwards-compatibly); no model, migration or stored value changes | P2 | 10 | CUR.1, CUR.2 | After each part no presenter, email context or serializer of that area takes a bare `Decimal` amount (a unit test walks the area's context builders and fails on a bare `Decimal`); every amount, total and API contract test is unchanged; parts (a) to (d) each touch no model |
 | CUR.4 | Deferred, blocked by D-50 (stay on EUR, owner 2026-12-07). Currency registry and rounding (§19.4): `Currency` table seeded from ISO 4217 for the EU currencies, USD and the provider's zero-decimal list; `exponent`, `rounding_step`, `display_decimals`, `provider_rules`; `CurrencyField`; `round_line` takes the currency; `payments.stripe_engine` reads minor units from the registry; provider rules checked against the provider documentation | P3 | 6 | CUR.1, ARC.7 | `to_minor` and `round_to_currency` give the same results as today for EUR and JPY; HUF follows the registry (CUR-MINOR); an unknown code is refused; the formatter's decimals come from the registry; needs human review (payments) |
