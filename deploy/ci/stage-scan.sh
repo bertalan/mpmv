@@ -35,6 +35,8 @@ status=0
 # ZAP baseline: passive scan after a short spider. -I: warnings alone do not fail the tool; the
 # risk counts below decide. Exit codes: 0 clean, 1 FAIL rules, 2 warnings, 3 scanner error.
 # -c: rules file with the documented accepts only (docs/dev/security-scans.md), mounted read-only.
+# ZAP applies it to its own console summary only, not to zap.json: the report tool below applies
+# the same file again, so an accepted alert is neither listed nor counted.
 ZAP_RULES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/zap-rules.tsv"
 set +e
 docker run --rm --network host -v "$OUT/zap:/zap/wrk:rw" \
@@ -53,8 +55,8 @@ if ! zap_problem="$(python3 -I "$REPORT" zap-check "$OUT/zap/zap.json")"; then
   echo "::error::ZAP scanner error: $zap_problem"
   status=3
 fi
-python3 -I "$REPORT" zap-list "$OUT/zap/zap.json"
-read -r zap_high zap_medium zap_low < <(python3 -I "$REPORT" zap-counts "$OUT/zap/zap.json")
+python3 -I "$REPORT" zap-list "$OUT/zap/zap.json" "$ZAP_RULES"
+read -r zap_high zap_medium zap_low < <(python3 -I "$REPORT" zap-counts "$OUT/zap/zap.json" "$ZAP_RULES")
 
 # nuclei templates: the image ships none, and -disable-update-check also skips the first download.
 # They are cloned at a pinned release tag and commit SHA and passed with -t, so a scan never runs
