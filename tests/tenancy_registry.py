@@ -132,6 +132,7 @@ from apps.orders.models import (
     OrderAmendment,
     OrderEvent,
     OrderLine,
+    ShippingQuote,
     StockReservation,
     VendorOrder,
     VendorOrderVersion,
@@ -140,6 +141,7 @@ from apps.orders.tests.factories import (
     OrderAmendmentFactory,
     OrderEventFactory,
     OrderLineFactory,
+    ShippingQuoteFactory,
     StockReservationFactory,
     VendorOrderFactory,
     paid_vendor_order,
@@ -360,6 +362,8 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     # ORD.20: v1 of one of the vendor's orders, and a draft amendment on such an order.
     VendorOrderVersion: lambda vendor: version_one(vendor),
     OrderAmendment: lambda vendor: OrderAmendmentFactory.create(from_version=version_one(vendor)),
+    # SHP.9: what the vendor quoted for its own package.
+    ShippingQuote: lambda vendor: ShippingQuoteFactory.create(vendor_order__vendor=vendor),
     OrderEvent: lambda vendor: OrderEventFactory.create(vendor_order=paid_vendor_order(vendor)),
     StockReservation: lambda vendor: StockReservationFactory.create(
         product=ProductFactory.create(vendor=vendor)
