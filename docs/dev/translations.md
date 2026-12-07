@@ -163,3 +163,7 @@ translator separately. The review gate covers it with its own mark:
 
 Changing a text after an acceptance of it may exist needs a bump of `SELF_CERTIFICATION_VERSION`;
 a unit test pins the digests of each version and fails otherwise.
+
+## Non-English integration ratchet (I18N.26)
+
+The nightly workflow `non-english-integration.yml` runs the integration suite under `MPMV_LANGUAGES=it,de`. Many tests still assert English text, so the pytest step is informational, but a ratchet step runs `python3 -I tools/itde_ratchet.py` on `itde-junit.xml` and fails the run when failures plus errors exceed the number in `tests/i18n_itde_baseline.txt`. The baseline only goes down: lower it in the PR that fixes tests. New and changed tests assert structure or translated text (`translated`, `translated_plural` in `tests/i18n.py`), never English literals. Burn-down owners per area are in the I18N.26 row. If the first nightly differs from 554, lane-a resets the baseline once to the printed total.
