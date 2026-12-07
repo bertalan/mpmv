@@ -173,7 +173,7 @@ only: a callback dropped together with a rolled-back savepoint must not swallow 
 of `TaxRate` and `VendorTaxProfile`, which change the gross price) and the platform operator
 record (its country decides the anonymous price) take effect with no write. Each
 app registers a provider with `apps.core.public_cache.register_boundary` (catalog:
-`next_sale_boundary`; tax: `tax.boundaries.next_validity_boundary`; core: the operator, through
+`next_sale_boundary`; tax: `versioned_boundary(TaxRate, VendorTaxProfile)`; core: the operator, through
 `versioned_boundary(PlatformOperator)`; each from its `ready()`), so `seo`
 imports neither. On a miss the middleware reads the earliest future boundary as of the render
 start and caps the stored lifetime to it (`page_cache_engine.cap_to_boundary`). A page rendered

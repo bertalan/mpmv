@@ -247,15 +247,22 @@ def test_a_page_rendered_across_a_boundary_is_not_stored(monkeypatch: pytest.Mon
     assert ask(serve(lambda: "old gross price"))[0] == "MISS"  # nothing was kept
 
 
+@pytest.mark.usefixtures("consumer_prices")
 def test_a_stored_page_expires_before_the_operator_changes(monkeypatch: pytest.MonkeyPatch) -> None:
     """The operator's country decides the anonymous price: its start date is a boundary."""
-    now = dt.datetime.now(dt.UTC)
-    PlatformOperatorFactory.create(
-        valid_from=now - dt.timedelta(days=1), valid_to=now + dt.timedelta(seconds=120)
-    )
-    PlatformOperatorFactory.create(
-        country="DE", valid_from=now + dt.timedelta(seconds=120), valid_to=None
-    )
+    import time
+
+    from django.utils import timezone, translation
+
+    from apps.core.models import PlatformOperator
+    from apps.seo import middleware
+    from apps.tax.prices import consumer_price
+
+    now = timezone.now()
+    edge = now + dt.timedelta(seconds=120)
+    PlatformOperator.objects.update(valid_to=edge)  # the IT operator (consumer_prices) ends
+    PlatformOperatorFactory.create(country="DE", valid_from=edge, valid_to=None)
+    vendor = VendorFactory.create()
     lifetimes: list[int] = []
     real = page_cache.store
 
@@ -264,8 +271,36 @@ def test_a_stored_page_expires_before_the_operator_changes(monkeypatch: pytest.M
         real(request, response, **kwargs)
 
     monkeypatch.setattr(page_cache, "store", spy)
-    ask(serve(lambda: "gross price"))
-    assert 110 <= lifetimes[0] <= 120
+
+    clock = [now]  # the price is read as of this moment (the page cache moves with it)
+
+    def gross(request: HttpRequest) -> Decimal:
+        with translation.override("en"):  # no language implies a country: the operator decides
+            return consumer_price(
+                Decimal("100.00"), "standard", vendor=vendor, request=request, at=clock[0]
+            ).gross
+
+    def view(request: HttpRequest) -> HttpResponse:
+        return HttpResponse(
+            f"<html><body>{gross(request)}</body></html>", content_type="text/html; charset=utf-8"
+        )
+
+    monkeypatch.setattr(middleware, "_now", lambda: now)  # a frozen clock: an exact lifetime
+    middleware_ = make_middleware(view)
+    first = middleware_(page_request())
+    assert first["X-Page-Cache"] == "MISS"
+    assert "122.00" in first.content.decode()
+    assert lifetimes == [120]
+    assert middleware_(page_request())["X-Page-Cache"] == "HIT"
+    later = dt.timedelta(seconds=125)  # past the boundary
+    real_time = time.time
+    monkeypatch.setattr(time, "time", lambda: real_time() + 125)
+    monkeypatch.setattr(timezone, "now", lambda: now + later)
+    monkeypatch.setattr(middleware, "_now", lambda: now + later)
+    clock[0] = now + later
+    after = middleware_(page_request())
+    assert after["X-Page-Cache"] == "MISS"
+    assert "119.00" in after.content.decode()
 
 
 def test_a_failing_boundary_provider_gives_a_miss_not_an_error(
@@ -275,6 +310,19 @@ def test_a_failing_boundary_provider_gives_a_miss_not_an_error(
         raise ValueError("naive and aware datetimes")
 
     monkeypatch.setattr(public_cache, "_boundaries", [broken])
+    view = serve(lambda: "page")
+    assert ask(view)[0] == "MISS"
+    assert ask(view)[0] == "MISS"  # not stored
+
+
+@pytest.mark.parametrize(
+    "bad", [dt.datetime(2099, 1, 1), dt.date(2099, 1, 1)], ids=["naive-datetime", "date"]
+)
+def test_a_boundary_of_the_wrong_type_gives_a_miss_not_an_error(
+    monkeypatch: pytest.MonkeyPatch, bad: object
+) -> None:
+    """A provider may return anything: only an aware datetime counts, the rest never gives a 500."""
+    monkeypatch.setattr(public_cache, "_boundaries", [lambda now: bad])
     view = serve(lambda: "page")
     assert ask(view)[0] == "MISS"
     assert ask(view)[0] == "MISS"  # not stored

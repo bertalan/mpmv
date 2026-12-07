@@ -57,7 +57,16 @@ def versioned_boundary(*models: type[Model]) -> BoundaryProvider:
 
 def next_boundary(now: dt.datetime) -> dt.datetime | None:
     """The earliest future boundary over every registered provider, or None."""
-    found = [value for provider in _boundaries if (value := provider(now)) is not None]
+    found: list[dt.datetime] = []
+    for provider in _boundaries:
+        value = provider(now)
+        if value is None:
+            continue
+        # A naive datetime or a date cannot be compared with the clock: refuse it, so that the
+        # caller fails closed (the page is not stored) instead of comparing it.
+        if not (isinstance(value, dt.datetime) and value.tzinfo is not None):
+            raise TypeError(f"boundary {value!r} is not a timezone-aware datetime")
+        found.append(value)
     return min(found) if found else None
 
 
