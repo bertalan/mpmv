@@ -1078,5 +1078,12 @@ class QuoteLink(BaseModel):
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
 
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(revision__gte=1), name="orders_quotelink_revision_positive"
+            ),
+        ]
+
     def __str__(self) -> str:
         return f"{self.order} link r{self.revision}"

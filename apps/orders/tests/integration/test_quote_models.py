@@ -7,7 +7,13 @@ import pytest
 from django.db import IntegrityError, transaction
 
 from apps.orders.models import Order, QuoteLink, QuoteRequest
-from apps.orders.tests.factories import OrderFactory, ShippingQuoteFactory, VendorOrderFactory
+from apps.orders.tests.factories import (
+    OrderFactory,
+    QuoteLinkFactory,
+    QuoteRequestFactory,
+    ShippingQuoteFactory,
+    VendorOrderFactory,
+)
 from apps.shipping.engine import IllegalQuoteTransition, QuoteState
 
 pytestmark = pytest.mark.django_db
@@ -23,6 +29,11 @@ def test_a_request_starts_as_requested_at_revision_one() -> None:
     quote_request = request_for(OrderFactory.create())
     assert quote_request.state == QuoteState.REQUESTED
     assert quote_request.revision == 1
+
+
+def test_the_factories_build_a_valid_request_and_link() -> None:
+    assert QuoteRequestFactory.create().state == QuoteState.REQUESTED
+    assert QuoteLinkFactory.create().used_at is None
 
 
 def test_an_order_has_one_request() -> None:
@@ -66,3 +77,18 @@ def test_the_link_stores_a_hash_only_and_it_is_unique() -> None:
     assert not hasattr(QuoteLink, "token")
     with transaction.atomic(), pytest.raises(IntegrityError):
         QuoteLink.objects.create(order=order, token_hash="a" * 64, revision=2, expires_at=LATER)
+
+
+def test_a_link_revision_must_be_positive() -> None:
+    with pytest.raises(IntegrityError), transaction.atomic():
+        QuoteLinkFactory.create(revision=0)
+
+
+def test_deleting_the_quoting_user_keeps_the_quote() -> None:
+    from apps.accounts.tests.factories import UserFactory
+
+    user = UserFactory.create()
+    quote = ShippingQuoteFactory.create(quoted_by=user)
+    user.delete()
+    quote.refresh_from_db()
+    assert quote.quoted_by is None
