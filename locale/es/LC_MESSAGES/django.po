@@ -3318,6 +3318,10 @@ msgstr "Plazo de entrega en días"
 msgid "Delivery, returns and law"
 msgstr "Entrega, devoluciones y legislación"
 
+#: apps/compliance/subprocessors.py
+msgid "Depends on the provider chosen by the vendor"
+msgstr "Depende del proveedor elegido por el vendedor"
+
 #: apps/cms/blocks.py
 msgid ""
 "Describe the cover picture in a few words, for people who cannot see it. Required when you pick a "
@@ -3552,8 +3556,12 @@ msgid "Drafts"
 msgstr "Borradores"
 
 #: apps/compliance/subprocessors.py
-msgid "Drafts of translations and product texts reviewed by staff"
-msgstr "Borradores de traducciones y textos de producto revisados por el personal"
+msgid ""
+"Drafts of translations and product texts reviewed by staff; only when a vendor chooses this "
+"provider"
+msgstr ""
+"Borradores de traducciones y textos de producto revisados por el personal; solo cuando un vendedor"
+" elige este proveedor"
 
 #: apps/catalog/product_pages.py
 msgid "Drop-off point"
@@ -3840,14 +3848,6 @@ msgstr "Solicitudes de supresión"
 msgid "Error"
 msgstr "Error"
 
-#: apps/compliance/subprocessors.py
-msgid "EU"
-msgstr "UE"
-
-#: apps/compliance/subprocessors.py
-msgid "EU and USA"
-msgstr "UE y EE. UU."
-
 #: apps/orders/ui/present.py
 msgid "estimated delivery from %(first)s to %(last)s"
 msgstr "entrega prevista del %(first)s al %(last)s"
@@ -3855,6 +3855,14 @@ msgstr "entrega prevista del %(first)s al %(last)s"
 #: apps/orders/ui/present.py
 msgid "estimated delivery on %(day)s"
 msgstr "entrega prevista el %(day)s"
+
+#: apps/compliance/subprocessors.py
+msgid "EU"
+msgstr "UE"
+
+#: apps/compliance/subprocessors.py
+msgid "EU and USA"
+msgstr "UE y EE. UU."
 
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
