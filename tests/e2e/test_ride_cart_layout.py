@@ -1,7 +1,8 @@
 """E2E (THM.27 1/2): the `ride` cart page is two columns on desktop and stacked on a phone.
 
 Axe (WCAG 2.2 AA) and the CSP stay quiet at 375 and 1280 px, the summary is reached by keyboard
-after the packages, and the page does not scroll sideways. Visual baselines: THM.10.
+after the packages, and the page does not scroll sideways. Visual baselines at 375 and 1280 px
+(`ride/cart-layout-<width>.png`): the last test.
 """
 
 import secrets
@@ -15,6 +16,7 @@ from apps.cart.models import Cart
 from tests.e2e.test_checkout import check_page as _check_page
 from tests.e2e.test_checkout import open_with_cart, shop  # noqa: F401 (fixture)
 from tests.e2e.test_ride_checkout import tab_to
+from tests.e2e.visual import assert_matches_baseline, require_visual_mode
 
 
 @pytest.fixture(autouse=True)
@@ -61,3 +63,22 @@ def test_the_continue_link_is_reached_by_keyboard_after_the_packages(
     tab_to(page, update)
     page.keyboard.press("Tab")
     expect(page.locator(".cart-summary a.btn-primary")).to_be_focused()
+
+
+def test_the_cart_matches_its_visual_baseline_at_375_and_1280(
+    page: Page,
+    live_server: LiveServer,
+    shop: Cart,  # noqa: F811
+) -> None:
+    """THM.27 leftover: the stacked phone layout and the two-column desktop one, `ride`,
+    baselines `ride/cart-layout-<width>.png` (the 360/768/1280 `cart` set is the key-page one)."""
+    require_visual_mode()
+    page.emulate_media(reduced_motion="reduce")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    open_with_cart(page, live_server, shop)
+    page.goto(f"{live_server.url}/cart/")
+    page.wait_for_load_state("load")
+    expect(page.locator("html")).to_have_attribute("data-theme", "ride")
+    page.wait_for_function("() => [...document.images].every((img) => img.complete)", timeout=5000)
+    for width in (375, 1280):
+        assert_matches_baseline(page, theme="ride", name="cart-layout", width=width)
