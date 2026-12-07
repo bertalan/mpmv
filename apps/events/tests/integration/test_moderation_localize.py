@@ -13,6 +13,7 @@ import secrets
 from typing import Any
 
 import pytest
+from django.conf import settings
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied
 from django.test import Client
@@ -183,35 +184,64 @@ def test_a_non_staff_editor_still_updates_translation_drafts_without_publishing(
     page, _english = _live_translated()
     assert page.vendor is not None
     VendorEventPolicy.objects.filter(vendor=page.vendor).update(mode=PolicyMode.ALWAYS_REVIEW)
-    editor = _editor()
-    # wagtail-localize 1.15 asks for edit permission on the source page: the "Page editors" role
-    # edits no event, so this editor is given "change" on the pages, and no "publish".
-    group = Group.objects.create(name=f"Event editors {secrets.token_hex(4)}")
-    GroupPagePermission.objects.create(
-        group=group,
-        page=Page.get_first_root_node(),
-        permission=Permission.objects.get(
-            content_type__app_label="wagtailcore", codename="change_page"
-        ),
-    )
-    editor.groups.add(group)
-    verified_login(client, editor)
+    verified_login(client, _editor())
     assert client.get(_update_url(page)).status_code == 200
     response = client.post(_update_url(page), {})
     assert response.status_code == 302
     assert not _refused(response)
 
 
-def test_an_editor_who_cannot_edit_events_cannot_update_their_translations(
+def _translated_everywhere() -> list[EventPage]:
+    """A live event of a trusted vendor, translated into every configured language."""
+    page, _english = _live_translated()
+    translate_page(page, [code for code, _name in settings.LANGUAGES])
+    versions = [page, *(EventPage.objects.get(pk=t.pk) for t in page.get_translations())]
+    assert {v.locale.language_code for v in versions} == {c for c, _n in settings.LANGUAGES}
+    return versions
+
+
+def test_a_page_editor_updates_translations_of_an_event_in_every_language(
     client: Client,
 ) -> None:
-    """wagtail-localize 1.15 refuses "Update translations" to a user who cannot edit the source
-    page. The "Page editors" role edits no event: it is not widened to keep the old behaviour."""
-    page, _english = _live_translated()
-    assert not page.permissions_for_user(_editor()).can_edit()
+    """wagtail-localize 1.15 needs edit permission on the source page (owner decision, 8 Dec
+    2026: Page editors translate events in every language)."""
+    versions = _translated_everywhere()
+    editor = _editor()
+    verified_login(client, editor)
+    for version in versions:
+        assert version.permissions_for_user(editor).can_edit(), version.locale
+        assert client.get(_update_url(version)).status_code == 200, version.locale
+        response = client.post(_update_url(version), {})
+        assert response.status_code == 302, version.locale
+        assert not _refused(response), version.locale
+
+
+def test_a_page_editor_never_publishes_an_event(client: Client) -> None:
+    versions = _translated_everywhere()
+    editor = _editor()
+    for version in versions:
+        perms = version.permissions_for_user(editor)
+        assert not perms.can_publish(), version.locale
+        assert not perms.can_lock(), version.locale
+        assert not perms.can_delete(), version.locale
+    granted = set(
+        GroupPagePermission.objects.filter(group__user=editor).values_list(
+            "permission__codename", flat=True
+        )
+    )
+    assert not {"publish_page", "lock_page", "bulk_delete_page", "add_page"} & granted
+
+
+def test_a_page_editor_cannot_publish_through_update_translations_without_review(
+    client: Client,
+) -> None:
+    page, english = _live_translated()
+    assert page.vendor is not None
+    VendorEventPolicy.objects.filter(vendor=page.vendor).update(mode=PolicyMode.ALWAYS_REVIEW)
+    before = english.get_latest_revision().pk
     verified_login(client, _editor())
-    assert _refused(client.get(_update_url(page)))
-    assert _refused(client.post(_update_url(page), {}))
+    assert _refused(client.post(_update_url(page), {"publish_translations": "on"}))
+    assert english.get_latest_revision().pk == before
 
 
 def test_staff_still_use_update_translations_on_a_hidden_event(client: Client) -> None:
