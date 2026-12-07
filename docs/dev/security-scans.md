@@ -27,8 +27,13 @@ reports stay on the runner. This page records the alerts we fixed and the ones w
   consent banner and the cookie settings page post to `consent_save`, which is CSRF-exempt by
   design. Pages are served from a shared cache, so they cannot carry a per-visitor token; the view
   refuses cross-site requests, is rate-limited per IP and only stores the visitor's own consent
-  cookie. ZAP cannot scope an ignore to a URL or a form, so `tests/unit/test_post_forms_csrf.py`
-  holds the line (the ride theme's banner override is listed beside the base banner): it fails if any other template posts a form without `{% csrf_token %}`.
+  cookie. ZAP cannot scope an ignore to a URL or a form, so `IGNORE 10202` is plugin-wide: the
+  scan no longer signals a new form without a CSRF token anywhere. The scan log still prints one
+  `accepted: plugin <id> <name> (<risk>)` line per ignored alert, so accepts stay visible.
+  `tests/unit/test_post_forms_csrf.py` is the real gate: it sweeps every `*.html` under `apps/`,
+  `themes/` (theme overrides included) and `templates/`, per form, and fails if any template other
+  than the three listed consent templates (the ride theme's banner override is listed beside the
+  base banner) posts a form without `{% csrf_token %}`. It does not see forms built in Python or JS.
 
 The first two ids cover only these cases: 90004 is also raised for CORP, which is fixed above, and a
 regression would be hidden by the ignore. The header tests above are what guards CORP.
