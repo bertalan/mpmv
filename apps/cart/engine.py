@@ -270,3 +270,19 @@ def health_email_context(report: HealthReport) -> dict[str, Any]:
             }
         )
     return {"count": len(report.findings), "sections": sections}
+
+
+def weight_missing(
+    product_weight: Decimal | None, variant_overrides: Sequence[Decimal | None]
+) -> bool:
+    """Whether shipping cannot rate a published product: the weight of a unit is the variant's
+    override when set, else the product's (as `orders` reads it), and empty or zero is missing.
+    A product with variants is missing a weight when any variant has none; one whose variants all
+    carry an override needs no product weight."""
+    if not variant_overrides:
+        return product_weight is None or product_weight <= 0
+    for override in variant_overrides:
+        weight = product_weight if override is None else override
+        if weight is None or weight <= 0:
+            return True
+    return False

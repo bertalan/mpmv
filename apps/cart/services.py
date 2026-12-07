@@ -31,6 +31,7 @@ from apps.shipping.engine import HealthReport, ProductRef
 from apps.shipping.services import run_health_check
 from apps.tax import prices as tax_prices
 from apps.vendors import services as vendors
+from apps.vendors.models import Vendor
 
 from . import engine
 from .models import Cart, CartLine
@@ -587,25 +588,36 @@ HEALTH_REPORT_EMAIL_TEMPLATE: Final = "shipping.health_report"
 
 
 def published_products_without_weight() -> list[ProductRef]:
-    """Published products with no weight (empty or zero): no shipping rate is possible for them.
-    Read here because `shipping` never imports the catalog."""
-    products = Product.objects.filter(status=Product.Status.PUBLISHED).filter(
-        Q(weight_kg__isnull=True) | Q(weight_kg__lte=0)
+    """Published products of active vendors that shipping cannot rate for want of a weight (see
+    `engine.weight_missing`: variant override, else product weight). Read here because `shipping`
+    never imports the catalog. Products of vendors that are not active are not shopped anyway."""
+    products = list(
+        Product.objects.filter(
+            status=Product.Status.PUBLISHED, vendor__status=Vendor.Status.ACTIVE
+        ).values_list("pk", "sku", "vendor__display_name", "weight_kg")
     )
+    overrides: dict[int, list[Decimal | None]] = {}
+    for product_id, override in Variant.objects.filter(
+        product_id__in=[pk for pk, *_ in products]
+    ).values_list("product_id", "weight_kg_override"):
+        overrides.setdefault(product_id, []).append(override)
     return [
         ProductRef(pk=pk, sku=sku, vendor_name=name)
-        for pk, sku, name in products.values_list("pk", "sku", "vendor__display_name")
+        for pk, sku, name, weight in products
+        if engine.weight_missing(weight, overrides.get(pk, []))
     ]
 
 
 def send_shipping_health_report(*, now: dt.datetime | None = None) -> HealthReport:
     """Run the seven shipping checks and email the report to the staff alert address (the ops
-    alert address of ARC.16, else the operator's support address): one email per business day.
-    Nothing is changed in the shipping configuration."""
+    alert address of ARC.16, else the operator's support address): one email per business day,
+    and only when a check finds something. Nothing is changed in the shipping configuration."""
     moment = now or timezone.now()
     report = run_health_check(published_products_without_weight())
     for finding in report.findings:
         logger.warning("shipping health: %s %s", finding.check, finding.ref)
+    if report.ok:
+        return report  # owner choice: a clean day sends nothing (flip here to send it daily)
     recipient = alert_address()
     if not recipient:
         logger.warning("shipping health report ready and no alert email address is configured")

@@ -3094,7 +3094,7 @@ msgstr ""
 #: apps/shipping/templates/email/shipping/health_report/body.html
 #: apps/shipping/templates/email/shipping/health_report/body.txt
 msgid "Daily shipping health check. Fix the problems in the staff admin."
-msgstr "Controllo giornaliero delle spedizioni. Correggi i problemi nell'area staff."
+msgstr "Controllo giornaliero delle spedizioni. Corregga i problemi nell'area staff."
 
 #: apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/platform/dashboard.html

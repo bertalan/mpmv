@@ -233,3 +233,14 @@ def test_the_health_context_caps_each_list() -> None:
     gaps = next(s for s in context["sections"] if s["key"] == shipping.BAND_GAPS)
     assert len(gaps["items"]) == engine.MAX_HEALTH_ITEMS
     assert gaps["more"] == 3
+
+
+def test_a_weight_is_missing_when_a_unit_has_none() -> None:
+    d = Decimal
+    assert engine.weight_missing(None, [])
+    assert engine.weight_missing(d(0), [])
+    assert not engine.weight_missing(d("0.5"), [])
+    assert not engine.weight_missing(None, [d("0.4"), d("0.6")])
+    assert engine.weight_missing(None, [d("0.4"), None])
+    assert engine.weight_missing(d("0.5"), [d(0)])
+    assert not engine.weight_missing(d("0.5"), [None, d("1")])

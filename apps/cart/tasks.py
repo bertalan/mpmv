@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 @task("cart.shipping_health_report", retry=NO_RETRY)
 def shipping_health_report(timestamp: int) -> None:
     """Every morning: run the seven shipping health checks (SHP.8) and email the report to the
-    staff alert address, once a business day. The cart layer runs it because the products check
-    reads the catalog, which `shipping` never imports."""
+    staff alert address when something is found, once a business day. The cart layer runs it
+    because the products check reads the catalog, which `shipping` never imports."""
     report = services.send_shipping_health_report()
     logger.info("cart.shipping_health_report found %d problem(s)", len(report.findings))
