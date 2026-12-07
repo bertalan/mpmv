@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from xml.sax.saxutils import escape
 
+from apps.shipping.engine import unit_weight_kg
+
 PUBLISHED = "published"
 BUY = "buy"
 AVAILABILITY = {
@@ -30,14 +32,14 @@ _CENT = Decimal("0.01")
 
 @dataclass(frozen=True)
 class FeedShipping:
-    """One gross shipping entry of the vendor: a weight band (min_weight_kg, max_weight_kg]."""
+    """One gross shipping entry of the vendor, priced for one item weight (SHP.11: what checkout
+    charges for that item alone, not a weight band's top)."""
 
     country: str
     service: str
     price: Decimal
     currency: str
-    min_weight_kg: Decimal
-    max_weight_kg: Decimal | None
+    weight_kg: Decimal  # the unit weight priced, kg to 3 decimals as checkout rounds it
     postal_codes: tuple[str, ...] = ()
 
 
@@ -95,15 +97,12 @@ def money(amount: Decimal, currency: str) -> str:
 def applicable_shipping(
     entries: Iterable[FeedShipping], weight_kg: Decimal | None
 ) -> tuple[FeedShipping, ...]:
-    """The entries whose band holds the weight (right-inclusive, spec 06 rule 3); none for a
-    product without weight."""
+    """The entries priced for this item's weight (the weight as checkout rounds it); none for an
+    item without weight."""
     if weight_kg is None:
         return ()
-    return tuple(
-        e
-        for e in entries
-        if e.min_weight_kg < weight_kg and (e.max_weight_kg is None or weight_kg <= e.max_weight_kg)
-    )
+    weight = unit_weight_kg(weight_kg)
+    return tuple(e for e in entries if e.weight_kg == weight)
 
 
 def listed(product: FeedProduct) -> bool:

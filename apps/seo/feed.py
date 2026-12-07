@@ -70,12 +70,13 @@ def feed_report(language: str) -> FeedReport:
     export = merchant_shipping_gross(vendors.values())
     for item in export.skipped:
         logger.warning(
-            "Merchant feed %s: shipping skipped for vendor %s, method %s, country %s: %s",
+            "Merchant feed %s: shipping skipped for vendor %s, method %s, country %s: %s %s",
             language,
             item.vendor_id,
             item.method_key,
             item.country or "-",
             item.reason,
+            item.detail,
         )
     for gross in export.entries:
         entry = gross.entry
@@ -85,8 +86,7 @@ def feed_report(language: str) -> FeedReport:
                 service=entry.service,
                 price=gross.price,
                 currency=entry.currency,
-                min_weight_kg=entry.min_weight_kg,
-                max_weight_kg=entry.max_weight_kg,
+                weight_kg=entry.weight_kg,
                 postal_codes=gross.postal_codes,
             )
         )
