@@ -20,7 +20,7 @@ BEFORE_SPLIT = "0020_ord20_order_events"
 # which `create_order` never writes, so creating an order at 0020 still works. 0023 only changes
 # the state labels (I18N.10 follow-up): no column. 0024 (VEN.20) adds a nullable date that the
 # current model writes, so the test lends the 0020 table that column while it creates the order.
-CHECKED_LEAF = "0024_ven20_expected_dispatch_on"
+CHECKED_LEAF = "0027_shp9_quotes"
 LATER_COLUMN = "expected_dispatch_on"
 TOTALS = (
     "SELECT goods_net, shipping_net, tax_total, gross_total, shipping_tax_rate,"
