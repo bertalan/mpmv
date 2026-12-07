@@ -44,7 +44,7 @@ READ_ONLY_LABELS: Final = {
     "commission_vat_mode": gettext_lazy("VAT on commissions and fees"),
     "dac7_authority_country": gettext_lazy("DAC7 reporting country"),
     "business_time_zone": gettext_lazy("Business time zone"),
-    "allowed_vendor_countries": gettext_lazy("Countries where vendors may be based"),
+    "allowed_vendor_countries": gettext_lazy("A vendor may be based in one of these countries"),
 }
 
 #: The model's choice labels are English only: these are the translated ones, by stored value.
@@ -94,7 +94,12 @@ GROUPS: Final = (
         gettext_lazy("Set by the platform owner"),
         ("allowed_vendor_countries",),
         "",
-        gettext_lazy("Only the platform owner changes these countries."),
+        gettext_lazy(
+            "A vendor's registered office or permanent establishment must be in one of these "
+            "countries. This does not limit where goods ship from or to. Only the platform owner "
+            "changes the list; removing a country suspends no vendor already there, "
+            "staff review them."
+        ),
         "",
     ),
 )

@@ -3091,8 +3091,8 @@ msgid "Countries served"
 msgstr "Belieferte Länder"
 
 #: apps/manager/config_views.py
-msgid "Countries where vendors may be based"
-msgstr "Länder, in denen Verkäufer ihren Sitz haben dürfen"
+msgid "A vendor may be based in one of these countries"
+msgstr "Der Verkäufer darf seinen Sitz in einem der folgenden Länder haben"
 
 #: apps/manager/amendment_forms.py apps/manager/config_views.py apps/manager/event_forms.py
 #: apps/orders/ui/forms.py
@@ -6919,8 +6919,14 @@ msgid "Only the newest %(scanned)s images were checked."
 msgstr "Es wurden nur die neuesten %(scanned)s Bilder geprüft."
 
 #: apps/manager/config_views.py
-msgid "Only the platform owner changes these countries."
-msgstr "Nur der Plattforminhaber ändert diese Länder."
+msgid ""
+"A vendor's registered office or permanent establishment must be in one of these countries. This "
+"does not limit where goods ship from or to. Only the platform owner changes the list; removing a "
+"country suspends no vendor already there, staff review them."
+msgstr ""
+"Der Sitz oder die Betriebsstätte des Verkäufers muss in einem dieser Länder liegen. Das beschränkt"
+" nicht, von wo und wohin versendet wird. Nur der Plattforminhaber ändert die Liste; wird ein Land "
+"entfernt, wird kein Verkäufer dort gesperrt, das Team prüft sie."
 
 #: apps/orders/amendments.py
 msgid "Only the platform owner or Support may change an order from the platform side."
