@@ -2996,7 +2996,7 @@ msgstr ""
 
 #: apps/manager/amendment_forms.py
 msgid "Correct the delivery address, as the customer asked"
-msgstr "Correggi l'indirizzo di consegna, come chiesto dal cliente"
+msgstr "Corregga l'indirizzo di consegna, come chiesto dal cliente"
 
 #: apps/manager/templates/manager/amendment.html
 msgid "Corrected as the customer asked"
