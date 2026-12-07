@@ -26,6 +26,7 @@ from apps.catalog.models import Product
 from apps.core.fields import CountryField, LanguageField, MoneyField
 from apps.core.i18n import primary_language
 from apps.core.models import BaseModel
+from apps.shipping import engine as quote_engine
 from apps.vendors.models import Vendor
 from apps.vendors.scoping import VendorScopedManager
 
@@ -996,3 +997,107 @@ class StaffDraftLine(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.quantity} x {self.title}"
+
+
+# --- Quotes (SHP.9, spec 06 §Quotes) ----------------------------------------------------------
+# They live here, not in `apps.shipping`, because they hang on an order and shipping never imports
+# orders. The rules (states, expiry, validators) are pure functions in `apps.shipping.engine`.
+
+
+class QuoteRequest(BaseModel):
+    """The quote side of an order in `quote_flow`: where the request stands, the revision the
+    customer may pay and when it runs out. One per order, created at checkout without payment.
+
+    `fingerprint` is `shipping.engine.quote_fingerprint` of the address and lines when the
+    request was made: a later change of either makes it unpayable (the quoted shipping and the
+    discount are not part of it).
+    """
+
+    order = models.OneToOneField(Order, on_delete=models.PROTECT, related_name="quote_request")
+    state = models.CharField(
+        max_length=20,
+        choices=[(s.value, s.value) for s in quote_engine.QuoteState],
+        default=quote_engine.QuoteState.REQUESTED.value,
+    )
+    revision = models.PositiveIntegerField(default=1)
+    expires_at = models.DateTimeField()
+    fingerprint = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(revision__gte=1), name="orders_quoterequest_revision_positive"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.order} {self.state} r{self.revision}"
+
+    def set_state(self, target: str) -> None:
+        """Move along the diagram; an illegal change raises `IllegalQuoteTransition`."""
+        quote_engine.check_quote_transition(
+            quote_engine.QuoteState(self.state), quote_engine.QuoteState(target)
+        )
+        self.state = target
+
+
+class QuoteSource(models.TextChoices):
+    VENDOR = "vendor", "Vendor"
+    STAFF = "staff", "Staff"
+    AMENDMENT = "amendment", "Order amendment"
+
+
+class ShippingQuote(BaseModel):
+    """What one vendor quoted for its own package: shipping and an optional discount, both net.
+    One row per revision; an edit after sending adds the next revision, never rewrites one."""
+
+    vendor_scope: ClassVar[str] = "vendor_order__vendor"
+    objects: ClassVar[VendorScopedManager["ShippingQuote"]] = VendorScopedManager()
+
+    vendor_order = models.ForeignKey(
+        VendorOrder, on_delete=models.PROTECT, related_name="shipping_quotes"
+    )
+    revision = models.PositiveIntegerField(default=1)
+    shipping_net = MoneyField()
+    discount_net = MoneyField(default=0)
+    note = models.CharField(max_length=quote_engine.QUOTE_NOTE_MAX, blank=True)
+    quoted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    source = models.CharField(max_length=10, choices=QuoteSource, default=QuoteSource.VENDOR)
+
+    class Meta:
+        ordering = ["vendor_order", "revision"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["vendor_order", "revision"], name="orders_shippingquote_unique_revision"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(revision__gte=1, shipping_net__gte=0, discount_net__gte=0),
+                name="orders_shippingquote_amounts_not_negative",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.vendor_order} quote r{self.revision}"
+
+
+class QuoteLink(BaseModel):
+    """A single-use link that takes the customer to pay a quoted order. Only the HMAC-SHA256 of
+    the token is stored (never the token), so a database read cannot rebuild a link."""
+
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="quote_links")
+    token_hash = models.CharField(max_length=64, unique=True)
+    revision = models.PositiveIntegerField()
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(revision__gte=1), name="orders_quotelink_revision_positive"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.order} link r{self.revision}"

@@ -144,7 +144,7 @@ DROP FUNCTION IF EXISTS orders_latest_tax_on(jsonb);
 
 
 class Migration(migrations.Migration):
-    dependencies = [("orders", "0024_ven20_expected_dispatch_on")]
+    dependencies = [("orders", "0027_shp9_quotes")]
 
     operations = [
         migrations.AlterField(
