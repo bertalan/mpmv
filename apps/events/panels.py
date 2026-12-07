@@ -20,12 +20,12 @@ from django.utils.translation import gettext_lazy as _
 from wagtail.admin.panels import (
     FieldPanel,
     FieldRowPanel,
-    InlinePanel,
     MultiFieldPanel,
     Panel,
     TitleFieldPanel,
 )
 
+from apps.core.nfc_forms import NFCInlinePanel
 from apps.vendors.scoping import is_platform_staff
 
 from .fitment_form import EventFitmentForm
@@ -37,7 +37,7 @@ PICKER_INPUTS = ("latitude", "longitude", "street", "postcode", "city", "country
 PICKED_INPUTS = ("picked_latitude", "picked_longitude")
 
 
-class FitmentInlinePanel(InlinePanel):  # type: ignore[misc]  # Wagtail is untyped
+class FitmentInlinePanel(NFCInlinePanel):  # type: ignore[misc]  # Wagtail is untyped
     """The vehicle tags of an event, whose chooser offers pickable nodes only (FIT.11).
 
     Wagtail builds the child form of an inline panel without the child model's
