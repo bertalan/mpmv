@@ -6,7 +6,9 @@ the gross consumer price checkout charges in the pair's country (`consumer_price
 destination forced; the tax tables are loaded once per run), the shipping is the vendor's own
 checkout quote for that country at the product's weight (SHP.11), `external_seller_id` is the
 vendor's public id, `feed_label` the country and `content_language` the language. What is left
-out is counted per reason, never dropped silently.
+out is counted per reason and per item (a product, or each variant of a variable product), never
+dropped silently: an item checkout cannot ship (no weight, no band for its weight) is left out,
+never listed without shipping.
 
 The link is the product URL under the pair's language. A variant item adds `?variant=<public id>`
 and a country is named (`?country=XX`) only when the item's gross price differs between the
@@ -21,11 +23,13 @@ from decimal import Decimal
 from typing import Protocol
 from urllib.parse import urlencode
 
+from django.db.models import Count
 from django.utils import timezone
 
 from apps.catalog.models import Category, Product, ProductStatus, SalesMode
 from apps.core.money import CURRENCY
 from apps.core.services import business_tz
+from apps.shipping.engine import SKIP_WEIGHT_NOT_PRICED
 from apps.vendors.models import Vendor
 
 from . import feed
@@ -33,11 +37,13 @@ from . import feed_engine as engine
 from . import feed_exclusion_engine as exclusion
 from .feed_exclusions import _rule
 from .feed_pairs import feed_pairs
-from .merchant_shipping import merchant_shipping_gross
+from .merchant_shipping import SKIP_TAX_UNAVAILABLE, merchant_shipping_gross
 from .models import FeedExclusion
 
 NO_SHIPPING_METHOD = "no_shipping_method"
-NO_PRICE = "no_price"
+NO_SHIPPING_FOR_WEIGHT = "no_shipping_for_weight"  # the vendor ships there, no band prices it
+NO_WEIGHT = "no_weight"  # no weight, no checkout quote
+NO_PRICE = "no_price"  # the tax cannot decide the goods' price, or the shipping's that follows it
 NO_TEXT = "no_published_text"
 CURRENCY_MISMATCH = "currency_mismatch"
 FEED_EXCLUSION = "feed_exclusion"
@@ -123,6 +129,10 @@ def merchant_items(
     vendors = {row.product.vendor_id: row.product.vendor for row in rows}
     tables = feed.tables_or_none()
     export = merchant_shipping_gross(vendors.values(), tables=tables)
+    skips: dict[int, set[str]] = {}  # per vendor, why the export has no entry in this country
+    for skipped in export.skipped:
+        if skipped.country in ("", country):
+            skips.setdefault(skipped.vendor_id, set()).add(skipped.reason)
     shipping: dict[int, list[engine.FeedShipping]] = {}
     for gross in export.entries:
         if gross.entry.country != country:
@@ -145,7 +155,16 @@ def merchant_items(
     for row in rows:
         product = row.product
         for snap in feed._snapshots(row, language, country, shipping, tables, countries):
-            reason = _left_out(snap, product, country, today, facts, shipping, charge_currency)
+            reason = _left_out(
+                snap,
+                product,
+                country,
+                today,
+                facts,
+                shipping.get(snap.vendor_id, []),
+                skips.get(snap.vendor_id, set()),
+                charge_currency,
+            )
             if reason is not None:
                 left_out[reason[0]] += 1
                 if reason[1]:
@@ -165,15 +184,18 @@ def merchant_items(
                     content_language=language,
                 )
             )
-    missing = (
+    without_text = (
         Product.objects.filter(
             status=ProductStatus.PUBLISHED,
             sales_mode=SalesMode.BUY,
             vendor__status=Vendor.Status.ACTIVE,
         )
         .exclude(pk__in=[row.product_id for row in rows])
-        .count()
+        .annotate(variant_count=Count("variants"))
+        .values_list("kind", "variant_count")
     )
+    # Counted in items like every other reason: a variable product is one item per variant.
+    missing = sum(n if kind == Product.Kind.VARIABLE else 1 for kind, n in without_text)
     if missing:
         left_out[NO_TEXT] += missing
     return PairItems(country, language, items, dict(left_out), dict(detail), dict(notices))
@@ -185,12 +207,20 @@ def _left_out(
     country: str,
     today: dt.date,
     facts: Callable[[Product], exclusion.FeedFacts],
-    shipping: dict[int, list[engine.FeedShipping]],
+    shipping: list[engine.FeedShipping],
+    skips: set[str],
     charge_currency: str,
 ) -> tuple[str, str] | None:
-    """(reason code, rule detail) when the snapshot must not be an item of this pair."""
-    if snap.vendor_id not in shipping:
-        return NO_SHIPPING_METHOD, ""
+    """(reason code, rule detail) when the snapshot must not be an item of this pair.
+
+    An item is counted once, under the first reason that applies, in this order: shipping
+    (`_shipping_reason`), feed exclusion, currency, price, then the SEO.3 `listed` predicate
+    (`not_listed`: no title, link or image). So an excluded product without an image counts as
+    `feed_exclusion`, not `not_listed`.
+    """
+    why_not_shipped = _shipping_reason(snap, shipping, skips)
+    if why_not_shipped is not None:
+        return why_not_shipped, ""
     why = exclusion.feed_exclusion(facts(product), country, today)
     if why is not None:
         return FEED_EXCLUSION, why
@@ -203,6 +233,31 @@ def _left_out(
     if not engine.listed(snap):
         return NOT_LISTED, ""
     return None
+
+
+def _shipping_reason(
+    snap: engine.FeedProduct, shipping: list[engine.FeedShipping], skips: set[str]
+) -> str | None:
+    """Why checkout has no shipping for this item in the pair's country, from the vendor's gross
+    entries for that country and the export's skip reasons; None when it has one. With entries:
+    no weight, then no band for the weight. Without: the tax cannot decide (`no_price`), no
+    weight, no band for the weight, else no method to the country. A vendor whose products all
+    lack a weight has no entry anywhere, so its items count as `no_weight` even in a country it
+    does not ship to."""
+    weightless = snap.weight_kg is None or snap.weight_kg <= 0
+    if shipping:
+        if weightless:
+            return NO_WEIGHT
+        if not engine.applicable_shipping(shipping, snap.weight_kg):
+            return NO_SHIPPING_FOR_WEIGHT
+        return None
+    if SKIP_TAX_UNAVAILABLE in skips:
+        return NO_PRICE
+    if weightless:
+        return NO_WEIGHT  # a vendor with no weight at all gets no entry in any country
+    if SKIP_WEIGHT_NOT_PRICED in skips:
+        return NO_SHIPPING_FOR_WEIGHT
+    return NO_SHIPPING_METHOD
 
 
 __all__ = ["PairItems", "merchant_items"]

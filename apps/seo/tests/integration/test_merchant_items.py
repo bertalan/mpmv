@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from apps.catalog.models import Product
 from apps.catalog.tests.factories import (
@@ -23,7 +24,12 @@ from apps.seo.merchant_items import (
     CURRENCY_MISMATCH,
     FEED_EXCLUSION,
     IMAGE_FLOOR_NOTICE,
+    NO_PRICE,
+    NO_SHIPPING_FOR_WEIGHT,
     NO_SHIPPING_METHOD,
+    NO_TEXT,
+    NO_WEIGHT,
+    NOT_LISTED,
     PairItems,
     merchant_items,
 )
@@ -58,7 +64,7 @@ def _platform_and_rates() -> None:
 
 def _vendor(kind: str = "oss", **kwargs: object) -> Vendor:
     vendor = VendorFactory.create(
-        status=Vendor.Status.ACTIVE, country="IT", sells_online=True, **kwargs
+        status=Vendor.Status.ACTIVE, sells_online=True, **{"country": "IT", **kwargs}
     )
     traits = {"oss": {"oss": True}, "domestic": {}, "flat": {"flat_rate": True}}
     if kind == "flat":
@@ -75,8 +81,11 @@ def _ship(vendor: Vendor, countries: tuple[str, ...] = ("IT", "DE"), cost: str =
     WeightBandFactory.create(method=method, cost_net=D(cost))
 
 
-def _publish(product: Product, languages: tuple[str, ...] = ("it", "de")) -> Product:
-    ProductImageFactory.create(product=product, is_cover=True)
+def _publish(
+    product: Product, languages: tuple[str, ...] = ("it", "de"), *, cover: bool = True
+) -> Product:
+    if cover:
+        ProductImageFactory.create(product=product, is_cover=True)
     for language in languages:
         ProductTranslationFactory.create(
             product=product,
@@ -87,7 +96,13 @@ def _publish(product: Product, languages: tuple[str, ...] = ("it", "de")) -> Pro
     return product
 
 
-def _product(vendor: Vendor, **kwargs: object) -> Product:
+def _product(
+    vendor: Vendor,
+    languages: tuple[str, ...] = ("it", "de"),
+    *,
+    cover: bool = True,
+    **kwargs: object,
+) -> Product:
     values: dict[str, object] = {
         "status": Product.Status.PUBLISHED,
         "fiscal_category": "standard",
@@ -95,10 +110,11 @@ def _product(vendor: Vendor, **kwargs: object) -> Product:
         "stock_qty": 5,
         "weight_kg": D("0.500"),
     }
-    return _publish(ProductFactory.create(vendor=vendor, **{**values, **kwargs}))
+    product = ProductFactory.create(vendor=vendor, **{**values, **kwargs})
+    return _publish(product, languages, cover=cover)
 
 
-def _sold(kind: str = "oss", **kwargs: object) -> tuple[Vendor, Product]:
+def _sold(kind: str = "oss", **kwargs: Any) -> tuple[Vendor, Product]:
     vendor = _vendor(kind)
     _ship(vendor)
     return vendor, _product(vendor, **kwargs)
@@ -216,6 +232,147 @@ def test_a_small_cover_is_a_notice_before_the_deadline_and_a_leave_out_after() -
     assert after.detail == {exclusion.REASON_IMAGE_FLOOR: 1}
 
 
+def _vendor_without_profile(**kwargs: object) -> Vendor:
+    return VendorFactory.create(
+        status=Vendor.Status.ACTIVE, sells_online=True, **{"country": "IT", **kwargs}
+    )
+
+
+def _profiles(vendor: Vendor, switch: dt.datetime, first: str, then: str) -> None:
+    """Two profile versions: `first` until `switch`, `then` from it (the OSS threshold)."""
+    traits = {"domestic": {}, "oss": {"oss": True}}
+    VendorTaxProfileFactory.create(
+        vendor=vendor, valid_from=SINCE, valid_to=switch, **traits[first]
+    )
+    VendorTaxProfileFactory.create(vendor=vendor, valid_from=switch, **traits[then])
+
+
+def test_under_the_oss_threshold_the_origin_rate_applies_in_every_pair() -> None:
+    """Spec 05: a vendor not yet over the EUR 10,000 EU threshold is `domestic_only` today; the
+    OSS version that starts when it crosses the threshold is not applied before its date."""
+    vendor = _vendor_without_profile(country="DE")
+    _profiles(vendor, timezone.now() + dt.timedelta(days=30), "domestic", "oss")
+    _ship(vendor)
+    _product(vendor)
+    assert _price(_run(IT)) == _price(_run(DE)) == "119.00 EUR"  # DE, the origin, not IT
+
+
+def test_over_the_oss_threshold_the_destination_rate_applies() -> None:
+    vendor = _vendor_without_profile(country="DE")
+    _profiles(vendor, timezone.now() - dt.timedelta(days=30), "domestic", "oss")
+    _ship(vendor)
+    _product(vendor)
+    assert _price(_run(IT)) == "122.00 EUR"
+    assert _price(_run(DE)) == "119.00 EUR"
+
+
+def test_a_rate_reduced_in_one_country_only_is_used_in_that_pair_only() -> None:
+    """Test data: the `reduced` category keeps the standard level in IT and is reduced in DE."""
+    for country, rate in (("IT", "22"), ("DE", "7")):
+        TaxRateFactory.create(
+            country=country, category="reduced", rate=D(rate), valid_from=SINCE, valid_to=None
+        )
+    oss, product = _sold("oss", fiscal_category="reduced")
+    domestic = _vendor("domestic")
+    _ship(domestic)
+    _product(domestic, fiscal_category="reduced")
+    assert sorted(i.price for i in _run(IT).items) == ["122.00 EUR", "122.00 EUR"]
+    assert sorted(i.price for i in _run(DE).items) == ["107.00 EUR", "122.00 EUR"]
+    (item,) = [i for i in _run(DE).items if i.external_seller_id == str(oss.public_id)]
+    (entry,) = item.shipping
+    assert entry.price == D("10.59")  # 9.90 + 7 %: shipping follows the goods
+    assert entry.price == _real_checkout(oss, "DE", "10115", product=product)
+
+
+def test_each_variant_is_priced_at_its_own_override() -> None:
+    vendor = _vendor("oss")
+    _ship(vendor)
+    parent = _product(vendor, kind=Product.Kind.VARIABLE)
+    cheap = VariantFactory.create(
+        product=parent, stock_qty=3, price_net_override=D("80.00"), is_default=True
+    )
+    plain = VariantFactory.create(product=parent, stock_qty=3)
+    for pair, prices in ((IT, ("97.60", "122.00")), (DE, ("95.20", "119.00"))):
+        by_variant = {
+            v.public_id: next(i.price for i in _run(pair).items if f"={v.public_id}" in i.link)
+            for v in (cheap, plain)
+        }
+        assert by_variant == {
+            cheap.public_id: f"{prices[0]} EUR",
+            plain.public_id: f"{prices[1]} EUR",
+        }
+
+
+def test_a_product_without_a_text_in_the_language_counts_each_of_its_items() -> None:
+    vendor = _vendor()
+    _ship(vendor)
+    _product(vendor, ("it",))
+    parent = _product(vendor, ("it",), kind=Product.Kind.VARIABLE)
+    for _ in range(3):
+        VariantFactory.create(product=parent, stock_qty=1)
+    report = _run(DE)
+    assert (report.items, report.left_out) == ([], {NO_TEXT: 4})  # 1 product + 3 variants
+    assert len(_run(IT).items) == 4
+
+
+def test_a_product_without_a_cover_is_not_listed_and_counted() -> None:
+    vendor = _vendor()
+    _ship(vendor)
+    _product(vendor, cover=False)
+    report = _run(IT)
+    assert (report.items, report.left_out) == ([], {NOT_LISTED: 1})
+
+
+def test_a_product_without_a_rate_in_the_pair_country_is_left_out_as_no_price() -> None:
+    """No `reduced` rate for DE: neither the goods nor the shipping that follows them has a
+    price there, so the item is `no_price` in (DE, de) and listed in (IT, it)."""
+    TaxRateFactory.create(
+        country="IT", category="reduced", rate=D("10"), valid_from=SINCE, valid_to=None
+    )
+    _sold(fiscal_category="reduced")
+    report = _run(DE)
+    assert (report.items, report.left_out) == ([], {NO_PRICE: 1})
+    assert _price(_run(IT)) == "110.00 EUR"
+
+
+def test_a_vendor_without_a_tax_profile_is_counted_as_no_price() -> None:
+    """No tax decision: the goods and the shipping cannot be priced. The report says so, not
+    `no_shipping_method` (the vendor ships there)."""
+    vendor = _vendor_without_profile()
+    _ship(vendor)
+    _product(vendor)
+    for pair in (IT, DE):
+        report = _run(pair)
+        assert (report.items, report.left_out) == ([], {NO_PRICE: 1})
+
+
+def test_a_product_heavier_than_every_band_is_left_out_not_listed_without_shipping() -> None:
+    """The method prices up to 5 kg and asks for a quote above (the default policy): checkout has
+    no price for an 8 kg parcel, so the item is left out and counted, never listed bare."""
+    vendor, light = _sold()
+    _product(vendor, weight_kg=D("8.000"))
+    for pair in (IT, DE):
+        report = _run(pair)
+        (item,) = report.items
+        assert item.id == f"mpmv-{light.public_id}"
+        assert item.shipping
+        assert report.left_out == {NO_SHIPPING_FOR_WEIGHT: 1}
+
+
+def test_a_product_without_a_weight_is_left_out_and_counted() -> None:
+    vendor, _light = _sold()
+    _product(vendor, weight_kg=None)
+    report = _run(IT)
+    assert len(report.items) == 1
+    assert report.left_out == {NO_WEIGHT: 1}
+
+
+def test_a_vendor_whose_only_product_has_no_weight_is_counted_as_no_weight() -> None:
+    _sold(weight_kg=None)
+    report = _run(IT)
+    assert (report.items, report.left_out) == ([], {NO_WEIGHT: 1})
+
+
 def _queries(total: int) -> int:
     with CaptureQueriesContext(connection) as ctx:
         report = _run(DE)
@@ -224,8 +381,13 @@ def _queries(total: int) -> int:
 
 
 def test_the_query_count_does_not_grow_with_the_vendors() -> None:
+    for country, rate in (("IT", "10"), ("DE", "7")):
+        TaxRateFactory.create(
+            country=country, category="reduced", rate=D(rate), valid_from=SINCE, valid_to=None
+        )
     _sold("oss")
     one = _queries(1)
     _sold("oss")
-    _sold("oss")
-    assert _queries(3) == one
+    vendor, _p = _sold("domestic")
+    _product(vendor, fiscal_category="reduced", weight_kg=D("2.000"))  # a second category
+    assert _queries(4) == one
