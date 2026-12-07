@@ -331,3 +331,22 @@ def test_the_quotes_checkbox_sits_inline_with_its_label(client: Client, mfa_logi
     html = client.get(URL).content.decode()
     assert 'class="field field--check"' in html
     assert html.count('<div class="field__check">') == 1
+
+
+def test_every_amount_carries_the_currency_symbol(
+    client: Client, mfa_login: Login, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import re
+
+    from apps.orders.ui.present import CURRENCY_SIGN
+
+    items = [(product(vendor()), 2), (product(vendor()), 1)]
+    mfa_login(client, UserFactory.create(platform_staff=True))
+    html = post_cart(client, monkeypatch, items).content.decode()
+    cells = re.findall(r'<td class="numeric">([^<]*)</td>', html)
+    amounts = [cell for cell in cells if re.search(r"\d[.,]\d{2}\b", cell)]
+    assert len(amounts) >= 10
+    assert all(CURRENCY_SIGN in cell for cell in amounts)
+    total = re.search(r"<strong>[^<]*</strong>", html)
+    assert total is not None
+    assert CURRENCY_SIGN in total.group(0)
