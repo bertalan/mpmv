@@ -333,6 +333,21 @@ def test_a_variable_product_is_one_item_per_variant_with_its_own_price_and_stock
     assert len({e.findtext("g:id", namespaces=NS) for e in found.values()}) == 2
 
 
+def test_a_variant_ships_at_its_own_weight_override_like_checkout(vendor: Vendor) -> None:
+    item = _variable(vendor)
+    item.weight_kg = D("0.500")
+    item.save()
+    item.variants.filter(sku__startswith="V-L").update(weight_kg_override=D("12.000"))
+    method = ShippingMethodFactory.create(
+        vendor=vendor, zone=ShippingZoneFactory.create(countries=["IT"])
+    )
+    WeightBandFactory.create(method=method, from_kg=D("0"), to_kg=D("5"), cost_net=D("10.50"))
+    WeightBandFactory.create(method=method, from_kg=D("5"), to_kg=D("30"), cost_net=D("40.00"))
+    found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
+    assert found["MPN-s"].findtext("g:shipping/g:price", namespaces=NS) == "12.81 EUR"
+    assert found["MPN-l"].findtext("g:shipping/g:price", namespaces=NS) == "48.80 EUR"
+
+
 def test_a_variable_product_without_variants_is_not_listed(vendor: Vendor) -> None:
     _product(vendor, kind=Product.Kind.VARIABLE, price_net=D("10.00"))
     assert _items("en") == []
