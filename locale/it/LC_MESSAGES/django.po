@@ -3859,6 +3859,14 @@ msgstr "Richieste di cancellazione"
 msgid "Error"
 msgstr "Errore"
 
+#: apps/orders/ui/present.py
+msgid "estimated delivery from %(first)s to %(last)s"
+msgstr "consegna prevista dal %(first)s al %(last)s"
+
+#: apps/orders/ui/present.py
+msgid "estimated delivery on %(day)s"
+msgstr "consegna prevista il %(day)s"
+
 #: apps/compliance/subprocessors.py
 msgid "EU"
 msgstr "UE"
@@ -4049,7 +4057,7 @@ msgstr "Non conforme"
 msgid "Failed render jobs"
 msgstr "Elaborazioni di immagini non riuscite"
 
-#: apps/cms/templates/cms/vendor_landing_page.html
+#: apps/cms/templates/cms/vendor_landing_page.html apps/seo/page_builders.py
 #: themes/ride/templates/cms/vendor_landing_page.html
 msgid "Featured products"
 msgstr "Prodotti in evidenza"
@@ -4894,7 +4902,10 @@ msgstr ""
 msgid ""
 "How the vendor charges VAT: OSS (VAT of the buyer's country for EU consumers), domestic only (VAT "
 "of the vendor's own country) or exempt (no VAT charged). Ask your accountant if you are not sure."
-msgstr "Come il venditore applica l'IVA: OSS (IVA del paese di chi compra per i consumatori UE), solo nazionale (IVA del paese del venditore) oppure esente (nessuna IVA addebitata). Se non è sicuro, chieda al Suo commercialista."
+msgstr ""
+"Come il venditore applica l'IVA: OSS (IVA del paese di chi compra per i consumatori UE), solo "
+"nazionale (IVA del paese del venditore) oppure esente (nessuna IVA addebitata). Se non è sicuro, "
+"chieda al Suo commercialista."
 
 #: apps/events/admin_views.py
 msgid ""
@@ -6776,13 +6787,18 @@ msgstr ""
 msgid ""
 "Only for an 'Other' exemption: the country of the law named in the legal note, as a two-letter "
 "code. It must be the country of the vendor's VAT number. Ask your accountant if you are not sure."
-msgstr "Solo per un'esenzione 'Altro': il paese della legge citata nella nota legale, come codice di due lettere. Deve essere il paese della partita IVA del venditore. Se non è sicuro, chieda al Suo commercialista."
+msgstr ""
+"Solo per un'esenzione 'Altro': il paese della legge citata nella nota legale, come codice di due "
+"lettere. Deve essere il paese della partita IVA del venditore. Se non è sicuro, chieda al Suo "
+"commercialista."
 
 #: apps/tax/models.py
 msgid ""
 "Only for an 'Other' exemption: the nature code that the e-invoice needs. Ask your accountant which"
 " one applies."
-msgstr "Solo per un'esenzione 'Altro': il codice natura richiesto dalla fattura elettronica. Chieda al Suo commercialista quale vale."
+msgstr ""
+"Solo per un'esenzione 'Altro': il codice natura richiesto dalla fattura elettronica. Chieda al Suo"
+" commercialista quale vale."
 
 #: apps/events/models.py
 msgid ""
@@ -6816,7 +6832,9 @@ msgstr ""
 msgid ""
 "Only for the exempt regime: why the vendor charges no VAT, the flat-rate scheme or another reason."
 " Ask your accountant if you are not sure."
-msgstr "Solo per il regime esente: perché il venditore non applica l'IVA, il regime forfettario o un altro motivo. Se non è sicuro, chieda al Suo commercialista."
+msgstr ""
+"Solo per il regime esente: perché il venditore non applica l'IVA, il regime forfettario o un altro"
+" motivo. Se non è sicuro, chieda al Suo commercialista."
 
 #: apps/tax/models.py
 msgid "Only for the OSS regime: the date the vendor registered for OSS."
@@ -8564,7 +8582,7 @@ msgstr "Rifiuta le proposte selezionate"
 msgid "Rejected"
 msgstr "Rifiutata"
 
-#: apps/cms/templates/cms/includes/term_landing_after.html
+#: apps/cms/templates/cms/includes/term_landing_after.html apps/seo/page_builders.py
 #: themes/ride/templates/cms/includes/term_landing_after.html
 msgid "Related articles"
 msgstr "Articoli correlati"
@@ -11498,7 +11516,9 @@ msgstr "La ragione sociale della tua azienda. Obbligatoria se acquisti per un'az
 msgid ""
 "The legal note printed on order documents for this regime, in this language. Ask your accountant "
 "for the exact wording."
-msgstr "La nota legale stampata sui documenti d'ordine per questo regime, in questa lingua. Chieda al Suo commercialista la formulazione esatta."
+msgstr ""
+"La nota legale stampata sui documenti d'ordine per questo regime, in questa lingua. Chieda al Suo "
+"commercialista la formulazione esatta."
 
 #: apps/cms/models.py
 msgid ""
@@ -12736,6 +12756,11 @@ msgstr ""
 "Il venditore ti dirà come restituire la merce. Conserva questo messaggio come prova del tuo "
 "recesso."
 
+#: apps/orders/templates/email/orders/order_confirmation/body.html
+#: apps/orders/templates/email/orders/order_confirmation/body.txt
+msgid "The seller's shop is closed: your package will be dispatched from %(dispatch_on)s."
+msgstr "Il negozio del venditore è chiuso: il tuo pacco sarà spedito a partire dal %(dispatch_on)s."
+
 #: apps/vendors/models.py
 msgid "The seller."
 msgstr "Il venditore."
@@ -13234,7 +13259,9 @@ msgstr ""
 
 #: apps/tax/models.py
 msgid "The VAT percentage, for example 25.5 for 25.5%. Ask your accountant if you are not sure."
-msgstr "La percentuale di IVA, per esempio 25,5 per il 25,5%. Se non è sicuro, chieda al Suo commercialista."
+msgstr ""
+"La percentuale di IVA, per esempio 25,5 per il 25,5%. Se non è sicuro, chieda al Suo "
+"commercialista."
 
 #: apps/tax/models.py
 msgid "The VAT regime this note belongs to."
@@ -15892,7 +15919,9 @@ msgstr ""
 msgid ""
 "Whether the territory is outside the EU VAT area, inside it with rates of its own, or special and "
 "handled by its own rule. Ask your accountant if you are not sure."
-msgstr "Se il territorio è fuori dall'area IVA dell'UE, dentro con aliquote proprie, oppure speciale e gestito da una regola a parte. Se non è sicuro, chieda al Suo commercialista."
+msgstr ""
+"Se il territorio è fuori dall'area IVA dell'UE, dentro con aliquote proprie, oppure speciale e "
+"gestito da una regola a parte. Se non è sicuro, chieda al Suo commercialista."
 
 #: apps/core/models.py
 msgid ""
@@ -16802,6 +16831,14 @@ msgstr ""
 "Il Suo negozio non ha un numero di telefono. Chi vende a consumatori deve indicarlo: gli "
 "acquirenti lo vedono nelle informazioni sul recesso e nella conferma d’ordine. Lo invii allo staff"
 " della piattaforma; fino ad allora non può pubblicare prodotti."
+
+#: apps/orders/templates/email/orders/vendor_new_order/body.html
+#: apps/orders/templates/email/orders/vendor_new_order/body.txt
+msgid ""
+"Your shop is closed: the buyer was told that the package will be dispatched from %(dispatch_on)s."
+msgstr ""
+"Il Suo negozio è chiuso: all'acquirente è stato comunicato che il pacco sarà spedito a partire dal"
+" %(dispatch_on)s."
 
 #: apps/manager/event_views.py
 msgid "Your shop is not active yet, so events cannot be changed."
