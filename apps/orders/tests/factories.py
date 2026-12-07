@@ -23,6 +23,7 @@ from apps.orders.models import (
     OrderEvent,
     OrderLine,
     OrderNumberSequence,
+    ShippingQuote,
     StaffDraft,
     StaffDraftLine,
     StockReservation,
@@ -219,3 +220,12 @@ class StaffDraftLineFactory(DjangoModelFactory[StaffDraftLine]):
     product = factory.SubFactory(ProductFactory)
     title = "Brake pads"
     quantity = 1
+
+
+class ShippingQuoteFactory(DjangoModelFactory[ShippingQuote]):
+    class Meta:
+        model = ShippingQuote
+
+    vendor_order = factory.SubFactory(VendorOrderFactory)
+    shipping_net = Decimal("7.50")
+    discount_net = Decimal("0.00")
