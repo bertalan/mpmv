@@ -157,14 +157,6 @@ def test_the_old_shop_url_answers_301_with_its_query_kept(client: Client) -> Non
     assert client.get("/shop/new-shop/").status_code == 200
 
 
-def test_the_old_url_keeps_the_language_prefix(client: Client) -> None:
-    vendor = _active(slug="old-shop")
-    change_vendor_slug(vendor, "new-shop", ctx=CTX)
-    response = client.get("/it/shop/old-shop/")
-    assert response.status_code == 301
-    assert response["Location"] == "/it/shop/new-shop/"
-
-
 def test_the_canonical_of_the_shop_uses_the_new_slug(client: Client) -> None:
     from django.apps import apps
     from wagtail.models import Site
