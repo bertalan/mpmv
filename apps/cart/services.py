@@ -7,11 +7,14 @@ the order placed from it is audited and snapshotted (ORD.2, ORD.4). Request hand
 belongs to this visitor) is in `session.py`.
 """
 
+import datetime as dt
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Literal, overload
+from typing import Any, Final, Literal, overload
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -20,13 +23,19 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.catalog.models import Product, Variant
+from apps.core.alerts import alert_address
 from apps.core.audit import AuditContext, record
 from apps.core.changeset import ChangeSet
+from apps.core.services import business_tz, enqueue_email
+from apps.shipping.engine import HealthReport, ProductRef
+from apps.shipping.services import run_health_check
 from apps.tax import prices as tax_prices
 from apps.vendors import services as vendors
 
 from . import engine
 from .models import Cart, CartLine
+
+logger = logging.getLogger(__name__)
 
 CART_MODEL = "cart.cart"
 LINE_MODEL = "cart.cartline"
@@ -570,3 +579,43 @@ def vendor_packages(cart: Cart) -> list[engine.VendorPackage[CartLine]]:
         )
         for line in lines
     )
+
+
+# --- The daily shipping health report (SHP.8) ----------------------------------------------------
+
+HEALTH_REPORT_EMAIL_TEMPLATE: Final = "shipping.health_report"
+
+
+def published_products_without_weight() -> list[ProductRef]:
+    """Published products with no weight (empty or zero): no shipping rate is possible for them.
+    Read here because `shipping` never imports the catalog."""
+    products = Product.objects.filter(status=Product.Status.PUBLISHED).filter(
+        Q(weight_kg__isnull=True) | Q(weight_kg__lte=0)
+    )
+    return [
+        ProductRef(pk=pk, sku=sku, vendor_name=name)
+        for pk, sku, name in products.values_list("pk", "sku", "vendor__display_name")
+    ]
+
+
+def send_shipping_health_report(*, now: dt.datetime | None = None) -> HealthReport:
+    """Run the seven shipping checks and email the report to the staff alert address (the ops
+    alert address of ARC.16, else the operator's support address): one email per business day.
+    Nothing is changed in the shipping configuration."""
+    moment = now or timezone.now()
+    report = run_health_check(published_products_without_weight())
+    for finding in report.findings:
+        logger.warning("shipping health: %s %s", finding.check, finding.ref)
+    recipient = alert_address()
+    if not recipient:
+        logger.warning("shipping health report ready and no alert email address is configured")
+        return report
+    day = moment.astimezone(business_tz()).date().isoformat()
+    enqueue_email(
+        recipient=recipient,
+        template_key=HEALTH_REPORT_EMAIL_TEMPLATE,
+        language=settings.LANGUAGE_CODE,
+        context=engine.health_email_context(report),
+        idempotency_key=f"shipping:health_report:{day}",
+    )
+    return report

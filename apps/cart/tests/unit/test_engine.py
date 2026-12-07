@@ -205,3 +205,31 @@ def test_a_line_without_a_public_price_counts_nothing_and_is_flagged() -> None:
 def test_a_price_change_since_the_line_was_added_is_flagged() -> None:
     assert priced(1, "12.00", 1, added="10.00").price_changed is True
     assert priced(1, "10.00", 1, added="10.00").price_changed is False
+
+
+# --- SHP.8: the health report email context
+
+
+def test_the_health_context_lists_all_seven_checks_in_order() -> None:
+    from apps.shipping import engine as shipping
+
+    found = shipping.Finding(shipping.EMPTY_BANDS, "method:1", "Vendor A / zone-1 / standard")
+    context = engine.health_email_context(shipping.HealthReport((found,)))
+    assert context["count"] == 1
+    sections = context["sections"]
+    assert [s["key"] for s in sections] == list(shipping.HEALTH_CHECKS)
+    empty = next(s for s in sections if s["key"] == shipping.EMPTY_BANDS)
+    assert empty["items"] == [{"subject": "Vendor A / zone-1 / standard", "detail": ""}]
+
+
+def test_the_health_context_caps_each_list() -> None:
+    from apps.shipping import engine as shipping
+
+    many = tuple(
+        shipping.Finding(shipping.BAND_GAPS, f"method:{n}", f"m{n}")
+        for n in range(engine.MAX_HEALTH_ITEMS + 3)
+    )
+    context = engine.health_email_context(shipping.HealthReport(many))
+    gaps = next(s for s in context["sections"] if s["key"] == shipping.BAND_GAPS)
+    assert len(gaps["items"]) == engine.MAX_HEALTH_ITEMS
+    assert gaps["more"] == 3

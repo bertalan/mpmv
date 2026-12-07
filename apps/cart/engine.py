@@ -9,9 +9,11 @@ snapshotted when the order is placed (ORD.2, ORD.4).
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 
 from apps.catalog.engine import BUY
 from apps.core.money import round_line, sum_lines
+from apps.shipping.engine import HEALTH_CHECKS, HealthReport
 from apps.vendors.engine import ACTIVE as VENDOR_ACTIVE
 
 # Catalog choice values (apps.catalog.models), repeated so the engine stays free of models; a
@@ -243,3 +245,28 @@ def group_by_vendor[T](lines: Iterable[PricedLine[T]]) -> list[VendorPackage[T]]
     for line in lines:
         groups.setdefault(line.vendor_id, []).append(line)
     return [VendorPackage(vendor_id=v, lines=tuple(ls)) for v, ls in groups.items()]
+
+
+# --- The daily shipping health report (SHP.8): the email context ---------------------------------
+
+#: Findings listed per check in the email; the rest is summarised as "and N more".
+MAX_HEALTH_ITEMS = 50
+
+
+def health_email_context(report: HealthReport) -> dict[str, Any]:
+    """What the health report email shows: every one of the seven checks in order, with its
+    findings (names and details, never personal data). The template translates the titles."""
+    sections = []
+    for check in HEALTH_CHECKS:
+        found = report.of(check)
+        sections.append(
+            {
+                "key": check,
+                "count": len(found),
+                "items": [
+                    {"subject": f.subject, "detail": f.detail} for f in found[:MAX_HEALTH_ITEMS]
+                ],
+                "more": max(0, len(found) - MAX_HEALTH_ITEMS),
+            }
+        )
+    return {"count": len(report.findings), "sections": sections}
