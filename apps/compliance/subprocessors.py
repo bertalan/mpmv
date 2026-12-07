@@ -64,34 +64,40 @@ REGISTER: tuple[SubProcessor, ...] = (
         "ai_gemini",
         "ai",
         "Gemini (Google)",
-        _("Drafts of translations and product texts reviewed by staff"),
+        _(
+            "Drafts of translations and product texts reviewed by staff; "
+            "only when a vendor chooses this provider"
+        ),
         _("Catalogue and page texts; no customer account data"),
         _("EU and USA"),
         _("DPA and standard contractual clauses"),
         enabled_by="gemini",
-        verified=False,  # PENDING owner/counsel verification of location and safeguard
     ),
     SubProcessor(
         "ai_claude",
         "ai",
         "Claude (Anthropic)",
-        _("Drafts of translations and product texts reviewed by staff"),
+        _(
+            "Drafts of translations and product texts reviewed by staff; "
+            "only when a vendor chooses this provider"
+        ),
         _("Catalogue and page texts; no customer account data"),
         _("USA"),
         _("DPA and standard contractual clauses"),
         enabled_by="claude",
-        verified=False,  # PENDING owner/counsel verification of location and safeguard
     ),
     SubProcessor(
         "ai_openai",
         "ai",
         "OpenAI",
-        _("Drafts of translations and product texts reviewed by staff"),
+        _(
+            "Drafts of translations and product texts reviewed by staff; "
+            "only when a vendor chooses this provider"
+        ),
         _("Catalogue and page texts; no customer account data"),
         _("USA"),
         _("DPA and standard contractual clauses"),
         enabled_by="openai",
-        verified=False,  # PENDING owner/counsel verification of location and safeguard
     ),
     SubProcessor(
         "ai_vendor",
@@ -102,14 +108,13 @@ REGISTER: tuple[SubProcessor, ...] = (
             "reviewed before publication"
         ),
         _("Product data and event texts only; no customer data; no contact fields"),
-        _("EU and USA"),
+        _("Depends on the provider chosen by the vendor"),
         _(
             "The vendor is the controller and the provider acts for the vendor under its own "
             "contract. The platform only routes the calls and keeps the vendor's key, encrypted, "
             "as the vendor's processor"
         ),
         sub_processor=False,
-        verified=False,  # PENDING owner/counsel verification of the location
     ),
     SubProcessor(
         "hosting",

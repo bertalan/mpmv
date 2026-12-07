@@ -1363,8 +1363,7 @@ msgstr "Fornitore di IA"
 
 #: apps/compliance/subprocessors.py
 msgid "AI provider chosen directly by the vendor (not a sub-processor of the platform)"
-msgstr ""
-"Fornitore di IA scelto direttamente dal Venditore (non sub-responsabile della Piattaforma)"
+msgstr "Fornitore di IA scelto direttamente dal Venditore (non sub-responsabile della Piattaforma)"
 
 #: apps/compliance/templates/compliance/subprocessors.html
 msgid "AI providers chosen by vendors"
@@ -3324,6 +3323,10 @@ msgstr "Tempo di consegna in giorni"
 msgid "Delivery, returns and law"
 msgstr "Consegna, resi e legge"
 
+#: apps/compliance/subprocessors.py
+msgid "Depends on the provider chosen by the vendor"
+msgstr "Dipende dal fornitore scelto dal venditore"
+
 #: apps/cms/blocks.py
 msgid ""
 "Describe the cover picture in a few words, for people who cannot see it. Required when you pick a "
@@ -3544,8 +3547,8 @@ msgstr "Bozza"
 msgid ""
 "Draft product texts and draft translations of that vendor's events, reviewed before publication"
 msgstr ""
-"Bozze dei testi prodotto e bozze di traduzione degli eventi di quel venditore, controllate "
-"prima della pubblicazione"
+"Bozze dei testi prodotto e bozze di traduzione degli eventi di quel venditore, controllate prima "
+"della pubblicazione"
 
 #: apps/cms/templates/cms/legal_page.html themes/ride/templates/cms/legal_page.html
 msgid "Draft: this text has not been checked by legal counsel yet and is not final."
@@ -3557,8 +3560,12 @@ msgid "Drafts"
 msgstr "Bozze"
 
 #: apps/compliance/subprocessors.py
-msgid "Drafts of translations and product texts reviewed by staff"
-msgstr "Bozze di traduzioni e testi dei prodotti verificate dal personale"
+msgid ""
+"Drafts of translations and product texts reviewed by staff; only when a vendor chooses this "
+"provider"
+msgstr ""
+"Bozze di traduzioni e testi dei prodotti verificate dal personale; solo quando un venditore "
+"sceglie questo fornitore"
 
 #: apps/catalog/product_pages.py
 msgid "Drop-off point"
@@ -3845,14 +3852,6 @@ msgstr "Richieste di cancellazione"
 msgid "Error"
 msgstr "Errore"
 
-#: apps/compliance/subprocessors.py
-msgid "EU"
-msgstr "UE"
-
-#: apps/compliance/subprocessors.py
-msgid "EU and USA"
-msgstr "UE e USA"
-
 #: apps/orders/ui/present.py
 msgid "estimated delivery from %(first)s to %(last)s"
 msgstr "consegna prevista dal %(first)s al %(last)s"
@@ -3860,6 +3859,14 @@ msgstr "consegna prevista dal %(first)s al %(last)s"
 #: apps/orders/ui/present.py
 msgid "estimated delivery on %(day)s"
 msgstr "consegna prevista il %(day)s"
+
+#: apps/compliance/subprocessors.py
+msgid "EU"
+msgstr "UE"
+
+#: apps/compliance/subprocessors.py
+msgid "EU and USA"
+msgstr "UE e USA"
 
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
