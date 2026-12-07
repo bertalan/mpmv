@@ -3354,3 +3354,50 @@ Findings:
 7. Note, lane-b (hygiene, carried from check 54): local leftovers cleaned on 2026-12-07 at the owner's request; the 155 merged remote `lane-*` branches stay listed for the owner.
 
 Verdict: GO for `03411b61` from the docs side. No Major finding in the merged code (no tax, payments, ledger or order code in the range). Open: the red-CI and conflict backlog, the stalled it,de burn-down.
+
+### Coherence check 57 (main at 3b3b2431, release candidate v0.1.27)
+
+Scope: pre-release check, requested by lane-a (main frozen for the night; lane-a merges this PR first and cuts v0.1.27 on this sha). Range `03411b61..3b3b2431` (check 55 sha to now): 4 train merges. Code: CMP.8 2/2 (#1118, AI origin on library images and CMS gallery and image blocks; core migration 0036, catalog 0022), SHP.9 1/4 (#1282, pure quote state machine in `apps/shipping/engine.py`, `QuoteRequest`, `ShippingQuote`, `QuoteLink` in `apps/orders`, migration orders 0027), OPS.3 1/2 (#1276, incident and personal-data breach runbooks), plus the docs of checks 55. Report only: no fix is mixed in. Check 56 is in open PR #1297; this entry applies on `main` as is, so whichever of #1297 and this PR lands second needs a merge of `main`.
+
+Backlog pass (main 3b3b2431, 79 open PRs, check-runs read per head; `Lane review` and GitGuardian ignored):
+
+- Red real CI, 9 PRs: lane-b #1301, #1239 (approved), #1233, #1208, #1205, #1204 (`Static checks`), #1153 (approved), #1152; dependabot #1279. Most are shard 2/4 or 4/4 of an old head.
+- Conflict with `main` (`DIRTY`), 17: #1297, #1295, #1281, #1269, #1268, #1254, #1248, #1230, #1225, #1224, #1221, #1207, #1201, #1162, #1152, #1150, #1133. Among them `ready-to-merge`: #1295, #1269, #1248, #1230, #1225, #1221, #1201 (the train cannot take them until rebased). 33 PRs are `BEHIND` only.
+- `CHANGES_REQUESTED`: #1299, #1298, #1281, #1133. `ready-to-merge`: 17 PRs. Approved and not labelled, 18 minus the ones already queued: #1250, #1244, #1240, #1232, #1223, #1213, #1194, #1170, #1168, #1166, #1131 and the drafts #1239, #1238, #1236, #1218, #1167, #1151; #1153 is approved but red.
+- Lane-b PRs first: 46 of the 79 carry `lane-b`; of those the red ones are listed above, and #1297 and #1248 conflict.
+
+| Area | Result |
+|---|---|
+| Spec, code, backlog | `make docs` leaves no diff; `make check` (backlog freshness) clean. SHP.9 1/4 matches spec 06 (quote states, expiry, net amounts, HMAC-only link token, one `QuoteRequest` per order). CMP.8 2/2 matches the row. OPS.3 1/2 matches the slice plan. Progress rows for SHP.9 and OPS.3 are not added here (finding 3). |
+| `make check` | exit 0 on `3b3b2431` through the slot. Only the known `core.W915` (de, es, fr) and `vendors.W002` warnings. |
+| Import contracts | All contracts KEPT (part of `make check`); `shipping` does not import `orders`, `orders.models` imports `shipping.engine` (allowed direction). |
+| Migrations | One leaf per app (script over `apps/*/migrations`); `makemigrations --check`: no changes. New in range: orders 0027, core 0036, catalog 0022. |
+| Guard suites (`MPMV_LANGUAGES=it,de`, via the slot) | `tests/security/test_redos.py`, `tests/unit/test_settings_env.py`, `test_field_help_sweep.py`, `test_language_catalogs.py`, `test_italian_catalog.py`, `test_language_isolation.py`, `tests/integration/test_factories.py`, `test_tenant_isolation.py` (tenancy), `test_tenancy_harness.py`, `test_endpoint_security.py`, `test_help_coverage.py`, `test_upload_paths.py`, `test_language_migrations.py`, `apps/compliance/tests/integration/test_gdpr.py`: 7509 passed, 1 deselected, 1 xfailed (the known pending multiple upload), 0 failed, 16 min. |
+| it,de ratchet | `tests/i18n_itde_baseline.txt` is still 554 (unchanged since 2026-12-01, now 7 days). The informational nightly "Non-English integration" passed on 2026-12-07 and failed on 2026-12-06; its count was not re-read here, so the ratchet is not shown to have moved. Finding 4. |
+| Security nightly | Failed on 2026-12-06 and 2026-12-07 (the `filelock` advisory). `main` has `filelock` 4.3.3 since #1266, but no scheduled run has happened since; scheduled runs of 2026-12-07 still list head `f7aad540`. The run of 2026-12-08 decides (finding 5). Coverage nightly: cancelled on 2026-12-07 at the limit, passed on 2026-12-06; the sharded workflow has not had a scheduled run. |
+| Owner decisions vs the range | Platform not the seller: nothing in the range invoices, files OSS or keeps books; the breach runbook says the operator is controller for its own customer and vendor data and the vendors for the data they receive, both "to be confirmed". Multi-currency (CUR): `ShippingQuote.shipping_net` and `discount_net` are `MoneyField` with no currency and no `"EUR"` literal; they follow the order's currency, which must stay true when CUR lands (finding 2). ORD.43 and VEN.44: not touched. SEO.3 per country: not touched; #1223 and #1238 still price at the operator's country and are unmerged. EU-only vendor countries (CMP.18): not touched. Test fixtures use country `IT` only in tests. |
+| Stale items | `TODO(CMP.4)` in `apps/vendors/engine.py:84` is the only code marker (has a task ID). No dead file found in the range. 155 or more merged remote `lane-*` branches: listed only, the owner decides. |
+| Not run | Full suite and e2e (CI covers the merges; 4.9 GB machine). |
+
+Check 56 findings on this sha: none is closed. #1287 (CUR), #1289 (ORD.43, SHP.16), #1290 (VEN.44), #1224 (ARC.24) are all unmerged, so findings 1 to 9 of check 56 (OSS and statutory rows, D-46 wording, the CUR literals, ORD.43 vs the code, SEO.3 feed, price country, ARC.24 register, P1 on P2 rows) are still open exactly as written there. Finding 10 changed: #1285 (check 55) is merged; #1248 (check 54, conflicting, `ready-to-merge`), #1297 (check 56, conflicting) and this PR remain. Finding 11 (five progress rows) is still open while #1248 is unmerged.
+
+Findings:
+
+1. Note, lane-a (release): everything in the range is code already green in CI, and none of it conflicts with the owner's direction of today. Check 56 findings 1 and 6 are spec and open-PR items, not code in this release.
+2. Minor, lane-b (CUR, SHP.9): the quote amounts have no currency field; the SHP.9 follow-up slices and the CUR rows must say the quote is in the order's currency. Line: `- [ ] (lane-b) SHP.9 2/4: take the currency from the order; add SHP.9 to the CUR.2 literal sweep.`
+3. Minor, lane-b (progress): SHP.9 (1/4) and OPS.3 (1/2) have no row in this file. Line: `- [ ] (lane-b) add progress rows for SHP.9 and OPS.3 in the next docs PR.`
+4. Minor, lane-a and lane-b (I18N.26): the ratchet baseline is still 554 after seven days. Line: `- [ ] (lane-a, lane-b) I18N.26: start the burn-down per area and lower the baseline in each PR.`
+5. Note, lane-a (OPS.4): confirm the security nightly of 2026-12-08 is green after the `filelock` bump; if it is red, v0.1.27 is not blocked by it (not part of the image build) but the audit must be fixed.
+6. Minor, lane-a (queue): 7 `ready-to-merge` PRs conflict with `main` (#1295, #1269, #1248, #1230, #1225, #1221, #1201) and 11 approved PRs have no label. Line: `- [ ] (lane-a) rebase or unlabel the 7 conflicting ready PRs; label or park the approved green ones.`
+7. Minor, lane-a (open PRs): lane-a's own #1281, #1269, #1268, #1224, #1133 conflict; #1299 and #1298 have changes requested.
+
+Owner items (unchanged from check 56, none is a release blocker):
+
+1. TAX.10, CMP.12 and CMP.18 under "the platform is not the seller": keep as data exports, reword, or drop; deemed supplier for non-EU vendors (D-21).
+2. D-46 versus spec 00 on who invoices the platform's own fees.
+3. SHP.16 versus ORD.43: quote request or Saved for later for business-only and on-request lines.
+4. Price country when the buyer gave none, and the return-policy country when the vendor states none.
+5. SEO.3: hold #1223 and #1238 until the spec says one feed per target country.
+6. The 155 merged remote `lane-*` branches: delete or keep.
+
+Verdict: GO for v0.1.27 on `3b3b2431`. `make check`, `make docs`, migrations and the guard suites (it,de) are green; no Major finding in the merged code (the quote models are new, unused by any route yet, and carry the SHP.9 review notes). Open: spec and open-PR items from check 56, the stalled it,de burn-down, and the security nightly of 2026-12-08 to confirm. Not run here: the full suite and e2e.
