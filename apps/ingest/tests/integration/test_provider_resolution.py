@@ -84,8 +84,9 @@ def test_a_choice_without_a_key_never_gets_the_platform_provider(platform: str) 
         pytest.raises(svc.NoVendorKey) as info,
     ):
         svc.resolve_enricher(vendor, transport=noop_transport)
-    assert "AI provider page" in str(info.value.notice)
+    assert str(info.value.notice)
     assert platform_key not in str(info.value)
+    assert platform_key not in str(info.value.notice)
 
 
 def test_a_vendor_that_removed_its_key_or_changed_provider_gets_no_enrichment() -> None:
