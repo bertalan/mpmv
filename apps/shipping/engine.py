@@ -13,7 +13,7 @@ Blocked), net of VAT; the VAT on shipping is the tax engine's (TAX.4).
 
 import calendar
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -1065,3 +1065,261 @@ def delivery_window(dispatch_on: date, min_days: int, max_days: int) -> tuple[da
     if min_days < 0 or max_days < min_days:
         raise ValueError("delivery days must satisfy 0 <= min_days <= max_days")
     return dispatch_on + timedelta(days=min_days), dispatch_on + timedelta(days=max_days)
+
+
+# A chain of closures may run past the first look-ahead: the dispatch date follows it this far at
+# most (two yearly ranges that cover the whole year would never end).
+MAX_DISPATCH_LOOKAHEAD_DAYS = 3660
+
+
+def dispatch_date_for(rules: Sequence[ClosureRule], ordered_on: date) -> date:
+    """`earliest_dispatch_date` over the periods of `rules`, looking further ahead while the
+    closure that holds `ordered_on` reaches the end of the window, up to the cap."""
+    window_end = ordered_on + timedelta(days=NOTICE_LOOKAHEAD_DAYS)
+    limit = ordered_on + timedelta(days=MAX_DISPATCH_LOOKAHEAD_DAYS)
+    while True:
+        periods = expand_closures(rules, ordered_on, window_end)
+        dispatch = earliest_dispatch_date(ordered_on, periods)
+        # Ending before the window does, the chain is whole: a touching period starts in it.
+        if dispatch <= window_end or window_end >= limit:
+            return dispatch
+        window_end = min(limit, dispatch + timedelta(days=NOTICE_LOOKAHEAD_DAYS))
+
+
+@dataclass(frozen=True)
+class ClosureOutlook:
+    """A vendor's schedule seen on one day: the notice to show and the first dispatch day."""
+
+    notice: ClosureNotice | None
+    dispatch_on: date
+
+
+def closure_outlook(rules: Sequence[tuple[ClosureRule, int]], today: date) -> ClosureOutlook:
+    """The notice and the dispatch date from the same `(rule, notice_days)` pairs, so the page
+    and the checkout never disagree. The notice's period runs to the end of its whole chain."""
+    bare = [rule for rule, _ in rules]
+    notice = closure_notice_for(rules, today)
+    if notice is not None:
+        leaves = dispatch_date_for(bare, notice.start)
+        notice = ClosureNotice(notice.start, leaves - timedelta(days=1), leaves)
+    return ClosureOutlook(notice, dispatch_date_for(bare, today))
+
+
+# --- The daily health check (SHP.8): seven pure checks over plain facts ------------------------
+#
+# The services read the configuration and hand ids and names to these functions; each returns its
+# findings in a stable order. Everything is keyed on database ids (`Finding.ref`), never on names:
+# two vendors with the same display name stay two findings. Names are for display only and a
+# finding never carries personal data.
+#
+# 1. vendors_without_zones: active vendors with no shipping method in any zone;
+# 2. uncovered_countries: required (EU) countries no zone with a method covers;
+# 3. empty_bands: methods without a single weight band;
+# 4. band_gaps: methods whose weight bands leave a gap between them or below the first;
+# 5. products_without_weight: published products with no weight (no rate is possible);
+# 6. inactive_vendor_zones: vendors that are not active but still have methods;
+# 7. no_default_method: a vendor and zone with methods and none marked as the default.
+
+VENDORS_WITHOUT_ZONES: Final = "vendors_without_zones"
+UNCOVERED_COUNTRIES: Final = "uncovered_countries"
+EMPTY_BANDS: Final = "empty_bands"
+BAND_GAPS: Final = "band_gaps"
+PRODUCTS_WITHOUT_WEIGHT: Final = "products_without_weight"
+INACTIVE_VENDOR_ZONES: Final = "inactive_vendor_zones"
+NO_DEFAULT_METHOD: Final = "no_default_method"
+
+#: The seven checks, in the order of the report.
+HEALTH_CHECKS: Final = (
+    VENDORS_WITHOUT_ZONES,
+    UNCOVERED_COUNTRIES,
+    EMPTY_BANDS,
+    BAND_GAPS,
+    PRODUCTS_WITHOUT_WEIGHT,
+    INACTIVE_VENDOR_ZONES,
+    NO_DEFAULT_METHOD,
+)
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One problem: the check, a stable `ref` built from ids (`vendor:12`, `method:5`,
+    `country:XX`), the name to show and an optional detail."""
+
+    check: str
+    ref: str
+    subject: str
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class VendorRef:
+    pk: int
+    name: str
+
+
+@dataclass(frozen=True)
+class ProductRef:
+    pk: int
+    sku: str
+    vendor_name: str
+
+
+@dataclass(frozen=True)
+class MethodFacts:
+    """A shipping method as the checks see it. `bands` are (from_kg, to_kg) pairs, `to_kg` None
+    for no upper limit."""
+
+    pk: int
+    vendor_id: int
+    vendor_name: str
+    zone_id: int
+    zone_code: str
+    key: str
+    is_default: bool
+    bands: tuple[tuple[Decimal, Decimal | None], ...] = ()
+
+    @property
+    def label(self) -> str:
+        return f"{self.vendor_name} / {self.zone_code} / {self.key}"
+
+
+@dataclass(frozen=True)
+class ZoneCoverage:
+    """The countries a zone with at least one method covers whole (no postcode or province
+    narrowing), groups expanded; `*` (the world) covers every country."""
+
+    countries: frozenset[str]
+
+    @property
+    def is_world(self) -> bool:
+        return WORLD in self.countries
+
+
+@dataclass(frozen=True)
+class HealthReport:
+    findings: tuple[Finding, ...]
+
+    @property
+    def ok(self) -> bool:
+        return not self.findings
+
+    def counts(self) -> dict[str, int]:
+        """Findings per check, every check present (0 when clean)."""
+        counts = dict.fromkeys(HEALTH_CHECKS, 0)
+        for finding in self.findings:
+            counts[finding.check] += 1
+        return counts
+
+    def of(self, check: str) -> tuple[Finding, ...]:
+        return tuple(f for f in self.findings if f.check == check)
+
+
+def vendors_without_zones(
+    active_vendors: Iterable[VendorRef], vendor_ids_with_methods: Collection[int]
+) -> list[Finding]:
+    """Check 1: active vendors that own no method."""
+    return [
+        Finding(VENDORS_WITHOUT_ZONES, f"vendor:{v.pk}", v.name)
+        for v in sorted(active_vendors, key=lambda v: (v.name, v.pk))
+        if v.pk not in vendor_ids_with_methods
+    ]
+
+
+def uncovered_countries(required: Iterable[str], coverage: Iterable[ZoneCoverage]) -> list[Finding]:
+    """Check 2: each `required` country (the EU-27) that no zone covers."""
+    zones = list(coverage)
+    if any(zone.is_world for zone in zones):
+        return []
+    covered: frozenset[str] = frozenset().union(*(zone.countries for zone in zones))
+    return [
+        Finding(UNCOVERED_COUNTRIES, f"country:{code}", code)
+        for code in sorted(set(required) - covered)
+    ]
+
+
+def _method_order(method: MethodFacts) -> tuple[str, int]:
+    return method.label, method.pk
+
+
+def empty_bands(methods: Iterable[MethodFacts]) -> list[Finding]:
+    """Check 3: methods with no weight band at all."""
+    return [
+        Finding(EMPTY_BANDS, f"method:{m.pk}", m.label)
+        for m in sorted(methods, key=_method_order)
+        if not m.bands
+    ]
+
+
+def band_gap_ranges(
+    bands: Sequence[tuple[Decimal, Decimal | None]],
+) -> list[tuple[Decimal, Decimal | None]]:
+    """The weight ranges (low, high) no band covers, from 0 up to the end of the last band.
+    Bands are (from, to], so equal bounds are contiguous."""
+    gaps: list[tuple[Decimal, Decimal | None]] = []
+    reach = Decimal(0)  # everything up to here is covered
+    for low, high in sorted(bands, key=lambda band: band[0]):
+        if low > reach:
+            gaps.append((reach, low))
+        if high is None:
+            return gaps
+        reach = max(reach, high)
+    return gaps
+
+
+def _plain(weight: Decimal | None) -> str:
+    """A weight without trailing zeros and without an exponent: `2.000` -> `2`."""
+    return "" if weight is None else format(weight.normalize(), "f")
+
+
+def band_gaps(methods: Iterable[MethodFacts]) -> list[Finding]:
+    """Check 4: methods whose bands leave uncovered weights: the first band must start at 0 and
+    each band must start where the previous one ends. A last band with an upper limit is not a
+    gap (the over-band policy handles it). A method without bands is check 3's."""
+    findings = []
+    for method in sorted(methods, key=_method_order):
+        gaps = band_gap_ranges(method.bands)
+        if gaps:
+            detail = ", ".join(f"{_plain(low)}-{_plain(high)}" for low, high in gaps)
+            findings.append(Finding(BAND_GAPS, f"method:{method.pk}", method.label, detail))
+    return findings
+
+
+def products_without_weight(products: Iterable[ProductRef]) -> list[Finding]:
+    """Check 5: published products whose weight is missing or zero."""
+    return [
+        Finding(PRODUCTS_WITHOUT_WEIGHT, f"product:{p.pk}", p.sku, p.vendor_name)
+        for p in sorted(products, key=lambda p: (p.vendor_name, p.sku, p.pk))
+    ]
+
+
+def inactive_vendor_zones(
+    methods: Iterable[MethodFacts], active_vendor_ids: Collection[int]
+) -> list[Finding]:
+    """Check 6: vendors with methods that are not active; the detail lists their zones."""
+    zones: dict[int, set[str]] = {}
+    names: dict[int, str] = {}
+    for method in methods:
+        if method.vendor_id not in active_vendor_ids:
+            zones.setdefault(method.vendor_id, set()).add(method.zone_code)
+            names[method.vendor_id] = method.vendor_name
+    return [
+        Finding(INACTIVE_VENDOR_ZONES, f"vendor:{pk}", names[pk], ", ".join(sorted(codes)))
+        for pk, codes in sorted(zones.items(), key=lambda item: (names[item[0]], item[0]))
+    ]
+
+
+def no_default_method(methods: Iterable[MethodFacts]) -> list[Finding]:
+    """Check 7: each vendor and zone with methods where none is the default. (The database
+    allows at most one; "exactly one" is checked here.)"""
+    pairs: dict[tuple[int, int], list[MethodFacts]] = {}
+    for method in methods:
+        pairs.setdefault((method.vendor_id, method.zone_id), []).append(method)
+    missing = [group[0] for group in pairs.values() if not any(m.is_default for m in group)]
+    return [
+        Finding(
+            NO_DEFAULT_METHOD,
+            f"vendor-zone:{m.vendor_id}:{m.zone_id}",
+            f"{m.vendor_name} / {m.zone_code}",
+        )
+        for m in sorted(missing, key=lambda m: (m.vendor_name, m.zone_code, m.vendor_id, m.zone_id))
+    ]
