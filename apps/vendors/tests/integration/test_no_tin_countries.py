@@ -437,3 +437,23 @@ def test_an_ended_row_cannot_be_ended_again_from_the_admin(client: Client, mfa_l
     row = NoTinCountry.objects.get(country="BS")
     end = reverse("admin:vendors_notincountry_delete", args=[row.pk])
     assert client.post(end, {"post": "yes", "reason": REASON}).status_code in (403, 404)
+
+
+def test_business_today_at_an_instant_uses_the_zone_valid_then() -> None:
+    """ARC.27: `business_today(at)` reads the operator version valid at `at`, not today's."""
+    from apps.core import services as core_services
+    from apps.core.models import PlatformOperator
+    from apps.core.tests.factories import PlatformOperatorFactory, utc
+
+    PlatformOperatorFactory.create(open_ended=True, valid_from=utc(2020))
+    latest = core_services.current_operator()
+    new = PlatformOperator(
+        **{n: getattr(latest, n) for n in core_services.OPERATOR_COPIED_FIELDS},
+        valid_from=dt.datetime.now(dt.UTC) - dt.timedelta(seconds=1),
+    )
+    new.business_time_zone = "UTC"
+    core_services.configure_platform_operator(
+        new, ctx=AuditContext(actor_label="test:ven20", source="system")
+    )
+    at = dt.datetime(2021, 12, 31, 23, 30, tzinfo=dt.UTC)  # 1 Jan in Rome, 31 Dec in UTC
+    assert business_today(at) == dt.date(2022, 1, 1)

@@ -3,7 +3,7 @@
 The guard of migration 0010 (still the current `orders_order_guard`) computed "today", the end
 of the tenth fiscal year and the end of the active phase in a zone frozen in its SQL. This
 migration installs the same function with each of the three reading `business_time_zone_at()`
-(core 0036), so the database guards and the Python dates agree:
+(core 0037), so the database guards and the Python dates agree:
 
 - "today" and the active phase (24 months) in the zone valid now, as `_scrub` does with
   `business_tz()`;
@@ -48,8 +48,8 @@ def _reading_the_operator(sql: str) -> str:
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0036_business_time_zone_at"),
-        ("orders", "0024_ven20_expected_dispatch_on"),
+        ("core", "0037_business_time_zone_at"),
+        ("orders", "0027_shp9_quotes"),
     ]
 
     operations = [

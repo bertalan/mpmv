@@ -12,12 +12,14 @@ Blocked), net of VAT; the VAT on shipping is the tax engine's (TAX.4).
 """
 
 import calendar
+import hashlib
+import json
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from typing import Final
 
 from apps.core.countries import normalize_country
@@ -1103,3 +1105,375 @@ def closure_outlook(rules: Sequence[tuple[ClosureRule, int]], today: date) -> Cl
         leaves = dispatch_date_for(bare, notice.start)
         notice = ClosureNotice(notice.start, leaves - timedelta(days=1), leaves)
     return ClosureOutlook(notice, dispatch_date_for(bare, today))
+
+
+# --- Quotes (SHP.9): states, expiry, vendor input, discount split, fingerprint ------------------
+# Pure rules of spec 06 §Quotes. The models and the services that use them live in `apps.orders`,
+# because a quote hangs on an order and shipping never imports orders.
+
+
+class QuoteState(StrEnum):
+    REQUESTED = "quote_requested"
+    PARTIAL = "quote_partial"
+    READY = "quote_ready"
+    REVISION = "quote_revision"
+    AWAITING_PAYMENT = "awaiting_payment"
+    PAID = "paid"
+    EXPIRED = "expired"
+
+
+QUOTE_TRANSITIONS: Final[Mapping[QuoteState, frozenset[QuoteState]]] = {
+    QuoteState.REQUESTED: frozenset({QuoteState.PARTIAL, QuoteState.READY, QuoteState.EXPIRED}),
+    QuoteState.PARTIAL: frozenset({QuoteState.READY, QuoteState.EXPIRED}),
+    QuoteState.READY: frozenset(
+        {QuoteState.REVISION, QuoteState.AWAITING_PAYMENT, QuoteState.EXPIRED}
+    ),
+    QuoteState.REVISION: frozenset({QuoteState.READY, QuoteState.EXPIRED}),
+    QuoteState.AWAITING_PAYMENT: frozenset({QuoteState.PAID}),
+    QuoteState.PAID: frozenset(),
+    QuoteState.EXPIRED: frozenset(),
+}
+# The states a quote can still run out in. The spec diagram draws the arrow from requested and
+# ready; partial and revision are the same waiting, so they expire too (flagged for the owner).
+QUOTE_OPEN_STATES: Final = frozenset(
+    {QuoteState.REQUESTED, QuoteState.PARTIAL, QuoteState.READY, QuoteState.REVISION}
+)
+QUOTE_EXPIRY_HOURS: Final = 168
+QUOTE_NOTE_MAX: Final = 500
+
+
+class IllegalQuoteTransition(ValueError):
+    """A quote state change the diagram has no arrow for."""
+
+
+class InvalidQuote(ValueError):
+    """A vendor quote or an expiry that breaks a rule of the quote flow."""
+
+
+def check_quote_transition(source: QuoteState, target: QuoteState) -> None:
+    if target not in QUOTE_TRANSITIONS[source]:
+        raise IllegalQuoteTransition(f"a quote cannot go from {source.value!r} to {target.value!r}")
+
+
+def state_after_quote(state: QuoteState, *, quoted: int, vendors: int) -> QuoteState:
+    """The state once a vendor has saved a quote: `quoted` of `vendors` packages now have one.
+    A quote after sending is a revision; before, the request is partial until every vendor has
+    quoted. An unquoted request is never payable: only `ready` leads to payment."""
+    if state is QuoteState.READY:
+        target = QuoteState.REVISION
+    elif state in (QuoteState.REQUESTED, QuoteState.PARTIAL, QuoteState.REVISION):
+        # a revision stays a revision until every vendor has quoted; otherwise it is partial
+        waiting = state if state is QuoteState.REVISION else QuoteState.PARTIAL
+        target = QuoteState.READY if quoted >= vendors else waiting
+    else:
+        raise IllegalQuoteTransition(f"a quote cannot be entered in state {state.value!r}")
+    if target is not state:
+        check_quote_transition(state, target)
+    return target
+
+
+def quote_expiry(start: datetime, hours: int = QUOTE_EXPIRY_HOURS) -> datetime:
+    if hours <= 0:
+        raise InvalidQuote("a quote link must stay valid for at least one hour")
+    return start + timedelta(hours=hours)
+
+
+def quote_expired(state: QuoteState, expires_at: datetime, now: datetime) -> bool:
+    """True when an open quote has reached its expiry instant. Paid and closed ones never do."""
+    return state in QUOTE_OPEN_STATES and now >= expires_at
+
+
+def link_is_valid(
+    state: QuoteState,
+    *,
+    link_revision: int,
+    current_revision: int,
+    expires_at: datetime,
+    used: bool,
+    now: datetime,
+) -> bool:
+    """The state half of `open_quote_link`: a link opens a `ready` quote, once, at its own
+    revision, before it expires. An edit after sending (`revision`) invalidates the old link."""
+    return (
+        state is QuoteState.READY
+        and not used
+        and link_revision == current_revision
+        and now < expires_at
+    )
+
+
+@dataclass(frozen=True)
+class VendorQuote:
+    shipping: Decimal
+    discount: Decimal
+    note: str
+
+
+def _money(value: Decimal) -> Decimal:
+    if not value.is_finite():
+        raise InvalidQuote("an amount must be a finite number")
+    return value.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+
+def validate_vendor_quote(
+    shipping: Decimal, discount: Decimal, note: str, *, goods_total: Decimal
+) -> VendorQuote:
+    """A vendor quotes its own package: shipping net >= 0, discount between 0 and the vendor's
+    goods total, note up to 500 characters. Amounts round half up to the cent."""
+    ship, disc = _money(shipping), _money(discount)
+    text = note.strip()
+    if ship < 0:
+        raise InvalidQuote("the shipping cannot be negative")
+    if disc < 0:
+        raise InvalidQuote("the discount cannot be negative")
+    if disc > _money(goods_total):
+        raise InvalidQuote("the discount cannot be above the goods total of the package")
+    if len(text) > QUOTE_NOTE_MAX:
+        raise InvalidQuote(f"the note can have at most {QUOTE_NOTE_MAX} characters")
+    return VendorQuote(ship, disc, text)
+
+
+def split_discount(line_totals: Sequence[Decimal], discount: Decimal) -> list[Decimal]:
+    """The discount shared over the lines in proportion to their totals, each share rounded half
+    up; the rounding remainder goes on the last line. Shares add up to the discount."""
+    total = sum(line_totals, Decimal(0))
+    disc = _money(discount)
+    if disc < 0 or disc > total:
+        raise InvalidQuote("the discount must be between zero and the lines total")
+    if not line_totals:
+        return []
+    if total == 0:
+        return [Decimal("0.00")] * len(line_totals)
+    shares = [_money(disc * line / total) for line in line_totals[:-1]]
+    shares.append(disc - sum(shares, Decimal(0)))
+    return shares
+
+
+def quote_fingerprint(address: Mapping[str, str], lines: Iterable[tuple[str, int, Decimal]]) -> str:
+    """A hash of the delivery address and the lines `(sku, quantity, unit net)`. If either changes
+    the request cannot be paid; the quoted shipping and discount are not part of it."""
+    payload = {
+        "address": {str(k): str(v).strip() for k, v in sorted(address.items())},
+        "lines": sorted([sku, int(qty), str(_money(unit))] for sku, qty, unit in lines),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+# --- The daily health check (SHP.8): seven pure checks over plain facts ------------------------
+#
+# The services read the configuration and hand ids and names to these functions; each returns its
+# findings in a stable order. Everything is keyed on database ids (`Finding.ref`), never on names:
+# two vendors with the same display name stay two findings. Names are for display only and a
+# finding never carries personal data.
+#
+# 1. vendors_without_zones: active vendors with no shipping method in any zone;
+# 2. uncovered_countries: required (EU) countries no zone with a method covers;
+# 3. empty_bands: methods without a single weight band;
+# 4. band_gaps: methods whose weight bands leave a gap between them or below the first;
+# 5. products_without_weight: published products with no weight (no rate is possible);
+# 6. inactive_vendor_zones: vendors that are not active but still have methods;
+# 7. no_default_method: a vendor and zone with methods and none marked as the default.
+
+VENDORS_WITHOUT_ZONES: Final = "vendors_without_zones"
+UNCOVERED_COUNTRIES: Final = "uncovered_countries"
+EMPTY_BANDS: Final = "empty_bands"
+BAND_GAPS: Final = "band_gaps"
+PRODUCTS_WITHOUT_WEIGHT: Final = "products_without_weight"
+INACTIVE_VENDOR_ZONES: Final = "inactive_vendor_zones"
+NO_DEFAULT_METHOD: Final = "no_default_method"
+
+#: The seven checks, in the order of the report.
+HEALTH_CHECKS: Final = (
+    VENDORS_WITHOUT_ZONES,
+    UNCOVERED_COUNTRIES,
+    EMPTY_BANDS,
+    BAND_GAPS,
+    PRODUCTS_WITHOUT_WEIGHT,
+    INACTIVE_VENDOR_ZONES,
+    NO_DEFAULT_METHOD,
+)
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One problem: the check, a stable `ref` built from ids (`vendor:12`, `method:5`,
+    `country:XX`), the name to show and an optional detail."""
+
+    check: str
+    ref: str
+    subject: str
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class VendorRef:
+    pk: int
+    name: str
+
+
+@dataclass(frozen=True)
+class ProductRef:
+    pk: int
+    sku: str
+    vendor_name: str
+
+
+@dataclass(frozen=True)
+class MethodFacts:
+    """A shipping method as the checks see it. `bands` are (from_kg, to_kg) pairs, `to_kg` None
+    for no upper limit."""
+
+    pk: int
+    vendor_id: int
+    vendor_name: str
+    zone_id: int
+    zone_code: str
+    key: str
+    is_default: bool
+    bands: tuple[tuple[Decimal, Decimal | None], ...] = ()
+
+    @property
+    def label(self) -> str:
+        return f"{self.vendor_name} / {self.zone_code} / {self.key}"
+
+
+@dataclass(frozen=True)
+class ZoneCoverage:
+    """The countries a zone with at least one method covers whole (no postcode or province
+    narrowing), groups expanded; `*` (the world) covers every country."""
+
+    countries: frozenset[str]
+
+    @property
+    def is_world(self) -> bool:
+        return WORLD in self.countries
+
+
+@dataclass(frozen=True)
+class HealthReport:
+    findings: tuple[Finding, ...]
+
+    @property
+    def ok(self) -> bool:
+        return not self.findings
+
+    def counts(self) -> dict[str, int]:
+        """Findings per check, every check present (0 when clean)."""
+        counts = dict.fromkeys(HEALTH_CHECKS, 0)
+        for finding in self.findings:
+            counts[finding.check] += 1
+        return counts
+
+    def of(self, check: str) -> tuple[Finding, ...]:
+        return tuple(f for f in self.findings if f.check == check)
+
+
+def vendors_without_zones(
+    active_vendors: Iterable[VendorRef], vendor_ids_with_methods: Collection[int]
+) -> list[Finding]:
+    """Check 1: active vendors that own no method."""
+    return [
+        Finding(VENDORS_WITHOUT_ZONES, f"vendor:{v.pk}", v.name)
+        for v in sorted(active_vendors, key=lambda v: (v.name, v.pk))
+        if v.pk not in vendor_ids_with_methods
+    ]
+
+
+def uncovered_countries(required: Iterable[str], coverage: Iterable[ZoneCoverage]) -> list[Finding]:
+    """Check 2: each `required` country (the EU-27) that no zone covers."""
+    zones = list(coverage)
+    if any(zone.is_world for zone in zones):
+        return []
+    covered: frozenset[str] = frozenset().union(*(zone.countries for zone in zones))
+    return [
+        Finding(UNCOVERED_COUNTRIES, f"country:{code}", code)
+        for code in sorted(set(required) - covered)
+    ]
+
+
+def _method_order(method: MethodFacts) -> tuple[str, int]:
+    return method.label, method.pk
+
+
+def empty_bands(methods: Iterable[MethodFacts]) -> list[Finding]:
+    """Check 3: methods with no weight band at all."""
+    return [
+        Finding(EMPTY_BANDS, f"method:{m.pk}", m.label)
+        for m in sorted(methods, key=_method_order)
+        if not m.bands
+    ]
+
+
+def band_gap_ranges(
+    bands: Sequence[tuple[Decimal, Decimal | None]],
+) -> list[tuple[Decimal, Decimal | None]]:
+    """The weight ranges (low, high) no band covers, from 0 up to the end of the last band.
+    Bands are (from, to], so equal bounds are contiguous."""
+    gaps: list[tuple[Decimal, Decimal | None]] = []
+    reach = Decimal(0)  # everything up to here is covered
+    for low, high in sorted(bands, key=lambda band: band[0]):
+        if low > reach:
+            gaps.append((reach, low))
+        if high is None:
+            return gaps
+        reach = max(reach, high)
+    return gaps
+
+
+def _plain(weight: Decimal | None) -> str:
+    """A weight without trailing zeros and without an exponent: `2.000` -> `2`."""
+    return "" if weight is None else format(weight.normalize(), "f")
+
+
+def band_gaps(methods: Iterable[MethodFacts]) -> list[Finding]:
+    """Check 4: methods whose bands leave uncovered weights: the first band must start at 0 and
+    each band must start where the previous one ends. A last band with an upper limit is not a
+    gap (the over-band policy handles it). A method without bands is check 3's."""
+    findings = []
+    for method in sorted(methods, key=_method_order):
+        gaps = band_gap_ranges(method.bands)
+        if gaps:
+            detail = ", ".join(f"{_plain(low)}-{_plain(high)}" for low, high in gaps)
+            findings.append(Finding(BAND_GAPS, f"method:{method.pk}", method.label, detail))
+    return findings
+
+
+def products_without_weight(products: Iterable[ProductRef]) -> list[Finding]:
+    """Check 5: published products whose weight is missing or zero."""
+    return [
+        Finding(PRODUCTS_WITHOUT_WEIGHT, f"product:{p.pk}", p.sku, p.vendor_name)
+        for p in sorted(products, key=lambda p: (p.vendor_name, p.sku, p.pk))
+    ]
+
+
+def inactive_vendor_zones(
+    methods: Iterable[MethodFacts], active_vendor_ids: Collection[int]
+) -> list[Finding]:
+    """Check 6: vendors with methods that are not active; the detail lists their zones."""
+    zones: dict[int, set[str]] = {}
+    names: dict[int, str] = {}
+    for method in methods:
+        if method.vendor_id not in active_vendor_ids:
+            zones.setdefault(method.vendor_id, set()).add(method.zone_code)
+            names[method.vendor_id] = method.vendor_name
+    return [
+        Finding(INACTIVE_VENDOR_ZONES, f"vendor:{pk}", names[pk], ", ".join(sorted(codes)))
+        for pk, codes in sorted(zones.items(), key=lambda item: (names[item[0]], item[0]))
+    ]
+
+
+def no_default_method(methods: Iterable[MethodFacts]) -> list[Finding]:
+    """Check 7: each vendor and zone with methods where none is the default. (The database
+    allows at most one; "exactly one" is checked here.)"""
+    pairs: dict[tuple[int, int], list[MethodFacts]] = {}
+    for method in methods:
+        pairs.setdefault((method.vendor_id, method.zone_id), []).append(method)
+    missing = [group[0] for group in pairs.values() if not any(m.is_default for m in group)]
+    return [
+        Finding(
+            NO_DEFAULT_METHOD,
+            f"vendor-zone:{m.vendor_id}:{m.zone_id}",
+            f"{m.vendor_name} / {m.zone_code}",
+        )
+        for m in sorted(missing, key=lambda m: (m.vendor_name, m.zone_code, m.vendor_id, m.zone_id))
+    ]

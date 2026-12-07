@@ -64,13 +64,12 @@ def forget_operator_zone(sender: Any, **kwargs: Any) -> None:
     forget_business_tz()
 
 
-def _carry_zone(connection: BaseDatabaseWrapper) -> None:
+def _carry_zone(cursor: Any) -> None:
     try:
         zone = configured_time_zone_name()
     except ImproperlyConfigured:
         zone = ""  # core.E931 stops every command; the database would read UTC
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT set_config('mpmv.business_time_zone', %s, false)", [zone])
+    cursor.execute("SELECT set_config('mpmv.business_time_zone', %s, false)", [zone])
 
 
 @receiver(connection_created, dispatch_uid="core_carry_business_time_zone")
@@ -79,7 +78,8 @@ def carry_business_time_zone(sender: Any, connection: BaseDatabaseWrapper, **kwa
     `mpmv.business_time_zone`, the fallback of `business_time_zone_at()` before an operator
     exists, as `configured_tz()` is for `business_tz()`."""
     if connection.vendor == "postgresql":
-        _carry_zone(connection)
+        with connection.cursor() as cursor:
+            _carry_zone(cursor)
 
 
 @receiver(setting_changed, dispatch_uid="core_business_time_zone_changed")
@@ -90,4 +90,8 @@ def business_time_zone_changed(setting: str, **kwargs: Any) -> None:
     for connection in connections.all(initialized_only=True):
         live = connection.connection is not None and not connection.needs_rollback
         if connection.vendor == "postgresql" and live:
-            _carry_zone(connection)
+            # The driver connection, not `connection.cursor()`: a unit test that overrides the
+            # setting after an integration test left this connection open must not count as
+            # database access (pytest-django blocks `ensure_connection` there).
+            with connection.connection.cursor() as cursor:
+                _carry_zone(cursor)

@@ -130,6 +130,7 @@ from apps.orders.models import (
     OrderAmendment,
     OrderEvent,
     OrderLine,
+    ShippingQuote,
     StockReservation,
     VendorOrder,
     VendorOrderVersion,
@@ -138,6 +139,7 @@ from apps.orders.tests.factories import (
     OrderAmendmentFactory,
     OrderEventFactory,
     OrderLineFactory,
+    ShippingQuoteFactory,
     StockReservationFactory,
     VendorOrderFactory,
     paid_vendor_order,
@@ -355,6 +357,8 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     # ORD.20: v1 of one of the vendor's orders, and a draft amendment on such an order.
     VendorOrderVersion: lambda vendor: version_one(vendor),
     OrderAmendment: lambda vendor: OrderAmendmentFactory.create(from_version=version_one(vendor)),
+    # SHP.9: what the vendor quoted for its own package.
+    ShippingQuote: lambda vendor: ShippingQuoteFactory.create(vendor_order__vendor=vendor),
     OrderEvent: lambda vendor: OrderEventFactory.create(vendor_order=paid_vendor_order(vendor)),
     StockReservation: lambda vendor: StockReservationFactory.create(
         product=ProductFactory.create(vendor=vendor)
@@ -1359,6 +1363,19 @@ API_OPERATIONS: dict[str, Access] = {
     ),
     "GET /api/v1/catalog/products/{public_id}": VendorScoped(
         make=lambda vendor: ProductFactory.create(vendor=vendor)
+    ),
+    # ING.12
+    "POST /api/v1/import/products": NoVendorData(
+        "Upserts products of the caller's own vendor only; a platform key is refused and a row "
+        "naming another vendor gets 404. Shows only the ChangeSet of what it writes."
+    ),
+    "PUT /api/v1/import/stock": NoVendorData(
+        "Sets stock of the caller's own vendor's SKUs only; another vendor's SKU gets 404 and "
+        "nothing is written. A platform key is refused. Shows only the ChangeSet."
+    ),
+    "PUT /api/v1/import/prices": NoVendorData(
+        "Sets net prices of the caller's own vendor's SKUs only; another vendor's SKU gets 404 "
+        "and nothing is written. A platform key is refused. Shows only the ChangeSet."
     ),
     # CAT.15
     "GET /api/v1/catalog/products/{public_id}/other-sellers": VendorScoped(

@@ -22,11 +22,12 @@ BEFORE_SPLIT = "0020_ord20_order_events"
 # which `create_order` never writes, so creating an order at 0020 still works. 0023 only changes
 # the state labels (I18N.10 follow-up): no column. 0024 (VEN.20) adds a nullable date that the
 # current model writes, so the test lends the 0020 table that column while it creates the order.
-# 0025 (ORD.41) only replaces the order guard function: no column.
-CHECKED_LEAF = "0025_ord41_trigger_time_zone"
+# 0027 (SHP.9) only adds the quote tables, which `create_order` never writes. 0028 (ORD.41) only
+# replaces the order guard function: no column.
+CHECKED_LEAF = "0028_ord41_trigger_time_zone"
 LATER_COLUMN = "expected_dispatch_on"
-TRIGGER_ZONE = "0025_ord41_trigger_time_zone"
-BEFORE_TRIGGER_ZONE = "0024_ven20_expected_dispatch_on"
+TRIGGER_ZONE = "0028_ord41_trigger_time_zone"
+BEFORE_TRIGGER_ZONE = "0027_shp9_quotes"
 TOTALS = (
     "SELECT goods_net, shipping_net, tax_total, gross_total, shipping_tax_rate,"
     " shipping_tax_amount, shipping_tax_reason FROM orders_vendororder ORDER BY id"
@@ -157,7 +158,7 @@ def _guard_source() -> str:
 
 
 def _body_of_the_0010_guard() -> str:
-    """The body (`prosrc`) of the guard that migration 0025 restores on reverse."""
+    """The body (`prosrc`) of the guard that migration 0028 restores on reverse."""
     migration = importlib.import_module(f"apps.orders.migrations.{TRIGGER_ZONE}")
     match = re.search(r"AS \$\$(.*)\$\$ LANGUAGE plpgsql;", migration._guard_0010(), re.S)
     assert match is not None
@@ -173,8 +174,8 @@ def _zone_function_exists() -> bool:
 
 @pytest.mark.django_db(transaction=True)
 def test_the_trigger_zone_migration_reverses_to_the_frozen_zone_and_forward_again() -> None:
-    """ORD.41: back to 0024 the guard is exactly 0010's function again, frozen zone included;
-    core back to 0035 drops `business_time_zone_at`; forward, both read the operator."""
+    """ORD.41: back to 0027 the guard is exactly 0010's function again, frozen zone included;
+    core back to 0036 drops `business_time_zone_at`; forward, both read the operator."""
     latest = _orders_leaf()
     executor = MigrationExecutor(connection)
     try:
@@ -182,7 +183,7 @@ def test_the_trigger_zone_migration_reverses_to_the_frozen_zone_and_forward_agai
         assert _guard_source() == _body_of_the_0010_guard()
         assert "AT TIME ZONE 'Europe/Rome'" in _guard_source()
         executor.loader.build_graph()
-        executor.migrate([("core", "0035_platformoperator_business_time_zone")])
+        executor.migrate([("core", "0036_media_image_ai_origin")])
         assert not _zone_function_exists()
     finally:
         executor = MigrationExecutor(connection)

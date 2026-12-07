@@ -26,6 +26,7 @@
 
 import ast
 import inspect
+import logging
 import math
 import textwrap
 from collections.abc import Iterable, Mapping
@@ -44,6 +45,8 @@ from .crypto import DecryptionError
 from .http import trusted_proxy_networks
 from .migration_safety import migrations_pending
 from .models import TranslationModel, known_time_zones
+
+logger = logging.getLogger(__name__)
 
 # Workflow fields of the base model: never translated texts.
 BASE_FIELDS = frozenset(f.name for f in TranslationModel._meta.get_fields())
@@ -609,6 +612,10 @@ def check_operator_zones_in_database(
                 cursor.execute(UNKNOWN_DATABASE_ZONES)
                 unknown = [str(row[0]) for row in cursor.fetchall()]
         except DatabaseError:
+            # Deliberate: a database that cannot be read here (no privilege on
+            # `pg_timezone_names`, a dropped connection) must not block every management
+            # command. Log it so a permissions problem is not silent.
+            logger.warning("core.E932 skipped on %s: the zone query failed", alias, exc_info=True)
             continue
         if unknown:
             messages.append(

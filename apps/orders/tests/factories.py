@@ -23,6 +23,9 @@ from apps.orders.models import (
     OrderEvent,
     OrderLine,
     OrderNumberSequence,
+    QuoteLink,
+    QuoteRequest,
+    ShippingQuote,
     StaffDraft,
     StaffDraftLine,
     StockReservation,
@@ -184,7 +187,7 @@ class OrderEventFactory(DjangoModelFactory[OrderEvent]):
     order = factory.SelfAttribute("vendor_order.order")
     kind = "orders.amendment_applied"
     audience = "customer"
-    language = "en"
+    language = factory.LazyFunction(primary_language)
     subject = "Order changed"
     text = "Hello,"
     wording_version = "sha256:" + "0" * 64
@@ -219,3 +222,31 @@ class StaffDraftLineFactory(DjangoModelFactory[StaffDraftLine]):
     product = factory.SubFactory(ProductFactory)
     title = "Brake pads"
     quantity = 1
+
+
+class QuoteRequestFactory(DjangoModelFactory[QuoteRequest]):
+    class Meta:
+        model = QuoteRequest
+
+    order = factory.SubFactory(OrderFactory)
+    expires_at = factory.LazyFunction(lambda: dt.datetime.now(dt.UTC) + dt.timedelta(hours=168))
+    fingerprint = factory.Sequence(lambda n: f"{n:064x}")
+
+
+class QuoteLinkFactory(DjangoModelFactory[QuoteLink]):
+    class Meta:
+        model = QuoteLink
+
+    order = factory.SubFactory(OrderFactory)
+    token_hash = factory.Sequence(lambda n: f"{n:064x}")
+    revision = 1
+    expires_at = factory.LazyFunction(lambda: dt.datetime.now(dt.UTC) + dt.timedelta(hours=168))
+
+
+class ShippingQuoteFactory(DjangoModelFactory[ShippingQuote]):
+    class Meta:
+        model = ShippingQuote
+
+    vendor_order = factory.SubFactory(VendorOrderFactory)
+    shipping_net = Decimal("7.50")
+    discount_net = Decimal("0.00")

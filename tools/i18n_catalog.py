@@ -173,6 +173,7 @@ SCOPES = (
     # see in the brand merge, the image lists, the render monitor, the events moderation screens,
     # the ride Manager login and the error page. Formal register.
     "apps/catalog/templates/admin",
+    "apps/themes/templates/themes/admin",  # the editor-only palette builder (I18N.20 3b)
     "apps/catalog/templates/catalog/admin",
     "apps/cms/templates/cms/admin/image_review.html",
     "apps/cms/templates/cms/admin/content_snippet_confirm_delete.html",
@@ -193,6 +194,7 @@ FILES = (
     "apps/orders/amendment_engine.py",  # the classification reasons and refusals (ORD.20)
     "apps/orders/amendment_notices.py",
     "apps/orders/models.py",  # the state labels staff and the order pages show
+    "apps/core/forms.py",  # the image form refusals (CMP.8 AI origin)
     "apps/core/models.py",  # the image licence and author labels, the seeded "Own work"
     "apps/themes/models.py",  # the theme settings field labels
     "apps/orders/staff_drafts.py",  # the refusals staff read on a prepared cart (ORD.32)
