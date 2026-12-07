@@ -7,12 +7,11 @@ since been retired, so editing the event does not silently drop or reject it.
 
 from typing import Any
 
-from wagtail.admin.forms import WagtailAdminModelForm
-
+from apps.core.nfc_forms import NFCModelForm
 from apps.fitment.models import FitmentNode
 
 
-class EventFitmentForm(WagtailAdminModelForm):  # type: ignore[misc]  # Wagtail is untyped
+class EventFitmentForm(NFCModelForm):  # type: ignore[misc]  # Wagtail is untyped
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         choices = FitmentNode.objects.pickable()
