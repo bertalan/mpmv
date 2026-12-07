@@ -12,6 +12,7 @@ from apps.core.tests.factories import MediaImageFactory
 from apps.seo import feed_exclusion_engine as engine
 from apps.seo import feed_exclusions as services
 from apps.seo.models import FeedExclusion
+from apps.seo.tests.factories import FeedExclusionFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -102,3 +103,8 @@ def test_only_staff_and_valid_input() -> None:
         services.set_feed_exclusion(user, mode=engine.COUNTRIES, countries=["XX"], product=product)
     with pytest.raises(ValidationError):
         services.set_feed_exclusion(user, mode=engine.ALLOW, category=CategoryFactory.create())
+
+
+def test_a_rule_made_by_the_factory_applies() -> None:
+    row = FeedExclusionFactory.create()
+    assert reason(row.product, "IT") == engine.REASON_NEVER
