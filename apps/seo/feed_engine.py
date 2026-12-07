@@ -71,6 +71,9 @@ class FeedProduct:
     google_category_id: int | None = None
     weight_kg: Decimal | None = None
     shipping: tuple[FeedShipping, ...] = ()
+    vendor_id: int = 0
+    vendor_public_id: str = ""  # SEO.21: the Merchant `external_seller_id`
+    country_prices: tuple[tuple[str, Decimal | None], ...] = ()  # gross per target country
 
 
 @dataclass(frozen=True)
@@ -91,6 +94,9 @@ class FeedItem:
     google_category_id: int | None
     identifier_exists: bool
     shipping: tuple[FeedShipping, ...]
+    external_seller_id: str = ""  # SEO.21: the vendor's public id, the same in every pair
+    feed_label: str = ""  # SEO.21: the pair's country
+    content_language: str = ""  # SEO.21: the pair's language
 
 
 def item_id(product: FeedProduct) -> str:
@@ -199,6 +205,8 @@ def _item_xml(item: FeedItem) -> str:
         parts.append(_tag("identifier_exists", "no"))
     if item.google_category_id is not None:
         parts.append(_tag("google_product_category", item.google_category_id))
+    if item.external_seller_id:
+        parts.append(_tag("external_seller_id", item.external_seller_id))
     parts += [_shipping(entry) for entry in item.shipping]
     return "<item>" + "".join(parts) + "</item>"
 

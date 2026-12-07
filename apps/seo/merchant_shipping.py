@@ -44,7 +44,13 @@ from apps.core.postcodes import PostcodePattern, match_postcode
 from apps.shipping.engine import MerchantShipping, SkippedMethod, unit_weight_kg
 from apps.shipping.services import merchant_shipping_export
 from apps.tax.engine import POSTCODE_LENGTH, gross_amount
-from apps.tax.prices import ConsumerPrice, PriceUnavailable, consumer_price
+from apps.tax.prices import (
+    ConsumerPrice,
+    PriceTables,
+    PriceUnavailable,
+    consumer_price,
+    load_tables,
+)
 from apps.tax.services import territory_rules
 from apps.vendors.models import Vendor
 
@@ -81,14 +87,20 @@ class _Group:
     probes: tuple[str, ...]  # the postcodes priced; "" is the bare country
 
 
-def _categories(vendor: Vendor) -> list[str]:
-    return sorted(
+def _categories(vendors: Iterable[Vendor]) -> dict[int, list[str]]:
+    """Per vendor, the fiscal categories of its published buyable products (one query)."""
+    found: dict[int, set[str]] = {vendor.pk: set() for vendor in vendors}
+    rows = (
         Product.objects.filter(
-            vendor=vendor, status=ProductStatus.PUBLISHED, sales_mode=SalesMode.BUY
+            vendor__in=list(found), status=ProductStatus.PUBLISHED, sales_mode=SalesMode.BUY
         )
-        .values_list("fiscal_category", flat=True)
+        .order_by()
+        .values_list("vendor_id", "fiscal_category")
         .distinct()
     )
+    for vendor_id, category in rows:
+        found[vendor_id].add(category)
+    return {vendor_id: sorted(values) for vendor_id, values in found.items()}
 
 
 def _weights(
@@ -232,16 +244,22 @@ def merchant_shipping_gross(
     *,
     at: dt.datetime | None = None,
     weights: Mapping[int, Iterable[Decimal]] | None = None,
+    tables: PriceTables | None = None,
 ) -> GrossMerchantExport:
     """The Merchant shipping entries of `vendors` at the consumer's price (see the module doc),
     one per product weight: `weights` (vendor id to kg) or, by default, the weights of the
-    vendors' published buyable products and variants."""
+    vendors' published buyable products and variants. The tax tables are read once for the whole
+    export (`tables`, else loaded here), so the queries do not grow with the vendors (SEO.21)."""
     vendor_list = list(vendors)
+    try:
+        tables = tables or load_tables(at)
+    except PriceUnavailable:
+        tables = None  # every entry is then reported as `tax_unavailable`
     no_weight: list[SkippedMethod] = []
     if weights is None:
         weights, no_weight = _weights(vendor_list)
     by_id = {vendor.pk: vendor for vendor in vendor_list}
-    categories = {vendor.pk: _categories(vendor) for vendor in vendor_list}
+    categories = _categories(vendor_list)
     net = merchant_shipping_export(vendor_list, weights)
     territories = _territory_probes()
     entries: list[GrossMerchantShipping] = []
@@ -263,6 +281,7 @@ def merchant_shipping_gross(
                 country=entry.country,
                 postcode=probe or None,
                 at=at,
+                tables=tables,
             )
             for category in categories[entry.vendor_id]
             for probe in probes

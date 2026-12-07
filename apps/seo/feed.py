@@ -19,6 +19,7 @@ variants and their options are prefetched: the query count does not grow with th
 
 import logging
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
@@ -64,10 +65,9 @@ def feed_products(language: str) -> list[engine.FeedProduct]:
     return feed_report(language).products
 
 
-def feed_report(language: str) -> FeedReport:
-    """The snapshots of the language's candidates (the engine decides what is listed) and the
-    shipping skips, each logged with vendor, method, country and reason."""
-    country = str(current_operator().country)
+def candidate_rows(language: str) -> list[ProductTranslation]:
+    """The product texts a language lists, with their vendor, brand, category, images and
+    variants loaded (a fixed number of queries)."""
     images = Prefetch("product__images", queryset=ProductImage.objects.select_related("image"))
     variants = Prefetch(
         "product__variants",
@@ -77,13 +77,30 @@ def feed_report(language: str) -> FeedReport:
     )
     candidates: QuerySet[ProductTranslation] = (
         public_product_texts(language)
-        .select_related("product__vendor", "product__brand")
+        .select_related("product__vendor", "product__brand", "product__category")
         .prefetch_related(images)
         .prefetch_related(variants)
         .order_by("product_id")
     )
     rows = list(candidates)
     prefetch_renditions(img.image for row in rows for img in row.product.images.all())
+    return rows
+
+
+def tables_or_none() -> PriceTables | None:
+    """The tax tables, read once per run; None when there is none (nothing can be priced)."""
+    try:
+        return load_tables()
+    except PriceUnavailable:
+        logger.warning("Merchant feed: no tax table, no product can be priced")
+        return None
+
+
+def feed_report(language: str) -> FeedReport:
+    """The snapshots of the language's candidates (the engine decides what is listed) and the
+    shipping skips, each logged with vendor, method, country and reason."""
+    country = str(current_operator().country)
+    rows = candidate_rows(language)
     vendors = {row.product.vendor_id: row.product.vendor for row in rows}
     shipping: dict[int, list[engine.FeedShipping]] = {}
     export = merchant_shipping_gross(vendors.values())
@@ -176,8 +193,15 @@ def _snapshots(
     country: str,
     shipping: dict[int, list[engine.FeedShipping]],
     tables: PriceTables | None,
+    countries: Sequence[str] = (),
 ) -> list[engine.FeedProduct]:
+    """The snapshots of one text; `countries` also prices each one for those target countries
+    (SEO.21 decides from them whether the link names a country)."""
     product = row.product
+
+    def prices(net: Decimal | None) -> tuple[tuple[str, Decimal | None], ...]:
+        return tuple((c, _gross(net, product, c, tables)) for c in countries)
+
     gallery = [r for r in product.images.all() if r.variant_id is None]
     path = slugs.product_path(language, row.slug, default_language=primary_language())
     legacy = product.legacy_wp_id_it if language == "it" else product.legacy_wp_id_en
@@ -199,6 +223,9 @@ def _snapshots(
         google_category_id=product.google_category_id,
         weight_kg=product.weight_kg,
         shipping=tuple(shipping.get(product.vendor_id, ())),
+        vendor_id=product.vendor_id,
+        vendor_public_id=str(product.vendor.public_id),
+        country_prices=prices(product.price_net),
     )
     shared = catalog_engine.gallery_selection(gallery, language)
     if product.kind != Product.Kind.VARIABLE:
@@ -223,6 +250,7 @@ def _snapshots(
                 legacy_id=None,  # given below to the main variant that is listed
                 stock_status=variant.stock_status,
                 price_gross=_gross(net, product, country, tables),
+                country_prices=prices(net),
                 gtin=variant.gtin,
                 mpn=variant.mpn,
                 weight_kg=product.weight_kg

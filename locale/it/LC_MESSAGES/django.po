@@ -166,6 +166,10 @@ msgstr[1] "%(counter)s non usati."
 msgid "%(country)r is not a country the address can be in."
 msgstr "%(country)r non è un paese valido per l’indirizzo."
 
+#: apps/seo/feed_exclusions.py
+msgid "%(country)s is not a country code (two letters, for example DE)."
+msgstr "%(country)s non è un codice paese (due lettere, per esempio DE)."
+
 #: apps/seo/feed_pairs.py
 msgid "%(country)s is not an EU country: feed pairs are limited to EU countries."
 msgstr "%(country)s non è un Paese dell'UE: le coppie del feed sono limitate ai Paesi dell'UE."
@@ -432,6 +436,10 @@ msgstr "Un annullamento chiesto dal cliente richiede questi dati della richiesta
 #: apps/orders/templates/email/orders/staff_draft_link/subject.txt
 msgid "A cart ready for you, from your order %(order_number)s"
 msgstr "Un carrello pronto per te, dal tuo ordine %(order_number)s"
+
+#: apps/seo/feed_exclusions.py
+msgid "A category cannot be allowed: remove its rule instead."
+msgstr "Una categoria non può essere consentita: tolga invece la sua regola."
 
 #: apps/cms/models.py
 msgid "A category or tag that has its own pages."
@@ -1429,6 +1437,10 @@ msgstr "Consenti ai motori di ricerca di indicizzare questo sito"
 msgid "allow search engines to index this site"
 msgstr "consenti ai motori di ricerca di indicizzare questo sito"
 
+#: apps/seo/models.py
+msgid "Allowed (replaces a rule of the category)"
+msgstr "Consentito (sostituisce una regola della categoria)"
+
 #: apps/manager/event_block_forms.py
 msgid "Alt text"
 msgstr "Testo alternativo"
@@ -2252,6 +2264,10 @@ msgstr "Categorie che devono dichiarare la compatibilità"
 msgid "Category"
 msgstr "Categoria"
 
+#: apps/seo/models.py
+msgid "category"
+msgstr "categoria"
+
 #: apps/manager/event_fields.py
 msgid "Category %(number)d"
 msgstr "Categoria %(number)d"
@@ -3005,6 +3021,10 @@ msgstr "Correggi l'indirizzo di consegna, come chiesto dal cliente"
 #: apps/manager/templates/manager/amendment.html
 msgid "Corrected as the customer asked"
 msgstr "Corretto come chiesto dal cliente"
+
+#: apps/seo/models.py
+msgid "countries"
+msgstr "paesi"
 
 #: apps/manager/trust_views.py
 msgid "Countries served"
@@ -3927,6 +3947,14 @@ msgstr "Elaborazioni di immagini non riuscite"
 #: themes/ride/templates/cms/vendor_landing_page.html
 msgid "Featured products"
 msgstr "Prodotti in evidenza"
+
+#: apps/seo/models.py
+msgid "feed exclusion"
+msgstr "esclusione dal feed"
+
+#: apps/seo/models.py
+msgid "feed exclusions"
+msgstr "esclusioni dal feed"
 
 #: apps/manager/templates/manager/platform/profile_changes.html
 msgid "Field"
@@ -5746,6 +5774,10 @@ msgstr "Nome"
 msgid "name"
 msgstr "nome"
 
+#: apps/seo/feed_exclusions.py
+msgid "Name at least one country."
+msgstr "Indichi almeno un paese."
+
 #: apps/compliance/templates/compliance/includes/model_withdrawal_form.html
 msgid "Name of consumer(s)"
 msgstr "Nome del/dei consumatore(i)"
@@ -5790,6 +5822,10 @@ msgstr "Rete %(network)s"
 #: apps/manager/event_forms.py
 msgid "Never"
 msgstr "Mai"
+
+#: apps/seo/models.py
+msgid "Never in the Google feed"
+msgstr "Mai nel feed Google"
 
 #: apps/accounts/templates/accounts/mfa/setup.html themes/ride/templates/accounts/mfa/setup.html
 msgid "never used"
@@ -6145,6 +6181,10 @@ msgstr "Non in vigore"
 #: apps/manager/amendment_views.py
 msgid "not in the order"
 msgstr "non nell'ordine"
+
+#: apps/seo/models.py
+msgid "Not in these countries"
+msgstr "Non in questi paesi"
 
 #: themes/base/templates/components/garage_merge_notice.html
 msgid "Not now"
@@ -6655,6 +6695,10 @@ msgid ""
 msgstr ""
 "Solo su richiesta del cliente, nello stesso paese e nello stesso territorio fiscale. Registra come"
 " e quando lo ha chiesto il cliente e le sue parole."
+
+#: apps/seo/feed_exclusions.py
+msgid "Only platform staff can change the feed exclusions."
+msgstr "Solo lo staff della piattaforma può modificare le esclusioni dal feed."
 
 #: apps/payments/stray.py
 msgid "Only Support or the platform owner may check this refund."
@@ -7890,6 +7934,10 @@ msgstr "Produttore: realizziamo i prodotti"
 msgid "Product"
 msgstr "Prodotto"
 
+#: apps/seo/models.py
+msgid "product"
+msgstr "prodotto"
+
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Product card"
 msgstr "Scheda prodotto"
@@ -7922,7 +7970,7 @@ msgstr "SKU del prodotto"
 #: apps/catalog/templates/catalog/listing.html apps/catalog/templates/catalog/search.html
 #: apps/cms/templates/cms/term_landing_page.html apps/manager/event_block_forms.py
 #: apps/manager/event_forms.py apps/manager/product_views.py apps/manager/sections.py
-#: apps/manager/site_map.py apps/manager/templates/manager/shop/dashboard.html
+#: apps/manager/site_map.py apps/manager/templates/manager/shop/dashboard.html apps/seo/feed.py
 #: themes/ride/templates/catalog/listing.html themes/ride/templates/catalog/search.html
 #: themes/ride/templates/cms/term_landing_page.html
 msgid "Products"
@@ -8682,6 +8730,10 @@ msgstr "Righe in attesa di un elemento non approvato"
 #: apps/events/templates/events/_subscribe.html
 msgid "RSS feed"
 msgstr "Feed RSS"
+
+#: apps/seo/models.py
+msgid "rule"
+msgstr "regola"
 
 #: apps/compliance/templates/compliance/subprocessors.html
 msgid "Safeguard"
@@ -11001,7 +11053,8 @@ msgstr ""
 
 #: apps/seo/feed_pairs.py
 msgid "The language %(language)s cannot be turned on: its translations have not been reviewed yet."
-msgstr "La lingua %(language)s non può essere attivata: le sue traduzioni non sono ancora state riviste."
+msgstr ""
+"La lingua %(language)s non può essere attivata: le sue traduzioni non sono ancora state riviste."
 
 #: apps/seo/feed_pairs.py
 msgid "The language %(language)s is not a language of this site."
@@ -12308,6 +12361,14 @@ msgstr "il diritto di recesso spetta ai consumatori; questo ordine è stato effe
 #: apps/manager/views.py
 msgid "The role change is recorded."
 msgstr "La modifica del ruolo è registrata."
+
+#: apps/seo/models.py
+msgid "The rule applies to this category and every category below it."
+msgstr "La regola vale per questa categoria e per tutte le categorie sotto di essa."
+
+#: apps/seo/models.py
+msgid "The rule applies to this product and replaces the rule of its category."
+msgstr "La regola vale per questo prodotto e sostituisce quella della sua categoria."
 
 #: apps/vendors/models.py
 msgid "The rule applies to vendors established in this country. Leave it empty for every country."
@@ -14018,7 +14079,9 @@ msgstr ""
 
 #: apps/seo/feed_pairs.py
 msgid "To change the feed pairs, please confirm your identity with your second factor again."
-msgstr "Per modificare le coppie del feed, La preghiamo di confermare nuovamente la Sua identità con il secondo fattore."
+msgstr ""
+"Per modificare le coppie del feed, La preghiamo di confermare nuovamente la Sua identità con il "
+"secondo fattore."
 
 #: apps/manager/templates/manager/platform/sessions_panic.html
 msgid "To confirm, type <strong>%(word)s</strong>."
@@ -14321,6 +14384,10 @@ msgstr "sconosciuto"
 msgid "Unknown device"
 msgstr "Dispositivo sconosciuto"
 
+#: apps/seo/feed_exclusions.py
+msgid "Unknown feed rule: %(mode)s."
+msgstr "Regola del feed sconosciuta: %(mode)s."
+
 #: apps/manager/product_views.py
 msgid "Unpublish (back to draft)"
 msgstr "Annulla la pubblicazione (torna in bozza)"
@@ -14453,6 +14520,10 @@ msgstr "Usi questo: %(colour)s per %(field)s"
 #: apps/manager/fitment_views.py apps/manager/templates/manager/platform/fitment_node.html
 msgid "Used by"
 msgstr "Usato da"
+
+#: apps/seo/models.py
+msgid "Used by 'Not in these countries': the ISO codes, for example DE."
+msgstr "Usato da «Non in questi paesi»: i codici ISO, per esempio DE."
 
 #: apps/cms/blocks.py
 msgid ""

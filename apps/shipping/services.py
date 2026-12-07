@@ -313,8 +313,18 @@ def shipping_config_snap(
     """The configuration `engine.quote_shipping` reads for `vendor`: its methods in the zones it
     can use (platform zones and its own), bands, special-area treatments, pickups and the special
     areas. A fixed number of queries, whatever the number of methods."""
+    (snap,) = shipping_config_snaps([vendor], quotes_enabled=quotes_enabled, language=language)
+    return snap
+
+
+def shipping_config_snaps(
+    vendors: Iterable[Vendor], *, quotes_enabled: bool = True, language: str = "en"
+) -> list[ShippingConfigSnap]:
+    """`shipping_config_snap` of many vendors, in their order, in a fixed number of queries
+    whatever the number of vendors (the Google feed reads every vendor, SEO.21)."""
+    vendor_list = list(vendors)
     methods = list(
-        ShippingMethod.objects.filter(vendor=vendor)
+        ShippingMethod.objects.filter(vendor__in=vendor_list)
         .select_related("zone", "carrier")
         .prefetch_related("bands", "translations")
     )
@@ -328,44 +338,52 @@ def shipping_config_snap(
     rows = SpecialAreaTreatment.objects.filter(method__in=methods).select_related("area")
     for row in rows:
         treatments.setdefault(row.method_id, {})[row.area.code] = row.snap()
-    pickups = PickupOption.objects.filter(vendor=vendor).prefetch_related("translations")
-    return ShippingConfigSnap(
-        methods=tuple(
-            MethodSnap(
-                key=m.key,
-                name=_translated(m.translations.all(), language, m.key),
-                vendor_id=vendor.pk,
-                zone=zone_by_id[m.zone_id],
-                carrier_code=m.carrier.code,
-                carrier_active=m.carrier.is_active,
-                service_level=m.service_level,
-                min_delivery_days=m.min_delivery_days,
-                max_delivery_days=m.max_delivery_days,
-                is_default=m.is_default,
-                free_shipping_threshold=m.free_shipping_threshold,
-                tax_treatment=m.tax_treatment,
-                over_max_weight=m.over_max_weight,
-                bands=tuple(
-                    BandSnap(b.from_kg, b.to_kg, b.cost_net, b.surcharge_net)
-                    for b in sorted(m.bands.all(), key=lambda b: b.from_kg)
-                ),
-                treatments=treatments.get(m.pk, {}),
-            )
-            for m in methods
-        ),
-        pickups=tuple(
-            PickupSnap(
-                vendor_id=vendor.pk,
-                key=p.key,
-                label=_translated(p.translations.all(), language, p.key),
-                cost_net=p.cost_net,
-                address=p.address,
-            )
-            for p in pickups
-        ),
-        areas=tuple(special_area_snaps()),
-        quotes_enabled=quotes_enabled,
+    pickups = list(
+        PickupOption.objects.filter(vendor__in=vendor_list).prefetch_related("translations")
     )
+    areas = tuple(special_area_snaps())
+    return [
+        ShippingConfigSnap(
+            methods=tuple(
+                MethodSnap(
+                    key=m.key,
+                    name=_translated(m.translations.all(), language, m.key),
+                    vendor_id=vendor.pk,
+                    zone=zone_by_id[m.zone_id],
+                    carrier_code=m.carrier.code,
+                    carrier_active=m.carrier.is_active,
+                    service_level=m.service_level,
+                    min_delivery_days=m.min_delivery_days,
+                    max_delivery_days=m.max_delivery_days,
+                    is_default=m.is_default,
+                    free_shipping_threshold=m.free_shipping_threshold,
+                    tax_treatment=m.tax_treatment,
+                    over_max_weight=m.over_max_weight,
+                    bands=tuple(
+                        BandSnap(b.from_kg, b.to_kg, b.cost_net, b.surcharge_net)
+                        for b in sorted(m.bands.all(), key=lambda b: b.from_kg)
+                    ),
+                    treatments=treatments.get(m.pk, {}),
+                )
+                for m in methods
+                if m.vendor_id == vendor.pk
+            ),
+            pickups=tuple(
+                PickupSnap(
+                    vendor_id=vendor.pk,
+                    key=p.key,
+                    label=_translated(p.translations.all(), language, p.key),
+                    cost_net=p.cost_net,
+                    address=p.address,
+                )
+                for p in pickups
+                if p.vendor_id == vendor.pk
+            ),
+            areas=areas,
+            quotes_enabled=quotes_enabled,
+        )
+        for vendor in vendor_list
+    ]
 
 
 def quote_shipping(
@@ -462,7 +480,7 @@ def merchant_shipping_export(
     is the platform's. The platform's special areas complete the entries (surcharged areas, areas
     not offered), as checkout does."""
     ship_from = current_operator().country
-    configs = [shipping_config_snap(vendor) for vendor in vendors]
+    configs = shipping_config_snaps(list(vendors))
     methods = [m for cfg in configs for m in cfg.methods]
     policy = configs[0].default_over_max_weight if configs else QUOTE
     return engine_merchant_shipping(
