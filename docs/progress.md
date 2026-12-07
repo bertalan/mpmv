@@ -3340,7 +3340,7 @@ Backlog pass (main 03411b61, 72 open PRs, CI read per head with the check-runs A
 | Security nightly | `security-nightly`: failed on 2026-12-06 and 2026-12-07 at the dependency audit step (osv-scanner: `filelock` 4.2.9, 30 advisories, fixed in 4.3.0). `main` has `filelock` 4.3.3 since #1266, so the next nightly should pass; the two slow-suite and report jobs passed. |
 | Coverage nightly | `coverage-nightly`: 3 of the last 4 runs cancelled at the 60-minute limit; the run of 2026-12-06 passed. The sharded workflow (#1264) has not run on a schedule yet (the runs listed use a head from before it). |
 | Docs and removed behaviour | `docs/dev/security-scans.md` and `docs/dev/translations.md` were updated by the PRs themselves; no doc found that mentions removed behaviour. |
-| Stale-items sweep | (a) The only code marker is `apps/vendors/engine.py` `TODO(CMP.4)` (has a task ID); no `FIXME`. Rows marked done with an unmet Done-when: none found. (b) A random sample of 40 non-email templates: all referenced (the one grep miss, `vendors/claim/submitted.html`, is chosen by name in `apps/vendors/views.py`); no dead file found. (c) Lane leftovers, listed only: 54 worktrees under `.claude/worktrees`, 155 remote `lane-*` branches merged into `main`, 43 local `lane-*` branches merged into `main`. Deleting them is not done here. |
+| Stale-items sweep | (a) The only code marker is `apps/vendors/engine.py` `TODO(CMP.4)` (has a task ID); no `FIXME`. Rows marked done with an unmet Done-when: none found. (b) A random sample of 40 non-email templates: all referenced (the one grep miss, `vendors/claim/submitted.html`, is chosen by name in `apps/vendors/views.py`); no dead file found. (c) Lane leftovers: 155 remote `lane-*` branches merged into `main` (listed only; lanes never delete remote branches). Local leftovers were cleaned the same morning at the owner's request: lane-b keeps one worktree per open lane-b PR, and local branches already on the remote were deleted. |
 | Gates | `make check` exit 0; `make docs` no diff. Not run here: the full suite and e2e (CI covers the merged PRs; 4.9 GB machine). |
 
 Findings:
@@ -3351,6 +3351,6 @@ Findings:
 4. Minor, lane-a and lane-b (I18N.26): the baseline is still 554 after six days. Line: `- [ ] (lane-a, lane-b) I18N.26: start the burn-down per area and lower tests/i18n_itde_baseline.txt in each PR.`
 5. Minor, lane-a (OPS.10): confirm the first scheduled run of the sharded coverage workflow after #1264. Line: `- [ ] (lane-a) OPS.10: check the coverage-nightly run of 2026-12-08.`
 6. Note, lane-a (OPS.4): the security nightly failed twice on `filelock`; #1266 is on `main`. Confirm the run of 2026-12-08 is green.
-7. Note, lane-b (hygiene, carried from check 54): leftovers listed in the sweep; the owner decides whether lane-b may delete its own merged branches and worktrees.
+7. Note, lane-b (hygiene, carried from check 54): local leftovers cleaned on 2026-12-07 at the owner's request; the 155 merged remote `lane-*` branches stay listed for the owner.
 
 Verdict: GO for `03411b61` from the docs side. No Major finding in the merged code (no tax, payments, ledger or order code in the range). Open: the red-CI and conflict backlog, the stalled it,de burn-down.
