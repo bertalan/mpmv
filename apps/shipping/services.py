@@ -17,16 +17,19 @@ from django.db.models import ProtectedError, Q
 
 from apps.core.audit import VENDOR_FIELD, AuditContext
 from apps.core.changeset import ChangeSet
+from apps.core.countries import EU_MEMBER_STATES
 from apps.core.models import TranslationStatus
 from apps.core.services import run_mutation, save_audited
 from apps.core.translations import source_language
 from apps.vendors.models import Vendor, VendorClosure
 
+from . import engine as shipping_engine
 from .engine import (
     AreaTreatment,
     BandSnap,
     ClosedPeriod,
     ClosureNotice,
+    ClosureOutlook,
     ClosureRule,
     Destination,
     MethodSnap,
@@ -37,7 +40,7 @@ from .engine import (
     SpecialAreaSnap,
     VendorPackage,
     ZoneSnap,
-    closure_notice_for,
+    closure_outlook,
     expand_closures,
 )
 from .engine import quote_shipping as engine_quote_shipping
@@ -392,13 +395,13 @@ def vendor_closed_periods(
     }
 
 
-def closure_notices(vendor_ids: Iterable[int], today: dt.date) -> dict[int, ClosureNotice | None]:
-    """The neutral notice of each vendor on `today` (None for none), in one query whatever the
+def closure_outlooks(vendor_ids: Iterable[int], today: dt.date) -> dict[int, ClosureOutlook]:
+    """The notice and the dispatch date of each vendor on `today`, in one query whatever the
     number of vendors. `today` is the date in the business time zone
     (`apps.vendors.services.business_today()`): storefront, product page, cart and checkout must
     all pass the same one."""
     return {
-        vendor_id: closure_notice_for(
+        vendor_id: closure_outlook(
             [
                 (ClosureRule(c.start_date, c.end_date, c.repeats_yearly), c.notice_days)
                 for c in closures
@@ -409,6 +412,97 @@ def closure_notices(vendor_ids: Iterable[int], today: dt.date) -> dict[int, Clos
     }
 
 
+def closure_notices(vendor_ids: Iterable[int], today: dt.date) -> dict[int, ClosureNotice | None]:
+    """The neutral notice of each vendor on `today` (None for none), in one query (see
+    `closure_outlooks`)."""
+    return {vendor_id: o.notice for vendor_id, o in closure_outlooks(vendor_ids, today).items()}
+
+
 def closure_notice(vendor_id: int, today: dt.date) -> ClosureNotice | None:
     """The neutral notice of one vendor on `today`, or None (see `closure_notices`)."""
     return closure_notices([vendor_id], today)[vendor_id]
+
+
+# --- The daily health check (SHP.8): read-only, runs the seven pure checks of the engine -------
+
+
+def run_health_check(
+    products_without_weight: Iterable[shipping_engine.ProductRef] = (),
+) -> shipping_engine.HealthReport:
+    """Run the seven checks over the whole shipping configuration. The published-products check
+    needs the catalog, which `shipping` never imports: the caller (the `cart` layer) passes the
+    products without a weight in.
+
+    Checks 3, 4 and 7 look at usable methods only (an active vendor and an active carrier): a
+    half-built method of a closed vendor or an inactive carrier is check 6's business, and a
+    default on an inactive carrier must not hide a zone with no usable default. Check 6 skips
+    vendors that are still applicants or onboarding: they may set methods up before activation.
+    A vendor with a pickup option but no method is not reported by check 1."""
+    e = shipping_engine
+    active = [
+        e.VendorRef(pk, name)
+        for pk, name in Vendor.objects.filter(status=Vendor.Status.ACTIVE).values_list(
+            "pk", "display_name"
+        )
+    ]
+    active_ids = {v.pk for v in active}
+    methods = list(
+        ShippingMethod.objects.select_related("vendor", "zone", "carrier").prefetch_related("bands")
+    )
+
+    def facts_of(method: ShippingMethod) -> shipping_engine.MethodFacts:
+        return e.MethodFacts(
+            pk=method.pk,
+            vendor_id=method.vendor_id,
+            vendor_name=method.vendor.display_name,
+            zone_id=method.zone_id,
+            zone_code=method.zone.code,
+            key=method.key,
+            is_default=method.is_default,
+            bands=tuple((b.from_kg, b.to_kg) for b in method.bands.all()),
+        )
+
+    usable = [facts_of(m) for m in methods if m.vendor_id in active_ids and m.carrier.is_active]
+    # Check 6 reports vendors that were switched off, not those not yet switched on.
+    switched_off = [
+        facts_of(m)
+        for m in methods
+        if m.vendor.status in (Vendor.Status.SUSPENDED, Vendor.Status.CLOSED)
+    ]
+    with_methods = {m.vendor_id for m in methods}
+    with_methods |= set(PickupOption.objects.values_list("vendor_id", flat=True))
+    findings = [
+        *e.vendors_without_zones(active, with_methods),
+        *e.uncovered_countries(EU_MEMBER_STATES, _zone_coverage(active_ids)),
+        *e.empty_bands(usable),
+        *e.band_gaps(usable),
+        *e.products_without_weight(products_without_weight),
+        *e.inactive_vendor_zones(switched_off, active_ids),
+        *e.no_default_method(usable),
+    ]
+    return e.HealthReport(tuple(findings))
+
+
+def _zone_coverage(active_vendor_ids: set[int]) -> list[shipping_engine.ZoneCoverage]:
+    """Platform zones that an active vendor serves with an active carrier. A vendor's own zone
+    is visible to that vendor only, so it covers no country for the platform; a zone narrowed
+    by postcode or province covers only part of a country."""
+    zones = list(
+        ShippingZone.objects.filter(
+            vendor__isnull=True,
+            methods__carrier__is_active=True,
+            methods__vendor_id__in=active_vendor_ids,
+            postcode_patterns=[],
+            states=[],
+        ).distinct()
+    )
+    codes = {code for zone in zones for code in zone.country_groups}
+    members = {g.code: frozenset(g.countries) for g in CountryGroup.objects.filter(code__in=codes)}
+    return [
+        shipping_engine.ZoneCoverage(
+            frozenset(zone.countries).union(
+                *(members.get(code, frozenset()) for code in zone.country_groups)
+            )
+        )
+        for zone in zones
+    ]
