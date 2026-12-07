@@ -136,6 +136,23 @@ def test_shipping_is_the_gross_entry_of_the_weight_band(vendor: Vendor) -> None:
     assert found.findtext("g:shipping/g:country", namespaces=NS) == "IT"
 
 
+def test_the_feed_shipping_is_what_checkout_charges_for_the_item_not_the_band_top(
+    vendor: Vendor,
+) -> None:
+    """Owner decision 2026-12-07: a light product in the 5-30 kg style wide band shows the price
+    of its own weight (12.81 gross), not the price of the band's top (48.80)."""
+    _product(vendor, weight_kg=D("0.500"))
+    _product(vendor, weight_kg=D("12.000"))
+    _product(vendor, weight_kg=None)
+    method = ShippingMethodFactory.create(
+        vendor=vendor, zone=ShippingZoneFactory.create(countries=["IT"])
+    )
+    WeightBandFactory.create(method=method, from_kg=D("0"), to_kg=D("5"), cost_net=D("10.50"))
+    WeightBandFactory.create(method=method, from_kg=D("5"), to_kg=D("30"), cost_net=D("40.00"))
+    prices = [i.findtext("g:shipping/g:price", namespaces=NS) for i in _items("en")]
+    assert prices == ["12.81 EUR", "48.80 EUR", None]  # no weight, no shipping (reported)
+
+
 def test_northern_ireland_is_its_own_shipping_entry_with_its_postal_code(vendor: Vendor) -> None:
     """The gross export splits GB: the country at the GB price and `BT*` at the NI price (D-02);
     the feed must carry the code, or Google would price all of Britain at the Belfast price."""

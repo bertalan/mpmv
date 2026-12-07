@@ -15,13 +15,14 @@ from typing import Any
 import pytest
 
 from apps.cart.tests.factories import CartFactory, CartLineFactory
-from apps.catalog.models import Product
-from apps.catalog.tests.factories import ProductFactory
+from apps.catalog.models import Product, Variant
+from apps.catalog.tests.factories import ProductFactory, VariantFactory
 from apps.core.postcodes import parse_postcode_pattern
 from apps.core.tests.factories import PlatformOperatorFactory, utc
 from apps.orders import checkout
 from apps.seo.merchant_shipping import (
     SKIP_NO_GOODS,
+    SKIP_NO_WEIGHT,
     SKIP_TAX_UNAVAILABLE,
     GrossMerchantExport,
     GrossMerchantShipping,
@@ -194,7 +195,7 @@ def test_a_missing_rate_skips_the_entry_never_net_or_zero() -> None:
 def test_a_vendor_without_published_goods_has_no_vat_to_follow() -> None:
     vendor = _vendor()
     _method(vendor, "9.90")
-    result = merchant_shipping_gross([vendor])
+    result = merchant_shipping_gross([vendor], weights={vendor.pk: [D("0.500")]})
     assert result.entries == ()
     assert [s.reason for s in result.skipped] == [SKIP_NO_GOODS]
 
@@ -223,12 +224,22 @@ COMMISSION = {
 }
 
 
-def _real_checkout(vendor: Vendor, country: str, postcode: str) -> Decimal | None:
+def _real_checkout(
+    vendor: Vendor,
+    country: str,
+    postcode: str,
+    *,
+    product: Product | None = None,
+    variant: Variant | None = None,
+) -> Decimal | None:
     """The shipping a consumer pays at checkout (net plus its VAT), None when it is not priced
-    (a quote is needed or the package is blocked)."""
+    (a quote is needed or the package is blocked). With `product` (and `variant`) the cart holds
+    that one item alone, as the feed prices it."""
     cart = CartFactory.create()
-    for product in Product.objects.filter(vendor=vendor):
-        CartLineFactory.create(cart=cart, product=product, quantity=1, added_price_net=D("50.00"))
+    for line in [product] if product else Product.objects.filter(vendor=vendor):
+        CartLineFactory.create(
+            cart=cart, product=line, variant=variant, quantity=1, added_price_net=D("50.00")
+        )
     address = {**ADDRESS, "country": country, "postcode": postcode}
     preview = checkout.build_checkout(
         cart, address, email="buyer@example.com", commission_snapshots={vendor.pk: COMMISSION}
@@ -724,3 +735,142 @@ def test_a_mixed_zone_with_an_untreated_extra_vat_area_is_priced_only_where_chec
     assert _published_price(entries, "20100") == D("12.20")
     assert _real_checkout(vendor, "IT", "22061") is None
     assert _not_deliverable(entries, "22061")
+
+
+# --- Owner decision 2026-12-07: the feed shows what checkout charges, per product weight. ------
+
+
+def _banded_vendor(*weights: str) -> tuple[Vendor, ShippingMethod, list[Product]]:
+    """A vendor with one product per weight and a method of two bands: 0-5 kg at 10.50 and
+    5-30 kg at 40.00 net (22% VAT: 12.81 and 48.80 gross)."""
+    vendor = _vendor()
+    products = [
+        ProductFactory.create(
+            vendor=vendor,
+            fiscal_category="standard",
+            status=Product.Status.PUBLISHED,
+            price_net=D("50.00"),
+            stock_qty=10,
+            weight_kg=D(weight),
+        )
+        for weight in weights
+    ]
+    method = _method(vendor, "10.50", is_default=True)
+    method.bands.all().delete()
+    WeightBandFactory.create(method=method, from_kg=D("0"), to_kg=D("5"), cost_net=D("10.50"))
+    WeightBandFactory.create(method=method, from_kg=D("5"), to_kg=D("30"), cost_net=D("40.00"))
+    return vendor, method, products
+
+
+def _feed_price(
+    result: GrossMerchantExport, weight: str, country: str = "IT", postcode: str = "00100"
+) -> Decimal | None:
+    """The feed value of an item of `weight` kg: the entries priced at that weight only."""
+    entries = [e for e in _published(result, country) if e.entry.weight_kg == D(weight)]
+    return _published_price(entries, postcode)
+
+
+def test_a_light_product_in_a_wide_band_is_the_checkout_price_not_the_band_top() -> None:
+    vendor, _m, (light,) = _banded_vendor("0.500")
+    result = merchant_shipping_gross([vendor])
+    assert _feed_price(result, "0.500") == D("12.81")  # not 48.80, the price of the band top
+    assert _feed_price(result, "0.500") == _real_checkout(vendor, "IT", "00100", product=light)
+    assert {e.entry.weight_kg for e in result.entries} == {D("0.500")}
+
+
+def test_a_heavy_product_is_the_checkout_price_of_its_own_band() -> None:
+    vendor, _m, (light, heavy) = _banded_vendor("0.500", "12.000")
+    result = merchant_shipping_gross([vendor])
+    assert _feed_price(result, "12.000") == D("48.80")
+    assert _feed_price(result, "12.000") == _real_checkout(vendor, "IT", "00100", product=heavy)
+    assert _feed_price(result, "0.500") == _real_checkout(vendor, "IT", "00100", product=light)
+
+
+def test_a_variant_weight_override_is_priced_at_the_override() -> None:
+    vendor, _m, (product,) = _banded_vendor("0.500")
+    product.kind = Product.Kind.VARIABLE
+    product.save()
+    variant = VariantFactory.create(product=product, weight_kg_override=D("12.000"), stock_qty=10)
+    plain = VariantFactory.create(
+        product=product, stock_qty=10
+    )  # no override: the product's weight
+    result = merchant_shipping_gross([vendor])
+    assert _feed_price(result, "12.000") == D("48.80")
+    assert _feed_price(result, "12.000") == _real_checkout(
+        vendor, "IT", "00100", product=product, variant=variant
+    )
+    assert _feed_price(result, "0.500") == _real_checkout(
+        vendor, "IT", "00100", product=product, variant=plain
+    )
+
+
+def test_a_product_without_weight_is_reported_and_gets_no_shipping() -> None:
+    vendor, _m, (_light, bare) = _banded_vendor("0.500", "0.100")
+    bare.weight_kg = None
+    bare.save()
+    zero = ProductFactory.create(
+        vendor=vendor,
+        fiscal_category="standard",
+        status=Product.Status.PUBLISHED,
+        weight_kg=D("0"),
+    )
+    result = merchant_shipping_gross([vendor])
+    assert {e.entry.weight_kg for e in result.entries} == {D("0.500")}
+    assert sorted(s.detail for s in result.skipped if s.reason == SKIP_NO_WEIGHT) == sorted(
+        [f"product {bare.pk}", f"product {zero.pk}"]
+    )
+    assert _real_checkout(vendor, "IT", "00100", product=bare) is None  # a quote at checkout too
+
+
+def test_a_weight_beyond_the_last_band_is_a_quote_at_checkout_and_not_priced_in_the_feed() -> None:
+    vendor, _m, (_light, huge) = _banded_vendor("0.500", "45.000")
+    result = merchant_shipping_gross([vendor])
+    assert _feed_price(result, "45.000") is None
+    assert _real_checkout(vendor, "IT", "00100", product=huge) is None
+    assert (shipping_engine.SKIP_WEIGHT_NOT_PRICED, "IT") in {
+        (s.reason, s.country) for s in result.skipped
+    }
+
+
+def _treat(method: ShippingMethod, code: str, **fields: Any) -> None:
+    SpecialAreaTreatmentFactory.create(
+        method=method, area=SpecialArea.objects.get(code=code), **fields
+    )
+
+
+def test_feed_equals_checkout_for_every_product_country_and_area_sampled() -> None:
+    """Property-style parity: for each product of a vendor, each country and each seeded area
+    (surcharged per kg, a fixed surcharge, quote-only, or left at the default), the feed value of
+    the product is what checkout charges for it alone, or both give no price."""
+    _all_standard_rates()
+    vendor, method, products = _banded_vendor("0.350", "4.900", "5.000", "12.000", "29.999")
+    zone = method.zone
+    zone.countries = list(ZONES)
+    zone.save()
+    surcharges = {
+        "it-sardinia": {"surcharge_type": "per_kg", "surcharge": D("0.75")},
+        "es-balearic-islands": {"surcharge_type": "fixed", "surcharge": D("4.00")},
+        "fr-corsica": {"surcharge_type": "percent", "surcharge": D("15")},
+        "gb-highlands-islands": {"surcharge_type": "per_kg", "surcharge": D("1.10")},
+    }
+    for code, fields in surcharges.items():
+        _treat(method, code, mode=shipping_engine.SURCHARGE, **fields)
+    _treat(method, "it-sicily", mode=shipping_engine.QUOTE_ONLY)
+    result = merchant_shipping_gross([vendor])
+    assert result.entries
+    compared = 0
+    for product in products:
+        weight = str(product.weight_kg)
+        for code, (country, postcode) in sorted(REPRESENTATIVE.items()):
+            real = _real_checkout(vendor, country, postcode, product=product)
+            entries = [e for e in _published(result, country) if e.entry.weight_kg == D(weight)]
+            if real is None:
+                assert _not_deliverable(entries, postcode), (weight, code)
+                continue
+            assert _published_price(entries, postcode) == real, (weight, code)
+            compared += 1
+        for country, postcode in (("IT", "00100"), ("DE", "10115"), ("FR", "75001")):
+            real = _real_checkout(vendor, country, postcode, product=product)
+            assert _feed_price(result, weight, country, postcode) == real, (weight, country)
+            compared += 1
+    assert compared >= 30  # the rest are quotes at checkout, asserted not deliverable

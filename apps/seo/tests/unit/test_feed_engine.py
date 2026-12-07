@@ -73,12 +73,16 @@ def test_availability_maps_the_stock_status() -> None:
         assert engine.build_item(product(stock_status=stock)).availability == expected  # type: ignore[union-attr]
 
 
-def test_shipping_follows_the_weight_band_right_inclusive() -> None:
-    low = engine.FeedShipping("IT", "std", D("5.00"), "EUR", D("0"), D("0.5"))
-    high = engine.FeedShipping("IT", "std", D("9.00"), "EUR", D("0.5"), None)
-    assert engine.applicable_shipping([low, high], D("0.5")) == (low,)
-    assert engine.applicable_shipping([low, high], D("0.501")) == (high,)
-    assert engine.applicable_shipping([low, high], None) == ()
+def test_an_item_carries_the_shipping_priced_at_its_own_weight() -> None:
+    light = engine.FeedShipping("IT", "std", D("5.00"), "EUR", D("0.500"))
+    heavy = engine.FeedShipping("IT", "std", D("9.00"), "EUR", D("12.000"))
+    assert engine.applicable_shipping([light, heavy], D("0.5")) == (light,)
+    assert engine.applicable_shipping([light, heavy], D("0.5004")) == (
+        light,
+    )  # rounded as checkout
+    assert engine.applicable_shipping([light, heavy], D("12")) == (heavy,)
+    assert engine.applicable_shipping([light, heavy], D("0.501")) == ()
+    assert engine.applicable_shipping([light, heavy], None) == ()
 
 
 def test_the_xml_is_safe_and_well_formed() -> None:
@@ -92,7 +96,7 @@ def test_the_xml_is_safe_and_well_formed() -> None:
 
 
 def test_one_shipping_element_per_postal_code() -> None:
-    entry = engine.FeedShipping("IT", "std", D("5"), "EUR", D("0"), None, ("20*", "00100-00199"))
+    entry = engine.FeedShipping("IT", "std", D("5"), "EUR", D("0.5"), ("20*", "00100-00199"))
     xml = engine.feed_xml(
         engine.build_items([product(shipping=(entry,))]),
         title="t",

@@ -9,7 +9,8 @@ before and after (spec 01 conventions, docs/dev/audit-trail.md).
 """
 
 import datetime as dt
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from decimal import Decimal
 from typing import Any
 
 from django.db import models, transaction
@@ -26,6 +27,7 @@ from apps.vendors.models import Vendor, VendorClosure
 
 from . import engine as shipping_engine
 from .engine import (
+    QUOTE,
     AreaTreatment,
     BandSnap,
     ClosedPeriod,
@@ -426,16 +428,28 @@ def closure_notice(vendor_id: int, today: dt.date) -> ClosureNotice | None:
     return closure_notices([vendor_id], today)[vendor_id]
 
 
-def merchant_shipping_export(vendors: Iterable[Vendor]) -> MerchantExport:
+def merchant_shipping_export(
+    vendors: Iterable[Vendor], weights: Mapping[int, Iterable[Decimal]] | None = None
+) -> MerchantExport:
     """The Google Merchant `shipping` entries of `vendors` (SHP.11), read from their shipping
-    tables, never typed in the feed. Shipped from the platform country (`current_operator()`).
-    Prices are NET of VAT (`price_net`; `apps.seo.merchant_shipping` adds the VAT, as `shipping`
-    cannot import `tax`) and the currency is the platform's. The platform's special areas
-    complete the entries (surcharged areas, areas not offered), as checkout does."""
+    tables, never typed in the feed. `weights` maps a vendor id to the weights (kg) of its
+    products, passed in because `shipping` does not import `catalog`: every entry is priced like
+    `quote_shipping` for a package of that weight alone ("the feed shows what checkout charges").
+    Shipped from the platform country (`current_operator()`). Prices are NET of VAT (`price_net`;
+    `apps.seo.merchant_shipping` adds the VAT, as `shipping` cannot import `tax`) and the currency
+    is the platform's. The platform's special areas complete the entries (surcharged areas, areas
+    not offered), as checkout does."""
     ship_from = current_operator().country
-    methods = [m for vendor in vendors for m in shipping_config_snap(vendor).methods]
+    configs = [shipping_config_snap(vendor) for vendor in vendors]
+    methods = [m for cfg in configs for m in cfg.methods]
+    policy = configs[0].default_over_max_weight if configs else QUOTE
     return engine_merchant_shipping(
-        methods, currency=CURRENCY, ship_from=ship_from, areas=special_area_snaps()
+        methods,
+        currency=CURRENCY,
+        ship_from=ship_from,
+        areas=special_area_snaps(),
+        weights=weights,
+        default_over_max_weight=policy,
     )
 
 

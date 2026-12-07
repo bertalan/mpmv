@@ -2,7 +2,7 @@
 
 A surcharged area is an entry of its own at the surcharged net price; an area the method does not
 offer (quote-only, unavailable, blocked) is listed as not deliverable; what Merchant cannot show
-faithfully (a province-only area, an unbounded per-kg surcharge, overlapping areas) is skipped
+faithfully (a province-only area, overlapping areas) is skipped
 for that country with the reason. Each case is also compared with `quote_shipping` (checkout).
 """
 
@@ -53,8 +53,11 @@ def method(treatments: dict[str, AreaTreatment], *, bands: tuple[BandSnap, ...] 
     )
 
 
+WEIGHTS = {7: (D("2"), D("12"))}  # a product in each band
+
+
 def export(m: MethodSnap, *areas: SpecialAreaSnap) -> engine.MerchantExport:
-    return merchant_shipping([m], currency="EUR", ship_from="IT", areas=areas)
+    return merchant_shipping([m], currency="EUR", ship_from="IT", areas=areas, weights=WEIGHTS)
 
 
 def checkout_net(m: MethodSnap, areas: tuple[SpecialAreaSnap, ...], postcode: str, kg: str) -> D:
@@ -90,19 +93,21 @@ def test_a_percent_surcharge_follows_the_band_cost() -> None:
     assert [e.price_net for e in result.entries if e.area_code] == [D("11.00"), D("16.50")]
 
 
-def test_a_per_kg_surcharge_is_priced_at_the_top_of_the_band_never_below_a_package() -> None:
+def test_a_per_kg_surcharge_is_priced_at_the_product_weight_like_checkout() -> None:
     m = method({"isl": PER_KG})
     entries = [e for e in export(m, ISLAND).entries if e.area_code]
-    assert [e.price_net for e in entries] == [D("12.50"), D("25.00")]  # 10+0.5*5, 15+0.5*20
-    for kg, entry in (("5", entries[0]), ("20", entries[1]), ("3", entries[0]), ("12", entries[1])):
-        assert checkout_net(m, (ISLAND,), "07100", kg) <= entry.price_net
+    assert [e.price_net for e in entries] == [D("11.00"), D("21.00")]  # 10+0.5*2, 15+0.5*12
+    for kg, entry in (("2", entries[0]), ("12", entries[1])):
+        assert checkout_net(m, (ISLAND,), "07100", kg) == entry.price_net
 
 
-def test_a_per_kg_surcharge_over_an_unbounded_band_is_skipped_for_the_country() -> None:
+def test_a_per_kg_surcharge_over_an_unbounded_band_is_priced_at_the_weight() -> None:
     open_band = (BandSnap(D("0"), None, D("10.00")),)
-    result = export(method({"isl": PER_KG}, bands=open_band), ISLAND)
-    assert result.entries == ()
-    assert [(s.reason, s.country) for s in result.skipped] == [(engine.SKIP_AREA_UNBOUNDED, "IT")]
+    m = method({"isl": PER_KG}, bands=open_band)
+    result = export(m, ISLAND)
+    assert result.skipped == ()
+    assert [e.price_net for e in result.entries if e.area_code] == [D("11.00"), D("16.00")]
+    assert checkout_net(m, (ISLAND,), "07100", "12") == D("16.00")
 
 
 def test_a_quote_only_area_is_listed_as_not_deliverable() -> None:
@@ -320,12 +325,13 @@ def test_a_priced_area_that_partly_overlaps_the_zone_skips_the_country() -> None
 
 
 def test_an_area_the_zone_never_reaches_never_drops_the_country() -> None:
-    # An open-ended band with a per-kg area elsewhere is unbounded only where the zone reaches.
-    open_bands = (BandSnap(D("0"), None, D("10.00")),)
-    m = method({"isl": PER_KG}, bands=open_bands, postcode_patterns=("00*",))
+    m = method({"isl": PER_KG}, postcode_patterns=("00*",))
     result = export(m, ISLAND)
     assert result.skipped == ()
-    assert [(e.price_net, e.area_code) for e in result.entries] == [(D("10.00"), "")]
+    assert [(e.price_net, e.area_code) for e in result.entries] == [
+        (D("10.00"), ""),
+        (D("15.00"), ""),
+    ]
 
 
 def test_a_zone_prefix_shorter_than_a_range_area_takes_the_surcharge_of_the_area() -> None:
@@ -335,4 +341,4 @@ def test_a_zone_prefix_shorter_than_a_range_area_takes_the_surcharge_of_the_area
     m = method({"it-sicily": plus_five}, bands=one, postcode_patterns=("91*",))
     entries = [e for e in export(m, sicily).entries if e.postal_codes == ("91*",)]
     assert checkout_net(m, (sicily,), "91100", "1") == D("15.00")
-    assert [e.price_net for e in entries] == [D("15.00")]
+    assert [e.price_net for e in entries] == [D("15.00")] * 2  # one per weight, same band
