@@ -145,13 +145,15 @@ class PageCacheMiddleware:
         # page rendered is seen, and a page rendered across it is not stored.
         try:
             boundary = next_boundary(started)
+            if boundary is not None and boundary <= now:
+                return False
+            seconds = engine.lifetime(
+                settings.PAGE_CACHE_SECONDS, cache_control, bytes(content), now
+            )
+            seconds = engine.cap_to_boundary(seconds, boundary, now)
         except Exception:  # a provider bug or a database error: fail closed, never a 500
-            logger.warning("page cache: boundary provider failed, page not stored", exc_info=True)
+            logger.warning("page cache: boundary check failed, page not stored", exc_info=True)
             return False  # cannot tell when a price flips: do not keep this page
-        if boundary is not None and boundary <= now:
-            return False
-        seconds = engine.lifetime(settings.PAGE_CACHE_SECONDS, cache_control, bytes(content), now)
-        seconds = engine.cap_to_boundary(seconds, boundary, now)
         if seconds <= 0:
             return False
         page_cache.store(request, response, timeout=seconds, key=key)

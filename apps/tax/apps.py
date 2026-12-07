@@ -22,10 +22,13 @@ class TaxConfig(AppConfig):
     }
 
     def ready(self) -> None:
-        from apps.core.public_cache import purge_on_change, register_boundary
+        from apps.core.public_cache import (
+            purge_on_change,
+            register_boundary,
+            versioned_boundary,
+        )
 
         from . import signals  # noqa: F401  (connects the TAX.13 VAT number re-check)
-        from .boundaries import next_validity_boundary
         from .models import TaxRate, VendorTaxProfile
 
         # SEO.6 2b: a gross price shown to a visitor follows the rate and the vendor's regime.
@@ -33,4 +36,4 @@ class TaxConfig(AppConfig):
         purge_on_change(VendorTaxProfile, "vendor tax profile")
         # A rate or a regime starts and ends at valid_from / valid_to with no write, and the gross
         # price changes with it: the page cache expires a page at that moment.
-        register_boundary(next_validity_boundary)
+        register_boundary(versioned_boundary(TaxRate, VendorTaxProfile))
