@@ -431,7 +431,13 @@ def run_health_check(
 ) -> shipping_engine.HealthReport:
     """Run the seven checks over the whole shipping configuration. The published-products check
     needs the catalog, which `shipping` never imports: the caller (the `cart` layer) passes the
-    products without a weight in."""
+    products without a weight in.
+
+    Checks 3, 4 and 7 look at usable methods only (an active vendor and an active carrier): a
+    half-built method of a closed vendor or an inactive carrier is check 6's business, and a
+    default on an inactive carrier must not hide a zone with no usable default. Check 6 skips
+    vendors that are still applicants or onboarding: they may set methods up before activation.
+    A vendor with a pickup option but no method is not reported by check 1."""
     e = shipping_engine
     active = [
         e.VendorRef(pk, name)
@@ -439,8 +445,13 @@ def run_health_check(
             "pk", "display_name"
         )
     ]
-    facts = [
-        e.MethodFacts(
+    active_ids = {v.pk for v in active}
+    methods = list(
+        ShippingMethod.objects.select_related("vendor", "zone", "carrier").prefetch_related("bands")
+    )
+
+    def facts_of(method: ShippingMethod) -> shipping_engine.MethodFacts:
+        return e.MethodFacts(
             pk=method.pk,
             vendor_id=method.vendor_id,
             vendor_name=method.vendor.display_name,
@@ -450,29 +461,39 @@ def run_health_check(
             is_default=method.is_default,
             bands=tuple((b.from_kg, b.to_kg) for b in method.bands.all()),
         )
-        for method in ShippingMethod.objects.select_related("vendor", "zone").prefetch_related(
-            "bands"
-        )
+
+    usable = [facts_of(m) for m in methods if m.vendor_id in active_ids and m.carrier.is_active]
+    # Check 6 reports vendors that were switched off, not those not yet switched on.
+    switched_off = [
+        facts_of(m)
+        for m in methods
+        if m.vendor.status in (Vendor.Status.SUSPENDED, Vendor.Status.CLOSED)
     ]
-    active_ids = {v.pk for v in active}
+    with_methods = {m.vendor_id for m in methods}
+    with_methods |= set(PickupOption.objects.values_list("vendor_id", flat=True))
     findings = [
-        *e.vendors_without_zones(active, {m.vendor_id for m in facts}),
-        *e.uncovered_countries(EU_MEMBER_STATES, _zone_coverage()),
-        *e.empty_bands(facts),
-        *e.band_gaps(facts),
+        *e.vendors_without_zones(active, with_methods),
+        *e.uncovered_countries(EU_MEMBER_STATES, _zone_coverage(active_ids)),
+        *e.empty_bands(usable),
+        *e.band_gaps(usable),
         *e.products_without_weight(products_without_weight),
-        *e.inactive_vendor_zones(facts, active_ids),
-        *e.no_default_method(facts),
+        *e.inactive_vendor_zones(switched_off, active_ids),
+        *e.no_default_method(usable),
     ]
     return e.HealthReport(tuple(findings))
 
 
-def _zone_coverage() -> list[shipping_engine.ZoneCoverage]:
-    """Zones with a method of an active carrier; zones narrowed by postcode or province cover
-    only part of a country and are left out."""
+def _zone_coverage(active_vendor_ids: set[int]) -> list[shipping_engine.ZoneCoverage]:
+    """Platform zones that an active vendor serves with an active carrier. A vendor's own zone
+    is visible to that vendor only, so it covers no country for the platform; a zone narrowed
+    by postcode or province covers only part of a country."""
     zones = list(
         ShippingZone.objects.filter(
-            methods__carrier__is_active=True, postcode_patterns=[], states=[]
+            vendor__isnull=True,
+            methods__carrier__is_active=True,
+            methods__vendor_id__in=active_vendor_ids,
+            postcode_patterns=[],
+            states=[],
         ).distinct()
     )
     codes = {code for zone in zones for code in zone.country_groups}

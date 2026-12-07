@@ -1266,6 +1266,11 @@ def band_gap_ranges(
     return gaps
 
 
+def _plain(weight: Decimal | None) -> str:
+    """A weight without trailing zeros and without an exponent: `2.000` -> `2`."""
+    return "" if weight is None else format(weight.normalize(), "f")
+
+
 def band_gaps(methods: Iterable[MethodFacts]) -> list[Finding]:
     """Check 4: methods whose bands leave uncovered weights: the first band must start at 0 and
     each band must start where the previous one ends. A last band with an upper limit is not a
@@ -1274,7 +1279,7 @@ def band_gaps(methods: Iterable[MethodFacts]) -> list[Finding]:
     for method in sorted(methods, key=_method_order):
         gaps = band_gap_ranges(method.bands)
         if gaps:
-            detail = ", ".join(f"{low}-{high}" for low, high in gaps)
+            detail = ", ".join(f"{_plain(low)}-{_plain(high)}" for low, high in gaps)
             findings.append(Finding(BAND_GAPS, f"method:{method.pk}", method.label, detail))
     return findings
 

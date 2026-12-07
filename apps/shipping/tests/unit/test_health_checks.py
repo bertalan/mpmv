@@ -105,6 +105,12 @@ def test_a_first_band_above_zero_is_a_gap_from_zero() -> None:
     assert [f.detail for f in found] == ["0-0.5"]
 
 
+def test_the_gap_text_has_no_trailing_zeros_or_exponent() -> None:
+    bands = ((D("0.000"), D("2.000")), (D("100.000"), D("200.500")), (D("300.000"), None))
+    found = health.band_gaps([method(bands=bands)])
+    assert [f.detail for f in found] == ["2-100, 200.5-300"]
+
+
 def test_band_order_does_not_matter() -> None:
     assert health.band_gaps([method(bands=((D(2), None), (D(0), D(2))))]) == []
 
