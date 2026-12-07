@@ -3,6 +3,7 @@
 import itertools
 
 import pytest
+from django.utils import translation
 
 from apps.orders import legal_engine as engine
 
@@ -80,7 +81,8 @@ def test_box_2_leaves_out_an_italian_party_with_no_onerous_clauses() -> None:
 def test_the_platform_court_sentence_never_ends_with_a_full_stop() -> None:
     from apps.orders.legal import platform_court_text
 
-    assert platform_court_text("Example Operator S.r.l.").endswith("S.r.l")
-    assert platform_court_text("Example Operator Ltd") == (
-        "the court of the seat of Example Operator Ltd"
-    )
+    with translation.override("en"):  # the source wording, whatever the primary language
+        assert platform_court_text("Example Operator S.r.l.").endswith("S.r.l")
+        assert platform_court_text("Example Operator Ltd") == (
+            "the court of the seat of Example Operator Ltd"
+        )
