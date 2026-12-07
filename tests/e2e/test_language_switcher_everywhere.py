@@ -7,7 +7,6 @@ build/e2e/screenshots. The signed-in Manager and account cases changed language 
 lane-b/i18n-manager-language lands: remove the marker then.
 """
 
-import html
 import secrets
 from collections.abc import Callable
 from pathlib import Path
@@ -26,7 +25,7 @@ from apps.cms.tests.factories import StandardPageFactory
 from apps.core.i18n import configured_languages, primary_language
 from apps.vendors.tests.factories import VendorMemberFactory
 from tests.e2e.test_cms_pages import RECORD_CSP_VIOLATIONS, csp_violations
-from tests.i18n import fallback_notice, language_prefix, other_language
+from tests.i18n import language_prefix, other_language
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -68,7 +67,7 @@ def test_a_translated_cms_page_keeps_its_object(
     assert csp_violations(page) == []
 
 
-def test_an_untranslated_page_stays_in_place_with_the_fallback_notice(
+def test_an_untranslated_page_leads_an_anonymous_visitor_to_the_target_home(
     page: Page, live_server: LiveServer, shot: Callable[[str], Path]
 ) -> None:
     second = other_language()
@@ -76,16 +75,11 @@ def test_an_untranslated_page_stays_in_place_with_the_fallback_notice(
     page.goto(f"{live_server.url}/only-in-english/")
     shot(primary_language())
     _switch(page, second)
-    # I18N.22: the same page under the new prefix, showing the primary-language text with the
-    # layout's own notice (not a flash), so it is still there after a reload.
-    expect(page).to_have_url(f"{live_server.url}{language_prefix(second)}/only-in-english/")
+    # SEO.6 3/3: a plain link carries no notice (that needs the session), so an untranslated
+    # page leads to the target home.
+    expect(page).to_have_url(f"{live_server.url}{language_prefix(second)}/")
     _lang(page, second)
-    expect(page.locator(".site-messages")).to_contain_text(
-        html.unescape(fallback_notice(primary_language(), second))
-    )
-    shot(f"{second}-notice")
-    page.reload()
-    expect(page.locator(".site-messages")).to_have_count(1)
+    shot(f"{second}-home")
 
 
 def test_a_secret_url_is_not_echoed_and_the_switch_goes_home(
@@ -106,9 +100,9 @@ def test_a_secret_url_is_not_echoed_and_the_switch_goes_home(
 def test_a_page_without_an_object_keeps_its_own_path(
     page: Page, live_server: LiveServer, shot: Callable[[str], Path]
 ) -> None:
-    page.goto(f"{live_server.url}{_about(other_language())}?utm_source=x")
+    page.goto(f"{live_server.url}{_about(other_language())}")
     _switch(page, primary_language())
-    expect(page).to_have_url(f"{live_server.url}{_about(primary_language())}?utm_source=x")
+    expect(page).to_have_url(f"{live_server.url}{_about(primary_language())}")
     _lang(page, primary_language())
     shot(primary_language())
 

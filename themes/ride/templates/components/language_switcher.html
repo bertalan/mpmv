@@ -17,7 +17,7 @@ Context: `languages` (CMS `LanguageLink`s or Django language info dicts), `curre
   <ul class="language-menu__list" id="language-menu-list">
     {% for item in menu.items %}
       <li>
-        {% if item.plain %}{% if item.current %}<span class="language-menu__item" lang="{{ item.code }}" aria-current="true">{% if item.flag %}<img class="language-menu__flag" src="{{ item.flag }}" alt="" aria-hidden="true" width="24" height="16">{% endif %}{{ item.label|capfirst }}</span>{% else %}<a class="language-menu__item" href="{{ item.url }}" lang="{{ item.code }}" hreflang="{{ item.code }}">{% if item.flag %}<img class="language-menu__flag" src="{{ item.flag }}" alt="" aria-hidden="true" width="24" height="16">{% endif %}{{ item.label|capfirst }}</a>{% endif %}
+        {% if item.plain %}{% if item.current %}<span class="language-menu__item" lang="{{ item.code }}" aria-current="true">{% if item.flag %}<img class="language-menu__flag" src="{{ item.flag }}" alt="" aria-hidden="true" width="24" height="16">{% endif %}{{ item.label|capfirst }}</span>{% else %}<a class="language-menu__item" href="{{ item.url }}" lang="{{ item.code }}">{% if item.flag %}<img class="language-menu__flag" src="{{ item.flag }}" alt="" aria-hidden="true" width="24" height="16">{% endif %}{{ item.label|capfirst }}</a>{% endif %}
         {% else %}<form action="{% url 'switch_language' %}" method="post">
           {% csrf_token %}
           {% if item.url %}<input type="hidden" name="exact" value="1">

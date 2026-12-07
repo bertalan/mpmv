@@ -15,7 +15,7 @@ Django's language info dicts (`code`, `name_local`) together with `current_langu
   <ul>
     {% for language in languages %}
       <li>
-        {% if language.plain %}{% firstof language.name_local language.name as label %}{% if language.current %}<span lang="{{ language.code }}" aria-current="true">{{ label|capfirst }}</span>{% else %}<a href="{{ language.url }}" lang="{{ language.code }}" hreflang="{{ language.code }}">{{ label|capfirst }}</a>{% endif %}
+        {% if language.plain %}{% firstof language.name_local language.name as label %}{% if language.current %}<span lang="{{ language.code }}" aria-current="true">{{ label|capfirst }}</span>{% else %}<a href="{{ language.url }}" lang="{{ language.code }}">{{ label|capfirst }}</a>{% endif %}
         {% else %}<form action="{% url 'switch_language' %}" method="post">
           {% csrf_token %}
           {% if language.url %}<input type="hidden" name="exact" value="1">

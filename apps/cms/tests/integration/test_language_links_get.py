@@ -21,7 +21,7 @@ from tests.i18n import language_prefix, other_language
 pytestmark = pytest.mark.django_db
 
 NAV = re.compile(r'<nav class="language-switcher[^"]*"[^>]*>.*?</nav>', re.S)
-LINK = re.compile(r'<a href="(?P<href>[^"]*)" lang="(?P<code>[a-z-]+)" hreflang="[a-z-]+"')
+LINK = re.compile(r'<a href="(?P<href>[^"]*)" lang="(?P<code>[a-z-]+)"')
 RIDE_LINK = re.compile(
     r'<a class="language-menu__item" href="(?P<href>[^"]*)" lang="(?P<code>[a-z-]+)"'
 )

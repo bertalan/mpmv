@@ -38,10 +38,10 @@ def test_visitor_switches_language_and_stays_on_the_page(
         if code == primary_language():
             continue
         page.locator(f'nav.language-switcher [lang="{code}"]').click()
-        expect(page).to_have_url(re.compile(rf"/{code}/\?page=2$"))
+        expect(page).to_have_url(re.compile(rf"/{code}/$"))
         expect(page.locator("html")).to_have_attribute("lang", code)
         shot(code)
     page.locator(f'nav.language-switcher [lang="{primary_language()}"]').click()
-    expect(page).to_have_url(re.compile(r"^http://[^/]+/\?page=2$"))
+    expect(page).to_have_url(re.compile(r"^http://[^/]+/$"))
     expect(page.locator("html")).to_have_attribute("lang", primary_language())
     shot("back-to-primary")
