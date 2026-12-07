@@ -33,18 +33,18 @@ def _migration_tests_restore_schema(request: pytest.FixtureRequest) -> "Iterator
     `transaction=True` test on the same xdist worker failed on a missing table or column. For the
     modules that use `MigrationExecutor`, always migrate forward to the leaf nodes at teardown."""
     module = request.module
-    uses_db = request.node.get_closest_marker("django_db") is not None
-    if "MigrationExecutor" not in vars(module) or not uses_db:
+    marker = request.node.get_closest_marker("django_db")
+    transactional = marker is not None and bool(
+        marker.kwargs.get("transaction") or marker.kwargs.get("reset_sequences")
+    )
+    if "MigrationExecutor" not in vars(module) or not transactional:
         yield
         return
     request.getfixturevalue("transactional_db")  # set up first: this teardown runs before the flush
     yield
-    from django.db import connection
-    from django.db.migrations.executor import MigrationExecutor
+    from tests.migration_restore import restore_leaf_schema
 
-    executor = MigrationExecutor(connection)
-    executor.loader.build_graph()
-    executor.migrate(executor.loader.graph.leaf_nodes())
+    restore_leaf_schema()
 
 
 @pytest.fixture
