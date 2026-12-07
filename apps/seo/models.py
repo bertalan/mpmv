@@ -18,7 +18,7 @@ from wagtail.contrib.settings.models import BaseSiteSetting
 from wagtail.images import get_image_model_string
 from wagtail.models import Site
 
-from . import engine
+from . import engine, feed_exclusion_engine
 
 
 class SeoSettings(BaseSiteSetting):  # type: ignore[misc]  # Wagtail is untyped
@@ -90,3 +90,66 @@ class ConsentLog(models.Model):
         if not self._state.adding:
             raise ValueError("A consent log row is never changed; add a new one.")
         super().save(*args, **kwargs)
+
+
+class FeedExclusion(models.Model):
+    """A staff rule that keeps a category (and its descendants) or one product out of the Google
+    feed (SEO.27). Exactly one of `category` and `product` is set. Written only through
+    `services.set_feed_exclusion` and `clear_feed_exclusion` (audited, dry-run)."""
+
+    category = models.OneToOneField(
+        "catalog.Category",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+        verbose_name=_("category"),
+        help_text=_("The rule applies to this category and every category below it."),
+    )
+    product = models.OneToOneField(
+        "catalog.Product",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+        verbose_name=_("product"),
+        help_text=_("The rule applies to this product and replaces the rule of its category."),
+    )
+    mode = models.CharField(
+        _("rule"),
+        max_length=16,
+        choices=[
+            (feed_exclusion_engine.NEVER, _("Never in the Google feed")),
+            (feed_exclusion_engine.COUNTRIES, _("Not in these countries")),
+            (feed_exclusion_engine.ALLOW, _("Allowed (replaces a rule of the category)")),
+        ],
+    )
+    countries = ArrayField(
+        models.CharField(max_length=2),
+        blank=True,
+        default=list,
+        verbose_name=_("countries"),
+        help_text=_("Used by 'Not in these countries': the ISO codes, for example DE."),
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("feed exclusion")
+        verbose_name_plural = _("feed exclusions")
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(category__isnull=False, product__isnull=True)
+                    | models.Q(category__isnull=True, product__isnull=False)
+                ),
+                name="seo_feedexclusion_one_target",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(mode__in=list(feed_exclusion_engine.MODES)),
+                name="seo_feedexclusion_mode_known",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.mode}: {self.category_id or self.product_id}"
