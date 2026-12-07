@@ -13,6 +13,8 @@
 - core.E915 (core.W915 outside LIVE): a configured language other than English and Italian whose
   catalog lacks the review mark (I18N.19): the header line written by
   `tools/i18n_catalog.py mark-reviewed <lang>`.
+- core.E916: the primary language has no Wagtail locale, so every page header would fail to
+  resolve the active locale (`Locale.get_active()` falls back to it).
 """
 
 from collections.abc import Iterable
@@ -141,10 +143,11 @@ def check_language_state(
     """core.E914: removing a language or changing the primary one in settings alone (I18N.15).
 
     Compares `MPMV_LANGUAGES` with the languages last applied (`SiteLanguages`). Adding a
-    language is accepted. Runs only when the database is checked, and stays silent while the
-    table does not exist yet (before the first migration).
+    language is accepted. Without a conflict, core.E916 checks the primary language's Wagtail
+    locale. Runs only when the database is checked, and stays silent while the tables do not
+    exist yet (before the first migration) or the database is not reachable.
     """
-    if not databases or migrations_pending("core"):  # CORE.27
+    if not databases or migrations_pending("core", "wagtailcore"):  # CORE.27
         return []
     from django.db.utils import DatabaseError
 
@@ -157,7 +160,7 @@ def check_language_state(
         return []
     problem = settings_conflict(recorded, configured_codes(), removed_codes())
     if problem is None:
-        return []
+        return _missing_primary_locale()
     return [
         checks.Error(
             problem,
@@ -167,3 +170,26 @@ def check_language_state(
             id="core.E914",
         )
     ]
+
+
+def _missing_primary_locale() -> list[checks.CheckMessage]:
+    """core.E916: the primary language has no Wagtail locale (the header menu would fail)."""
+    from django.core.exceptions import ImproperlyConfigured
+    from django.db.utils import DatabaseError
+    from wagtail.models import Locale
+
+    try:
+        Locale.get_default()
+    except (ImproperlyConfigured, DatabaseError):  # content languages not in LANGUAGES; no DB
+        return []
+    except (Locale.DoesNotExist, LookupError):
+        return [
+            checks.Error(
+                f"The primary language {settings.LANGUAGE_CODE!r} has no Wagtail locale: every "
+                "page header fails to resolve the active locale.",
+                hint="Create the locale before serving pages, e.g. in `manage.py shell`: "
+                f"Locale.objects.create(language_code={settings.LANGUAGE_CODE!r}).",
+                id="core.E916",
+            )
+        ]
+    return []

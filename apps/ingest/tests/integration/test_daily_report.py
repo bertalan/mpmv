@@ -47,8 +47,13 @@ def test_the_report_gathers_the_days_runs_reviews_and_anomalies() -> None:
     old = ImportRunFactory.create(source=source)
     ImportRun.objects.filter(pk=old.pk).update(created_at=NOW - dt.timedelta(days=2))
     item = SourceItemFactory.create(source=source)
-    ReviewItemFactory.create(run=ImportRun.objects.filter(source=source).first(), item=item,
-                             kind=ReviewItem.Kind.IDENTITY_CHANGE, blocking=True)  # fmt: skip
+    review = ReviewItemFactory.create(
+        run=ImportRun.objects.filter(source=source).first(),
+        item=item,
+        kind=ReviewItem.Kind.IDENTITY_CHANGE,
+        blocking=True,
+    )
+    ReviewItem.objects.filter(pk=review.pk).update(created_at=NOW - dt.timedelta(hours=15))
     report = reports.gather_daily_report(DAY)
     assert report.runs_total == 2
     assert report.runs_failed == 1
@@ -142,7 +147,7 @@ def staff_client(
 def test_staff_see_the_same_report_in_the_admin(staff_client: Client) -> None:
     source = SupplierSourceFactory.create()
     _run(source, status="failed", errors=1, log="RuntimeError: boom")
-    response = staff_client.get(reverse("admin:ingest_importrun_daily_report"))
+    response = staff_client.get(reverse("admin:ingest_importrun_daily_report"), {"day": str(DAY)})
     assert response.status_code == 200
     assert source.code in response.content.decode()
 
@@ -162,7 +167,7 @@ def test_a_vendor_member_cannot_open_the_admin_report(
 
 
 def _local(day: dt.date, hour: int, minute: int) -> dt.datetime:
-    from apps.core.tasks import business_tz
+    from apps.core.services import business_tz
 
     return dt.datetime.combine(day, dt.time(hour, minute), tzinfo=business_tz())
 

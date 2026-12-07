@@ -65,8 +65,10 @@ Rules:
 
 ## Schedules
 
-`@periodic(cron)` reads the cron expression as wall-clock time in `settings.BUSINESS_TIME_ZONE`
-(Europe/Rome), so `30 7 * * *` stays at 07:30 across daylight saving time changes; Procrastinate
+`@periodic(cron)` reads the cron expression as wall-clock time in the operator's business time
+zone (ARC.27: `scheduler_tz()` reads `business_tz()` once per worker process, so a change applies
+after a worker restart; Europe/Rome on STAGE and LIVE), so `30 7 * * *` stays at 07:30 across
+daylight saving time changes; Procrastinate
 alone would read it in UTC. The job receives `timestamp`, the Unix time of the tick. Each tick
 is queued once even with several workers. A worker that starts within 10 minutes of a missed
 tick still queues it; older ticks are skipped. `schedules()` lists what the scheduler sees, and
@@ -79,6 +81,7 @@ Jobs on `main` today (cron in Europe/Rome; a new job adds its row here):
 | `core.heartbeat` | `*/5 * * * *` | none | Counts a beat in `core_heartbeat`, so monitoring sees the worker is alive (ARC.9) |
 | `core.purge_throttles` | `17 4 * * *` | none | Deletes throttle counters whose lock and quiet period are over (CORE.5; also CORE.20 blocks) |
 | `api.purge_refused_keys` | `22 4 * * *` | none | Deletes refused-key rows older than the window, of every IP (CORE.20) |
+| `api.purge_mutation_log` | `12 4 * * *` | none | Deletes API mutation log rows older than 12 months; in batches of 2,000, each in its own transaction, at most 500 batches per run (the next night continues); one `api.mutation_log.retention_purged` audit entry with the count and cutoff per run; the table's trigger refuses any younger row (CORE.29, CMP.4) |
 | `accounts.clear_sessions` | `37 4 * * *` | none | `clearsessions`: deletes expired sessions and the session index rows left without a live session (CORE.24) |
 | `core.purge_geocode_cache` | `27 4 * * *` | none | Deletes geocoding cache entries past their 180 days (EVT.12) |
 | `tax.check_profile_consistency` | `41 5 * * *` | none | Logs current tax profiles that disagree with the vendor's fiscal regime (TAX.2) |
