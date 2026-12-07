@@ -1998,3 +1998,39 @@ class VendorClosure(BaseModel):
             "repeats_yearly": self.repeats_yearly,
             "notice_days": self.notice_days,
         }
+
+
+class VendorSessionPolicy(BaseModel):
+    """A vendor's own tightening of the session policy for its shop-space actions (CORE.26).
+
+    A sparse mapping (`core.vendor_session_policy`): shorter passkey-window timers and actions
+    moved to a stricter group. No row, or an empty mapping, means the vendor follows the platform
+    policy and its later changes. The effective policy is always the stricter of the two, so a
+    vendor is never looser than the platform. Changes go through
+    `services.set_vendor_session_policy`, which refuses a loosening and audits the diff.
+
+    There is no database constraint on the free-form `policy` mapping: tighten-only is enforced
+    by the service on write and re-applied on every read (`effective()` keeps the stricter value),
+    so a row written directly can never make a vendor looser than the platform.
+    """
+
+    vendor_scope: ClassVar[str] = "vendor"
+    objects = VendorScopedManager()
+
+    vendor = models.OneToOneField(
+        Vendor,
+        on_delete=models.CASCADE,
+        related_name="session_policy",
+        help_text=_("The vendor this session policy belongs to."),
+    )
+    policy = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text=_(
+            "The vendor's tightening of the platform session policy: shorter passkey-window "
+            "timers and actions moved to a stricter group. Empty means the platform policy."
+        ),
+    )
+
+    def __str__(self) -> str:
+        return f"Session policy of {self.vendor}"

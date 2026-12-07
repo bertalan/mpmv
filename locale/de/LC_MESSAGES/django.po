@@ -13148,6 +13148,10 @@ msgid "The vendor this consent belongs to."
 msgstr "Der Verkäufer, zu dem diese Einwilligung gehört."
 
 #: apps/vendors/models.py
+msgid "The vendor this session policy belongs to."
+msgstr "Der Verkäufer, zu dem diese Sitzungsrichtlinie gehört."
+
+#: apps/vendors/models.py
 msgid "The vendor this setting applies to."
 msgstr "Der Verkäufer, für den diese Einstellung gilt."
 
@@ -13176,6 +13180,15 @@ msgid "The vendor's newest products shown after the story; 0 shows none."
 msgstr ""
 "Die neuesten Produkte des Verkäufers, die nach der Geschichte angezeigt werden; bei 0 werden keine"
 " angezeigt."
+
+#: apps/vendors/models.py
+msgid ""
+"The vendor's tightening of the platform session policy: shorter passkey-window timers and actions "
+"moved to a stricter group. Empty means the platform policy."
+msgstr ""
+"Die Verschärfung der Sitzungsrichtlinie der Plattform durch den Verkäufer: kürzere Timer für das "
+"Passkey-Fenster und Aktionen in einer strengeren Gruppe. Leer bedeutet die Richtlinie der "
+"Plattform."
 
 #: apps/accounts/decorators.py apps/compliance/views.py apps/orders/ui/views.py
 msgid "The verification failed. Please reload the page and try again."
