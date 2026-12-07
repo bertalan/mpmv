@@ -18,6 +18,10 @@ citing the transfer laws; to re-check against the Poste Italiane CAP list):
   their old 610xx ones may still be written, so the prefix 61 accepts RN as well as PU.
 - Sappada, Belluno -> Udine in 2017 (law 182/2017): now 33012 (prefix 33, UD), formerly 32047.
 
+Towns whose postcode belongs to a neighbouring province's postal area (found 2026-12-07 by
+checking every municipality of an ISTAT-derived list against an open CAP dataset):
+- Massimino (SV), 12071; Briga Alta (CN), 18025; Torre de' Busi (BG since 2018, before LC), 23806.
+
 A gap is fixed with a one-line change here (`IT_BY_PREFIX` or `IT_EXCEPTIONS`); until then the
 customer can confirm the address as written and the seller quotes the shipping (ORD.42).
 """
@@ -151,6 +155,9 @@ IT_BY_PREFIX: Final = {
 IT_EXCEPTIONS: Final = _table(
     """
     32047 BL UD
+    12071 CN SV
+    18025 IM CN
+    23806 LC SO BG
     """
 )
 

@@ -42,6 +42,11 @@ NUORO_ONLY = SpecialAreaSnap(
         ("32047", "UD", False),  # Sappada moved from Belluno to Udine, kept its postcode
         ("32100", "UD", True),  # Belluno itself is not Udine
         ("33012", "UD", False),  # Sappada's new postcode
+        ("12071", "SV", False),  # Massimino (SV) uses a Cuneo-area postcode
+        ("18025", "CN", False),  # Briga Alta (CN) uses an Imperia-area postcode
+        ("23806", "BG", False),  # Torre de' Busi moved from Lecco to Bergamo in 2018
+        ("23806", "LC", False),
+        ("12072", "SV", True),  # the exception is one postcode, not the prefix
         ("61016", "RN", False),  # Alta Valmarecchia: an old 610xx postcode of a town now in RN
         ("61016", "PU", False),
         ("61014", "RN", False),  # Montecopiolo (moved in 2021), old postcode
