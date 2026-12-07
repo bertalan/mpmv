@@ -12615,7 +12615,9 @@ msgstr "El sitio ha cambiado"
 msgid ""
 "The site has changed and your account needs a new password. Open the link below within "
 "%(expires_hours)s hours and choose one."
-msgstr "El sitio ha cambiado y tu cuenta necesita una nueva contraseña. Abre el enlace de abajo en un plazo de %(expires_hours)s horas y elige una."
+msgstr ""
+"El sitio ha cambiado y tu cuenta necesita una nueva contraseña. Abre el enlace de abajo en un "
+"plazo de %(expires_hours)s horas y elige una."
 
 #: apps/accounts/templates/email/accounts/service_notice/body.html
 #: apps/accounts/templates/email/accounts/service_notice/body.txt
@@ -12623,7 +12625,10 @@ msgid ""
 "The site has changed. Your account is still here, but you need to set a new password before you "
 "sign in again. Go to the sign-in page, choose \"Forgot password\" and we will send you a link at "
 "once."
-msgstr "El sitio ha cambiado. Tu cuenta sigue ahí, pero debes definir una nueva contraseña antes de volver a iniciar sesión. Ve a la página de acceso, elige «Contraseña olvidada» y te enviaremos un enlace enseguida."
+msgstr ""
+"El sitio ha cambiado. Tu cuenta sigue ahí, pero debes definir una nueva contraseña antes de volver"
+" a iniciar sesión. Ve a la página de acceso, elige «Contraseña olvidada» y te enviaremos un enlace"
+" enseguida."
 
 #: apps/accounts/templates/email/accounts/activation_link/subject.txt
 msgid "The site has changed: set a new password for your account"
