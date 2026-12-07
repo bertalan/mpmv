@@ -287,17 +287,152 @@ add a second API surface (query cost limits, its own permission layer) for no cu
 ### Feeds and Merchant
 
 ```python
-def merchant_items(lang, country) -> Iterable[MerchantItem]
-    # id = legacy_wp_id if present (continuity of Merchant history), otherwise public_id
-    # VAT-inclusive price computed with the tax engine for the feed's country (not a fixed 22%)
-    # shipping per country and band from the shipping tables (not hardcoded)
+def feed_pairs() -> list[FeedPair]               # enabled (target country, language) pairs (SEO.20)
+def merchant_items(pair: FeedPair) -> Iterable[MerchantItem]
+    # one item per listed offer (a product, or each listed variant) the vendor sells and ships to
+    #   pair.country, with a published text in pair.language
+    # offer_id = legacy_wp_id if present (continuity of Merchant history), otherwise mpmv-<public_id>
+    # feed_label = pair.country; content_language = pair.language
+    # external_seller_id = the vendor's public id (never a pk, never a name)
+    # price = the gross price checkout charges a consumer in pair.country for this vendor (the
+    #   TAX.12 engine with the destination forced to pair.country), in the price's own currency;
+    #   never one operator-country price for every feed
+    # shipping = pair.country only, gross, from the vendor's weight bands (SHP.11)
+    # link = the product URL under pair.language with the country fixed (D-57), plus the variant
     # Google category: product → category → vendor → default
-    # g:gtin and g:mpn + g:brand from the product fields (Q-33), never the vendor SKU;
-    # identifier_exists = no when the product has neither
-    # on_request and catalog_only products are left out: their stored price is never public (Q-31)
-def sync_merchant(lang) -> SyncReport            # Merchant API, delta, no mass deletion
+    # g:gtin and g:mpn + g:brand of the real manufacturer (Q-33, CAT.20), never the vendor SKU;
+    #   identifier_exists = no only when the product has neither
+    # left out: on_request and catalog_only (Q-31), categories Google bans, countries where the
+    #   product is restricted, no shipping or no price for pair.country, cover image under 500x500
+def sync_merchant() -> SyncReport                # Merchant API, every enabled pair, delta, no mass deletion
 def meta_catalog_feed(lang) -> Response          # Meta Commerce feed
 ```
+
+#### Google Merchant feed per country and language (owner decisions 2026-12-07)
+
+**Status.** SEO.3 slices 1 and 2 are built and stay open: PR #1223 (item engine, service, XML per
+language, exclusions, identifiers, shipping entries) and PR #1238 (images and one item per
+variant with `item_group_id`). Their price follows the operator's country for every language;
+the owner did not approve that, and SEO.21 replaces it. Nothing is routed or submitted to Google
+until SEO.29 passes. The XML writer stays as a staff preview and as the base of the Meta feed
+(SEO.4); Google never fetches it. The remaining work is SEO.20 to SEO.29 (§10.3).
+
+**Decisions** (each one an owner decision of 2026-12-07):
+
+1. **One feed per (target country, language) pair.** Each item's price is the gross price that
+   checkout charges a consumer in that country for that vendor: an OSS vendor's price carries the
+   destination country's rate, a domestic-only vendor's price its own country's rate, a flat-rate
+   or exempt vendor's price no VAT (TAX.12, the vendor's own regime; the platform is not the
+   seller). It is never one operator-country price reused for every feed. In the Merchant API a
+   product is keyed by offer id, feed label and content language: the feed label is the country
+   code, and the data source targets that one country
+   ([feed labels](https://support.google.com/merchants/answer/14994087),
+   [countries](https://support.google.com/merchants/answer/14991840),
+   [API data sources](https://developers.google.com/merchant/api/guides/data-sources/api-sources)).
+   The landing page and checkout are in the feed's language
+   ([languages](https://support.google.com/merchants/answer/160637)), so a language feed lists
+   only products with a published text in that language (D-18 bis; the I18N.21 primary-language
+   fallback is not a landing page), and a gated language (I18N.19) cannot be a feed language.
+2. **The platform owner chooses the pairs** in the marketplace configuration of the Manager
+   (ARC.24 flow: dry-run preview, step-up, new version, AuditLog). The proposed defaults: for each
+   active shipping destination country (a country at least one active vendor method ships to),
+   the pair with that country's own language when it is one of the site's enabled languages, on;
+   plus the pair with English, off. A country whose language is not a site language gets only
+   the English pair, off. The page shows the estimated offer count (listed offers × enabled
+   pairs) against the Merchant Center account's product quota, which staff enter from the account
+   ([limits](https://support.google.com/merchants/answer/16564100)), with a warning near the quota.
+3. **One Merchant Center Marketplace account, multi-seller.** Every offer carries
+   `external_seller_id` = the vendor's public id: stable, the same in every country and language,
+   never a primary key or a name
+   ([marketplaces](https://support.google.com/merchants/answer/6363319),
+   [multi-seller accounts](https://support.google.com/merchants/answer/15108683),
+   [external_seller_id](https://support.google.com/merchants/answer/11537846)). The platform
+   submits every offer; vendors never submit. The conversion of the account to a Marketplace
+   account is requested from Google: an ops step, not code (SEO.29).
+4. **Currency.** An item is submitted in the currency checkout charges for it. Today that is EUR
+   for every vendor (the multi-currency design keeps EUR until D-50 opens it; spec 19, PR #1287).
+   Once a vendor prices in another currency (for example HUF), its items are submitted in that
+   currency and Google converts the amount for shoppers in the target country
+   ([currency conversion](https://support.google.com/merchants/answer/7055540)); the indicative
+   EUR conversion of spec 19 is never submitted. Google then expects the landing page and the
+   checkout to show the submitted currency, so this depends on the charge-currency decision D-51
+   (spec 19, open): until checkout charges in the vendor's currency, that vendor's items stay out
+   of every feed. CUR.13 follows this rule. Which national price rules apply to a converted price
+   is checked at the STAGE validation (SEO.29).
+5. **Comparison shopping service in the EEA.** The CSS is checked in Merchant Center when the
+   account is set up; the default is Google Shopping
+   ([CSS in Europe](https://support.google.com/merchants/answer/15625414)). Ops note, no code.
+6. **Automatic item updates are turned off** in the account
+   ([automatic item updates](https://support.google.com/merchants/answer/3246284)): the feed
+   price comes from the tax engine, never from a crawl. Ops step, checked by SEO.29.
+7. **The landing URL fixes the country and the language, never IP or geolocation**
+   ([landing page](https://support.google.com/merchants/answer/4752265),
+   [pricing policy](https://support.google.com/merchants/answer/9158778)). The product page
+   renders the URL country's price for every visitor and crawler, in the HTML and in the
+   schema.org `Offer` (SEO.22). A URL country beats every estimate of TAX.12, including a future
+   geolocation header; the one exception is the opted-in business net view (TAX.12), which needs
+   a signed-in, verified buyer and never applies to a crawler. The URL form (query parameter or
+   path segment, and its effect on the SEO.6 page cache) and how the URL country relates to the
+   session's remembered delivery country are open in **D-57**; SEO.22 builds the decided part
+   with the D-57 recommendation and SEO.23 waits for D-57.
+8. **Variants.** Each variant item links to the product page with that variant preselected (a
+   variant parameter with the variant's public id), so the landing price, availability and
+   `Offer` match the item.
+
+**Google rules the feed follows** (checked against the linked pages on 2026-12-07; help pages
+change, so each row re-checks its pages before building):
+
+- **Merchant API only.** Data goes in through the Merchant API; the Content API for Shopping
+  shut down in August 2026 ([Merchant API](https://support.google.com/merchants/answer/16493611),
+  [products](https://developers.google.com/merchant/api/guides/products/add-manage)). One primary
+  API data source per enabled pair.
+- **Refresh within 30 days.** A product not refreshed for 30 days expires, so the sync re-sends
+  every listed offer at least every 25 days even when nothing changed
+  ([products](https://developers.google.com/merchant/api/guides/products/add-manage)).
+- **Status reported to staff.** The sync subscribes to product status change notifications and
+  reads the item-level issues; staff see disapprovals and demotions per vendor and an alert
+  fires on account-level issues
+  ([notifications](https://developers.google.com/merchant/api/guides/accounts/notifications),
+  [item issues](https://developers.google.com/merchant/api/guides/products/list-products-data-issues)).
+- **Price.** EU prices include VAT and match the landing page and the checkout; the checkout
+  never charges more than the item says ([price](https://support.google.com/merchants/answer/6324371),
+  [pricing policy](https://support.google.com/merchants/answer/9158778)). Until SEO.26, the item's
+  price is the unit price checkout charges today, so a sale that checkout does not apply yet is
+  not submitted.
+- **Shipping per offer per country.** Each item carries the shipping of its own country, gross as
+  checkout charges it, worked out from the vendor's weight bands (SHP.11); account-level shipping
+  cannot model per-vendor rates in a multi-seller account
+  ([shipping](https://support.google.com/merchants/answer/6324484)). A vendor with no method to
+  the pair's country has no item in that feed. Postcode areas a vendor does not serve or quotes
+  only cannot be expressed per item; the feed report lists them.
+- **Sale price.** `sale_price` with the full price in `price`, both prices shown on the page and
+  in the structured data, a sale window of at most 30 days, and the struck price set by the EU
+  Omnibus rule (the lowest price of the previous 30 days, CMP.6, PRM.15)
+  ([sale price](https://support.google.com/merchants/answer/6324471),
+  [sale annotations](https://support.google.com/merchants/answer/9017019),
+  [effective date](https://support.google.com/merchants/answer/6324460)).
+- **Left out of the feed:** on-request and catalogue-only items (Q-31; an item needs a price and a
+  working buy button); categories Google bans from Shopping, for example whole vehicles; and, per
+  country, items restricted in that country. Staff set both on a category or a product, audited
+  ([Shopping policies](https://support.google.com/merchants/answer/6150006),
+  [restricted products](https://support.google.com/merchants/answer/6150100),
+  [availability](https://support.google.com/merchants/answer/6324448)).
+- **Unit pricing.** Goods sold by volume or weight carry `unit_pricing_measure` and
+  `unit_pricing_base_measure`, and the product page shows the unit price
+  ([unit pricing](https://support.google.com/merchants/answer/6324455)).
+- **Images.** From 31 January 2027 an item image must be at least 500×500 pixels; a product whose
+  cover is smaller stays out and is reported ([image](https://support.google.com/merchants/answer/6324350)).
+- **Identifiers of the real manufacturer.** GTIN, MPN and brand are those of the company that
+  made the item (CAT.14, CAT.20, CAT.23), never the brand of the product it fits and never the
+  vendor SKU; `identifier_exists` is `no` only when no identifier exists
+  ([GTIN](https://support.google.com/merchants/answer/6324461),
+  [identifier_exists](https://support.google.com/merchants/answer/6324478),
+  [compatible products](https://support.google.com/merchants/answer/7052112)).
+
+**Operations (no code; SEO.29 runbook):** request the Marketplace account conversion; check the
+CSS; turn automatic item updates off; set the return policy per country (open in **D-58**,
+because a multi-seller account cannot vary it per vendor); enter the account's product quota on
+the pairs page.
 
 ### Analytics and consent
 
@@ -443,8 +578,8 @@ with design tokens, template overrides, CSP-safe components and WCAG 2.2 AA rule
 | CMS.6 | Review models (D-37 proposal, designed in [16](16-trust-community.md), in the `trust` app): `ProductReview`, `VendorReview`, `ReviewReply`, `ReviewRevision`, with the verified-purchase link to a delivered order line and the origin fields of supplier-imported reviews (ING.11); submission is TRU.3, moderation TRU.4, markup TRU.8 | P2 | 4 | ORD.2, TRU.1 | A customer review cannot be saved without a delivered order line of its author; a supplier-imported review carries its origin and original date and is never marked as a verified purchase; AggregateRating schema only with valid reviews |
 | SEO.1 | JSON-LD Product/Offer/Breadcrumb/ReturnPolicy/ShippingDetails, robots, canonical; GTIN and MPN from the product fields, no price for on-request and catalogue-only products (Q-31, Q-33) | P1 | 10 | CAT.7, SHP.3 | Rich Results Test with no errors; an on-request product's JSON-LD has no price |
 | SEO.2 | Per-language and per-type sitemaps, generated `llms.txt` | P1 | 4 | I18N.6 | Valid sitemaps |
-| SEO.3 | Google feed (EN for every product, IT for products with a published IT translation, including the Italian texts migrated at go-live, D-18 bis and Q-71) with legacy IDs, prices from the tax engine, shipping from tables; GTIN, brand and MPN from the product fields; on-request and catalogue-only products left out (Q-31, Q-33) | P1 | 8 | TAX.3, SHP.11 | Feed validated in STAGE Merchant Center; no item carries the vendor SKU as MPN; no on-request product is in the feed |
-| SEO.4 | Merchant API sync + Meta feed | P2 | 8 | SEO.3 | Daily delta report |
+| SEO.3 | Google feed, slices 1 and 2 (redesigned by the owner decisions of 2026-12-07, §Google Merchant feed per country and language): item engine, service and XML writer (PR #1223), cover images and one item per variant with `item_group_id` (PR #1238); EN for every product, IT for products with a published IT translation, including the Italian texts migrated at go-live (D-18 bis, Q-71); legacy IDs, else `mpmv-<public_id>`; GTIN, brand and MPN from the product fields; on-request and catalogue-only products left out (Q-31, Q-33). The operator-country price of these slices is replaced by SEO.21; the remaining work is SEO.20 to SEO.29 | P1 | 8 | TAX.3, SHP.11 | Both slices merged with their tests green; no item carries the vendor SKU as MPN; no on-request or catalogue-only product is in the feed; nothing from these slices is routed or submitted to Google (the Merchant Center validation moved to SEO.29) |
+| SEO.4 | Meta catalog feed (the Merchant API sync moved to SEO.24, owner decision 2026-12-07): the Meta Commerce feed built from the SEO.21 items, so its prices, exclusions and landing URLs match the product page; Meta's own feed rules checked and cited in the PR | P2 | 4 | SEO.21 | A Meta item carries the same price, currency and link as the Google item of the same pair; an item left out of the Google feed is left out of the Meta feed |
 | SEO.5 | Cookie consent + provider-neutral analytics (owner decision 2026-11-16): an `AnalyticsProvider` interface like `ConsentProvider` (client config, CSP sources, e-commerce event mapping, optional server-side purchase, consent-free capability, consent category), selected per environment, none, one or several enabled at once; built-in providers Matomo (this operator's default: own instance on a separate domain, first-party proxy by default, cookieless, IP anonymised to 2 bytes; consent-free operation per language only under counsel's conditions of 2026-11-17 (mandatory proxy, truncated IP before the fingerprint, anonymous order code, opt-out, 13 months), owner: every language except `de`) and Google Analytics 4 (always consent-gated, Consent Mode v2, measurement id and API secret from settings and environment); strict CSP + Consent Mode v2 for GA4 and any remaining Google advertising or Merchant tags + e-commerce events; owner decision D-10 (2026-11-11): our own minimal self-hosted consent banner first (technical cookies always, consent-gated categories, a consent log kept as proof), behind the `ConsentProvider` interface of SEO.9; the default is ours | P1 | 16 | ORD.5 | No tag of a provider that needs consent fires before consent; a consent-free provider fires only on the languages where the operator enabled it and only while the visitor has not opted out; the banner offers accept and reject with equal weight and categories; a choice is stored and logged (time, categories, banner version, no more personal data than needed) and can be changed later; Consent Mode v2 signals follow the choice; STAGE sends nothing without an enabled provider. For each enabled provider: an order placed without analytics consent sends no server-side request while the consent gate is on (tested); with the gate on and no consent, the page makes no request to the provider's tracker path or host (tested); events carry no personal data and no make, model or year (spec 17) (tested); the CSP carries exactly the provider's declared sources, and the tracker host only when not proxied (tested); its secrets never appear in the repository, logs or `AuditLog` (tested). A disabled provider adds no CSP source and no script (tested). Matomo: the rendered config has `disableCookies` and no `_pk_*` cookie is set (tested); consent-free mode refuses to start without the proxy; the proxy forwards only the truncated IP and no cookies or authorisation headers; the config sends no user id; the order code is random per order and never contains or equals the order number; the opt-out flag holds no identifier, and once it is set no tracker request and no server-side purchase happen; `/de/` pages still wait for consent (tested). The instance settings (daily salt, retention) are on the MIG.9 readiness checklist, not tested here. GA4: Consent Mode v2 defaults are denied until consent (tested) |
 | SEO.9 | `ConsentProvider` interface and docs (owner decision D-10, 2026-11-11): the consent banner is one provider behind an interface (state of each category, gating of tags and e-commerce events, consent log, change of choice); the self-hosted one of SEO.5 is the default and an operator who prefers an external certified CMP plugs it in through a setting, not a fork; `docs/dev/consent-providers.md` "how to add a consent provider" lists what a provider must do (block before consent, signal state, keep proof, CSP and script allow-list per the §14 rule) | P2 | 4 | SEO.5 | The doc exists; the setting selects the provider and an unknown value fails a system check; a test provider replaces the default without changing the tag-gating code; no tag fires before consent with either provider |
 | SEO.6 | Anonymous page cache, responsive renditions, CWV budget; cacheability rules taken from wagtail-cache (owner decision D-36; the list below is the minimum and the spike checks it against the package): only anonymous `GET` and `HEAD` with a 200 answer are cached, nothing with a session, cart, consent or CSRF cookie or a `Vary: Cookie`, nothing in the Manager or admin, the key includes the locale and the host, a publish or unpublish purges the page and the pages that list it (when vendor storefronts are cached, the event services of EVT.7, publish, cancel and hide, purge the storefront too, because its "Upcoming events" section is read live today); **a cached page never carries a per-request CSP nonce** (replaying one nonce to every visitor defeats it), so a page that needs a nonce is not cacheable; package or mirror decided at a short spike inside this row | P2 | 6 | THM.3 | LCP < 2.5 s on product page; tests: a cacheable public response has no `nonce` attribute and its CSP has no nonce source, a page that needs a nonce is served uncached; a cart, consent, Manager or logged-in request is never cached; a locale change and a publish purge the right entries |
@@ -459,6 +594,16 @@ with design tokens, template overrides, CSP-safe components and WCAG 2.2 AA rule
 | SEO.16 | Structured data passes the schema.org validator (external audit of STAGE, 2026-11-25): the page node no longer links `ItemList`s through `hasPart` (its range is `CreativeWork`; listing pages keep `mainEntity`); `inLanguage` is dropped from `ItemList` nodes, the block widgets included, and kept on the types that define it; the CI schema check gains a property-domain rule (a property used on a type that does not define it, or a value of a type outside its range, fails) for the types the graph emits; a Django system check warns when the platform operator has no logo, since the operator `Organization` then has none (Google needs it for the logo in results) | P1 | 3 | SEO.7 | The graphs of the home, a listing, a product and a vendor storefront have no `hasPart` pointing at an `ItemList` and no `ItemList` with `inLanguage`; the property-domain rule fails on a fixture with either; a listing still has its list as `mainEntity`; the system check warns with no operator logo and is silent with one |
 | SEO.17 | A meta description on every public page (external audit of STAGE, 2026-11-25: the home, listings without an editorial text and vendor storefronts had none): one resolver with a fallback chain per page type, in the page language only: search description, then the page summary; a vendor storefront uses the vendor's short description; a listing without an editorial text uses its taxonomy term or brand description; a blog author page uses the author bio; trimmed to about 160 characters on a word boundary, plain text, no fallback in another language; a page with nothing to say emits no tag, never a placeholder | P2 | 3 | SEO.7 | A sweep over the registered public page types finds a description on each one that has a source text; a storefront shows its vendor's short description; a listing with no editorial text shows the term description; a 400-character source ends on a whole word within 160 characters; a page with no source text has no empty tag |
 | SEO.18 | Demo seed fills what the STAGE audit found missing (owner request 2026-11-25: "a generated logo, and a home text in the theme's proportions"): an operator without a logo gets a generated square PNG logo (the THM.38 site-icon mark, 512 px, in the `ride` primary colour, own-work licence, in the logos collection), added as a new operator version; the source home gets a search description in the landing's words (CMS.19, English, under 160 characters) when an editor has set none; both are create-if-missing | P2 | 1 | ARC.10, SEO.16, SEO.17, CMS.19 | After the seed, the operator has a logo of at least 112 px from the logos collection with no review pending, and the home has its search description; a second run adds no operator version; a description an editor wrote is kept |
+| SEO.20 | Feed pairs in the marketplace configuration (owner decision 2026-12-07, decision 2): `FeedPair` (target country, language, enabled) in the `seo` app, versioned and changed through the ARC.24 flow (dry-run `ChangeSet`, step-up, new version, AuditLog before and after); a "Google feed" page in the Configuration section of the Manager; proposed defaults from the active shipping destination countries (a country at least one active vendor method ships to): the country's own language on when it is an enabled, ungated site language (I18N.15, I18N.19), English off, and English only (off) for a country with no site language; a staff-entered account product quota; the estimated offer count (listed offers × enabled pairs) against the quota, with a warning from 90 % | P1 | 6 | SEO.3, ARC.24, I18N.19 | Tests: with destinations IT, DE and NL and site languages en, it, de the proposal is (IT, it) and (DE, de) on, (IT, en), (DE, en) and (NL, en) off; enabling a gated language is refused with a message; a dry-run writes nothing and shows the diff and the new offer estimate; a confirmation without step-up is refused; a confirmed change writes a new version and an AuditLog entry with before and after; 1 000 listed offers and 3 enabled pairs show 3 000 against a quota of 2 500 with the warning; Catalog, Support and vendor users get 404 on the page, GET and POST |
+| SEO.21 | Per-country items (owner decisions 2026-12-07, 1, 3, 4 and 8): `merchant_items(pair)` reworks the SEO.3 engine for one enabled pair: the price is the gross price checkout charges a consumer in the pair's country for that vendor (`consumer_price` with the destination forced to that country, tax tables loaded once per run), the unit price checkout charges today (no sale price until SEO.26), in the price's currency; `feed_label` = country, `content_language` = language; `external_seller_id` = the vendor's public id; shipping for the pair's country only, gross, from the vendor's weight bands; an item is left out when the vendor has no method to that country, the price is unavailable, the product has no published text in the language, or its currency is not the one checkout charges (decision 4); the link is the product URL under the pair's language with the country and, for a variant item, the variant public id (URL form per D-57); the report counts every leave-out reason per pair | P1 | 6 | SEO.3, SEO.20, TAX.12 | Regression tests with a net price of 100.00 and the seeded rates: an OSS vendor gives 122.00 in (IT, it) at 22 % and 119.00 in (DE, de) at 19 %; a domestic-only vendor established in IT gives 122.00 in both; a flat-rate vendor gives 100.00 in both; no pair is priced at another country's rate; a vendor with no method to DE has no item in (DE, de) and is counted; `external_seller_id` equals the vendor public id and is the same in every pair; an item whose currency differs from the charge currency is left out and counted; a variant item's link carries its variant public id; the query count is the same for 3 vendors as for 1 |
+| SEO.22 | Product page as the feed landing page (owner decisions 2026-12-07, 7 and 8; URL form per the D-57 recommendation until the owner decides): a `country` query parameter (the country of an enabled pair) fixes the price country of that response for every visitor and crawler: the price, its note and the schema.org `Offer` (each variant `Offer` too) use that country, before every TAX.12 estimate (remembered delivery country, geolocation, language), through the tax template tags (the catalog imports no tax code); the session is not changed (SEO.23); a `variant` parameter (a variant public id of this product) preselects that variant with its price, stock, images and `Offer`; an unknown country or variant is ignored and the plain page is served; the canonical URL drops both parameters; the opted-in business net view stays the only exception | P1 | 6 | SEO.1, SEO.7, TAX.12, CAT.26 | Integration tests: an anonymous visitor whose estimate is IT gets the DE price in the HTML and in the JSON-LD `Offer` on `?country=DE`; a signed-in buyer whose remembered delivery country is IT gets the DE price on that URL too; `?variant=<id>` shows that variant selected with its own price in the HTML and the `Offer`; `?country=ZZ` and a variant of another product give the plain page; the canonical has no query string; a response with `country` is never stored by the SEO.6 cache; an e2e screenshot of a variant landing |
+| SEO.23 | URL country and the session (blocked by D-57; owner decision 2026-12-07, 7): per the D-57 recommendation, a landing with a valid `country` stores it as the session's estimated price country (its own key, never the delivery-country key) when the buyer has given no delivery country, so the cart and the next pages keep the landing price until an address is given; a buyer-given delivery country is never overwritten, and when it differs the landing page adds a one-line notice with a link to the same page for the buyer's country | P2 | 3 | SEO.22 | Tests: a new visitor landing on `?country=DE` sees the DE price in the cart; a buyer with delivery country IT landing on `?country=DE` keeps IT in the session, sees the DE price and the notice on the page and the IT price in the cart; giving an address replaces the estimate; visitors who never land with a country keep the TAX.12 estimate order |
+| SEO.24 | Merchant API sync (owner decisions 2026-12-07; takes over the Merchant part of SEO.4): a `MerchantClient` interface in `seo` with the Merchant API adapter (credentials from the environment, never in the repository; tests mock only this interface); one primary API data source per enabled pair, created when the pair is enabled, its items and data source deleted when it is disabled (the SEO.20 dry-run shows the count); changed items inserted by content hash, items that left the feed deleted, every listed offer re-sent at least every 25 days so none expires at 30; a run that would delete more than 20 % of a pair's items stops before writing and raises a staff alert; daily on ARC.9 and on demand by staff; a delta report per pair | P1 | 8 | SEO.21, ARC.9 | Tests with a fake client: a first run inserts every item of each pair under its feed label and language; an unchanged second run sends nothing; a price change sends one item; an item untouched for 25 days is re-sent; an unpublished product is deleted from every pair; disabling a pair deletes its items and data source after confirmation; a 30 % drop stops with an alert and no write; no credential literal in code or tests |
+| SEO.25 | Product status reported to staff (rule of 2026-12-07): a subscription to the Merchant API product status change notifications on a verified endpoint, plus a daily read of the item-level issues as the fallback; issues stored per offer and pair (disapproved, demoted, not impacted, with Google's code and text); a staff page in the Manager grouped by vendor, pair and issue, with filters; a staff alert (OPS.2) on an account-level issue or when more than 5 % of a pair's items are disapproved | P1 | 6 | SEO.24, OPS.2 | Tests with the fake client: a notification for a disapproved item shows it under its vendor and pair; a notification that fails verification is refused and logged; the daily read restores an issue whose notification was missed; a resolved issue disappears; 6 disapprovals out of 100 items in a pair raise one alert, not six; vendor users get 404 on the page |
+| SEO.26 | Sale price in the feed (rule of 2026-12-07; reuses the sale rules of PR #1242 where they fit): `sale_price` and `sale_price_effective_date` per pair, gross for the pair's country, only when checkout applies the sale, the page shows both prices, the struck price is the Omnibus reference (the lowest price of the previous 30 days, CMP.6, PRM.15) and the sale started at most 30 days ago; otherwise the item carries the price checkout charges and no `sale_price` | P2 | 4 | SEO.21, CMP.6, PRM.15, ORD.3 | Tests: a sale applied at checkout gives `price` = the reference and `sale_price` = the sale price, both gross for the pair; on day 31 of a sale the item has no `sale_price` and `price` = what checkout charges; a sale whose struck price is not the 30-day lowest has no `sale_price`; a sale checkout does not apply yet is not submitted; the effective date carries a time zone |
+| SEO.27 | Feed exclusions and the image floor (rules of 2026-12-07): a staff setting on a category (inherited by its descendants) or on a product: "never in the Google feed" (categories Google bans from Shopping, for example whole vehicles) or "not in these countries" (restricted products), an `seo` model pointing to the category or product, changed with dry-run and AuditLog and showing the affected item count; a cover image under 500×500 pixels (original size, never upscaled) leaves the item out from 31 January 2027 and is reported before that date; every leave-out reason in the report per pair | P1 | 5 | SEO.21 | Tests: a product under a banned category is in no pair; a product restricted in DE is in (IT, it) and not in (DE, de); a product-level setting overrides its category; a 480×640 cover is reported before 31 January 2027 and left out from that date; the dry-run shows the counts and writes nothing; one AuditLog entry per change |
+| SEO.28 | Unit pricing for goods sold by volume or weight (rule of 2026-12-07; Directive 98/6/EC also requires the unit price on the page): product and variant fields `net_quantity` and `net_quantity_unit` (ml, l, g, kg) in `catalog`, a unit-price base per category (1 l or 100 ml, 1 kg or 100 g) set by staff; product pages and cards show the gross unit price for the shown country next to the price; the feed sends `unit_pricing_measure` and `unit_pricing_base_measure` | P1 | 5 | SEO.21, CAT.22 | Tests: a 500 ml item at 12.20 gross shows 24.40 per l and sends `500ml` and `1l`; a 1 l variant carries its own measure; a product with no net quantity shows and sends no unit price; the unit price uses the same country as the price (the URL country on a landing) |
+| SEO.29 | STAGE Merchant Center validation and the ops runbook (owner decisions 2026-12-07, 3, 5 and 6): `docs/ops/runbooks/merchant-center.md` with the Marketplace account conversion request, the CSS check (Google Shopping by default), automatic item updates off, the return policy per country (D-58) and the product quota; a `merchant_check` management command that reads the account through `MerchantClient` and fails when automatic item updates are on or an enabled pair has no data source; a STAGE run against a test account | P1 | 3 | SEO.22, SEO.24, SEO.25, SEO.27, SEO.28 | The STAGE test account shows the items of two pairs approved with no price, currency or landing-page mismatch; `merchant_check` fails on a fake account with item updates on and passes with them off; the runbook is linked from the ops index |
 | AI.1 | MCP server: auth, read tools (catalog, orders, quotes, simulations, reports) | P2 | 12 | CORE.7 | Tools usable from Claude Code with scopes |
 | AI.2 | Mutating MCP tools with dry-run, confirmation and audit | P2 | 10 | AI.1 | Every mutation has a diff and an audit entry |
 | AI.3 | Read-only public catalog API for agents | P3 | 6 | CAT.9 | Search by taxonomy term via API |
