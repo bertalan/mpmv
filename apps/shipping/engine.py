@@ -12,12 +12,14 @@ Blocked), net of VAT; the VAT on shipping is the tax engine's (TAX.4).
 """
 
 import calendar
+import hashlib
+import json
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from typing import Final
 
 from apps.core.countries import normalize_country
@@ -1108,6 +1110,158 @@ def closure_outlook(rules: Sequence[tuple[ClosureRule, int]], today: date) -> Cl
         leaves = dispatch_date_for(bare, notice.start)
         notice = ClosureNotice(notice.start, leaves - timedelta(days=1), leaves)
     return ClosureOutlook(notice, dispatch_date_for(bare, today))
+
+
+# --- Quotes (SHP.9): states, expiry, vendor input, discount split, fingerprint ------------------
+# Pure rules of spec 06 §Quotes. The models and the services that use them live in `apps.orders`,
+# because a quote hangs on an order and shipping never imports orders.
+
+
+class QuoteState(StrEnum):
+    REQUESTED = "quote_requested"
+    PARTIAL = "quote_partial"
+    READY = "quote_ready"
+    REVISION = "quote_revision"
+    AWAITING_PAYMENT = "awaiting_payment"
+    PAID = "paid"
+    EXPIRED = "expired"
+
+
+QUOTE_TRANSITIONS: Final[Mapping[QuoteState, frozenset[QuoteState]]] = {
+    QuoteState.REQUESTED: frozenset({QuoteState.PARTIAL, QuoteState.READY, QuoteState.EXPIRED}),
+    QuoteState.PARTIAL: frozenset({QuoteState.READY, QuoteState.EXPIRED}),
+    QuoteState.READY: frozenset(
+        {QuoteState.REVISION, QuoteState.AWAITING_PAYMENT, QuoteState.EXPIRED}
+    ),
+    QuoteState.REVISION: frozenset({QuoteState.READY, QuoteState.EXPIRED}),
+    QuoteState.AWAITING_PAYMENT: frozenset({QuoteState.PAID}),
+    QuoteState.PAID: frozenset(),
+    QuoteState.EXPIRED: frozenset(),
+}
+# The states a quote can still run out in. The spec diagram draws the arrow from requested and
+# ready; partial and revision are the same waiting, so they expire too (flagged for the owner).
+QUOTE_OPEN_STATES: Final = frozenset(
+    {QuoteState.REQUESTED, QuoteState.PARTIAL, QuoteState.READY, QuoteState.REVISION}
+)
+QUOTE_EXPIRY_HOURS: Final = 168
+QUOTE_NOTE_MAX: Final = 500
+
+
+class IllegalQuoteTransition(ValueError):
+    """A quote state change the diagram has no arrow for."""
+
+
+class InvalidQuote(ValueError):
+    """A vendor quote or an expiry that breaks a rule of the quote flow."""
+
+
+def check_quote_transition(source: QuoteState, target: QuoteState) -> None:
+    if target not in QUOTE_TRANSITIONS[source]:
+        raise IllegalQuoteTransition(f"a quote cannot go from {source.value!r} to {target.value!r}")
+
+
+def state_after_quote(state: QuoteState, *, quoted: int, vendors: int) -> QuoteState:
+    """The state once a vendor has saved a quote: `quoted` of `vendors` packages now have one.
+    A quote after sending is a revision; before, the request is partial until every vendor has
+    quoted. An unquoted request is never payable: only `ready` leads to payment."""
+    if state is QuoteState.READY:
+        target = QuoteState.REVISION
+    elif state in (QuoteState.REQUESTED, QuoteState.PARTIAL, QuoteState.REVISION):
+        # a revision stays a revision until every vendor has quoted; otherwise it is partial
+        waiting = state if state is QuoteState.REVISION else QuoteState.PARTIAL
+        target = QuoteState.READY if quoted >= vendors else waiting
+    else:
+        raise IllegalQuoteTransition(f"a quote cannot be entered in state {state.value!r}")
+    if target is not state:
+        check_quote_transition(state, target)
+    return target
+
+
+def quote_expiry(start: datetime, hours: int = QUOTE_EXPIRY_HOURS) -> datetime:
+    if hours <= 0:
+        raise InvalidQuote("a quote link must stay valid for at least one hour")
+    return start + timedelta(hours=hours)
+
+
+def quote_expired(state: QuoteState, expires_at: datetime, now: datetime) -> bool:
+    """True when an open quote has reached its expiry instant. Paid and closed ones never do."""
+    return state in QUOTE_OPEN_STATES and now >= expires_at
+
+
+def link_is_valid(
+    state: QuoteState,
+    *,
+    link_revision: int,
+    current_revision: int,
+    expires_at: datetime,
+    used: bool,
+    now: datetime,
+) -> bool:
+    """The state half of `open_quote_link`: a link opens a `ready` quote, once, at its own
+    revision, before it expires. An edit after sending (`revision`) invalidates the old link."""
+    return (
+        state is QuoteState.READY
+        and not used
+        and link_revision == current_revision
+        and now < expires_at
+    )
+
+
+@dataclass(frozen=True)
+class VendorQuote:
+    shipping: Decimal
+    discount: Decimal
+    note: str
+
+
+def _money(value: Decimal) -> Decimal:
+    if not value.is_finite():
+        raise InvalidQuote("an amount must be a finite number")
+    return value.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+
+def validate_vendor_quote(
+    shipping: Decimal, discount: Decimal, note: str, *, goods_total: Decimal
+) -> VendorQuote:
+    """A vendor quotes its own package: shipping net >= 0, discount between 0 and the vendor's
+    goods total, note up to 500 characters. Amounts round half up to the cent."""
+    ship, disc = _money(shipping), _money(discount)
+    text = note.strip()
+    if ship < 0:
+        raise InvalidQuote("the shipping cannot be negative")
+    if disc < 0:
+        raise InvalidQuote("the discount cannot be negative")
+    if disc > _money(goods_total):
+        raise InvalidQuote("the discount cannot be above the goods total of the package")
+    if len(text) > QUOTE_NOTE_MAX:
+        raise InvalidQuote(f"the note can have at most {QUOTE_NOTE_MAX} characters")
+    return VendorQuote(ship, disc, text)
+
+
+def split_discount(line_totals: Sequence[Decimal], discount: Decimal) -> list[Decimal]:
+    """The discount shared over the lines in proportion to their totals, each share rounded half
+    up; the rounding remainder goes on the last line. Shares add up to the discount."""
+    total = sum(line_totals, Decimal(0))
+    disc = _money(discount)
+    if disc < 0 or disc > total:
+        raise InvalidQuote("the discount must be between zero and the lines total")
+    if not line_totals:
+        return []
+    if total == 0:
+        return [Decimal("0.00")] * len(line_totals)
+    shares = [_money(disc * line / total) for line in line_totals[:-1]]
+    shares.append(disc - sum(shares, Decimal(0)))
+    return shares
+
+
+def quote_fingerprint(address: Mapping[str, str], lines: Iterable[tuple[str, int, Decimal]]) -> str:
+    """A hash of the delivery address and the lines `(sku, quantity, unit net)`. If either changes
+    the request cannot be paid; the quoted shipping and discount are not part of it."""
+    payload = {
+        "address": {str(k): str(v).strip() for k, v in sorted(address.items())},
+        "lines": sorted([sku, int(qty), str(_money(unit))] for sku, qty, unit in lines),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
 # --- The daily health check (SHP.8): seven pure checks over plain facts ------------------------
