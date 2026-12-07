@@ -11,7 +11,6 @@ from typing import Any
 import pytest
 from django.conf import settings
 from django.contrib.auth.models import Group
-from django.db import transaction
 from django.test import override_settings
 from wagtail.models import (
     GroupApprovalTask,
@@ -140,13 +139,17 @@ def test_a_workflow_step_on_another_page_does_not_purge_the_event_reason(
     assert "event workflow" not in heard
 
 
-def test_the_status_sync_alone_purges_nothing_in_a_rolled_back_dry_run(
+def test_a_committed_status_sync_alone_purges_nothing(
     heard: list[str], django_capture_on_commit_callbacks: Commit
 ) -> None:
+    """The sync writes the status with `update()` and purges nothing itself: the caller's own
+    service (publish, cancel, hide, restore) owns the purge."""
     page = EventPageFactory.create()
-    EventPage.objects.filter(pk=page.pk).update(status=EventPage.Status.PUBLISHED)
+    stale = EventPage.Status.DRAFT if page.live else EventPage.Status.PUBLISHED
+    EventPage.objects.filter(pk=page.pk).update(status=stale)
     heard.clear()
-    with django_capture_on_commit_callbacks(execute=True), transaction.atomic():
-        sync_event_status(page)
-        transaction.set_rollback(True)
+    with django_capture_on_commit_callbacks(execute=True):
+        status = sync_event_status(page)
+    assert status != stale
+    assert EventPage.objects.get(pk=page.pk).status == status
     assert heard == []
