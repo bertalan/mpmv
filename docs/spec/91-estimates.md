@@ -97,9 +97,10 @@ CMP.22 (58 h) and CMP.23 (8 h, EN 16931 order-data export).
 D-48 (2026-11-16) later moved CMP.23 to P1 at 12 h and added CMP.35 to CMP.39 (see the accounting connector in spec 11).
 
 The owner decisions on coherence check 56 (2026-12-07: the platform is not the seller, the fee
-statement of D-46, the checkout block codes, the return-policy country) changed P1 by +3 h and P2
-by -23 h: TAX.10 becomes the vendor's OSS data export (8 → 5 h), CMP.18 becomes the guard that
-keeps the deemed-supplier rule from arising (20 → 3 h), CMP.19 drops the IOSS and low-value import
+statement of D-46, the checkout block codes, the return-policy country) changed P1 by +6 h and P2
+by -24 h: TAX.10 becomes the vendor's OSS data export (8 → 5 h), CMP.18 becomes the P1 guard that
+keeps the deemed-supplier rule from arising (20 → 3 h) and its checkout block for imports of
+€150 or less is split into the deferred P2 row CMP.42 (2 h), CMP.19 drops the IOSS and low-value import
 parts (12 → 8 h), SHP.16 takes the `on_request` lines into the quote split (6 → 7 h), ORD.43
 classifies every checkout code and gains the Saved for later merge rules (8 → 10 h) and the new
 row SEO.36 (1 h, P2) makes the return-policy country the vendor's.
