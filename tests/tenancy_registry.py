@@ -106,6 +106,7 @@ from apps.fitment.tests.factories import (
     ProductFitmentStateFactory,
 )
 from apps.ingest.models import (
+    EnrichmentVersion,
     ImportRun,
     ItemChange,
     MappingTable,
@@ -120,6 +121,7 @@ from apps.ingest.models import (
     SupplierSource,
 )
 from apps.ingest.tests.factories import (
+    EnrichmentVersionFactory,
     ImportRunFactory,
     ItemChangeFactory,
     MappingTableFactory,
@@ -306,6 +308,9 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     SourceItem: lambda vendor: SourceItemFactory.create(source__vendor=vendor),
     SourceObservation: lambda vendor: SourceObservationFactory.create(item__source__vendor=vendor),
     ProductDraft: lambda vendor: ProductDraftFactory.create(item__source__vendor=vendor),
+    EnrichmentVersion: lambda vendor: EnrichmentVersionFactory.create(
+        draft__item__source__vendor=vendor
+    ),
     SourceState: lambda vendor: SourceStateFactory.create(item__source__vendor=vendor),
     SourceStateVersion: lambda vendor: SourceStateVersionFactory.create(
         item__source__vendor=vendor
@@ -1015,6 +1020,15 @@ ENDPOINTS: dict[str, Access] = {
         "Stray payments (PAY.4): Support and the platform owner close, Finance reads; a close by "
         "Finance answers 403, other roles and a vendor member 404 (test_stray_payments). The "
         "alerts span shops by design and show references and amounts only."
+    ),
+    "manager:platform:ingest_sources": StaffOnly(
+        "Supplier sources (ING.13): staff only, across vendors by design."
+    ),
+    "manager:platform:ingest_source": StaffOnly(
+        "Checklist of one supplier source (ING.13): staff only.", kwargs={"public_id": NIL_UUID}
+    ),
+    "manager:platform:ingest_source_new": StaffOnly(
+        "New source from a sample (ING.13): Catalogue writes, Support and the owner get 403."
     ),
     # VEN.20 slice 3b: Support and the platform owner manage any shop's closures.
     "manager:platform:shop_closures": StaffOnly(
