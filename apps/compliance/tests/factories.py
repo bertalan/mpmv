@@ -218,7 +218,7 @@ class SwissCounterAlertFactory(DjangoModelFactory[SwissCounterAlert]):
         model = SwissCounterAlert
 
     year = factory.LazyFunction(lambda: timezone.now().year)
-    level = 70
+    level = factory.Sequence(lambda n: 70 + n)  # distinct per row: (year, level) is unique
     total_chf = Decimal("70000.00")
     threshold_chf = Decimal("100000.00")
     sent_at = factory.LazyFunction(timezone.now)

@@ -181,6 +181,7 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:order": "platform",
         "manager:platform:order_drafts": "platform",  # ORD.32
         "manager:platform:stray_payments": "platform",  # PAY.4
+        "manager:platform:swiss_counter": "platform",  # CMP.15
         "manager:platform:shop_closures": "platform",  # VEN.20
         "manager:platform:shop_closures_vendor": "platform",
         "manager:platform:shop_closure_edit": "platform",
