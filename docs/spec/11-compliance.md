@@ -783,7 +783,9 @@ by its own setting, off by default.
   recipient service agreement, is kept as data and checked against Stripe at review time
   (UNCERTAIN for Serbia and China). Charges and transfers stay in EUR, the payout currency and its
   conversion follow the Stripe account. A country without support keeps the vendor `on_request`
-  (the D-19 pattern) or out of the allowed set. Builds on VEN.6 and PAY.3.
+  (the D-19 pattern) or out of the allowed set. Builds on VEN.6 and PAY.3. If multi-currency is
+  enabled (D-50, [19](19-multi-currency.md)), the charge and transfer currency for a vendor whose
+  currency is not EUR is D-51 and this item is revisited in CUR.16.
 
 ### Accounting connector: data flow to invoicing software (D-48) `[P1]` (CMP.39 is P2)
 Owner decision of 2026-11-16 (D-48), extending the owner answer to Q-68 (2026-11-07). The platform
