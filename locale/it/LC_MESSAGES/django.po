@@ -1050,6 +1050,10 @@ msgstr ""
 "Un titolo mostrato sopra i prodotti, per esempio 'I nostri preferiti'. Fino a 120 caratteri. Se lo"
 " lasci vuoto, non viene mostrato nessun titolo."
 
+#: apps/manager/config_views.py
+msgid "A vendor may be based in one of these countries"
+msgstr "Il venditore può avere sede in uno dei seguenti paesi"
+
 #: apps/accounts/templates/email/accounts/breached_password/subject.txt
 msgid "A vendor or staff account signed in with a breached password"
 msgstr "Un account di venditore o dello staff ha effettuato l'accesso con una password violata"
@@ -1059,6 +1063,16 @@ msgid "A vendor's first events up to this number go through review."
 msgstr ""
 "I primi eventi di un venditore, fino a questo numero, vengono controllati prima di andare online. "
 "Esempio: 3. Obbligatorio."
+
+#: apps/manager/config_views.py
+msgid ""
+"A vendor's registered office or permanent establishment must be in one of these countries. This "
+"does not limit where goods ship from or to. Only the platform owner changes the list; removing a "
+"country suspends no vendor already there, staff review them."
+msgstr ""
+"La sede legale o la stabile organizzazione del venditore deve essere in uno di questi paesi. Non "
+"limita i paesi di spedizione o di consegna. Solo il titolare della piattaforma modifica l'elenco; "
+"se toglie un paese, i venditori già attivi lì non vengono sospesi: li esamina lo staff."
 
 #: apps/manager/templates/manager/platform/terminations.html
 msgid ""
@@ -3081,13 +3095,8 @@ msgstr "Corretto come chiesto dal cliente"
 msgid "Countries served"
 msgstr "Paesi serviti"
 
-#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/simulator_views.py
-#: apps/manager/config_views.py
-msgid "A vendor may be based in one of these countries"
-msgstr "Il venditore può avere sede in uno dei seguenti paesi"
-
 #: apps/manager/amendment_forms.py apps/manager/config_views.py apps/manager/event_forms.py
-#: apps/orders/ui/forms.py
+#: apps/orders/simulator_views.py apps/orders/ui/forms.py
 msgid "Country"
 msgstr "Paese"
 
@@ -3173,10 +3182,6 @@ msgid "Customers see this text. A change is live at once and the moderators are 
 msgstr ""
 "I clienti vedono questo testo. Una modifica è visibile subito e i moderatori vengono avvisati."
 
-#: apps/shipping/templates/email/shipping/health_report/body.html
-#: apps/shipping/templates/email/shipping/health_report/body.txt
-msgid "Daily shipping health check. Fix the problems in the staff admin."
-msgstr "Controllo giornaliero delle spedizioni. Corregga i problemi nell'area staff."
 #: apps/manager/country_names.py
 msgid "Cyprus"
 msgstr "Cipro"
@@ -3188,6 +3193,11 @@ msgstr "Cechia"
 #: apps/manager/config_views.py
 msgid "DAC7 reporting country"
 msgstr "Paese della comunicazione DAC7"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Daily shipping health check. Fix the problems in the staff admin."
+msgstr "Controllo giornaliero delle spedizioni. Corregga i problemi nell'area staff."
 
 #: apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/platform/dashboard.html
@@ -3867,13 +3877,14 @@ msgstr "consegna prevista dal %(first)s al %(last)s"
 msgid "estimated delivery on %(day)s"
 msgstr "consegna prevista il %(day)s"
 
+#: apps/manager/country_names.py
+msgid "Estonia"
+msgstr "Estonia"
+
 #: apps/shipping/templates/email/shipping/health_report/body.html
 #: apps/shipping/templates/email/shipping/health_report/body.txt
 msgid "EU countries that no shipping zone covers"
 msgstr "Paesi UE non coperti da alcuna zona di spedizione"
-#: apps/manager/country_names.py
-msgid "Estonia"
-msgstr "Estonia"
 
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
@@ -4956,13 +4967,14 @@ msgstr ""
 "Con la presente io/noi (*) notifico/notifichiamo (*) il mio/nostro (*) recesso dal contratto di "
 "vendita dei seguenti beni (*)"
 
+#: apps/manager/config_views.py
+msgid "Identity and contact"
+msgstr "Identità e contatti"
+
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.txt
 msgid "If it was not you, ignore this email: your password stays as it is."
 msgstr "Se non sei stato tu, ignora questa email: la tua password resta quella di prima."
-#: apps/manager/config_views.py
-msgid "Identity and contact"
-msgstr "Identità e contatti"
 
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid ""
@@ -6961,16 +6973,6 @@ msgstr "Solo il cliente che ha effettuato l'ordine può rispondere a questa offe
 #: apps/catalog/templates/catalog/admin/rendition_monitor.html
 msgid "Only the newest %(scanned)s images were checked."
 msgstr "Sono state controllate solo le %(scanned)s immagini più recenti."
-
-#: apps/manager/config_views.py
-msgid ""
-"A vendor's registered office or permanent establishment must be in one of these countries. This "
-"does not limit where goods ship from or to. Only the platform owner changes the list; removing a "
-"country suspends no vendor already there, staff review them."
-msgstr ""
-"La sede legale o la stabile organizzazione del venditore deve essere in uno di questi paesi. Non "
-"limita i paesi di spedizione o di consegna. Solo il titolare della piattaforma modifica l'elenco; "
-"se toglie un paese, i venditori già attivi lì non vengono sospesi: li esamina lo staff."
 
 #: apps/orders/amendments.py
 msgid "Only the platform owner or Support may change an order from the platform side."
@@ -15086,9 +15088,6 @@ msgstr "Partita IVA"
 msgid "VAT number or TIN"
 msgstr "Partita IVA o codice fiscale (TIN)"
 
-#: apps/orders/templates/orders/staff/simulator.html
-msgid "VAT rate"
-msgstr "Aliquota IVA"
 #: apps/manager/config_views.py
 msgid "VAT on commissions and fees"
 msgstr "IVA su commissioni e costi"
@@ -15096,6 +15095,10 @@ msgstr "IVA su commissioni e costi"
 #: apps/manager/config_views.py
 msgid "VAT on commissions and fees under the general rules"
 msgstr "IVA su commissioni e competenze secondo le regole generali"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "VAT rate"
+msgstr "Aliquota IVA"
 
 #: apps/manager/config_views.py
 msgid "VAT regime"
