@@ -127,7 +127,8 @@ def test_every_engine_module_is_in_an_import_contract() -> None:
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     listed: set[str] = set()
     for contract in config["tool"]["importlinter"]["contracts"]:
-        listed.update(contract.get("source_modules", []))
+        if "django" in contract.get("forbidden_modules", []):  # purity contracts only
+            listed.update(contract.get("source_modules", []))
     modules = sorted(
         ".".join(path.relative_to(ROOT).with_suffix("").parts)
         for pattern in ("apps/*/engine.py", "apps/*/*_engine.py")
@@ -141,6 +142,6 @@ def test_every_engine_module_is_in_an_import_contract() -> None:
         and not any(fnmatch.fnmatchcase(module, pattern) for pattern in listed)
     ]
     assert not missing, (
-        f"engine modules outside every import-linter contract: {missing}; "
+        f"engine modules outside every purity (no-Django) import contract: {missing}; "
         "list them in the topic-engine contract in pyproject.toml (ARC.18)"
     )
