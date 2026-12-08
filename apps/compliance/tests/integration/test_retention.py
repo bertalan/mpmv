@@ -132,3 +132,17 @@ def test_frozen_clock_ten_years_on_anonymises_a_restricted_order() -> None:
     later = dt.datetime.now(dt.UTC) + dt.timedelta(days=9 * DAYS)  # only for dry-run listing
     result = retention.run_retention(ctx=CTX, dry_run=True, now=later)
     assert str(order.public_id) in result.candidates
+
+
+def test_the_job_counts_the_retention_from_the_payment_year_not_the_creation_year() -> None:
+    order = place(
+        state="closed",
+        legacy_wp_order_id=8020,
+        placed_at=dt.datetime(2026, 12, 30, 10, 0, tzinfo=dt.UTC),
+        paid_at=dt.datetime(2027, 1, 2, 10, 0, tzinfo=dt.UTC),
+    )
+    order.refresh_from_db()
+
+    # Counted from the creation year, it would be anonymised from 1 January 2037.
+    assert retention._due(order, dt.datetime(2037, 6, 1, tzinfo=dt.UTC)) == "restrict"
+    assert retention._due(order, dt.datetime(2038, 1, 2, 12, 0, tzinfo=dt.UTC)) == "anonymise"
