@@ -21,6 +21,7 @@ from . import (
     money_views,
     notice_views,
     product_views,
+    regime_views,
     return_policy_views,
     sales_terms_views,
     session_views,
@@ -55,6 +56,13 @@ shop = (
             "return-policy/", return_policy_views.ReturnPolicyView.as_view(), name="return_policy"
         ),
         # VEN.20: the shop's holidays and closures (list and add, edit, remove).
+        # VEN.11: tax regime change requests (list and submit, withdraw).
+        path("settings/tax-regime/", regime_views.RegimeRequestsView.as_view(), name="tax_regime"),
+        path(
+            "settings/tax-regime/<uuid:public_id>/withdraw/",
+            regime_views.RegimeWithdrawView.as_view(),
+            name="tax_regime_withdraw",
+        ),
         path("settings/closures/", closure_views.ClosuresView.as_view(), name="closures"),
         path(
             "settings/closures/<uuid:public_id>/",

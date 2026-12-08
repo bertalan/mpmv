@@ -830,6 +830,16 @@ ENDPOINTS: dict[str, Access] = {
         methods=("POST",),
         sample={"public_id": NIL_UUID},
     ),
+    # VEN.11: the shop's tax regime requests; another shop's request is a 404 to withdraw.
+    "manager:shop:tax_regime": VendorScopedList(
+        make=lambda vendor: TaxRegimeChangeRequestFactory.create(vendor=vendor),
+        identify=lambda row: str(row.document_reference),  # type: ignore[attr-defined]
+    ),
+    "manager:shop:tax_regime_withdraw": VendorScoped(
+        make=lambda vendor: TaxRegimeChangeRequestFactory.create(vendor=vendor),
+        methods=("POST",),
+        sample={"public_id": NIL_UUID},
+    ),
     "manager:shop:events": VendorScopedList(
         make=lambda vendor: EventPageFactory.create(vendor=vendor),
         identify=lambda event: str(event.title),  # type: ignore[attr-defined]

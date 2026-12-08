@@ -65,6 +65,7 @@ SHOP_PAGES: Final[Pages] = (
     (gettext_noop("Sales terms"), "manager:shop:sales_terms"),
     (gettext_noop("Return policy"), "manager:shop:return_policy"),
     (gettext_noop("Holidays and closures"), "manager:shop:closures"),
+    (gettext_noop("VAT regime"), "manager:shop:tax_regime"),
     (gettext_noop("Orders"), "manager:shop:orders"),
     (gettext_noop("Events"), "manager:shop:events"),
     (gettext_noop("Fitment"), "manager:shop:fitment"),
@@ -112,6 +113,7 @@ NOT_LISTED: Final = frozenset(
         "manager:shop:fitment_product",
         "manager:shop:closure_edit",  # VEN.20: needs a closure record
         "manager:shop:closure_remove",
+        "manager:shop:tax_regime_withdraw",  # VEN.11: needs a request record
         "manager:shop:order_invoice_issued",
         "manager:platform:shop_closures_vendor",  # VEN.20: needs a shop record
         "manager:platform:shop_closure_edit",
