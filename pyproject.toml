@@ -141,6 +141,7 @@ markers = [
   "e2e: Playwright against a live server",
   "consent_banner: e2e test that meets the consent banner (others start with a choice made)",
   "keep_seeded_territories: tax integration test that runs against the territories seeded by migration 0006 (TAX.7)",
+  "slow: migration round trips (OPS.7), a few seconds each; CI still runs them, `-m \"not slow\"` skips them locally",
   "security_slow: slow security cases, run nightly by security-nightly (SEC.5)",
   "security: attack scenarios in tests/security (SEC.5), run with the integration suite",
   "rate_change: ORD.20 amendment test whose standard rate changes from 22 % to 23 % by a TAX.6 validity period",
@@ -356,5 +357,13 @@ ignore_imports = ["apps.core.text -> django"]
 name = "The order amendment engine is pure: no Django, models or services (ARC.18, ORD.20)"
 type = "forbidden"
 source_modules = ["apps.orders.amendment_engine"]
+forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
+ignore_imports = ["apps.core.text -> django"]
+
+# VEN.8: the ledger <-> provider reconciliation matcher is pure too (same rule as ARC.18).
+[[tool.importlinter.contracts]]
+name = "The reconciliation engine is pure: no Django, models or services (ARC.18, VEN.8)"
+type = "forbidden"
+source_modules = ["apps.ledger.reconciliation_engine"]
 forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
 ignore_imports = ["apps.core.text -> django"]

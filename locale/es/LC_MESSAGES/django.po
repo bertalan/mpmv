@@ -1159,6 +1159,11 @@ msgstr "Acciones"
 msgid "Active"
 msgstr "Activo"
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Active vendors with no shipping method"
+msgstr "Vendedores activos sin método de envío"
+
 #: apps/manager/templates/manager/shop/_event_blocks.html
 #: themes/base/templates/components/garage_merge_notice.html
 msgid "Add"
@@ -1585,6 +1590,8 @@ msgstr[1] "Y %(counter)s más."
 
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.html
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.txt
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
 msgid "And %(more)s more."
 msgstr "Y %(more)s más."
 
@@ -2427,6 +2434,10 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Elija una licencia"
 
+#: apps/accounts/templates/email/accounts/activation_link/body.html
+msgid "Choose a new password"
+msgstr "Elige una nueva contraseña"
+
 #: apps/cms/blocks.py
 msgid "Choose a page of this site to link to. Fill in this or the web address below, not both."
 msgstr ""
@@ -3086,6 +3097,11 @@ msgstr "Cliente: resto cancelado"
 msgid "Customers see this text. A change is live at once and the moderators are told."
 msgstr ""
 "Los clientes ven este texto. Un cambio es visible de inmediato y se avisa a los moderadores."
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Daily shipping health check. Fix the problems in the staff admin."
+msgstr "Control diario de envíos. Corrija los problemas en la administración."
 
 #: apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/platform/dashboard.html
@@ -3751,6 +3767,11 @@ msgstr "entrega prevista del %(first)s al %(last)s"
 #: apps/orders/ui/present.py
 msgid "estimated delivery on %(day)s"
 msgstr "entrega prevista el %(day)s"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "EU countries that no shipping zone covers"
+msgstr "Países de la UE que ninguna zona de envío cubre"
 
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
@@ -4845,6 +4866,11 @@ msgstr ""
 #: apps/orders/templates/email/orders/staff_draft_link/body.txt
 msgid "If you did not ask for this cart, ignore this email: nothing happens."
 msgstr "Si no pediste este carrito, ignora este correo: no pasa nada."
+
+#: apps/accounts/templates/email/accounts/activation_link/body.html
+#: apps/accounts/templates/email/accounts/activation_link/body.txt
+msgid "If you did not expect this message, you can ignore it."
+msgstr "Si no esperabas este mensaje, puedes ignorarlo."
 
 #: apps/compliance/templates/compliance/includes/model_withdrawal_information.html
 msgid ""
@@ -8041,6 +8067,11 @@ msgstr ""
 "Se publica en la base de datos de transparencia de la UE: sin nombres, correos electrónicos, "
 "direcciones web ni números de teléfono. Déjelo vacío para el texto estándar."
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Published products without a weight"
+msgstr "Productos publicados sin peso"
+
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid ""
 "Publishing adds a new version and puts it in force. Orders already placed keep the version they "
@@ -8354,6 +8385,10 @@ msgstr "Recuerda las elecciones que hace, como su garaje o la disposición de la
 #: apps/vendors/templates/email/vendors/application_reminder/subject.txt
 msgid "Reminder: confirm your email address to finish your application"
 msgstr "Recordatorio: confirme su dirección de correo electrónico para terminar su solicitud"
+
+#: apps/accounts/templates/email/accounts/activation_link/subject.txt
+msgid "Reminder: set a new password for your account"
+msgstr "Recordatorio: define una nueva contraseña para tu cuenta"
 
 #: apps/accounts/templates/accounts/mfa/overview.html
 #: apps/accounts/templates/accounts/mfa/setup.html
@@ -9126,6 +9161,16 @@ msgstr "Envío"
 msgid "Shipping cost the shop absorbs"
 msgstr "Coste de envío a cargo de la tienda"
 
+#: apps/shipping/templates/email/shipping/health_report/subject.txt
+msgid "Shipping health check: %(counter)s problem"
+msgid_plural "Shipping health check: %(counter)s problems"
+msgstr[0] "Control de envíos: %(counter)s problema"
+msgstr[1] "Control de envíos: %(counter)s problemas"
+
+#: apps/shipping/templates/email/shipping/health_report/subject.txt
+msgid "Shipping health check: all clear"
+msgstr "Control de envíos: todo en orden"
+
 #: apps/manager/templates/manager/amendment.html
 msgid "Shipping held until"
 msgstr "Envío retenido hasta el"
@@ -9145,6 +9190,16 @@ msgstr "Método de envío"
 #: apps/orders/amendment_notices.py
 msgid "Shipping method changed to %(method)s"
 msgstr "Método de envío cambiado a %(method)s"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Shipping methods with gaps between weight bands"
+msgstr "Métodos de envío con huecos entre los tramos de peso"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Shipping methods without weight bands"
+msgstr "Métodos de envío sin tramos de peso"
 
 #: apps/manager/forms.py
 msgid "Shipping policy"
@@ -12585,6 +12640,34 @@ msgstr ""
 "La única dirección de contacto para las autoridades. La ley (artículo 11 del DSA) exige una; se "
 "publica en la página pública de contacto."
 
+#: apps/accounts/templates/email/accounts/service_notice/subject.txt
+msgid "The site has changed"
+msgstr "El sitio ha cambiado"
+
+#: apps/accounts/templates/email/accounts/activation_link/body.html
+#: apps/accounts/templates/email/accounts/activation_link/body.txt
+msgid ""
+"The site has changed and your account needs a new password. Open the link below within "
+"%(expires_hours)s hours and choose one."
+msgstr ""
+"El sitio ha cambiado y tu cuenta necesita una nueva contraseña. Abre el enlace de abajo en un "
+"plazo de %(expires_hours)s horas y elige una."
+
+#: apps/accounts/templates/email/accounts/service_notice/body.html
+#: apps/accounts/templates/email/accounts/service_notice/body.txt
+msgid ""
+"The site has changed. Your account is still here, but you need to set a new password before you "
+"sign in again. Go to the sign-in page, choose \"Forgot password\" and we will send you a link at "
+"once."
+msgstr ""
+"El sitio ha cambiado. Tu cuenta sigue ahí, pero debes definir una nueva contraseña antes de volver"
+" a iniciar sesión. Ve a la página de acceso, elige «Contraseña olvidada» y te enviaremos un enlace"
+" enseguida."
+
+#: apps/accounts/templates/email/accounts/activation_link/subject.txt
+msgid "The site has changed: set a new password for your account"
+msgstr "El sitio ha cambiado: define una nueva contraseña para tu cuenta"
+
 #: apps/seo/admin_views.py
 msgid "The site these settings belong to; each site has its own switch."
 msgstr "El sitio al que pertenecen estos ajustes; cada sitio tiene su propio interruptor."
@@ -14566,9 +14649,19 @@ msgstr "Guía para vendedores"
 msgid "Vendor moderation policies"
 msgstr "Políticas de moderación de los vendedores"
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Vendor zones with no default shipping method"
+msgstr "Zonas de vendedores sin método de envío predeterminado"
+
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "Vendors checked"
 msgstr "Vendedores comprobados"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Vendors that are not active but still have shipping methods"
+msgstr "Vendedores no activos que aún tienen métodos de envío"
 
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "Vendors whose badges would change"

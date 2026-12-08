@@ -39,6 +39,6 @@ REVERSE = "DROP FUNCTION business_time_zone_at(timestamptz);"
 
 
 class Migration(migrations.Migration):
-    dependencies = [("core", "0036_media_image_ai_origin")]
+    dependencies = [("core", "0037_cache_generation")]
 
     operations = [migrations.RunSQL(FORWARD, reverse_sql=REVERSE)]

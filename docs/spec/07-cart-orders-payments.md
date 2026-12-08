@@ -59,7 +59,11 @@ class ReturnRequest(Model):                    # withdrawal / return
 
 ### Order privacy fields (owner decisions D-29, D-30)
 - `Order.tax_retention_until`: 31 December of the order year plus 10, computed at order build in
-  the business time zone (D-31). `Order.privacy_status`: `active`, `restricted_tax_only`,
+  the business time zone (D-31). The "order year" is the year of the transaction: when a version
+  of a vendor order is written (v1 at payment, a later one for an amendment), the date moves to
+  31 December of the year of its latest tax date (`tax_on`) plus 10 if that is later. So an order
+  created on 30 December and paid on 2 January counts from the payment year. The database sets
+  it; it never moves earlier (CMP.12). `Order.privacy_status`: `active`, `restricted_tax_only`,
   `anonymized`, changed only by the scrub service (see [11](11-compliance.md), "Order data
   retention and archive").
 - The VIES log in the snapshot keeps the consultation time, the consultation number and the name
