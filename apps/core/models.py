@@ -204,6 +204,20 @@ def resolve_translation[TM: TranslationModel](
     return translations.resolve(candidates, language)
 
 
+class CacheGeneration(models.Model):
+    """A cache generation shared by every process (ARC.40), one row per cache name.
+
+    The payloads stay in the per-process LocMem cache, keyed by this number; the number lives here
+    because a bump kept in LocMem reaches only the process that made it. See `cache_generations`.
+    """
+
+    name = models.CharField(max_length=100, unique=True)
+    value = models.PositiveBigIntegerField(default=0)
+
+    def __str__(self) -> str:
+        return f"{self.name}={self.value}"
+
+
 class SiteLanguages(models.Model):
     """The languages the site serves, as last applied (I18N.15): one row.
 
