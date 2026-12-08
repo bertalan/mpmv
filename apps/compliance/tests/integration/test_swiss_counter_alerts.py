@@ -6,6 +6,7 @@ import logging
 from decimal import Decimal
 
 import pytest
+from django.conf import settings
 
 from apps.accounts.tests.factories import UserFactory
 from apps.compliance import services, tasks
@@ -77,7 +78,8 @@ def test_the_owners_get_it_in_their_language_and_dry_run_sends_nothing() -> None
 
     run()
     sent = set(OutboxEmail.objects.values_list("recipient", "language"))
-    assert sent == {(owner.email, "it"), (STAFF, "en")}
+    # The staff address has no profile: it gets the site's default language.
+    assert sent == {(owner.email, "it"), (STAFF, settings.LANGUAGE_CODE)}
 
 
 def test_a_new_year_alerts_again() -> None:

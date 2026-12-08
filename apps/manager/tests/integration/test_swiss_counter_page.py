@@ -10,7 +10,7 @@ from decimal import Decimal
 import pytest
 from django.conf import settings
 from django.test import Client
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.translation import gettext, override
 
 from apps.accounts.tests.factories import UserFactory
@@ -37,6 +37,12 @@ def localised(text: str) -> str:
         return gettext(text)
 
 
+def chf(amount: str) -> str:
+    """The amount as the page renders it: localized in the site language (decimal comma in it)."""
+    with override(settings.LANGUAGE_CODE):
+        return "CHF " + formats.localize(Decimal(amount))
+
+
 @pytest.mark.parametrize("role", ["config", "finance", "owner"])
 def test_the_tax_and_money_roles_read_the_current_year(role: str) -> None:
     configure(eur_chf_rate=Decimal("1"), valid_from=dt.datetime(2020, 1, 1, tzinfo=dt.UTC))
@@ -46,9 +52,9 @@ def test_the_tax_and_money_roles_read_the_current_year(role: str) -> None:
     page = client_for(role).get(PAGE)
     assert page.status_code == 200
     text = page.content.decode()
-    assert "CHF 40.00" in text
-    assert "CHF 100000.00" in text
-    assert "CHF 70000.00" in text  # the alert already sent
+    assert chf("40.00") in text
+    assert chf("100000.00") in text
+    assert chf("70000.00") in text  # the alert already sent
 
 
 def test_without_counter_data_the_page_says_so() -> None:
