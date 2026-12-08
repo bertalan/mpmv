@@ -66,6 +66,20 @@ def source_home() -> HomePage:
     return home
 
 
+def test_another_language_shows_the_english_landing_without_its_hreflang(
+    indexed: None, client: Client
+) -> None:
+    other = other_language()
+    copy = HomePage.objects.get(locale__language_code=other, depth=2)
+    assert copy.alias_of_id == source_home().pk
+
+    html = client.get(f"{language_prefix(other)}/").content.decode()
+    assert data.LANDING_HERO[0] in html
+    assert other not in HREFLANG.findall(html)
+    assert other not in HREFLANG.findall(client.get("/").content.decode())
+    assert primary_language() in HREFLANG.findall(html)
+
+
 def test_the_seed_builds_the_landing_from_existing_blocks(demo_seed: ChangeSet) -> None:
     kinds = [block.block_type for block in source_home().body]
     assert kinds == ["hero", *["paragraph"] * 4, "commission_terms", "strip", "faq", "cta", "cta"]
@@ -169,20 +183,6 @@ def test_a_second_run_changes_nothing(demo_seed: ChangeSet) -> None:
         for page in HomePage.objects.order_by("pk")
     ]
     assert after == before
-
-
-def test_another_language_shows_the_english_landing_without_its_hreflang(
-    indexed: None, client: Client
-) -> None:
-    other = other_language()
-    copy = HomePage.objects.get(locale__language_code=other, depth=2)
-    assert copy.alias_of_id == source_home().pk
-
-    html = client.get(f"{language_prefix(other)}/").content.decode()
-    assert data.LANDING_HERO[0] in html
-    assert other not in HREFLANG.findall(html)
-    assert other not in HREFLANG.findall(client.get("/").content.decode())
-    assert primary_language() in HREFLANG.findall(html)
 
 
 def _no_ids(page: HomePage) -> list[dict[str, object]]:

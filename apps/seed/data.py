@@ -562,7 +562,7 @@ VENDORS: Final = (
         exempt_country="",
         oss_since=dt.date(2025, 7, 1),
         identity={
-            "registered_street": "Beispielstrasse",
+            "registered_street": "Beispielstraße",
             "registered_street_number": "4",
             "registered_postal_code": "10115",
             "registered_city": "Berlin",

@@ -8,7 +8,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('cms', '0029_card_images'),
+        ('cms', '0030_page_editors_event_translations'),
     ]
 
     operations = [
