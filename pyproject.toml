@@ -360,6 +360,14 @@ source_modules = ["apps.orders.amendment_engine"]
 forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
 ignore_imports = ["apps.core.text -> django"]
 
+# SEO.6: the page cache rules are a pure module too (same rule as ARC.18).
+[[tool.importlinter.contracts]]
+name = "The page cache engine is pure: no Django, models or services (ARC.18, SEO.6)"
+type = "forbidden"
+source_modules = ["apps.seo.page_cache_engine"]
+forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
+ignore_imports = ["apps.core.text -> django"]
+
 # VEN.8: the ledger <-> provider reconciliation matcher is pure too (same rule as ARC.18).
 [[tool.importlinter.contracts]]
 name = "The reconciliation engine is pure: no Django, models or services (ARC.18, VEN.8)"
