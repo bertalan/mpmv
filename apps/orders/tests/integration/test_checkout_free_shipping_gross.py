@@ -16,7 +16,7 @@ from apps.catalog.tests.factories import ProductFactory
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog
 from apps.core.tests.factories import PlatformOperatorFactory, utc
-from apps.orders import checkout
+from apps.orders import checkout, engine
 from apps.shipping.tests.factories import (
     ShippingMethodFactory,
     ShippingMethodTranslationFactory,
@@ -24,6 +24,7 @@ from apps.shipping.tests.factories import (
     WeightBandFactory,
 )
 from apps.tax import engine as tax
+from apps.tax.models import TaxRate
 from apps.tax.tests.factories import TaxRateFactory, VatValidationFactory, VendorTaxProfileFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory
@@ -49,10 +50,10 @@ def tax_setup() -> None:
         )
 
 
-def vendor(threshold: str, *, countries: tuple[str, ...] = ("IT",)) -> Vendor:
+def vendor(threshold: str, *, countries: tuple[str, ...] = ("IT",), oss: bool = False) -> Vendor:
     """An active Italian vendor, one IT/DE method 0-5 kg 9.90 net, free from `threshold`."""
     found = VendorFactory.create(status=Vendor.Status.ACTIVE, country="IT", sells_online=True)
-    VendorTaxProfileFactory.create(vendor=found, valid_from=utc(2027, 1, 1))
+    VendorTaxProfileFactory.create(vendor=found, valid_from=utc(2027, 1, 1), oss=oss)
     method = ShippingMethodFactory.create(
         vendor=found,
         zone=ShippingZoneFactory.create(countries=list(countries)),
@@ -128,12 +129,38 @@ def test_two_packages_are_compared_each_on_its_own() -> None:
     assert shipping_of(cart) == [D("9.90"), D("9.90")]
 
 
-def test_a_reverse_charge_business_meets_the_threshold_like_a_consumer() -> None:
-    """45.00 net to Germany: the business pays no VAT, yet 45.00 net is 53.55 gross at the
-    German 19%, so it is free from 50.00 for the business and for the consumer alike."""
-    cart = CartFactory.create()
-    add(cart, vendor("50.00", countries=("IT", "DE")), "45.00")
+def test_a_reverse_charge_business_is_compared_on_the_destination_consumer_rate() -> None:
+    """An OSS vendor to Germany: the consumer gross is at the German 19%, not the vendor's 22%.
+    42.00 net is 49.98 (paid below 50.00, though the vendor's rate would give 51.24) and 42.02
+    net is exactly 50.00 (free). The business and the consumer get the same outcome."""
     de = {**ADDRESS, "country": "DE", "postcode": "10115"}
     vat = VatValidationFactory.create(country="DE", result=tax.VAT_VALID, checked_at=NOW)
-    assert shipping_of(cart, de, customer_vat=vat) == [D("0.00")]
-    assert shipping_of(cart, de) == [D("0.00")]
+    for net, expected in (("42.00", D("9.90")), ("42.02", D("0.00"))):
+        cart = CartFactory.create()
+        add(cart, vendor("50.00", countries=("IT", "DE"), oss=True), net)
+        assert shipping_of(cart, de, customer_vat=vat) == [expected]
+        assert shipping_of(cart, de) == [expected]
+
+
+def test_a_missing_consumer_rate_charges_shipping_and_never_blocks_the_sale() -> None:
+    """The reverse-charge decision needs no German rate, the consumer one does: with none in
+    force the threshold is not met, the package stays ready and pays shipping."""
+    cart = CartFactory.create()
+    add(cart, vendor("1.00", countries=("IT", "DE"), oss=True), "100.00")
+    TaxRate.objects.filter(country="DE").delete()
+    de = {**ADDRESS, "country": "DE", "postcode": "10115"}
+    vat = VatValidationFactory.create(country="DE", result=tax.VAT_VALID, checked_at=NOW)
+    result = checkout.build_checkout(cart, de, now=NOW, customer_vat=vat)
+    (package,) = result.packages
+    assert package.state == engine.READY
+    assert package.totals is not None
+    assert package.totals.shipping_net == D("9.90")
+
+
+def test_the_gross_is_summed_per_line_not_rounded_on_the_total() -> None:
+    """Two lines of 0.05 net at 10%: 0.06 + 0.06 = 0.12 per line (0.11 on the total)."""
+    cart = CartFactory.create()
+    seller = vendor("0.12")
+    add(cart, seller, "0.05", fiscal_category=Product.FiscalCategory.REDUCED)
+    add(cart, seller, "0.05", fiscal_category=Product.FiscalCategory.REDUCED)
+    assert shipping_of(cart) == [D("0.00")]

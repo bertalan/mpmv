@@ -289,13 +289,6 @@ class TestFreeShipping:  # rule 6
         assert isinstance(outcome, Rates)
         assert outcome.rates[0].net == D("9.90")
 
-    def test_each_package_is_compared_on_its_own(self) -> None:
-        free = method(free_shipping_threshold=D("50.00"))
-        for vendor_goods in ("30.00", "30.00"):
-            outcome = quote_shipping(package(goods=vendor_goods), ROME, cfg(free))
-            assert isinstance(outcome, Rates)
-            assert outcome.rates[0].net == D("9.90")
-
     def test_free_shipping_beyond_the_last_band_with_quote_policy_still_quotes(self) -> None:
         free = method(free_shipping_threshold=D("10.00"), over_max_weight=engine.QUOTE)
         outcome = quote_shipping(package("12", goods="500"), ROME, cfg(free))

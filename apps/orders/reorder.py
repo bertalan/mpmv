@@ -136,9 +136,10 @@ def _undeliverable(
     blocked: set[ItemKey] = set()
     for group in by_vendor.values():
         vendor = group[0].product.vendor  # type: ignore[union-attr]
-        package = shipping_engine.VendorPackage(
-            vendor_id=vendor.pk,
-            lines=tuple(
+        lines = []
+        for i in group:
+            net = _unit_net(i)
+            lines.append(
                 shipping_engine.PackageLine(
                     weight_kg=_unit_weight(i.product, i.variant),  # type: ignore[arg-type]
                     quantity=i.quantity,
@@ -146,10 +147,8 @@ def _undeliverable(
                     # Only Blocked is read here, which a free shipping never changes.
                     gross_goods=net,
                 )
-                for i in group
-                for net in (_unit_net(i),)
-            ),
-        )
+            )
+        package = shipping_engine.VendorPackage(vendor_id=vendor.pk, lines=tuple(lines))
         outcome = quote_shipping(vendor, package, destination, language=language or "en")
         if isinstance(outcome, shipping_engine.Blocked):
             blocked.update(i.key for i in group)

@@ -255,6 +255,7 @@ def _rates(
     snapshot: am.VersionSnapshot,
     destination: shipping_engine.Destination,
     place: str,
+    at: dt.datetime | None = None,
 ) -> tuple[shipping_engine.ShippingRate, ...]:
     """The exact rates of the package to `destination`, or a plain refusal."""
     try:
@@ -262,11 +263,15 @@ def _rates(
             sub.vendor,
             destination_country=destination.country,
             destination_postcode=destination.postcode or None,
+            at=at,
         )
         package = _package(sub, snapshot, consumer_tax)
     except (tax_engine.BlockingTaxError, LookupError) as error:
         raise AmendmentBlocked(
-            gettext("VAT cannot be decided for a delivery to %(place)s (%(why)s).")
+            gettext(
+                "VAT cannot be decided for a delivery to %(place)s, so the address cannot be "
+                "changed to it (%(why)s)."
+            )
             % {"place": place, "why": error}
         ) from None
     outcome = quote_shipping(sub.vendor, package, destination, language=sub.order.language)
@@ -364,7 +369,7 @@ def check_destination(
             )
             % {"place": place}
         )
-    rates = _rates(sub, snapshot, destination, place)
+    rates = _rates(sub, snapshot, destination, place, at=at)
     current = next((r for r in rates if r.key == snapshot.shipping.key), None)
     if current is None:
         raise AmendmentBlocked(
@@ -420,7 +425,7 @@ def _recompute(
                 str(address_after.get("state") or ""),
             )
             place = _place(destination.country, destination.postcode)
-            rates = _rates(sub, snapshot, destination, place)
+            rates = _rates(sub, snapshot, destination, place, at=at)
             rate = next((r for r in rates if r.key == change.offer.key), None)
             if rate is None:
                 raise AmendmentRefused(
@@ -454,7 +459,7 @@ def _recompute(
     )
     try:
         preview = am.recompute_vendor_order(snapshot, resolved, ctx)
-        requoted = _requote_lighter(sub, snapshot, preview, resolved, address_after)
+        requoted = _requote_lighter(sub, snapshot, preview, resolved, address_after, at)
         if requoted is not None:
             ctx = replace(ctx, requoted_shipping_net=requoted)
             preview = am.recompute_vendor_order(snapshot, resolved, ctx)
@@ -471,6 +476,7 @@ def _requote_lighter(
     preview: am.AmendmentPreview,
     changes: Sequence[am.AmendmentChange],
     address: Mapping[str, Any],
+    at: dt.datetime,
 ) -> Decimal | None:
     """Owner decision 2026-11-16 (choice 4): after a removal or a lower quantity, quote the
     package's same method again for the lighter package (snapshot weights). Returns the new net,
@@ -486,7 +492,7 @@ def _requote_lighter(
             str(address.get("postcode") or ""),
             str(address.get("state") or ""),
         )
-        rates = _rates(sub, preview.after, destination, "the delivery address")
+        rates = _rates(sub, preview.after, destination, "the delivery address", at=at)
     except (AmendmentRefused, InvalidCountry):
         return None
     rate = next((r for r in rates if r.key == snapshot.shipping.key), None)

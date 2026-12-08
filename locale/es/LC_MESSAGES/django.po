@@ -4975,11 +4975,12 @@ msgstr "En tienda"
 
 #: apps/shipping/models.py
 msgid ""
-"In the rate calculation, shipping is free when the goods in the package are worth at least this "
-"amount, without VAT. Leave it empty for no free shipping."
+"In the rate calculation, shipping is free when the goods in a vendor's package are worth at least "
+"this amount, VAT included and before any coupon. Leave it empty for no free shipping."
 msgstr ""
-"En el cálculo de tarifas, el envío es gratuito cuando la mercancía del paquete vale al menos este "
-"importe, sin IVA. Déjelo vacío si no desea envío gratuito."
+"En el cálculo de las tarifas, el envío es gratuito cuando la mercancía del paquete de un vendedor "
+"vale al menos este importe, con IVA incluido y antes de cualquier cupón. Deje el campo vacío si no"
+" desea envío gratuito."
 
 #: apps/manager/forms.py
 msgid "In the store"

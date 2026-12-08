@@ -329,6 +329,39 @@ def _blocked(summary: engine.PackageSummary, block: engine.Block) -> engine.Pack
     )
 
 
+def _consumer_decisions(
+    vendor: Vendor,
+    cart_lines: Sequence[CartLine],
+    ctx: tax_engine.TaxContext,
+    destination: shipping_engine.Destination,
+    customer_vat: VatValidation | None,
+    now: dt.datetime,
+) -> list[tax_engine.TaxDecision | None]:
+    """The goods tax decision of each line as a CONSUMER at the destination, the base of the
+    free-shipping gross (SHP.17): a business buyer (reverse charge, net prices) meets the
+    threshold on the same goods as a consumer. A lookup that fails (a missing destination rate)
+    gives None for every line: the threshold is then not met and shipping is charged, the sale
+    is never blocked for it."""
+    try:
+        consumer_ctx = (
+            ctx
+            if customer_vat is None
+            else tax_services.build_tax_context(
+                vendor,
+                destination_country=destination.country,
+                destination_postcode=destination.postcode or None,
+                customer_vat=None,
+                at=now,
+            )
+        )
+        return [
+            tax_engine.resolve_goods_tax(consumer_ctx, line.product.fiscal_category)
+            for line in cart_lines
+        ]
+    except (tax_engine.BlockingTaxError, InvalidCountry, LookupError):
+        return [None] * len(cart_lines)
+
+
 def _package(
     package: cart_engine.VendorPackage[CartLine],
     vendor: Vendor,
@@ -392,28 +425,15 @@ def _package(
         decisions = [
             tax_engine.resolve_goods_tax(ctx, line.product.fiscal_category) for line in cart_lines
         ]
-        # The free-shipping threshold reads the CONSUMER gross, so a business buyer (reverse
-        # charge, net prices) meets it on the same goods as a consumer (SHP.17).
-        consumer_ctx = (
-            ctx
-            if not customer_vat
-            else tax_services.build_tax_context(
-                vendor,
-                destination_country=destination.country,
-                destination_postcode=destination.postcode or None,
-                customer_vat=None,
-                at=now,
-            )
-        )
-        consumer_decisions = [
-            tax_engine.resolve_goods_tax(consumer_ctx, line.product.fiscal_category)
-            for line in cart_lines
-        ]
     except (tax_engine.BlockingTaxError, InvalidCountry, LookupError) as error:
         return stop(
             engine.BLOCKED,
             _block(engine.TAX_BLOCKED, f"VAT cannot be calculated for this package: {error}", vid),
         )
+
+    consumer_decisions = _consumer_decisions(
+        vendor, cart_lines, ctx, destination, customer_vat, now
+    )
 
     inputs: list[engine.PackageLineInput] = []
     for line, priced, decision in zip(cart_lines, package.lines, decisions, strict=True):
@@ -437,8 +457,12 @@ def _package(
                 quantity=line.quantity,
                 net_goods=round_line(i.unit_price_net * i.quantity - i.discount_net),
                 # Before any coupon, each line at its own consumer rate (SHP.17).
-                gross_goods=tax_engine.gross_amount(
-                    round_line(i.unit_price_net * i.quantity), consumer.rate
+                gross_goods=(
+                    _ZERO
+                    if consumer is None
+                    else tax_engine.gross_amount(
+                        round_line(i.unit_price_net * i.quantity), consumer.rate
+                    )
                 ),
             )
             for line, i, consumer in zip(cart_lines, inputs, consumer_decisions, strict=True)
