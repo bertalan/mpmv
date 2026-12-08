@@ -15,8 +15,6 @@ import re
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from apps.core.indexing import PRIVATE_PATHS
-
 KEY_PREFIX = "mpmv:page:"
 
 _NONCE_ATTR = re.compile(rb"\snonce\s*=", re.IGNORECASE)
@@ -77,6 +75,7 @@ def request_bypass_reason(
     cookie_names: Collection[str],
     bypass_cookies: Collection[str],
     authorization: bool,
+    private_paths: Collection[str],
 ) -> str | None:
     """Why this request never reads from or writes to the cache, or None."""
     if method != "GET":
@@ -87,7 +86,7 @@ def request_bypass_reason(
         return "authorization"
     if any(name in bypass_cookies for name in cookie_names):
         return "cookie"
-    if any(path.startswith(prefix) for prefix in PRIVATE_PATHS):
+    if any(path.startswith(prefix) for prefix in private_paths):
         return "private area"
     if "//" in path:
         # Wagtail routing ignores empty path parts: `/a//b/` and `/a/b/` are the same page, so

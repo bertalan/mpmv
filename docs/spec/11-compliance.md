@@ -253,7 +253,7 @@ class CountryWarningLanguages(Model):   # platform data: country -> accepted war
 
 | Data | Legal basis | Period | End action |
 |---|---|---|---|
-| Order snapshot (`Order`, `VendorOrder`, `OrderLine`: amounts, country, rate, nature code, commission rule) | GDPR 6(1)(c), 17(3)(b); c.c. art. 2220 | 10 years from the end of the calendar year of the order (`tax_retention_until`); `active`, then `restricted_tax_only`, then `anonymized` | Personal fields anonymised from the day after `tax_retention_until`, at once for never-paid orders; amounts, countries, dates, rates and nature codes kept |
+| Order snapshot (`Order`, `VendorOrder`, `OrderLine`: amounts, country, rate, nature code, commission rule) | GDPR 6(1)(c), 17(3)(b); c.c. art. 2220 | 10 years from the end of the calendar year of the order (`tax_retention_until`), which is the year of its latest tax date: the payment, or an amendment taxed later ([07](07-cart-orders-payments.md)); `active`, then `restricted_tax_only`, then `anonymized` | Personal fields anonymised from the day after `tax_retention_until`, at once for never-paid orders; amounts, countries, dates, rates and nature codes kept |
 | Invoice and fiscal fields (name or company, VAT and tax ids, billing and shipping addresses, email, goods description) | VAT directive art. 242a; DPR 633/72 art. 39; c.c. art. 2220 | 10 years from the end of the calendar year; immutable | Final anonymisation (placeholders or hashes) |
 | VIES log (consultation time, number and the name VIES returned) | Reg. 282/2011 art. 54c; DPR 633/72 art. 39 | 10 years from the end of the calendar year of the order | Final anonymisation |
 | Proof of dispatch (place of dispatch and arrival, carrier reference; transport-proof files in the private bucket) | Reg. 282/2011 art. 54c; VAT directive art. 242a | 10 years from the end of the calendar year of the order | Fields anonymised; files with names or signatures deleted |
@@ -261,7 +261,7 @@ class CountryWarningLanguages(Model):   # platform data: country -> accepted war
 | Account profile (login, name, phone, language, MFA) | GDPR 6(1)(b) | While the account exists | Anonymised on erasure (at once, or when the last open order closes); the order snapshots are untouched except for the move to `restricted_tax_only` |
 | Carts, preferences, logs | GDPR 6(1)(b) and (f) | While the account exists; logs per the operations retention setting | Deleted on erasure, together with saved addresses and payment methods |
 | Contract evidence (vendor contracts, signatures, timestamp tokens) | GDPR 17(3)(e); limitation period | Whole relationship plus 10 years (proposed default) | Files deleted by the retention job |
-| CMP.12 records (art. 242a facilitated supplies) | VAT directive art. 242a; Reg. 282/2011 art. 54c | 10 years from the end of the year of the transaction | Deleted or anonymised by the retention job; outside erasure |
+| CMP.12 records (art. 242a facilitated supplies) | VAT directive art. 242a; Reg. 282/2011 art. 54c | 10 years from the end of the year of the transaction (the latest tax date of the order, as `tax_retention_until`); no separate copy, the records are read from the order snapshots | Anonymised with the order snapshot by the retention job (amounts, countries, dates, rates and nature codes kept); outside erasure |
 | API mutation log (key id, vendor, endpoint, method, status, time, IP address; no body, token or personal data) | GDPR 6(1)(f), security and accountability of the API | 12 months from the call (owner decision Q-14, CORE.29) | Deleted by the nightly job `api.purge_mutation_log`; outside erasure, which it does not hold |
 | Payment data | GDPR 6(1)(b) and (c) | Stripe holds the card; we keep the payment reference per the order snapshot, and the issuer or IP country only as location evidence for the order period | Anonymised or deleted with the order |
 
@@ -783,7 +783,9 @@ by its own setting, off by default.
   recipient service agreement, is kept as data and checked against Stripe at review time
   (UNCERTAIN for Serbia and China). Charges and transfers stay in EUR, the payout currency and its
   conversion follow the Stripe account. A country without support keeps the vendor `on_request`
-  (the D-19 pattern) or out of the allowed set. Builds on VEN.6 and PAY.3.
+  (the D-19 pattern) or out of the allowed set. Builds on VEN.6 and PAY.3. If multi-currency is
+  enabled (D-50, [19](19-multi-currency.md)), the charge and transfer currency for a vendor whose
+  currency is not EUR is D-51 and this item is revisited in CUR.16.
 
 ### Accounting connector: data flow to invoicing software (D-48) `[P1]` (CMP.39 is P2)
 Owner decision of 2026-11-16 (D-48), extending the owner answer to Q-68 (2026-11-07). The platform
