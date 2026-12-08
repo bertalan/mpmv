@@ -2055,6 +2055,11 @@ msgstr "bloque %(number)s, %(label)s"
 msgid "Blocked"
 msgstr "Bloqueado"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "blocking"
+msgstr "bloqueantes"
+
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Body text with a %(link)s."
 msgstr "Texto del cuerpo con un %(link)s."
@@ -3908,6 +3913,11 @@ msgstr "Solicitudes de supresión"
 msgid "Error"
 msgstr "Error"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "errors"
+msgstr "errores"
+
 #: apps/orders/ui/present.py
 msgid "estimated delivery from %(first)s to %(last)s"
 msgstr "entrega prevista del %(first)s al %(last)s"
@@ -4099,6 +4109,11 @@ msgstr "Hechos y circunstancias en los que se basa la decisión"
 #: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid "Fail"
 msgstr "No conforme"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "failed"
+msgstr "fallidas"
 
 #: apps/catalog/templates/catalog/admin/rendition_monitor.html
 msgid "Failed render jobs"
@@ -5018,6 +5033,11 @@ msgstr ""
 msgid "Identity and contact"
 msgstr "Identidad y contacto"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Identity anomalies"
+msgstr "Anomalías de identidad"
+
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.txt
 msgid "If it was not you, ignore this email: your password stays as it is."
@@ -5221,6 +5241,17 @@ msgstr "Precio orientativo. Importe final al finalizar la compra."
 msgid "Information"
 msgstr "Información"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Ingest report for %(day)s"
+msgstr "Informe de importación del %(day)s"
+
+#: apps/ingest/templates/email/ingest/daily_report/subject.txt
+msgid "Ingest report for %(day)s: %(runs_total)s runs, %(anomaly_count)s identity anomalies"
+msgstr ""
+"Informe de importación del %(day)s: %(runs_total)s ejecuciones, %(anomaly_count)s anomalías de "
+"identidad"
+
 #: apps/manager/templates/manager/shop/link_dialog.html
 msgid "Insert link"
 msgstr "Insertar enlace"
@@ -5339,9 +5370,19 @@ msgstr "Artículos a los precios de hoy (netos)"
 msgid "Items in the current version"
 msgstr "Artículos de la versión actual"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Items missing from the feed"
+msgstr "Artículos ausentes del feed"
+
 #: apps/manager/fitment_forms.py
 msgid "Items reveal sensitive information"
 msgstr "Los artículos revelan información sensible"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Items seen"
+msgstr "Artículos leídos"
 
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.html
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.txt
@@ -9067,6 +9108,16 @@ msgstr "Resumen y pago"
 msgid "Review excerpt length"
 msgstr "Longitud del extracto de la reseña"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Review items opened today"
+msgstr "Elementos de revisión abiertos hoy"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Review items still open"
+msgstr "Elementos de revisión aún abiertos"
+
 #: apps/manager/product_views.py
 msgid "reviewed"
 msgstr "revisada"
@@ -9120,6 +9171,11 @@ msgstr "Filas a la espera de un elemento no aprobado"
 msgid "RSS feed"
 msgstr "Canal RSS"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Runs"
+msgstr "Ejecuciones"
+
 #: apps/orders/templates/orders/staff/simulator.html
 msgid ""
 "Runs a virtual cart through the checkout: the same shipping quote and VAT as a real order. Nothing"
@@ -9127,6 +9183,11 @@ msgid ""
 msgstr ""
 "Pasa un carrito virtual por el checkout: el mismo presupuesto de envío y el mismo IVA que un "
 "pedido real. No se guarda nada."
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Runs with errors"
+msgstr "Ejecuciones con errores"
 
 #: apps/compliance/templates/compliance/subprocessors.html
 msgid "Safeguard"
@@ -9897,6 +9958,11 @@ msgstr "Saltar el mapa"
 msgid "Skip to main content"
 msgstr "Saltar al contenido principal"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "skipped"
+msgstr "omitidos"
+
 #: apps/catalog/templates/catalog/product.html apps/manager/fitment_shop_views.py
 #: apps/manager/product_views.py apps/manager/templates/manager/platform/product.html
 #: apps/manager/templates/manager/shop/order.html themes/ride/templates/catalog/product.html
@@ -10050,6 +10116,11 @@ msgstr "origen"
 msgid "Source address"
 msgstr "Dirección de la fuente"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Sources that could not be read"
+msgstr "Fuentes que no se pudieron leer"
+
 #: apps/manager/country_names.py
 msgid "Spain"
 msgstr "España"
@@ -10087,6 +10158,11 @@ msgid ""
 msgstr ""
 "Solo para el personal: el número de usuario del vendedor en el sistema antiguo, que se conserva "
 "para vincular los datos migrados. Déjelo como está."
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Stale review items"
+msgstr "Elementos de revisión obsoletos"
 
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid "Standard clause on applicable law and court"
@@ -14976,6 +15052,11 @@ msgstr "Escriba las palabras exactamente como se indican."
 msgid "Type the words shown above, in capitals, to end every session."
 msgstr "Escriba en mayúsculas las palabras indicadas arriba para cerrar todas las sesiones."
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "unchanged"
+msgstr "sin cambios"
+
 #: apps/manager/fitment_views.py
 msgid "Under"
 msgstr "Bajo"
@@ -15076,6 +15157,11 @@ msgstr "Actualizar el carrito"
 #: apps/orders/templates/orders/_review_body.html themes/ride/templates/orders/_review_body.html
 msgid "Update shipping"
 msgstr "Actualizar el envío"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "updated"
+msgstr "actualizados"
 
 #: apps/manager/media.py apps/manager/templates/manager/shop/event_images.html
 msgid "Upload"
