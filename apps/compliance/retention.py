@@ -56,7 +56,7 @@ def _due(order: Order, now: dt.datetime) -> str:
     tz = business_tz()
     if engine.anonymisable_at_once(
         order.state, order.paid_at, order.created_at, now
-    ) or engine.anonymisation_due(order.created_at, now, tz):
+    ) or engine.anonymisation_due(order.tax_retention_until, now, tz):
         return "anonymise"
     if (
         order.privacy_status == "active"
