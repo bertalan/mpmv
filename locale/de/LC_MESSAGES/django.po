@@ -3422,6 +3422,10 @@ msgstr "Route in Google Maps"
 msgid "Directions on OpenStreetMap"
 msgstr "Route auf OpenStreetMap"
 
+#: apps/seo/feed_pairs.py
+msgid "Disabling these pairs deletes their items from Google: %(pairs)s."
+msgstr "Das Deaktivieren dieser Paare löscht ihre Artikel bei Google: %(pairs)s."
+
 #: apps/manager/templates/manager/amendment.html
 msgid "Discard the draft"
 msgstr "Entwurf verwerfen"
@@ -5692,6 +5696,14 @@ msgstr "Menü"
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Menu on the band"
 msgstr "Menü auf dem Band"
+
+#: apps/seo/models.py
+msgid "Merchant data source"
+msgstr "Merchant-Datenquelle"
+
+#: apps/seo/models.py
+msgid "Merchant data sources"
+msgstr "Merchant-Datenquellen"
 
 #: apps/catalog/templates/admin/catalog/brand/merge.html
 msgid "Merge"

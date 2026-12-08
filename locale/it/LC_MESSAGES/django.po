@@ -3380,6 +3380,10 @@ msgstr "Indicazioni su Google Maps"
 msgid "Directions on OpenStreetMap"
 msgstr "Indicazioni su OpenStreetMap"
 
+#: apps/seo/feed_pairs.py
+msgid "Disabling these pairs deletes their items from Google: %(pairs)s."
+msgstr "La disattivazione di queste coppie elimina i loro articoli da Google: %(pairs)s."
+
 #: apps/manager/templates/manager/amendment.html
 msgid "Discard the draft"
 msgstr "Scarta la bozza"
@@ -5636,6 +5640,14 @@ msgstr "Menu"
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Menu on the band"
 msgstr "Menu sulla fascia"
+
+#: apps/seo/models.py
+msgid "Merchant data source"
+msgstr "Origine dati Merchant"
+
+#: apps/seo/models.py
+msgid "Merchant data sources"
+msgstr "Origini dati Merchant"
 
 #: apps/catalog/templates/admin/catalog/brand/merge.html
 msgid "Merge"
