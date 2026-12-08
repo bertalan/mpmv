@@ -10,7 +10,6 @@ panel) are caught by the model signals.
 from typing import Any
 
 from django.apps import apps as django_apps
-from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from wagtail.contrib.settings.models import BaseGenericSetting, BaseSiteSetting
 from wagtail.models import (
@@ -40,7 +39,7 @@ _UID = "seo-page-cache-drop"
 def drop_cache(**_kwargs: Any) -> None:
     """After the change is committed, never before: a page rendered between the signal and the
     commit would still read the old rows and be stored under the new generation."""
-    transaction.on_commit(page_cache.invalidate, robust=True)
+    page_cache.invalidate_on_commit()
 
 
 CONTENT_MODELS = (

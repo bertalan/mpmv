@@ -24,7 +24,7 @@ pytestmark = pytest.mark.django_db
 def commit_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
     """The test transaction never commits: run `on_commit` callbacks at once."""
     monkeypatch.setattr(
-        "apps.seo.signals.transaction.on_commit", lambda func, **_kw: func(), raising=True
+        "apps.seo.page_cache.transaction.on_commit", lambda func, **_kw: func(), raising=True
     )
     monkeypatch.setattr(
         "apps.core.public_cache.transaction.on_commit", lambda func, **_kw: func(), raising=True
