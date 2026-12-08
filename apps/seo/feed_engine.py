@@ -2,19 +2,21 @@
 
 `build_items` turns product snapshots (gathered by `apps.seo.feed`) into feed items and drops what
 must not be listed: a product that is not published, not sold online (on request, Q-31, or
-catalogue only, Q-33) or without a price the tax engine decided. The price in a snapshot is the
-gross consumer price; the engine never computes tax. The MPN is the product's own `mpn` field,
-never the vendor SKU. `feed_xml` writes an RSS 2.0 feed with the `g:` namespace; every value goes
-through `escape` and characters XML cannot hold are removed.
+catalogue only, Q-33), without a price the tax engine decided, or that checkout cannot ship (no
+weight, no band for its weight, no method: `shipping_gap`). An item is never listed without
+`g:shipping`, which Merchant would price from the account settings, not from checkout. The price
+in a snapshot is the gross consumer price; the engine never computes tax. The MPN is the
+product's own `mpn` field, never the vendor SKU. `feed_xml` writes an RSS 2.0 feed with the `g:`
+namespace; every value goes through `escape` and characters XML cannot hold are removed.
 """
 
 import re
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Collection, Iterable
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from xml.sax.saxutils import escape
 
-from apps.shipping.engine import unit_weight_kg
+from apps.shipping.engine import SKIP_WEIGHT_NOT_PRICED, free_shipping_applies, unit_weight_kg
 
 PUBLISHED = "published"
 BUY = "buy"
@@ -29,6 +31,11 @@ NAMESPACE = "http://base.google.com/ns/1.0"
 _ILLEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f￾￿]")
 _CENT = Decimal("0.01")
 
+# Why an item checkout cannot ship is left out: the codes of SEO.21 (`merchant_items`).
+NO_WEIGHT = "no_weight"  # no weight, or 0: no checkout quote
+NO_SHIPPING_FOR_WEIGHT = "no_shipping_for_weight"  # the vendor ships, no band prices the weight
+NO_SHIPPING_METHOD = "no_shipping_method"  # no shipping entry for the vendor at all
+
 
 @dataclass(frozen=True)
 class FeedShipping:
@@ -41,6 +48,11 @@ class FeedShipping:
     currency: str
     weight_kg: Decimal  # the unit weight priced, kg to 3 decimals as checkout rounds it
     postal_codes: tuple[str, ...] = ()
+    # The method's free-shipping threshold on the NET goods value and the gross price checkout
+    # charges once an item alone reaches it (0.00, or an area's surcharge alone); None: no
+    # threshold. `applicable_shipping` applies them to the item's own net price.
+    free_from_net: Decimal | None = None
+    free_price: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +77,8 @@ class FeedProduct:
     google_category_id: int | None = None
     weight_kg: Decimal | None = None
     shipping: tuple[FeedShipping, ...] = ()
+    price_net: Decimal | None = None  # the net unit price checkout compares with the threshold
+    vendor_id: int | None = None  # whose shipping skips explain a missing entry (`shipping_gap`)
 
 
 @dataclass(frozen=True)
@@ -95,14 +109,35 @@ def money(amount: Decimal, currency: str) -> str:
 
 
 def applicable_shipping(
-    entries: Iterable[FeedShipping], weight_kg: Decimal | None
+    entries: Iterable[FeedShipping], weight_kg: Decimal | None, price_net: Decimal | None = None
 ) -> tuple[FeedShipping, ...]:
-    """The entries priced for this item's weight (the weight as checkout rounds it); none for an
-    item without weight."""
+    """The entries priced for this item's weight (the weight as checkout rounds it), each at what
+    checkout charges for the item alone: the free price once its net price reaches the method's
+    threshold (`free_shipping_applies`, checkout's own rule). None for an item without weight;
+    without a net price the full price stays (never below checkout)."""
     if weight_kg is None:
         return ()
     weight = unit_weight_kg(weight_kg)
-    return tuple(e for e in entries if e.weight_kg == weight)
+    return tuple(_at_price(e, price_net) for e in entries if e.weight_kg == weight)
+
+
+def _at_price(entry: FeedShipping, price_net: Decimal | None) -> FeedShipping:
+    if entry.free_price is None or not free_shipping_applies(entry.free_from_net, price_net):
+        return entry
+    return replace(entry, price=entry.free_price)
+
+
+def shipping_gap(product: FeedProduct, skips: Collection[str] = ()) -> str | None:
+    """Why checkout cannot ship the item, None when an entry prices its weight. `skips` are the
+    export's skip reasons for the vendor: a vendor whose only weights no band prices has no entry
+    at all, and `weight_not_priced` tells that apart from a vendor without a method."""
+    if applicable_shipping(product.shipping, product.weight_kg):
+        return None
+    if product.weight_kg is None or product.weight_kg <= 0:
+        return NO_WEIGHT
+    if product.shipping or SKIP_WEIGHT_NOT_PRICED in skips:
+        return NO_SHIPPING_FOR_WEIGHT
+    return NO_SHIPPING_METHOD
 
 
 def listed(product: FeedProduct) -> bool:
@@ -119,6 +154,9 @@ def listed(product: FeedProduct) -> bool:
 def build_item(product: FeedProduct) -> FeedItem | None:
     if not listed(product) or product.price_gross is None:
         return None
+    shipping = applicable_shipping(product.shipping, product.weight_kg, product.price_net)
+    if not shipping:  # checkout cannot ship it (`shipping_gap`): never listed without shipping
+        return None
     return FeedItem(
         id=item_id(product),
         title=product.title.strip()[:MAX_TITLE],
@@ -132,7 +170,7 @@ def build_item(product: FeedProduct) -> FeedItem | None:
         brand=product.brand,
         google_category_id=product.google_category_id,
         identifier_exists=bool(product.gtin or (product.mpn and product.brand)),
-        shipping=applicable_shipping(product.shipping, product.weight_kg),
+        shipping=shipping,
     )
 
 

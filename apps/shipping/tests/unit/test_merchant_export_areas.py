@@ -6,6 +6,7 @@ faithfully (a province-only area, overlapping areas) is skipped
 for that country with the reason. Each case is also compared with `quote_shipping` (checkout).
 """
 
+from dataclasses import replace
 from decimal import Decimal
 
 from apps.shipping import engine
@@ -60,10 +61,16 @@ def export(m: MethodSnap, *areas: SpecialAreaSnap) -> engine.MerchantExport:
     return merchant_shipping([m], currency="EUR", ship_from="IT", areas=areas, weights=WEIGHTS)
 
 
-def checkout_net(m: MethodSnap, areas: tuple[SpecialAreaSnap, ...], postcode: str, kg: str) -> D:
-    """The net shipping checkout charges for a package of `kg` goods worth 10.00 to `postcode`."""
+def checkout_net(
+    m: MethodSnap,
+    areas: tuple[SpecialAreaSnap, ...],
+    postcode: str,
+    kg: str,
+    goods: str = "10.00",
+) -> D:
+    """The net shipping checkout charges for a package of `kg` goods worth `goods` to `postcode`."""
     cfg = ShippingConfigSnap(methods=(m,), areas=areas)
-    package = VendorPackage(7, (PackageLine(D(kg), 1, D("10.00")),))
+    package = VendorPackage(7, (PackageLine(D(kg), 1, D(goods)),))
     outcome = engine.quote_shipping(package, Destination("IT", postcode), cfg)
     assert isinstance(outcome, engine.Rates)
     return outcome.rates[0].net
@@ -342,3 +349,38 @@ def test_a_zone_prefix_shorter_than_a_range_area_takes_the_surcharge_of_the_area
     entries = [e for e in export(m, sicily).entries if e.postal_codes == ("91*",)]
     assert checkout_net(m, (sicily,), "91100", "1") == D("15.00")
     assert [e.price_net for e in entries] == [D("15.00")] * 2  # one per weight, same band
+
+
+def test_goods_at_the_threshold_ship_free_and_a_surcharged_area_charges_the_surcharge_alone() -> (
+    None
+):
+    """Free shipping (SEO.3 review): once the goods' net value reaches the method's threshold,
+    checkout charges 0.00, and in a surcharged area the surcharge on a base of 0.00. Every entry
+    carries that price and the threshold, so the feed can show what checkout charges an item."""
+    cases = ((FIXED, ("7.00", "7.00")), (PERCENT, ("0.00", "0.00")), (PER_KG, ("1.00", "6.00")))
+    for treatment, island_free in cases:
+        m = method({"isl": treatment})
+        result = export(m, ISLAND)
+        country = [e for e in result.entries if not e.area_code]
+        island = [e for e in result.entries if e.area_code == "isl"]
+        assert {e.goods_threshold_net for e in result.entries} == {D("100.00")}
+        assert [e.price_net_free for e in country] == [D("0.00"), D("0.00")]
+        assert [e.price_net_free for e in island] == [D(v) for v in island_free]
+        for kg, plain, area in zip(("2", "12"), country, island, strict=True):
+            assert checkout_net(m, (ISLAND,), "00100", kg, goods="100.00") == plain.price_net_free
+            assert checkout_net(m, (ISLAND,), "00100", kg, goods="99.99") == plain.price_net
+            assert checkout_net(m, (ISLAND,), "07100", kg, goods="100.00") == area.price_net_free
+            assert checkout_net(m, (ISLAND,), "07100", kg, goods="99.99") == area.price_net
+
+
+def test_a_method_without_a_threshold_has_no_free_price() -> None:
+    m = replace(method({"isl": FIXED}), free_shipping_threshold=None)
+    entries = export(m, ISLAND).entries
+    assert {(e.goods_threshold_net, e.price_net_free) for e in entries} == {(None, None)}
+
+
+def test_free_shipping_applies_from_the_threshold_on_the_net_goods_like_checkout() -> None:
+    assert engine.free_shipping_applies(D("100.00"), D("100.00"))
+    assert not engine.free_shipping_applies(D("100.00"), D("99.99"))
+    assert not engine.free_shipping_applies(None, D("1000.00"))
+    assert not engine.free_shipping_applies(D("100.00"), None)

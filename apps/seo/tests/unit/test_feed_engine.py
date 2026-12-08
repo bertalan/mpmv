@@ -10,6 +10,7 @@ from apps.seo import feed_engine as engine
 
 D = Decimal
 NS = {"g": engine.NAMESPACE}
+SHIPS = engine.FeedShipping("IT", "std", D("12.08"), "EUR", D("0.500"))
 
 
 def product(**kwargs: object) -> engine.FeedProduct:
@@ -28,6 +29,7 @@ def product(**kwargs: object) -> engine.FeedProduct:
         mpn="MUG-1",
         brand="Acme",
         weight_kg=D("0.5"),
+        shipping=(SHIPS,),
     )
     return replace(base, **kwargs)  # type: ignore[arg-type]
 
@@ -105,3 +107,58 @@ def test_one_shipping_element_per_postal_code() -> None:
     root = ElementTree.fromstring(xml.encode())
     codes = [e.text for e in root.iterfind("channel/item/g:shipping/g:postal_code", NS)]
     assert codes == ["20*", "00100-00199"]
+
+
+def test_an_item_whose_net_price_reaches_the_threshold_ships_at_the_free_price() -> None:
+    """Checkout compares the goods' NET value with the method's threshold: an item alone that
+    reaches it ships at 0.00 (or an area's surcharge alone), and the feed must show the same."""
+    plain = engine.FeedShipping(
+        "IT", "std", D("12.81"), "EUR", D("0.500"), free_from_net=D("120.00"), free_price=D("0")
+    )
+    area = engine.FeedShipping(
+        "IT", "std", D("21.35"), "EUR", D("0.500"), ("07*",), D("120.00"), D("8.54")
+    )
+    shown = engine.applicable_shipping([plain, area], D("0.5"), D("120.00"))
+    assert [e.price for e in shown] == [D("0"), D("8.54")]
+    assert engine.applicable_shipping([plain, area], D("0.5"), D("119.99")) == (plain, area)
+    assert engine.applicable_shipping([plain, area], D("0.5")) == (plain, area)  # no net price
+    item = engine.build_item(product(price_net=D("150.00"), shipping=(plain,)))
+    assert item is not None
+    assert [e.price for e in item.shipping] == [D("0")]
+    xml = engine.feed_xml([item], title="t", link="https://shop.example", language="en")
+    assert (
+        ElementTree.fromstring(xml.encode()).findtext(
+            "channel/item/g:shipping/g:price", namespaces=NS
+        )
+        == "0.00 EUR"
+    )
+
+
+def test_an_entry_without_a_threshold_is_never_free() -> None:
+    entry = engine.FeedShipping("IT", "std", D("12.81"), "EUR", D("0.500"))
+    assert engine.applicable_shipping([entry], D("0.5"), D("10000.00")) == (entry,)
+
+
+def test_an_item_checkout_cannot_ship_is_left_out_never_listed_without_shipping() -> None:
+    """Merchant prices an item without `g:shipping` from the account settings: a wrong price."""
+    assert engine.build_items([product(weight_kg=None)]) == []
+    assert engine.build_items([product(weight_kg=D("0"))]) == []
+    assert engine.build_items([product(weight_kg=D("40"))]) == []  # no entry at 40 kg
+    assert engine.build_items([product(shipping=())]) == []
+
+
+def test_the_reason_an_item_has_no_shipping_uses_the_per_country_codes() -> None:
+    """The codes of SEO.21 (`merchant_items`), so both feeds report alike."""
+    assert engine.shipping_gap(product()) is None
+    assert engine.shipping_gap(product(weight_kg=None)) == engine.NO_WEIGHT
+    assert engine.shipping_gap(product(weight_kg=D("0"))) == engine.NO_WEIGHT
+    assert engine.shipping_gap(product(weight_kg=D("40"))) == engine.NO_SHIPPING_FOR_WEIGHT
+    # The vendor's only weight is beyond the last band: no entry at all, the export says why.
+    lone = product(weight_kg=D("40"), shipping=())
+    assert engine.shipping_gap(lone, {"weight_not_priced"}) == engine.NO_SHIPPING_FOR_WEIGHT
+    assert engine.shipping_gap(lone) == engine.NO_SHIPPING_METHOD
+    assert engine.shipping_gap(product(weight_kg=None, shipping=())) == engine.NO_WEIGHT
+    assert (engine.NO_WEIGHT, engine.NO_SHIPPING_FOR_WEIGHT) == (
+        "no_weight",
+        "no_shipping_for_weight",
+    )

@@ -820,6 +820,12 @@ def _band_for(method: MethodSnap, weight: Decimal, default_policy: str) -> BandS
     return NO_BAND
 
 
+def free_shipping_applies(threshold: Decimal | None, goods_net: Decimal | None) -> bool:
+    """Checkout's free-shipping rule: the package's NET goods value reaches the method's threshold.
+    The feed applies it to an item's own net price (SEO.3), so both use this one comparison."""
+    return threshold is not None and goods_net is not None and goods_net >= threshold
+
+
 def _price_method(
     method: MethodSnap, package: VendorPackage, dest: Destination, cfg: ShippingConfigSnap
 ) -> _Priced:
@@ -837,8 +843,7 @@ def _price_method(
         if band == BLOCK:
             return _Priced(blocked=OVER_MAX_WEIGHT)
         return _Priced(quote=OVER_MAX_WEIGHT if band == QUOTE else NO_BAND)
-    threshold = method.free_shipping_threshold
-    free = threshold is not None and package.goods_net >= threshold
+    free = free_shipping_applies(method.free_shipping_threshold, package.goods_net)
     base = ZERO_AMOUNT if free else band.price
     min_days, max_days = method.min_delivery_days, method.max_delivery_days
     indicative = False
@@ -1136,6 +1141,12 @@ class MerchantShipping:
     # The parsed form of `postal_codes`, same order, so the feed adapter never re-parses Merchant's
     # text (a range and a postcode with a dash look alike there).
     patterns: tuple[PostcodePattern, ...] = field(default=(), compare=False)
+    # The method's free-shipping threshold on the NET goods value (area entries too, unlike
+    # `free_above_net`) and what checkout charges, net, once a package reaches it
+    # (`free_shipping_applies`): 0.00, or in a surcharged area the surcharge on a base of 0.00.
+    # Both None for a method without a threshold. The feed prices an item with them (SEO.3).
+    goods_threshold_net: Decimal | None = None
+    price_net_free: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -1371,7 +1382,12 @@ def merchant_shipping(
                 blocked: tuple[str, ...] = (),
             ) -> MerchantShipping:
                 price, low, high = band.price, method.min_delivery_days, method.max_delivery_days
-                threshold = method.free_shipping_threshold
+                threshold = goods_threshold = method.free_shipping_threshold
+                free: Decimal | None = None
+                if goods_threshold is not None:  # as `_price_method`: a base of 0.00
+                    free = ZERO_AMOUNT
+                    if treatment is not None:
+                        free = surcharged_cost(ZERO_AMOUNT, weight, treatment)
                 if treatment is not None:
                     price = surcharged_cost(band.price, weight, treatment)
                     low = None if low is None else low + treatment.extra_days
@@ -1395,6 +1411,8 @@ def merchant_shipping(
                     ship_from=ship_from,
                     not_deliverable_postal_codes=blocked,
                     area_code=area_code,
+                    goods_threshold_net=goods_threshold,
+                    price_net_free=free,
                 )
 
             entries.extend(
