@@ -72,6 +72,15 @@ def _product(
     return item
 
 
+def _ships(vendor: Vendor, cost: str = "9.90", **kwargs: Any) -> Any:
+    """A default method to Italy, 0-5 kg at `cost` net: every 0.5 kg factory product ships."""
+    method = ShippingMethodFactory.create(
+        vendor=vendor, zone=ShippingZoneFactory.create(countries=["IT"]), **kwargs
+    )
+    WeightBandFactory.create(method=method, from_kg=D("0"), to_kg=D("5"), cost_net=D(cost))
+    return method
+
+
 def _items(language: str) -> list[Any]:
     return list(ElementTree.fromstring(google_feed_xml(language).encode()).iterfind("channel/item"))
 
@@ -79,6 +88,7 @@ def _items(language: str) -> list[Any]:
 def test_a_buyable_product_is_listed_with_the_gross_price_and_its_identifiers(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
     item = _product(
         vendor, price_net=D("10.00"), gtin="4006381333931", mpn="MUG-1", legacy_wp_id_en=4412
     )
@@ -91,6 +101,7 @@ def test_a_buyable_product_is_listed_with_the_gross_price_and_its_identifiers(
 
 
 def test_the_vendor_sku_is_never_the_mpn(vendor: Vendor) -> None:
+    _ships(vendor)
     item = _product(vendor, mpn="")
     (found,) = _items("en")
     assert found.find("g:mpn", NS) is None
@@ -105,6 +116,7 @@ def test_a_product_not_sold_online_is_not_in_the_feed(vendor: Vendor, mode: str)
 
 def test_italian_lists_only_products_with_a_published_italian_text(vendor: Vendor) -> None:
     main = primary_language()  # the primary language lists every product (`it` under it,de)
+    _ships(vendor)
     both = _product(vendor, tuple(dict.fromkeys((main, "it"))), legacy_wp_id_it=991)
     _product(vendor, (main,))
     draft = _product(vendor, (main,))
@@ -140,17 +152,80 @@ def test_the_feed_shipping_is_what_checkout_charges_for_the_item_not_the_band_to
     vendor: Vendor,
 ) -> None:
     """Owner decision 2026-12-07: a light product in the 5-30 kg style wide band shows the price
-    of its own weight (12.81 gross), not the price of the band's top (48.80)."""
+    of its own weight (12.81 gross), not the price of the band's top (48.80). The product without
+    a weight has no checkout quote: it is left out and counted, never listed without shipping."""
+    from apps.seo.feed import feed_report
+
     _product(vendor, weight_kg=D("0.500"))
     _product(vendor, weight_kg=D("12.000"))
     _product(vendor, weight_kg=None)
-    method = ShippingMethodFactory.create(
-        vendor=vendor, zone=ShippingZoneFactory.create(countries=["IT"])
-    )
-    WeightBandFactory.create(method=method, from_kg=D("0"), to_kg=D("5"), cost_net=D("10.50"))
+    method = _ships(vendor, "10.50")
     WeightBandFactory.create(method=method, from_kg=D("5"), to_kg=D("30"), cost_net=D("40.00"))
     prices = [i.findtext("g:shipping/g:price", namespaces=NS) for i in _items("en")]
-    assert prices == ["12.81 EUR", "48.80 EUR", None]  # no weight, no shipping (reported)
+    assert prices == ["12.81 EUR", "48.80 EUR"]
+    assert feed_report("en").left_out == {"no_weight": 1}
+
+
+def test_an_item_whose_net_price_reaches_the_free_shipping_threshold_ships_at_zero(
+    vendor: Vendor,
+) -> None:
+    """Checkout charges 0.00 once the goods' net value reaches the method's threshold (lane-a
+    review of #1223): an item alone at 150.00 net with a 120.00 threshold ships free, an item at
+    100.00 pays the band. Under the threshold the band price stays; at exactly 120.00 it is free."""
+    _ships(vendor, "10.50", free_shipping_threshold=D("120.00"))
+    _product(vendor, price_net=D("150.00"))
+    _product(vendor, price_net=D("120.00"))
+    _product(vendor, price_net=D("100.00"))
+    prices = [i.findtext("g:shipping/g:price", namespaces=NS) for i in _items("en")]
+    assert prices == ["0.00 EUR", "0.00 EUR", "12.81 EUR"]
+
+
+def test_a_surcharged_area_over_the_threshold_shows_the_surcharge_alone(vendor: Vendor) -> None:
+    """In a surcharged area checkout still adds the surcharge to a free base: 7.00 net, 8.54."""
+    method = _ships(vendor, "10.50", free_shipping_threshold=D("120.00"))
+    SpecialAreaTreatmentFactory.create(
+        method=method,
+        area=SpecialArea.objects.get(code="it-sardinia"),
+        mode="surcharge",
+        surcharge_type="fixed",
+        surcharge=D("7.00"),
+    )
+    _product(vendor, price_net=D("150.00"))
+    (found,) = _items("en")
+    prices = {
+        bool(entry.findtext("g:postal_code", namespaces=NS)): entry.findtext(
+            "g:price", namespaces=NS
+        )
+        for entry in found.iterfind("g:shipping", NS)
+    }
+    assert prices == {False: "0.00 EUR", True: "8.54 EUR"}
+
+
+def test_items_checkout_cannot_ship_are_left_out_and_counted(vendor: Vendor) -> None:
+    """No weight, a weight of 0, or a weight beyond the last band (the QUOTE policy): checkout
+    gives no price, so the item is not listed (Merchant would price it from the account
+    settings). The reason codes are SEO.21's, so both feeds report alike."""
+    from apps.seo.feed import feed_report
+
+    _ships(vendor, "10.50")  # 0-5 kg only
+    _product(vendor, weight_kg=D("0.500"))
+    _product(vendor, weight_kg=None)
+    _product(vendor, weight_kg=D("0"))
+    _product(vendor, weight_kg=D("40.000"))
+    lone = VendorFactory.create(country="IT", status=Vendor.Status.ACTIVE)
+    VendorTaxProfileFactory.create(vendor=lone, oss=True, valid_from=SINCE)
+    _ships(lone)
+    _product(lone, weight_kg=D("40.000"))  # its only weight: the vendor has no entry at all
+    bare = VendorFactory.create(country="IT", status=Vendor.Status.ACTIVE)
+    VendorTaxProfileFactory.create(vendor=bare, oss=True, valid_from=SINCE)
+    _product(bare)  # no shipping method
+    (found,) = _items("en")
+    assert found.find("g:shipping", NS) is not None
+    assert feed_report("en").left_out == {
+        "no_shipping_for_weight": 2,
+        "no_shipping_method": 1,
+        "no_weight": 2,
+    }
 
 
 def test_northern_ireland_is_its_own_shipping_entry_with_its_postal_code(vendor: Vendor) -> None:
@@ -181,6 +256,7 @@ def test_northern_ireland_is_its_own_shipping_entry_with_its_postal_code(vendor:
 
 
 def test_the_item_id_without_a_legacy_id_is_the_public_id_never_the_pk(vendor: Vendor) -> None:
+    _ships(vendor)
     item = _product(vendor)
     (found,) = _items("en")
     assert found.findtext("g:id", namespaces=NS) == f"mpmv-{item.public_id}"
@@ -191,6 +267,7 @@ def test_the_item_id_without_a_legacy_id_is_the_public_id_never_the_pk(vendor: V
 def test_a_product_of_a_closed_or_suspended_vendor_is_not_in_the_feed(
     vendor: Vendor, status: str
 ) -> None:
+    _ships(vendor)
     _product(vendor)
     other = VendorFactory.create(country="IT", status=status)
     VendorTaxProfileFactory.create(vendor=other, oss=True, valid_from=SINCE)
@@ -275,6 +352,7 @@ def test_a_method_wide_skip_is_reported_under_the_empty_country(
 def test_the_image_link_is_the_absolute_cover_url_and_the_rest_are_additional(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
     item = _product(vendor, image=False)
     ProductImageFactory.create(product=item, position=2)
     cover = ProductImageFactory.create(product=item, position=5, is_cover=True)
@@ -288,6 +366,7 @@ def test_the_image_link_is_the_absolute_cover_url_and_the_rest_are_additional(
 
 
 def test_a_product_without_an_image_is_left_out(vendor: Vendor) -> None:
+    _ships(vendor)
     _product(vendor, image=False)
     assert _items("en") == []
 
@@ -315,6 +394,7 @@ def _variable(vendor: Vendor) -> Product:
 def test_a_variable_product_is_one_item_per_variant_with_its_own_price_and_stock(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
     item = _variable(vendor)
     found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
     assert set(found) == {"MPN-s", "MPN-l"}
@@ -349,6 +429,7 @@ def test_a_variant_ships_at_its_own_weight_override_like_checkout(vendor: Vendor
 
 
 def test_a_variable_product_without_variants_is_not_listed(vendor: Vendor) -> None:
+    _ships(vendor)
     _product(vendor, kind=Product.Kind.VARIABLE, price_net=D("10.00"))
     assert _items("en") == []
 
@@ -356,6 +437,8 @@ def test_a_variable_product_without_variants_is_not_listed(vendor: Vendor) -> No
 def test_the_feed_query_count_does_not_grow_with_products_variants_or_images(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
+
     def count(n: int) -> int:
         Product.objects.all().delete()
         for _i in range(n):
@@ -371,6 +454,8 @@ def test_the_feed_query_count_does_not_grow_with_products_variants_or_images(
 def test_the_query_count_covers_simple_products_renditions_and_variant_images(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
+
     def count(n: int) -> int:
         Product.objects.all().delete()
         for _i in range(n):
@@ -391,6 +476,7 @@ def _stem(row: Any) -> str:
 
 
 def test_the_image_link_is_the_width_1200_rendition_when_it_exists(vendor: Vendor) -> None:
+    _ships(vendor)
     item = _product(vendor, image=False)
     cover = ProductImageFactory.create(product=item, position=0, is_cover=True)
     rendition = MediaImageRenditionFactory.create(image=cover.image, filter_spec="width-1200")
@@ -401,6 +487,7 @@ def test_the_image_link_is_the_width_1200_rendition_when_it_exists(vendor: Vendo
 
 
 def test_an_image_dedicated_to_another_language_is_never_the_image_link(vendor: Vendor) -> None:
+    _ships(vendor)
     item = _product(vendor, image=False)
     german = ProductImageFactory.create(product=item, position=0, is_cover=True, language="de")
     neutral = ProductImageFactory.create(product=item, position=1)
@@ -412,6 +499,7 @@ def test_an_image_dedicated_to_another_language_is_never_the_image_link(vendor: 
 def test_a_variant_gallery_leads_with_its_own_images_then_falls_back_to_the_product(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
     item = _variable(vendor)
     shared = ProductImageFactory.create(product=item, position=0)
     small, large = item.variants.order_by("position")
@@ -439,6 +527,7 @@ def _ids_by_mpn() -> dict[str, str]:
 def test_the_first_variant_of_a_migrated_variable_product_keeps_the_legacy_id(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
     item = _variable(vendor)
     Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
     ids = _ids_by_mpn()
@@ -448,6 +537,7 @@ def test_the_first_variant_of_a_migrated_variable_product_keeps_the_legacy_id(
 
 
 def test_the_default_variant_keeps_the_legacy_id_before_the_position(vendor: Vendor) -> None:
+    _ships(vendor)
     item = _variable(vendor)
     Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
     item.variants.filter(mpn="MPN-l").update(is_default=True)
@@ -461,6 +551,7 @@ def test_the_legacy_id_passes_to_the_next_variant_when_the_first_is_not_listed(
 ) -> None:
     from apps.catalog import engine as catalog_engine
 
+    _ships(vendor)
     item = _variable(vendor)
     Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
     real = catalog_engine.public_variant_price
@@ -487,6 +578,7 @@ def test_a_zero_weight_override_is_a_weight_not_a_missing_one(vendor: Vendor) ->
 def test_a_variant_of_a_draft_product_or_a_suspended_vendor_is_not_listed(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
     draft = _variable(vendor)
     Product.objects.filter(pk=draft.pk).update(status=Product.Status.DRAFT)
     assert _items("en") == []
@@ -513,5 +605,6 @@ def test_a_country_skipped_by_the_shipping_export_is_logged_and_reported(
     assert report.skipped_countries() == {"IT": 1}
     assert [(s.vendor_id, s.country) for s in report.skipped] == [(vendor.pk, "IT")]
     assert any("country IT" in r.getMessage() for r in caplog.records)
-    (found,) = _items("en")
-    assert found.find("g:shipping", NS) is None
+    # Its only country is skipped: no shipping entry, so the item is left out, never listed bare.
+    assert report.left_out == {"no_shipping_method": 1}
+    assert _items("en") == []

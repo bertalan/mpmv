@@ -32,6 +32,9 @@ postal-code group first. The special areas of SHP.14 come as entries of their ow
 and go through the same step (see the notes in `shipping.engine`).
 `free_above` is the net threshold converted at the entry's rate: a gross threshold at or above
 what checkout compares, so the feed never promises free shipping before checkout does.
+`price_free` is what the consumer pays once the goods reach the method's threshold (0.00, or an
+area's surcharge alone) at the same rate; the SEO.3 feed shows it on an item whose own net price
+reaches the threshold, as checkout charges that item alone.
 """
 
 import datetime as dt
@@ -67,6 +70,7 @@ class GrossMerchantShipping:
     free_above: Decimal | None  # the net threshold at the same rate (gross)
     vat_rate: Decimal  # the percentage applied (0 for a vendor that charges none)
     postal_codes: tuple[str, ...] = ()
+    price_free: Decimal | None = None  # `entry.price_net_free` at the same rate (gross)
 
 
 @dataclass(frozen=True)
@@ -279,7 +283,7 @@ def merchant_shipping_gross(
         except PriceUnavailable:
             skip(entry, SKIP_TAX_UNAVAILABLE)
             continue
-        threshold = entry.free_above_net
+        threshold, free = entry.free_above_net, entry.price_net_free
         base = priced[0][1]
         for index, (group, worst) in enumerate(priced):
             if (
@@ -295,6 +299,7 @@ def merchant_shipping_gross(
                     free_above=None if threshold is None else gross_amount(threshold, worst.rate),
                     vat_rate=worst.rate,
                     postal_codes=group.codes,
+                    price_free=None if free is None else gross_amount(free, worst.rate),
                 )
             )
     return GrossMerchantExport(tuple(entries), tuple(skipped))

@@ -20,6 +20,8 @@ from apps.catalog.tests.factories import ProductFactory, VariantFactory
 from apps.core.postcodes import parse_postcode_pattern
 from apps.core.tests.factories import PlatformOperatorFactory, utc
 from apps.orders import checkout
+from apps.seo import feed_engine
+from apps.seo.feed import feed_shipping
 from apps.seo.merchant_shipping import (
     SKIP_NO_GOODS,
     SKIP_NO_WEIGHT,
@@ -166,6 +168,22 @@ def test_the_free_shipping_threshold_is_converted_at_the_same_rate() -> None:
     entry = _entry(merchant_shipping_gross([vendor]), "IT")
     assert entry.entry.free_above_net == D("120.00")
     assert entry.free_above == D("146.40")
+    assert (entry.entry.goods_threshold_net, entry.price_free) == (D("120.00"), D("0.00"))
+
+
+def test_the_free_price_of_a_surcharged_area_is_the_gross_surcharge_alone() -> None:
+    vendor = _vendor("standard")
+    method = _method(vendor, "9.90", free_shipping_threshold=D("120.00"))
+    SpecialAreaTreatmentFactory.create(
+        method=method,
+        area=SpecialArea.objects.get(code="it-sardinia"),
+        mode=shipping_engine.SURCHARGE,
+        surcharge_type="fixed",
+        surcharge=D("7.00"),
+    )
+    island = next(e for e in merchant_shipping_gross([vendor]).entries if e.entry.area_code)
+    assert island.entry.free_above_net is None  # Merchant's own threshold would show 0.00 there
+    assert (island.price, island.price_free) == (D("20.62"), D("8.54"))  # 16.90 and 7.00 + 22%
 
 
 def test_a_half_cent_of_vat_rounds_up() -> None:
@@ -237,8 +255,12 @@ def _real_checkout(
     that one item alone, as the feed prices it."""
     cart = CartFactory.create()
     for line in [product] if product else Product.objects.filter(vendor=vendor):
+        # The item's real net price: checkout compares it with the free-shipping threshold.
+        price = line.price_net
+        if variant is not None and variant.price_net_override is not None:
+            price = variant.price_net_override
         CartLineFactory.create(
-            cart=cart, product=line, variant=variant, quantity=1, added_price_net=D("50.00")
+            cart=cart, product=line, variant=variant, quantity=1, added_price_net=price
         )
     address = {**ADDRESS, "country": country, "postcode": postcode}
     preview = checkout.build_checkout(
@@ -476,14 +498,25 @@ def _not_deliverable(entries: Sequence[GrossMerchantShipping], postcode: str) ->
     )
 
 
-def _published_price(entries: Sequence[GrossMerchantShipping], postcode: str) -> Decimal | None:
+def _shown(entry: GrossMerchantShipping, price_net: Decimal | None) -> Decimal:
+    """The price the feed shows on `entry` for an item of net price `price_net`, through the feed's
+    own conversion and rule (`feed_shipping`, `feed_engine.applicable_shipping`), so a feed that
+    drops the free-shipping threshold fails here."""
+    converted = feed_shipping(entry)
+    (shown,) = feed_engine.applicable_shipping([converted], converted.weight_kg, price_net)
+    return shown.price
+
+
+def _published_price(
+    entries: Sequence[GrossMerchantShipping], postcode: str, price_net: Decimal | None = None
+) -> Decimal | None:
     """What Merchant would show for `postcode`: the most specific entry, the area before the
-    country."""
+    country, for an item of net price `price_net` (None: the full price)."""
     areas = [e for e in entries if e.entry.area_code and _covers(e, postcode)]
     groups = [e for e in entries if e.postal_codes and not e.entry.area_code]
     pool = areas or [e for e in groups if _covers(e, postcode)]
     pool = pool or [e for e in entries if not e.postal_codes]
-    return max((e.price for e in pool), default=None)
+    return max((_shown(e, price_net) for e in pool), default=None)
 
 
 def test_the_representative_postcodes_cover_every_seeded_area() -> None:
@@ -763,11 +796,16 @@ def _banded_vendor(*weights: str) -> tuple[Vendor, ShippingMethod, list[Product]
 
 
 def _feed_price(
-    result: GrossMerchantExport, weight: str, country: str = "IT", postcode: str = "00100"
+    result: GrossMerchantExport,
+    weight: str,
+    country: str = "IT",
+    postcode: str = "00100",
+    price_net: Decimal | None = None,
 ) -> Decimal | None:
-    """The feed value of an item of `weight` kg: the entries priced at that weight only."""
+    """The feed value of an item of `weight` kg and net price `price_net`: the entries priced at
+    that weight only."""
     entries = [e for e in _published(result, country) if e.entry.weight_kg == D(weight)]
-    return _published_price(entries, postcode)
+    return _published_price(entries, postcode, price_net)
 
 
 def test_a_light_product_in_a_wide_band_is_the_checkout_price_not_the_band_top() -> None:
@@ -841,9 +879,23 @@ def _treat(method: ShippingMethod, code: str, **fields: Any) -> None:
 def test_feed_equals_checkout_for_every_product_country_and_area_sampled() -> None:
     """Property-style parity: for each product of a vendor, each country and each seeded area
     (surcharged per kg, a fixed surcharge, quote-only, or left at the default), the feed value of
-    the product is what checkout charges for it alone, or both give no price."""
+    the product is what checkout charges for it alone, or both give no price. The method has a
+    free-shipping threshold of 100.00 net: products at 50.00 stay under it, at 150.00 over it."""
     _all_standard_rates()
     vendor, method, products = _banded_vendor("0.350", "4.900", "5.000", "12.000", "29.999")
+    for weight in ("0.350", "12.000", "29.999"):
+        products.append(
+            ProductFactory.create(
+                vendor=vendor,
+                fiscal_category="standard",
+                status=Product.Status.PUBLISHED,
+                price_net=D("150.00"),
+                stock_qty=10,
+                weight_kg=D(weight),
+            )
+        )
+    method.free_shipping_threshold = D("100.00")
+    method.save()
     zone = method.zone
     zone.countries = list(ZONES)
     zone.save()
@@ -858,7 +910,7 @@ def test_feed_equals_checkout_for_every_product_country_and_area_sampled() -> No
     _treat(method, "it-sicily", mode=shipping_engine.QUOTE_ONLY)
     result = merchant_shipping_gross([vendor])
     assert result.entries
-    compared = 0
+    compared = free = 0
     for product in products:
         weight = str(product.weight_kg)
         for code, (country, postcode) in sorted(REPRESENTATIVE.items()):
@@ -867,10 +919,15 @@ def test_feed_equals_checkout_for_every_product_country_and_area_sampled() -> No
             if real is None:
                 assert _not_deliverable(entries, postcode), (weight, code)
                 continue
-            assert _published_price(entries, postcode) == real, (weight, code)
+            shown = _published_price(entries, postcode, product.price_net)
+            assert shown == real, (weight, product.price_net, code)
             compared += 1
+            free += real == 0
         for country, postcode in (("IT", "00100"), ("DE", "10115"), ("FR", "75001")):
             real = _real_checkout(vendor, country, postcode, product=product)
-            assert _feed_price(result, weight, country, postcode) == real, (weight, country)
+            shown = _feed_price(result, weight, country, postcode, product.price_net)
+            assert shown == real, (weight, product.price_net, country)
             compared += 1
-    assert compared >= 30  # the rest are quotes at checkout, asserted not deliverable
+            free += real == 0
+    assert compared >= 45  # the rest are quotes at checkout, asserted not deliverable
+    assert free >= 9, free  # the threshold is exercised: 0.00 at checkout and in the feed
