@@ -2431,6 +2431,7 @@ msgstr "Modifier les informations"
 #: apps/manager/config_views.py
 msgid "Change identity and contact"
 msgstr "Modifier l'identité et les coordonnées"
+
 #: apps/accounts/templates/accounts/password/reset_set.html
 msgid "Change my password"
 msgstr "Changer mon mot de passe"
@@ -2606,8 +2607,8 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Choisissez une licence"
 
-#: apps/accounts/templates/email/accounts/activation_link/body.html
 #: apps/accounts/templates/accounts/password/reset_set.html
+#: apps/accounts/templates/email/accounts/activation_link/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 msgid "Choose a new password"
 msgstr "Choisir un nouveau mot de passe"
@@ -5188,9 +5189,12 @@ msgstr "Identité et contact"
 #: apps/ingest/templates/email/ingest/daily_report/body.txt
 msgid "Identity anomalies"
 msgstr "Anomalies d'identité"
+
 #: apps/accounts/templates/accounts/password/reset_sent.html
 msgid "If an account exists for that address, we sent you a link. It works once and expires soon."
-msgstr "S'il existe un compte pour cette adresse, nous t'avons envoyé un lien. Il ne fonctionne qu'une fois et expire bientôt."
+msgstr ""
+"S'il existe un compte pour cette adresse, nous t'avons envoyé un lien. Il ne fonctionne qu'une "
+"fois et expire bientôt."
 
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.txt
@@ -10713,7 +10717,8 @@ msgstr "Dites-nous pourquoi vous estimez que le contenu est illicite. Obligatoir
 
 #: apps/accounts/templates/accounts/password/reset_request.html
 msgid "Tell us your email address and we send you a link to choose a new password."
-msgstr "Indique-nous ton adresse e-mail et nous t'envoyons un lien pour choisir un nouveau mot de passe."
+msgstr ""
+"Indique-nous ton adresse e-mail et nous t'envoyons un lien pour choisir un nouveau mot de passe."
 
 #: apps/manager/sections.py apps/manager/site_map.py
 msgid "Termination notice"

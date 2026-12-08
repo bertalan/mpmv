@@ -2441,6 +2441,7 @@ msgstr "Angaben ändern"
 #: apps/manager/config_views.py
 msgid "Change identity and contact"
 msgstr "Identität und Kontakt ändern"
+
 #: apps/accounts/templates/accounts/password/reset_set.html
 msgid "Change my password"
 msgstr "Mein Passwort ändern"
@@ -2615,8 +2616,8 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Lizenz auswählen"
 
-#: apps/accounts/templates/email/accounts/activation_link/body.html
 #: apps/accounts/templates/accounts/password/reset_set.html
+#: apps/accounts/templates/email/accounts/activation_link/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 msgid "Choose a new password"
 msgstr "Neues Passwort wählen"
@@ -5192,9 +5193,12 @@ msgstr "Identität und Kontakt"
 #: apps/ingest/templates/email/ingest/daily_report/body.txt
 msgid "Identity anomalies"
 msgstr "Identitätsanomalien"
+
 #: apps/accounts/templates/accounts/password/reset_sent.html
 msgid "If an account exists for that address, we sent you a link. It works once and expires soon."
-msgstr "Falls es zu dieser Adresse ein Konto gibt, haben wir dir einen Link geschickt. Er funktioniert nur einmal und läuft bald ab."
+msgstr ""
+"Falls es zu dieser Adresse ein Konto gibt, haben wir dir einen Link geschickt. Er funktioniert nur"
+" einmal und läuft bald ab."
 
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.txt
@@ -10726,7 +10730,8 @@ msgstr "Sagen Sie uns, warum Sie den Inhalt für rechtswidrig halten. Pflichtfel
 
 #: apps/accounts/templates/accounts/password/reset_request.html
 msgid "Tell us your email address and we send you a link to choose a new password."
-msgstr "Nenne uns deine E-Mail-Adresse, und wir schicken dir einen Link, um ein neues Passwort zu wählen."
+msgstr ""
+"Nenne uns deine E-Mail-Adresse, und wir schicken dir einen Link, um ein neues Passwort zu wählen."
 
 #: apps/manager/sections.py apps/manager/site_map.py
 msgid "Termination notice"
@@ -10892,7 +10897,8 @@ msgstr ""
 
 #: apps/accounts/password_reset_forms.py
 msgid "The address you signed up with. If we know it, we send you a link there."
-msgstr "Die Adresse, mit der du dich angemeldet hast. Kennen wir sie, schicken wir dir dort einen Link."
+msgstr ""
+"Die Adresse, mit der du dich angemeldet hast. Kennen wir sie, schicken wir dir dort einen Link."
 
 #: apps/manager/stray_views.py
 msgid "The alert is closed. Support gets no more reminders."
