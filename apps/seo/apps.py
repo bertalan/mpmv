@@ -17,7 +17,11 @@ class SeoConfig(AppConfig):
         from apps.cms.services import register_golive_check
         from apps.core import indexing
 
-        from .checks import check_consent_provider, check_operator_logo
+        from .checks import (
+            check_consent_provider,
+            check_operator_logo,
+            check_page_cache_writable,
+        )
         from .page_builders import register_all
         from .services import golive_indexing_messages, site_allows_indexing
 
@@ -26,4 +30,5 @@ class SeoConfig(AppConfig):
         register_golive_check(golive_indexing_messages)
         register(check_consent_provider)  # SEO.9
         register(check_operator_logo, Tags.database)  # SEO.16
+        register(check_page_cache_writable)  # SEO.6
         register_all()  # SEO.7: the page graph builders

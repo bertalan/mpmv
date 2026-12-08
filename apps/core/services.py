@@ -159,12 +159,16 @@ def operator_snapshot(op: PlatformOperator) -> dict[str, Any]:
     return {name: getattr(op, name) for name in OPERATOR_FIELDS}
 
 
+def _operators_valid_at(at: dt.datetime) -> QuerySet[PlatformOperator]:
+    return PlatformOperator.objects.filter(valid_from__lte=at).filter(
+        Q(valid_to__isnull=True) | Q(valid_to__gt=at)
+    )
+
+
 def current_operator(at: dt.datetime | None = None) -> PlatformOperator:
     """The PlatformOperator valid at `at` (default: now); a clear error if none or ambiguous."""
     at = at or timezone.now()
-    rows = PlatformOperator.objects.filter(valid_from__lte=at).filter(
-        Q(valid_to__isnull=True) | Q(valid_to__gt=at)
-    )
+    rows = _operators_valid_at(at)
     try:
         return pick_valid(rows, at, what="PlatformOperator")
     except OverlappingValidity as exc:
@@ -231,6 +235,15 @@ def configured_tz() -> ZoneInfo:
     fallback before an operator exists or when the database cannot be asked. An unknown name
     raises `ImproperlyConfigured` (core.E931 reports it at start-up)."""
     return ZoneInfo(configured_time_zone_name())
+
+
+def overlapping_operators(at: dt.datetime | None = None) -> list[PlatformOperator]:
+    """The PlatformOperator versions that overlap at `at` (default: now), oldest first; empty
+    when at most one is valid. The database refuses overlapping periods, so a non-empty list
+    means a broken history: `current_operator` raises for it, and every reader of the operator
+    stops with an error until it is fixed. The Manager overview shows it as a warning (ARC.24)."""
+    rows = list(_operators_valid_at(at or timezone.now()).order_by("valid_from", "pk"))
+    return rows if len(rows) > 1 else []
 
 
 def latest_operator() -> PlatformOperator | None:
@@ -452,6 +465,61 @@ def set_allowed_vendor_countries(
         dry_run=dry_run,
         changeset=changeset,
         extra={"reason": reason},
+    )
+
+
+# --- Staff changes of the operator settings (ARC.24, Manager "Configuration and tax")
+
+OPERATOR_SETTINGS_CHANGED = "core.platform_operator.settings_changed"
+#: How far before now a start still counts as "now" (the form's minute, a slow submit).
+PAST_START_TOLERANCE = dt.timedelta(minutes=1)
+
+
+def change_operator_settings(
+    changes: Mapping[str, Any],
+    *,
+    ctx: AuditContext,
+    valid_from: dt.datetime | None = None,
+    reason: str = "",
+    dry_run: bool = False,
+) -> ChangeSet:
+    """Add an operator version from `valid_from` (default: now) with `changes` applied.
+
+    Every other setting is copied from the latest version, which is closed, never edited. Only
+    the versioned settings may change: the allowed vendor countries keep their owner-only
+    service (`set_allowed_vendor_countries`, CMP.13). A start in the past is allowed with a
+    `reason` (owner decision Q-24): orders, ledger lines and DAC7 figures already computed keep
+    their snapshot. The audit entry of the new version holds the version it replaces as
+    `before`, and the reason when given. The same values again change nothing.
+    """
+    unknown = sorted(set(changes) - set(OPERATOR_COPIED_FIELDS))
+    if unknown:
+        raise ValidationError({name: "This setting cannot be changed here." for name in unknown})
+    latest = latest_operator()
+    if latest is None:
+        raise NoPlatformOperator("Configure the platform operator first.")
+    if all(getattr(latest, name) == value for name, value in changes.items()):
+        return ChangeSet()
+    start = valid_from or timezone.now()
+    reason = reason.strip()
+    if start < timezone.now() - PAST_START_TOLERANCE and not reason:
+        raise ValidationError(
+            {"reason": "Say why the new version starts in the past (it is kept in the audit)."}
+        )
+    values = {name: getattr(latest, name) for name in OPERATOR_COPIED_FIELDS} | dict(changes)
+    new = PlatformOperator(
+        **values,
+        allowed_vendor_countries=list(latest.allowed_vendor_countries),
+        valid_from=start,
+    )
+    return _add_operator_version(
+        new,
+        latest,
+        ctx=ctx,
+        action=OPERATOR_SETTINGS_CHANGED,
+        dry_run=dry_run,
+        changeset=ChangeSet(),
+        extra={"reason": reason} if reason else None,
     )
 
 
