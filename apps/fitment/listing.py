@@ -23,19 +23,20 @@ from .models import FitmentNode, GarageProfile, ProductFitment
 def active_profile(request: HttpRequest) -> engine.Profile | None:
     """The node and year the request's garage has active; None for the generic state (no
     vehicle, none active, or the garage off). The garage never comes from a parameter."""
-    if garage_state.account_garage_on(request):
+    try:
+        account = garage_state.account_garage_on(request)
+        vehicle = None if account else services.read_garage(request).active_snapshot()
+    except services.FitmentError:
+        # No scheme row (migrations not run, or a flushed test database): the garage is off, as
+        # in the header (garage_state), so a listing never fails on the garage.
+        return None
+    if account:
         profile = (
             GarageProfile.objects.filter(user_id=cast(int, request.user.pk), is_active=True)
             .select_related("node")
             .first()
         )
         return None if profile is None else engine.Profile(profile.node.path, profile.year)
-    try:
-        vehicle = services.read_garage(request).active_snapshot()
-    except services.FitmentError:
-        # No scheme row (migrations not run, or a flushed test database): the generic state, so a
-        # listing never fails on the garage.
-        return None
     if vehicle is None:
         return None
     root = (
