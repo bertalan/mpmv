@@ -60,6 +60,7 @@ from apps.orders.services import (
 from apps.payments import connect
 from apps.payments.models import ConnectedAccount
 from apps.payments.stripe_provider import client_from_settings
+from apps.vendors import return_services
 from apps.vendors import services as vendors_services
 from apps.vendors.engine import RICH_TEXT_FIELDS, plain_to_html
 from apps.vendors.models import Vendor, VendorTranslation
@@ -154,6 +155,13 @@ def support_email() -> str:
         return ""
 
 
+def return_policy_notice_context(vendor: Vendor | None, role: str | None) -> dict[str, Any]:
+    """VEN.45: show the notice while the vendor has no approved policy. The form is the owner's
+    (`profile` action), so staff get the sentence without the link."""
+    missing = vendor is not None and not return_services.has_approved_return_policy(vendor)
+    return {"return_policy_missing": missing, "return_policy_link": role == "owner"}
+
+
 class ShopDashboardView(ManagerView):
     section = "shop.dashboard"
     template_name = "manager/shop/dashboard.html"
@@ -166,6 +174,7 @@ class ShopDashboardView(ManagerView):
         missing = vendor is not None and vendors_services.consumer_phone_missing(vendor)
         context["phone_missing"] = missing
         context["support_email"] = support_email() if missing else ""
+        context.update(return_policy_notice_context(vendor, self.manager.role))
         return context
 
 
@@ -223,6 +232,7 @@ class StorefrontProfileView(ManagerView):
                 initial={"default_product_role": vendor.default_product_role if vendor else ""}
             ),
         )
+        context.update(return_policy_notice_context(vendor, self.manager.role))
         context["machine_draft"] = (
             row is not None and row.status == VendorTranslation.Status.MACHINE
         )

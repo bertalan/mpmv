@@ -9122,6 +9122,10 @@ msgstr "Authenticator-App einrichten"
 msgid "Set up two-factor authentication"
 msgstr "Zwei-Faktor-Authentifizierung einrichten"
 
+#: apps/manager/templates/manager/shop/_return_policy_notice.html
+msgid "Set your return policy"
+msgstr "Rückgaberichtlinie festlegen"
+
 #: apps/manager/templates/manager/platform/fitment_scheme.html
 msgid "Settings"
 msgstr "Einstellungen"
@@ -15930,6 +15934,12 @@ msgstr "Widerrufsfrist"
 #: apps/manager/templates/manager/platform/termination_detail.html apps/orders/models.py
 msgid "Withdrawn"
 msgstr "Zurückgenommen"
+
+#: apps/manager/templates/manager/shop/_return_policy_notice.html
+msgid ""
+"Without a return policy you pay the return shipping (14 days). Set your policy if you want the "
+"customer to pay it."
+msgstr "Ohne Rückgaberichtlinie tragen Sie die Rücksendekosten (14 Tage). Legen Sie Ihre Richtlinie fest, wenn der Kunde sie tragen soll."
 
 #: apps/manager/staff_draft_views.py
 msgid "Write a note for the change."

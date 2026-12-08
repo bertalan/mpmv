@@ -1487,6 +1487,8 @@ def onboarding_checklist(vendor: Vendor) -> engine.OnboardingChecklist:
     duties (CMP.25: DSA article 30 data and self-certification) block activation; DAC7 dataset
     and payout data are listed only (VEN.12 gates payouts with them). Only an acceptance of the
     vendor's current onboarding round counts (VEN.21)."""
+    from .return_services import has_approved_return_policy  # return_services imports this module
+
     stored = Vendor.objects.get(pk=vendor.pk)
     contract = current_contract()
     accepted = (
@@ -1501,6 +1503,7 @@ def onboarding_checklist(vendor: Vendor) -> engine.OnboardingChecklist:
         dac7_missing=engine.dac7_missing(stored.legal_identity(), no_tin_countries()),
         payout=legal_profile_completeness(stored),
         platform_duties_missing=platform_duties_missing(stored),
+        return_policy_approved=has_approved_return_policy(stored),
     )
 
 

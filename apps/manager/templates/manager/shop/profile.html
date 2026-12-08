@@ -9,6 +9,7 @@ the top with links to the fields and set `aria-invalid` on them. The language li
 {% block manager_content %}
   <h1>{% translate "Storefront profile" %}</h1>
   <p class="manager-lead">{% blocktranslate with vendor=manager.vendor.display_name %}The texts and policies customers read on the page of {{ vendor }}, one language at a time.{% endblocktranslate %}</p>
+  {% include "manager/shop/_return_policy_notice.html" %}
   <nav class="manager-languages" aria-label="{% translate 'Language of the texts' %}">
     <ul>
       {% for item in languages %}<li><a href="?language={{ item.code }}" lang="{{ item.code }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.name }}</a></li>{% endfor %}

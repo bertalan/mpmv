@@ -69,9 +69,13 @@ def test_the_selected_vendors_state_decides_for_a_member_of_two(
     client: Client, owner: User, vendor: Vendor, other_vendor: Vendor
 ) -> None:
     ReturnPolicyVersionFactory.create(vendor=vendor, status="approved")
-    VendorMemberFactory.create(vendor=other_vendor, role="owner", user=owner)
+    VendorMemberFactory.create(vendor=other_vendor, user=owner, role="owner")
     verified_login(client, owner)
+    picker = "/manager/shop/vendor/"
+    client.post(picker, {"vendor": str(vendor.public_id)})
     assert NOTICE_ID not in _page(client, "manager:shop:dashboard")
+    client.post(picker, {"vendor": str(other_vendor.public_id)})
+    assert NOTICE_ID in _page(client, "manager:shop:dashboard")
 
 
 def test_vendor_staff_see_the_notice_without_the_link(client: Client, vendor: Vendor) -> None:
@@ -89,7 +93,8 @@ SENTENCE = (
 
 
 def test_the_sentence_is_the_spec_text() -> None:
-    assert str(RETURN_POLICY_NOTICE) == SENTENCE
+    with translation.override("en"):
+        assert str(RETURN_POLICY_NOTICE) == SENTENCE
 
 
 @pytest.mark.parametrize("language", ["it", "de", "fr", "es"])
