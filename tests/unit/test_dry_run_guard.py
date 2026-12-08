@@ -68,6 +68,10 @@ DRY_RUN_EXCEPTIONS: Final[dict[str, tuple[str, str]]] = {
         ONE_TIME_CODE,
         "spends the single use of an email-bound secure action link (VEN.24)",
     ),
+    "apps.accounts.services.spend_session_free_link": (
+        ONE_TIME_CODE,
+        "spends the single use of a session-free secure action link (CORE.33 password reset)",
+    ),
     "apps.vendors.services.confirm_claim_identity": (
         THROTTLE,
         "counts a wrong VAT number or TIN against the claim and locks it after too many (VEN.24)",

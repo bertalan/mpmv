@@ -27,7 +27,7 @@ from wagtail.admin.views.account import (
     NameEmailSettingsPanel,
 )
 from wagtail.images import get_image_model
-from wagtail.images.permissions import permission_policy as image_permissions
+from wagtail.permissions import policy_registry
 
 from apps.core.services import images_needing_review
 
@@ -40,13 +40,18 @@ class EditorAccountView(AccountView):  # type: ignore[misc]  # Wagtail is untype
         return [panel for panel in panels if not isinstance(panel, OMITTED_PANELS)]
 
 
+def _image_permissions() -> Any:
+    """The image permission policy (Wagtail 8: the registry replaces `images.permissions`)."""
+    return policy_registry.get_by_type(get_image_model())
+
+
 PREVIEW_FILTER = "max-165x165"  # the size of Wagtail's own chooser previews
 
 
 def localize_image_info(request: HttpRequest, pk: int) -> JsonResponse:
     """`{id, title, thumbnail: {url, width, height}}`, the shape the translation editor reads."""
     image = get_object_or_404(get_image_model(), pk=pk)
-    if not image_permissions.user_has_any_permission_for_instance(
+    if not _image_permissions().user_has_any_permission_for_instance(
         request.user, ["choose", "change"], image
     ):
         raise PermissionDenied
@@ -68,7 +73,7 @@ REVIEW_PAGE_SIZE = 200
 
 
 def can_classify_images(request: HttpRequest) -> bool:
-    return bool(image_permissions.user_has_permission(request.user, "change"))
+    return bool(_image_permissions().user_has_permission(request.user, "change"))
 
 
 def image_review(request: HttpRequest) -> TemplateResponse:

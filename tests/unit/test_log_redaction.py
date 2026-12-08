@@ -38,6 +38,15 @@ def test_the_link_segment_is_redacted_wherever_it_appears() -> None:
     assert redacted.count(f"/account/link/{REDACTED}/") == 2
 
 
+def test_the_token_free_reset_pages_stay_readable() -> None:
+    for path in ("/account/password/reset/set/", "/account/password/reset/sent/"):
+        assert redact_secret_paths(f"GET {path} HTTP/1.1") == f"GET {path} HTTP/1.1"
+    assert redact_secret_paths("GET /account/password/reset/") == "GET /account/password/reset/"
+    assert redact_secret_paths("GET /account/password/reset/settle/") == (
+        f"GET /account/password/reset/{REDACTED}/"
+    )
+
+
 def test_the_continue_path_and_other_paths_are_kept() -> None:
     assert redact_secret_paths("POST /account/link/continue/") == "POST /account/link/continue/"
     assert redact_secret_paths("GET /en/shop/link/abc/") == "GET /en/shop/link/abc/"
@@ -181,6 +190,7 @@ def test_the_web_role_runs_gunicorn_with_the_redacting_logger(tmp_path: Path) ->
 SECRET_PREFIXES = (
     "/account/link/",
     "/account/cart-draft/",
+    "/account/password/reset/",
     "/vendor/claim/",
     "/vendor/terms/",
     "/vendor/apply/confirm/",
