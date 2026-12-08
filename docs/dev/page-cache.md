@@ -166,9 +166,11 @@ ciphertext). `apps/seo/tests/integration/test_page_cache_purge_spy.py` checks ea
 behaviourally: after the commit, and none for a dry run. Keep `purge_public_pages` the single entry
 point: no direct `page_cache` call from catalog or vendors.
 
-**Cost on large imports:** every `Product` and `PriceHistory` save queues its own on-commit
-generation write, so an import of N products in one transaction does about 2N cache writes at
-commit. Measure it on the STAGE soak. If it needs deduplication, do it per outermost transaction
+**Cost on large imports:** every `Product` and `PriceHistory` save queues its own
+`page_cache.invalidate_on_commit()` callback (one generation write each), so an import of N
+products in one transaction does about 2N cache writes at commit. If the database fails during
+that burst, each callback logs, but the `page_cache:purge_failed` alert e-mails once per repeat
+window, not N times. Measure it on the STAGE soak. If it needs deduplication, do it per outermost transaction
 only: a callback dropped together with a rolled-back savepoint must not swallow a later purge.
 
 **Clock boundaries:** a sale (`sale_from`, `sale_to`), a tax version (`valid_from`, `valid_to`
