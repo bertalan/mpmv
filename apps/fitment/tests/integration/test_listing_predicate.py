@@ -152,6 +152,19 @@ def test_a_missing_scheme_row_is_the_generic_state_not_an_error(
     assert len(_listed(_request(ROADSTER))) == 1
 
 
+def test_a_missing_scheme_row_is_the_generic_state_for_a_signed_in_customer_too(
+    tree: dict[str, Any], relevant: Any
+) -> None:
+    user = UserFactory.create()
+    GarageProfileFactory.create(user=user, node=tree["m1"], is_active=True)
+    _declare(relevant, tree["m1"])
+    _declare(relevant, tree["other"])
+    FitmentScheme.objects.all().delete()
+    request = RequestFactory().get("/")
+    request.user = user
+    assert len(_listed(request)) == 2
+
+
 def test_the_survivors_keep_the_listing_order(tree: dict[str, Any], relevant: Any) -> None:
     products = [_declare(relevant, tree["m1"]) for _ in range(3)]
     _declare(relevant, tree["other"])
