@@ -16,7 +16,7 @@ from apps.core.audit import AuditContext
 from apps.core.models import PlatformOperator
 from apps.core.tests.factories import PlatformOperatorFactory
 from apps.ledger import services
-from apps.ledger.models import LedgerEntry, Refund, RefundChannel
+from apps.ledger.models import EntryExternalRef, LedgerEntry, Refund, RefundChannel
 from apps.orders.tests.factories import VendorOrderFactory
 from apps.vendors.tests.factories import VendorFactory
 
@@ -64,6 +64,26 @@ class LedgerEntryFactory(DjangoModelFactory[LedgerEntry]):
             external_ref=kwargs.get("external_ref", ""),
         )
         return LedgerEntry.objects.get(idempotency_key=kwargs["idempotency_key"])
+
+
+class EntryExternalRefFactory(DjangoModelFactory[EntryExternalRef]):
+    """PAY.8: a transfer reversal posted without a reference, linked to a later one. Goes through
+    `services.link_external_ref`, the writer the retry uses, so the audit entry is real."""
+
+    class Meta:
+        model = EntryExternalRef
+        skip_postgeneration_save = True
+
+    entry = factory.SubFactory(LedgerEntryFactory, kind="transfer_reversal")
+    external_ref = factory.Sequence(lambda n: f"trr_test{n}")
+
+    @classmethod
+    def _create(
+        cls, model_class: type[EntryExternalRef], *args: Any, **kwargs: Any
+    ) -> EntryExternalRef:
+        ctx = AuditContext(actor_label="system:test", source="system")
+        services.link_external_ref(kwargs["entry"], kwargs["external_ref"], ctx=ctx)
+        return EntryExternalRef.objects.get(entry=kwargs["entry"])
 
 
 class RefundFactory(DjangoModelFactory[Refund]):
