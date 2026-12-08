@@ -120,8 +120,10 @@ STAGE and LIVE run with a private tmpfs that no other user can reach.
 
 One global generation, not per-URL purging: a page's HTML depends on its parents (menus,
 breadcrumbs, translations), its site settings and its theme, and a wrong guess is a stale page.
-`page_cache.invalidate()` runs through `transaction.on_commit` (never at the signal: a page
-rendered between the signal and the commit would be stored under the new generation). It runs on:
+The purge runs through `page_cache.invalidate_on_commit()` (never at the signal: a page
+rendered between the signal and the commit would be stored under the new generation). If the purge
+fails after the commit, nobody can be told in the response: it is logged and raises the OPS alert
+`page_cache:purge_failed` (see [observability](observability.md)), so staff purge by hand. It runs on:
 
 - Wagtail `page_published`, `page_unpublished` and `post_page_move`;
 - save or delete of a live page, a `Site`, a `Locale`, every site or generic setting (theme,
@@ -162,9 +164,11 @@ ciphertext). `apps/seo/tests/integration/test_page_cache_purge_spy.py` checks ea
 behaviourally: after the commit, and none for a dry run. Keep `purge_public_pages` the single entry
 point: no direct `page_cache` call from catalog or vendors.
 
-**Cost on large imports:** every `Product` and `PriceHistory` save queues its own on-commit
-generation write, so an import of N products in one transaction does about 2N cache writes at
-commit. Measure it on the STAGE soak. If it needs deduplication, do it per outermost transaction
+**Cost on large imports:** every `Product` and `PriceHistory` save queues its own
+`page_cache.invalidate_on_commit()` callback (one generation write each), so an import of N
+products in one transaction does about 2N cache writes at commit. If the database fails during
+that burst, each callback logs, but the `page_cache:purge_failed` alert e-mails once per repeat
+window, not N times. Measure it on the STAGE soak. If it needs deduplication, do it per outermost transaction
 only: a callback dropped together with a rolled-back savepoint must not swallow a later purge.
 
 **Clock boundaries:** a sale (`sale_from`, `sale_to`), a tax version (`valid_from`, `valid_to`
