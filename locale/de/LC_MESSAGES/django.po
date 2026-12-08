@@ -9379,6 +9379,7 @@ msgstr "Versandarten mit Lücken zwischen den Gewichtsstufen"
 #: apps/shipping/templates/email/shipping/health_report/body.txt
 msgid "Shipping methods without weight bands"
 msgstr "Versandarten ohne Gewichtsstufen"
+
 #: apps/orders/templates/orders/staff/simulator.html
 msgid "Shipping option"
 msgstr "Versandoption"

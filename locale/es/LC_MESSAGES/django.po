@@ -9301,6 +9301,7 @@ msgstr "Métodos de envío con huecos entre los tramos de peso"
 #: apps/shipping/templates/email/shipping/health_report/body.txt
 msgid "Shipping methods without weight bands"
 msgstr "Métodos de envío sin tramos de peso"
+
 #: apps/orders/templates/orders/staff/simulator.html
 msgid "Shipping option"
 msgstr "Opción de envío"

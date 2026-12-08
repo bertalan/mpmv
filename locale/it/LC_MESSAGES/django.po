@@ -9293,6 +9293,7 @@ msgstr "Metodi di spedizione con buchi tra le fasce di peso"
 #: apps/shipping/templates/email/shipping/health_report/body.txt
 msgid "Shipping methods without weight bands"
 msgstr "Metodi di spedizione senza fasce di peso"
+
 #: apps/orders/templates/orders/staff/simulator.html
 msgid "Shipping option"
 msgstr "Opzione di spedizione"
