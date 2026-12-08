@@ -218,20 +218,26 @@ def _offer(rate: shipping_engine.ShippingRate) -> am.ShippingOffer:
     )
 
 
-def _consumer_gross(line: am.VersionLine, tax: tax_engine.TaxContext) -> Decimal:
+def _consumer_gross(line: am.VersionLine, tax: tax_engine.TaxContext | None) -> Decimal:
     """The line's gross before any coupon at the CONSUMER rate of the destination (SHP.17): the
     context is built without a customer VAT number, so a reverse-charge order is compared on the
     same gross as a consumer. A legacy line without a fiscal category keeps the rate it was sold
-    at."""
+    at. When the destination rate cannot be found the threshold is not met (gross 0.00): shipping
+    is charged, the amendment is never blocked for it."""
     if line.fiscal_category:
-        rate = tax_engine.resolve_goods_tax(tax, line.fiscal_category).rate
+        if tax is None:
+            return Decimal("0.00")
+        try:
+            rate = tax_engine.resolve_goods_tax(tax, line.fiscal_category).rate
+        except (tax_engine.BlockingTaxError, LookupError):
+            return Decimal("0.00")
     else:
         rate = line.portions[0].rate if line.portions else Decimal("0")
     return tax_engine.gross_amount(round_line(line.unit_price_net * line.quantity), rate)
 
 
 def _package(
-    sub: VendorOrder, snapshot: am.VersionSnapshot, tax: tax_engine.TaxContext
+    sub: VendorOrder, snapshot: am.VersionSnapshot, tax: tax_engine.TaxContext | None
 ) -> shipping_engine.VendorPackage:
     """The package as the shipping engine reads it, from the weights snapshotted when the order
     was placed (never the live product). A legacy line without a weight counts 0 kg: the shipping
@@ -259,21 +265,15 @@ def _rates(
 ) -> tuple[shipping_engine.ShippingRate, ...]:
     """The exact rates of the package to `destination`, or a plain refusal."""
     try:
-        consumer_tax = tax_services.build_tax_context(
+        consumer_tax: tax_engine.TaxContext | None = tax_services.build_tax_context(
             sub.vendor,
             destination_country=destination.country,
             destination_postcode=destination.postcode or None,
             at=at,
         )
-        package = _package(sub, snapshot, consumer_tax)
-    except (tax_engine.BlockingTaxError, LookupError) as error:
-        raise AmendmentBlocked(
-            gettext(
-                "VAT cannot be decided for a delivery to %(place)s, so the address cannot be "
-                "changed to it (%(why)s)."
-            )
-            % {"place": place, "why": error}
-        ) from None
+    except (tax_engine.BlockingTaxError, LookupError):
+        consumer_tax = None  # the threshold is then not met (see `_consumer_gross`)
+    package = _package(sub, snapshot, consumer_tax)
     outcome = quote_shipping(sub.vendor, package, destination, language=sub.order.language)
     if isinstance(outcome, shipping_engine.Blocked):
         raise AmendmentBlocked(

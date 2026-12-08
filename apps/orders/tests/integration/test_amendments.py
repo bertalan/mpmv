@@ -48,6 +48,7 @@ from apps.shipping.tests.factories import (
     WeightBandFactory,
 )
 from apps.tax import engine as tax
+from apps.tax.models import TaxRate
 from apps.tax.tests.factories import TaxRateFactory, VendorTaxProfileFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
@@ -1096,3 +1097,12 @@ def test_shp17_a_coupon_discount_never_turns_free_shipping_into_paid() -> None:
     first, *rest = snapshot.lines
     discounted = replace(snapshot, lines=(replace(first, discount_net=D("60.00")), *rest))
     assert _threshold_rate(sub, discounted, "150.00").net == D("0.00")
+
+
+def test_shp17_a_missing_consumer_rate_charges_shipping_and_never_blocks_the_amendment() -> None:
+    """With no rate in force for the destination the threshold is not met: the rates are still
+    offered, shipping is charged, nothing is refused."""
+    sub = seed()
+    snapshot = am.VersionSnapshot.from_json(sub.versions.get().snapshot)
+    TaxRate.objects.all().delete()
+    assert _threshold_rate(sub, snapshot, "1.00").net == D("10.00")
