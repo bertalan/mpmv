@@ -28,6 +28,7 @@ from apps.catalog.tests.factories import ProductFactory
 from apps.cms import engine
 from apps.cms.tests.factories import HelpEntryFactory
 from apps.compliance.tests.factories import NoticeFactory, TerminationNoticeFactory
+from apps.core.tests.factories import PlatformOperatorFactory
 from apps.events.tests.factories import EventPageFactory, primary_index
 from apps.fitment.tests.factories import FitmentNodeFactory
 from apps.ingest.tests.factories import SupplierSourceFactory
@@ -194,6 +195,8 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:trust_rules": "platform",  # TRU.1 part 2
         "manager:platform:trust_rule": "platform",
         "manager:platform:trust_rule_new": "platform",
+        "manager:platform:config": "platform",  # ARC.24
+        "manager:platform:config_identity": "platform",
     }
 
 
@@ -235,6 +238,9 @@ def _open(name: str) -> tuple[Client, str]:
             kwargs = {"public_id": FitmentNodeFactory.create().public_id}
         if name == "manager:platform:catalog_product":
             kwargs = {"public_id": ProductFactory.create().public_id}
+        if name == "manager:platform:config_identity":  # the configuration role edits it
+            user = UserFactory.create(platform_role="config")
+            PlatformOperatorFactory.create(open_ended=True)
         if name == "manager:platform:trust_rule":
             kwargs = {"version": TrustRulesFactory.create().version}  # type: ignore[dict-item]
         if name == "manager:platform:order":

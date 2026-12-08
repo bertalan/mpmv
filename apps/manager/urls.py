@@ -11,6 +11,7 @@ from . import (
     amendment_views,
     closure_staff_views,
     closure_views,
+    config_views,
     event_block_views,
     event_views,
     fitment_picker,
@@ -327,6 +328,13 @@ platform = (
             "order-drafts/<uuid:public_id>/send/",
             staff_draft_views.DraftSendView.as_view(),
             name="order_draft_send",
+        ),
+        # ARC.24: Configuration and tax, the operator settings (configuration edits, owner reads).
+        path("config/", config_views.ConfigOverviewView.as_view(), name="config"),
+        path(
+            "config/identity/",
+            config_views.IdentityContactView.as_view(),
+            name="config_identity",
         ),
         # The three order-amendment settings, read-only (configuration role and the owner).
         path(

@@ -47,6 +47,7 @@ EVENT_FILES = (
             "event_page",
             "event_past",
             "_filters",
+            "_fitment_badge",
             "_links",
             "_results",
             "_summary",
@@ -69,9 +70,11 @@ SCOPES = (
     "apps/catalog/templates/email",  # brand rejected notice to the vendor (I18N.20 3c)
     "apps/core/templates/email",  # the operations alert to staff (I18N.20 3c)
     "apps/orders/customer_views.py",  # the customer area labels (ORD.7)
+    "apps/orders/simulator_views.py",  # the staff cart simulator form (SHP.7)
     "apps/compliance/forms.py",  # WithdrawalLookupForm (CMP.6): its help texts are translated
     "apps/compliance/views.py",  # withdrawal and notice errors, the form PDF 503 (I18N.20)
     "apps/compliance/templates/email",  # the compliance emails (I18N.20 3c)
+    "apps/shipping/templates/email",  # the shipping health report email (SHP.8)
     "apps/vendors/admin.py",  # help texts of the plan and commission rule forms (ARC.30)
     "apps/cms/models.py",  # HelpEntry (ARC.32): its help texts are translated
     "apps/vendors/models.py",
@@ -200,6 +203,8 @@ FILES = (
     "apps/themes/models.py",  # the theme settings field labels
     "apps/orders/staff_drafts.py",  # the refusals staff read on a prepared cart (ORD.32)
     "apps/orders/tz.py",  # the business time zone refusal in the operator admin (ARC.27)
+    "apps/catalog/bundles.py",  # bundle validation messages vendors and staff read (CAT.16)
+    "apps/catalog/bundle_services.py",
 )
 # Apps scanned for `help_text=` strings only (ARC.31: field help is translated; the rest of these
 # apps joins SCOPES with I18N.7). Python files, each string inside a `help_text=` argument.
