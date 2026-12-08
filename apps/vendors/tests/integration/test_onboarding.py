@@ -467,7 +467,8 @@ def test_the_offer_is_the_version_in_force_with_the_hash_of_its_text() -> None:
     offer = contract_offer(other_language())
     assert (offer.contract, offer.text) == (contract, italian)
     assert offer.text_hash == source_hash(italian.source_values())
-    assert contract_offer("de").text.language == primary_language()
+    # A language with no text falls back to the primary one; "fr" is never a configured language.
+    assert contract_offer("fr").text.language == primary_language()
 
 
 def test_a_version_that_is_no_longer_in_force_cannot_be_accepted() -> None:
