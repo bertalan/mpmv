@@ -597,6 +597,11 @@ msgstr ""
 "motori di ricerca li usano per riconoscere l'azienda. Esempio: "
 "[\"https://www.wikidata.org/wiki/Q7\"]."
 
+#: apps/events/models.py
+msgid "A make covers all its models. Leave the list empty for an event for everyone."
+msgstr ""
+"Una marca comprende tutti i suoi modelli. Lasci vuoto l'elenco per un evento aperto a tutti."
+
 #: apps/events/templates/email/events/event_changes_requested/body.html
 #: apps/events/templates/email/events/event_changes_requested/body.txt
 msgid "A moderator asked for changes to your event %(title)s before it can be published."
@@ -2436,6 +2441,7 @@ msgid "Choose a licence"
 msgstr "Scegli una licenza"
 
 #: apps/accounts/templates/email/accounts/activation_link/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.html
 msgid "Choose a new password"
 msgstr "Scegli una nuova password"
 
@@ -4083,6 +4089,10 @@ msgstr "Correzione"
 msgid "Footer"
 msgstr "Piè di pagina"
 
+#: apps/events/templates/events/_fitment_badge.html
+msgid "For %(name)s owners"
+msgstr "Per i proprietari di %(name)s"
+
 #: apps/manager/event_image_form.py
 msgid "For a licence that needs a written permission: where it is kept."
 msgstr "Per una licenza che richiede un permesso scritto: dove è conservato."
@@ -4818,6 +4828,11 @@ msgid ""
 msgstr ""
 "Con la presente io/noi (*) notifico/notifichiamo (*) il mio/nostro (*) recesso dal contratto di "
 "vendita dei seguenti beni (*)"
+
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid "If it was not you, ignore this email: your password stays as it is."
+msgstr "Se non sei stato tu, ignora questa email: la tua password resta quella di prima."
 
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid ""
@@ -8550,6 +8565,10 @@ msgstr "Rivenditore: acquistiamo i prodotti per rivenderli"
 msgid "Reset only switches the active vehicle off. Your profiles are kept."
 msgstr "L'azzeramento disattiva soltanto il veicolo attivo. I tuoi profili restano."
 
+#: apps/accounts/templates/email/accounts/password_reset/subject.txt
+msgid "Reset your password"
+msgstr "Reimposta la tua password"
+
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
 msgid "Reset: show everything"
@@ -9575,6 +9594,15 @@ msgstr "Risolvi i punti qui sopra per continuare."
 msgid "Solve the points above to place the order."
 msgstr "Risolvi i punti qui sopra per confermare l'ordine."
 
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid ""
+"Someone asked to reset the password of your account. If it was you, open the link below within "
+"%(expires_minutes)s minutes and choose a new one."
+msgstr ""
+"Qualcuno ha chiesto di reimpostare la password del tuo account. Se sei stato tu, apri il link qui "
+"sotto entro %(expires_minutes)s minuti e scegline una nuova."
+
 #: apps/vendors/templates/email/vendors/application_exists/body.html
 #: apps/vendors/templates/email/vendors/application_exists/body.txt
 msgid ""
@@ -9855,6 +9883,16 @@ msgstr "Cambia"
 #: apps/manager/templates/manager/platform/fitment_scheme.html
 msgid "Switch names by language"
 msgstr "Cambia i nomi per lingua"
+
+#: apps/events/panels.py
+msgid ""
+"Tag the event with the vehicles it is for. Visitors whose garage matches see a badge. Leave it "
+"empty for an event for everyone. Edit the tags on the page in the original language: translations "
+"follow it."
+msgstr ""
+"Indichi con quali veicoli è collegato l'evento. I visitatori il cui garage corrisponde vedono "
+"un'etichetta. Lasci vuoto per un evento aperto a tutti. Modifichi le etichette nella pagina nella "
+"lingua originale: le traduzioni la seguono."
 
 #: apps/manager/forms.py
 msgid "Tagline"

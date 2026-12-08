@@ -15,6 +15,7 @@ from typing import Any
 
 from django.conf import settings
 from django.forms import Media, Script
+from django.middleware.csp import get_nonce
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from wagtail.admin.panels import (
@@ -25,13 +26,38 @@ from wagtail.admin.panels import (
     TitleFieldPanel,
 )
 
+from apps.core.nfc_forms import NFCInlinePanel
 from apps.vendors.scoping import is_platform_staff
+
+from .fitment_form import EventFitmentForm
 
 # The inputs of the event form the picker reads and writes (`data-<name>-input` on the picker).
 PICKER_INPUTS = ("latitude", "longitude", "street", "postcode", "city", "country")
 # The hidden inputs that keep the chosen "Find coordinates" candidate's point when the marker is
 # moved before saving (`data-picked-latitude-input`, `data-picked-longitude-input`).
 PICKED_INPUTS = ("picked_latitude", "picked_longitude")
+
+
+class FitmentInlinePanel(NFCInlinePanel):
+    """The vehicle tags of an event, whose chooser offers pickable nodes only (FIT.11).
+
+    Wagtail builds the child form of an inline panel without the child model's
+    `base_form_class`, so the panel passes `EventFitmentForm` as the formset's own form.
+    """
+
+    class BoundPanel(NFCInlinePanel.BoundPanel):  # type: ignore[name-defined,misc]  # Wagtail is untyped
+        template_name = "events/admin/fitment_inline_panel.html"
+
+        def get_context_data(self, parent_context: Any = None) -> dict[str, Any]:
+            # A panel's template context has no request context processors: pass the nonce on.
+            context: dict[str, Any] = super().get_context_data(parent_context)
+            context["csp_nonce"] = get_nonce(self.request)
+            return context
+
+    def get_form_options(self) -> dict[str, Any]:
+        options: dict[str, Any] = super().get_form_options()
+        options["formsets"][self.relation_name]["form"] = EventFitmentForm
+        return options
 
 
 def map_assets() -> Media:
@@ -159,6 +185,17 @@ def event_content_panels() -> list[Any]:
                 FieldPanel("listing_image"),
             ],
             heading=_("Links"),
+        ),
+        FitmentInlinePanel(
+            "fitment_rows",
+            heading=_("Vehicles"),
+            label=_("Vehicle"),
+            help_text=_(
+                "Tag the event with the vehicles it is for. Visitors whose garage matches see a "
+                "badge. Leave it empty for an event for everyone. Edit the tags on the page in the "
+                "original language: translations follow it."
+            ),
+            panels=[FieldPanel("node")],
         ),
         FieldPanel("body"),
         StaffOnlyPanel(

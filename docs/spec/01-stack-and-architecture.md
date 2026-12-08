@@ -132,7 +132,7 @@ flowchart TD
 
 | Area | Rule |
 |---|---|
-| Money | `Decimal` with 2 decimal places in the DB (`MoneyField` = `DecimalField(12,2)`), internal calculations to 4 decimal places, `ROUND_HALF_UP` rounding **per line**; explicit EUR currency |
+| Money | `Decimal` with 2 decimal places in the DB (`MoneyField` = `DecimalField(12,2)`), internal calculations to 4 decimal places, `ROUND_HALF_UP` rounding **per line**; explicit currency: EUR, from the single constant `CURRENCY` in `apps/core/money.py` (every module imports it, never a `"EUR"` literal); amounts shown through the one money formatter, always with their currency (owner decision 2026-12-07, [19](19-multi-currency.md), CUR.1 to CUR.3) |
 | Countries | ISO 3166-1 alpha-2 (`GR`, not `EL`); EU special territories modeled (see [05](05-tax.md)) |
 | Platform operator | Country, VAT number, regime, commission VAT mode and DAC7 authority come from the versioned `PlatformOperator` (`apps.core.services.current_operator(at)`); never a literal such as `"IT"` in application code (guarded by `tests/unit/test_no_platform_country_literal.py`; tests and migrations excluded) |
 | Identifiers | Internal `bigint` PK; UUID `public_id` for APIs and technical URLs; orders, ledger, stock, carts, feeds and URLs reference the internal identity. The vendor SKU is a label: unique per vendor on its match key, used only to match imports ([03](03-catalog.md)) |
@@ -163,6 +163,7 @@ when a new mutating service has neither `dry_run` nor a place in this table (ARC
 | `apps.accounts.services.redeem_action_token` | one-time code | Spends the single sign-in use of a secure action link (CORE.15) |
 | `apps.accounts.services.enrol_totp_key` | one-time code | Stores an authenticator key whose first code was just checked (VEN.24 claim page) |
 | `apps.accounts.services.spend_email_bound_link` | one-time code | Spends the single use of an email-bound secure action link (VEN.24) |
+| `apps.accounts.services.spend_session_free_link` | one-time code | Spends the single use of a session-free secure action link (CORE.33 password reset) |
 | `apps.api.services.authenticate` | telemetry | Records when an API key was last used |
 | `apps.api.services.record_refused_key` | throttle counter | Counts one refused-key (401) answer per client IP, blocking it past the limit (CORE.20) |
 | `apps.api.services.purge_expired_refused_keys` | throttle counter | Deletes refused-key rows older than the window (CORE.20) |
@@ -194,7 +195,7 @@ Configuration and tax role ([02](02-core-identity-permissions.md), CORE.18):
 | Operator | Legal name, VAT number, country, regime, commission VAT mode, DAC7 authority (versioned `PlatformOperator`) | `core` |
 | Countries | Selling countries and destination countries; the allowed vendor establishment countries are shown read-only and changed only by the platform owner (CMP.13) | `core`, `compliance` |
 | Languages | Enabled languages within the supported set (D-18, [09](09-multilingual.md)) | `core` |
-| Currency | EUR, read-only until a multi-currency task exists (spec 01 conventions) | `core` |
+| Currency | EUR, read-only: EUR stays by owner decision of 2026-12-07; multi-currency is prepared and designed in [19](19-multi-currency.md) (CUR.1 to CUR.3 now; the editable display and vendor currencies of CUR.7 wait for D-50) | `core` |
 | VAT rates and regimes | Rates with validity, regimes and exemption reasons per country (TAX.13, [05](05-tax.md)) | `tax` |
 | Commissions | Plans and versioned commission rules (VEN.2, [04](04-vendors-commissions-ledger.md)) | `vendors`, `ledger` |
 | Shipping rules | Carriers, zones and default rates; the advanced editor is SHP.6 ([06](06-shipping-and-quotes.md)) | `shipping` |
@@ -217,7 +218,7 @@ guided wizard at `/setup/`, not by hand in the database.
 | 1. Administrator | The first user: email, password, mandatory MFA enrolment (TOTP or passkey) before the next step; gets the platform owner and Configuration and tax roles (CORE.18). This is the only path that assigns the first platform owner |
 | 2. Operator | Legal name, VAT number, country, regime: the first `PlatformOperator` version (ARC.24 services) |
 | 3. Languages and countries | Selling languages and countries |
-| 4. Currency and tax | Currency (EUR), VAT rates from the reference source, regime check |
+| 4. Currency and tax | Currency (EUR, read-only by owner decision of 2026-12-07, [19](19-multi-currency.md)), VAT rates from the reference source, regime check |
 | 5. Payments | Shows whether the payment provider keys are present in the server environment and in which mode (test or live), never their values; the wizard stores no secret |
 | 6. Basic shipping | One carrier, zone and default rate from a template, editable later |
 | 7. Initial data | Empty start or demo data (ARC.25); import from a file or feed, or from an existing shop (ARC.26) |
