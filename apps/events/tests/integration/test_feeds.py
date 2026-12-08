@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from defusedxml.ElementTree import fromstring
 from django.apps import apps
+from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
@@ -583,11 +584,17 @@ def test_the_current_slug_serves_and_the_301_does_not_loop() -> None:
     assert client.get(f"{base}vendor/feed-l-b/feed.rss").status_code == 200
     target = client.get(f"{base}vendor/feed-l-a/feed.rss")["Location"]
     assert client.get(target).status_code == 200
-    _rename(vendor, "feed-l-a")  # the vendor takes its old slug back
-    assert client.get(f"{base}vendor/feed-l-a/feed.rss").status_code == 200
-    back = client.get(f"{base}vendor/feed-l-b/feed.rss")
-    assert back.status_code == 301
-    assert client.get(back["Location"]).status_code == 200
+    _rename(vendor, "feed-l-c")
+    assert client.get(f"{base}vendor/feed-l-c/feed.rss").status_code == 200
+    for old in ("feed-l-a", "feed-l-b"):
+        moved = client.get(f"{base}vendor/{old}/feed.rss")
+        assert moved.status_code == 301, old
+        assert moved["Location"].rstrip("/").endswith("vendor/feed-l-c/feed.rss"), old
+        assert client.get(moved["Location"]).status_code == 200, old
+    # Q-23: an old slug is never reusable, not even by the same vendor
+    with pytest.raises(ValidationError):
+        _rename(vendor, "feed-l-a")
+    assert client.get(f"{base}vendor/feed-l-c/feed.rss").status_code == 200
 
 
 def test_unknown_reserved_and_foreign_old_slugs_do_not_redirect_wrongly() -> None:
