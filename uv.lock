@@ -1742,6 +1742,7 @@ dependencies = [
     { name = "polib" },
     { name = "procrastinate", extra = ["django"] },
     { name = "psycopg", extra = ["binary"] },
+    { name = "pyyaml" },
     { name = "segno" },
     { name = "wagtail" },
     { name = "wagtail-localize" },
@@ -1768,7 +1769,6 @@ dev = [
     { name = "pytest-django" },
     { name = "pytest-playwright" },
     { name = "pytest-xdist" },
-    { name = "pyyaml" },
     { name = "ruff" },
     { name = "types-pyyaml" },
 ]
@@ -1789,6 +1789,7 @@ requires-dist = [
     { name = "polib", specifier = ">=1.2" },
     { name = "procrastinate", extras = ["django"], specifier = ">=3.10" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "segno", specifier = ">=1.6.6" },
     { name = "wagtail", specifier = ">=8.1,<8.2" },
     { name = "wagtail-localize", specifier = ">=1.14.5,<1.15" },
@@ -1815,7 +1816,6 @@ dev = [
     { name = "pytest-django", specifier = ">=4.11" },
     { name = "pytest-playwright", specifier = ">=0.7" },
     { name = "pytest-xdist", specifier = ">=3.6" },
-    { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "ruff", specifier = ">=0.13" },
     { name = "types-pyyaml", specifier = ">=6.0" },
 ]
