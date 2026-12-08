@@ -1,30 +1,35 @@
 """Store of the anonymous page cache (SEO.6): I/O around `page_cache_engine`.
 
-One cache alias (`pagecache`, shared by every gunicorn worker and the task worker) holds one entry
-per page variant plus a *generation* token. The generation is part of every key, so
-`invalidate()` drops the whole cache with one write and works across processes: new requests
-build new keys, the old entries expire on their own. A cache that is down or unwritable is a
-miss, never an error for the visitor.
+One cache alias (`pagecache`, a file cache per host, shared by that host's gunicorn workers and
+task worker) holds one entry per page variant. A *generation* number is part of every key and
+lives in PostgreSQL (ARC.40), so `invalidate()` drops the pages of every host with one write: new
+requests build new keys, the old entries expire on their own. A cache that is down or unwritable
+is a miss, never an error for the visitor.
 """
 
 import logging
 import os
 import stat
-import uuid
 from dataclasses import dataclass
 from typing import Any
 
 from django.core.cache import caches
 from django.core.cache.backends.base import DEFAULT_TIMEOUT, BaseCache
 from django.core.cache.backends.filebased import FileBasedCache
+from django.db import DatabaseError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.http.response import HttpResponseBase
 
+from apps.core import cache_generations
+from apps.core.alerts import raise_alert
 from apps.core.indexing import is_noindex_forced
+from apps.core.opschecks import Alert
 
 from .page_cache_engine import KeyParts, cache_key
 
 logger = logging.getLogger(__name__)
+
+PURGE_FAILED_ALERT = "page_cache:purge_failed"
 
 
 class LazyFileBasedCache(FileBasedCache):
@@ -93,7 +98,7 @@ class LazyFileBasedCache(FileBasedCache):
 
 
 CACHE_ALIAS = "pagecache"
-GENERATION_KEY = "mpmv:page:generation"
+GENERATION = "page_cache"
 
 # Headers kept with a stored page. Everything else is rebuilt for each request by the middleware
 # stack (CSP with its nonce, HSTS, Permissions-Policy, X-Robots-Tag when forced, Content-Language,
@@ -119,33 +124,55 @@ def _cache() -> BaseCache:
 
 
 def _generation() -> str:
-    cache = _cache()
-    generation = cache.get(GENERATION_KEY)
-    if generation is None:
-        cache.add(GENERATION_KEY, uuid.uuid4().hex, None)  # a concurrent worker may win: re-read
-        generation = cache.get(GENERATION_KEY) or uuid.uuid4().hex  # a miss, never a reuse
-    return str(generation)
+    return str(cache_generations.generation(GENERATION))
 
 
 def invalidate() -> None:
-    """Drop every cached page, in every process (publish, unpublish, move, settings changes)."""
-    cache = _cache()
+    """Drop every cached page, on every host (publish, unpublish, move, settings changes).
+
+    The generation number lives in PostgreSQL (ARC.40), so every host builds new keys once its
+    memo expires (`cache_generations.MEMO_SECONDS`); this host at once. It is bumped in the
+    caller's transaction: a rolled-back change leaves the pages alone. The old entries expire on
+    their own.
+
+    Two paths. Called inside the caller's transaction, a database error propagates (the change
+    rolls back with it): a purge that did not happen must not look done. Called from an
+    `on_commit` callback, use `invalidate_on_commit()` instead: Django only logs a failed
+    `robust=True` callback, and the pages would stay stale until the next purge or expiry.
+
+    Accepted by the owner: another host can serve a page for up to `MEMO_SECONDS` (5 s) after a
+    purge, the same window as the ARC.40 footer and help; cart and checkout always use live
+    prices.
+    """
+    cache_generations.bump(GENERATION)
+
+
+def invalidate_on_commit() -> None:
+    """Purge every cached page once the current transaction commits (outside one: at once).
+
+    The response is already committed when the callback runs, so a failed purge cannot be
+    raised to anyone. It never re-raises: it logs, tracks and raises the OPS alert
+    `page_cache:purge_failed` (e-mail once per repeat window), so staff purge by hand.
+    """
+    transaction.on_commit(_purge_or_alert)
+
+
+def _purge_or_alert() -> None:
     try:
-        cache.set(GENERATION_KEY, uuid.uuid4().hex, None)
-        return
-    except Exception:
-        logger.warning("page cache: could not write a new generation", exc_info=True)
-    # A full tmpfs must not leave the old pages readable: an unlink needs no space, and the next
-    # `_generation()` then makes a new key (or fails, which is a miss). Last resort: clear.
-    try:
-        cache.delete(GENERATION_KEY)
-        return
-    except Exception:
-        logger.warning("page cache: could not delete the generation", exc_info=True)
-    try:
-        cache.clear()
-    except Exception:
-        logger.error("page cache: could not invalidate at all", exc_info=True)
+        invalidate()
+    except DatabaseError as exc:
+        logger.exception("page cache purge failed after commit")
+        try:
+            raise_alert(
+                Alert(
+                    PURGE_FAILED_ALERT,
+                    "The page cache was not purged after a commit: pages may be stale",
+                    {"area": "seo", "exception": type(exc).__name__},
+                ),
+                exc=exc,
+            )
+        except Exception:  # the database is likely down: the log line above still stands
+            logger.exception("the page cache purge alert could not be raised")
 
 
 def key_for(request: HttpRequest) -> str:

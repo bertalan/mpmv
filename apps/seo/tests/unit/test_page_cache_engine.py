@@ -4,6 +4,7 @@ import datetime as dt
 
 import pytest
 
+from apps.core.indexing import PRIVATE_PATHS
 from apps.seo import page_cache_engine as engine
 
 NOW = dt.datetime(2026, 11, 11, 12, 0, tzinfo=dt.UTC)
@@ -64,6 +65,7 @@ def bypass(**override: object) -> str | None:
         "cookie_names": frozenset(),
         "bypass_cookies": COOKIES,
         "authorization": False,
+        "private_paths": PRIVATE_PATHS,
     }
     return engine.request_bypass_reason(**{**base, **override})  # type: ignore[arg-type]
 
