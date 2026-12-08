@@ -39,6 +39,7 @@ from apps.orders.tests.factories import (
     VendorOrderVersionFactory,
     unchecked,
 )
+from apps.shipping.engine import Destination
 from apps.shipping.models import ShippingMethod
 from apps.shipping.tests.factories import (
     ShippingMethodFactory,
@@ -1057,3 +1058,41 @@ def test_anonymisation_also_scrubs_the_reason_and_the_staff_note() -> None:
     assert amendment.reason == engine.ANONYMISED, plainly(
         "anonymisation must replace the free-text reason", f"it is {amendment.reason!r}"
     )
+
+
+def _threshold_rate(sub: VendorOrder, snapshot: am.VersionSnapshot, threshold: str) -> Any:
+    """The `standard` rate `amendments._rates` offers with the method free from `threshold`."""
+    ShippingMethod.objects.filter(vendor=sub.vendor).update(free_shipping_threshold=D(threshold))
+    destination = Destination("IT", "00100")
+    rates = amendments._rates(sub, snapshot, destination, "Rome")
+    return next(r for r in rates if r.key == "standard")
+
+
+def test_shp17_a_reverse_charge_order_meets_the_threshold_on_the_consumer_gross() -> None:
+    """Goods 130.00 net (158.60 gross at 22 %). The stored portions of a reverse-charge order
+    carry rate 0, yet the free-shipping comparison uses the destination consumer rate, so the
+    outcome equals the consumer's: free from 150.00, paid from 160.00."""
+    from dataclasses import replace
+
+    sub = seed()
+    snapshot = am.VersionSnapshot.from_json(sub.versions.get().snapshot)
+    zero = tuple(
+        replace(line, portions=tuple(replace(p, rate=D("0"), tax=D("0.00")) for p in line.portions))
+        for line in snapshot.lines
+    )
+    reverse_charge = replace(snapshot, lines=zero)
+    assert _threshold_rate(sub, reverse_charge, "150.00").net == D("0.00")
+    assert _threshold_rate(sub, reverse_charge, "160.00").net == D("10.00")
+    assert _threshold_rate(sub, snapshot, "150.00").net == D("0.00")
+
+
+def test_shp17_a_coupon_discount_never_turns_free_shipping_into_paid() -> None:
+    """A real discount of 60.00 net on the lines leaves 70.00 net (85.40 gross) to pay, yet the
+    comparison reads the gross before the coupon (158.60): free from 150.00."""
+    from dataclasses import replace
+
+    sub = seed()
+    snapshot = am.VersionSnapshot.from_json(sub.versions.get().snapshot)
+    first, *rest = snapshot.lines
+    discounted = replace(snapshot, lines=(replace(first, discount_net=D("60.00")), *rest))
+    assert _threshold_rate(sub, discounted, "150.00").net == D("0.00")
