@@ -369,6 +369,7 @@ source_modules = [
   "apps.ingest.legacy_engine",
   "apps.ledger.refund_engine",
   "apps.orders.legal_engine",
+  "apps.orders.payment_reminder_engine",
   "apps.payments.stripe_engine",
   "apps.seo.graph_engine",
   "apps.seo.llms_engine",
