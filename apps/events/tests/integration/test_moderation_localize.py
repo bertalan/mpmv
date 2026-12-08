@@ -244,6 +244,25 @@ def test_a_page_editor_cannot_publish_through_update_translations_without_review
     assert english.get_latest_revision().pk == before
 
 
+def test_a_page_editor_cannot_publish_through_update_translations_of_a_trusted_vendor(
+    client: Client,
+) -> None:
+    """A trusted vendor publishes without review, but a Page editor holds no publish right:
+    `publish_translations=on` must not publish the translation."""
+    page, english = _live_translated()
+    assert page.vendor is not None
+    assert VendorEventPolicy.objects.get(vendor=page.vendor).mode == PolicyMode.TRUSTED
+    assert not page.permissions_for_user(_editor()).can_publish()
+    before = english.get_latest_revision().pk
+    live_before = english.live
+    verified_login(client, _editor())
+    client.post(_update_url(page), {"publish_translations": "on"})
+    english = _fresh(english)
+    assert english.live == live_before
+    assert english.get_latest_revision().pk == before
+    assert english.live_revision_id == english.latest_revision_id
+
+
 def test_staff_still_use_update_translations_on_a_hidden_event(client: Client) -> None:
     page, _english = _hidden_translated()
     verified_login(client, UserFactory.create(superuser=True))
