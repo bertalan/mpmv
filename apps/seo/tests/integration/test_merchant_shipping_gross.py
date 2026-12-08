@@ -13,6 +13,8 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.cart.tests.factories import CartFactory, CartLineFactory
 from apps.catalog.models import Product, Variant
@@ -184,6 +186,28 @@ def test_the_free_price_of_a_surcharged_area_is_the_gross_surcharge_alone() -> N
     island = next(e for e in merchant_shipping_gross([vendor]).entries if e.entry.area_code)
     assert island.entry.free_above_net is None  # Merchant's own threshold would show 0.00 there
     assert (island.price, island.price_free) == (D("20.62"), D("8.54"))  # 16.90 and 7.00 + 22%
+
+
+def test_the_query_count_does_not_grow_with_the_products_of_a_vendor() -> None:
+    """The VAT categories a vendor's shipping follows are read once, each category once: the
+    `Product` default ordering must not turn `distinct()` into one row per product."""
+    vendor = _vendor("standard")
+    _method(vendor, "9.90")
+
+    def count(n: int) -> int:
+        Product.objects.filter(vendor=vendor).delete()
+        for _i in range(n):
+            ProductFactory.create(
+                vendor=vendor,
+                fiscal_category="standard",
+                status=Product.Status.PUBLISHED,
+                weight_kg=D("0.500"),
+            )
+        with CaptureQueriesContext(connection) as ctx:
+            merchant_shipping_gross([vendor])
+        return len(ctx)
+
+    assert count(5) == count(1)
 
 
 def test_a_half_cent_of_vat_rounds_up() -> None:
