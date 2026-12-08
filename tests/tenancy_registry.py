@@ -997,6 +997,11 @@ ENDPOINTS: dict[str, Access] = {
         "Finance answers 403, other roles and a vendor member 404 (test_stray_payments). The "
         "alerts span shops by design and show references and amounts only."
     ),
+    "manager:platform:swiss_counter": StaffOnly(
+        "Swiss small-consignment counter (CMP.15): Configuration and tax, Finance and the "
+        "platform owner read it; other roles and a vendor member get 404 "
+        "(test_swiss_counter_page). Platform-wide totals only, no shop's rows."
+    ),
     # VEN.20 slice 3b: Support and the platform owner manage any shop's closures.
     "manager:platform:shop_closures": StaffOnly(
         "Shop picker (VEN.20): Support and the platform owner; a vendor member gets the platform "

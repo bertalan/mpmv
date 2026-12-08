@@ -23,6 +23,7 @@ from apps.compliance.models import (
     SafetyCase,
     StatementOfReasons,
     SuppressedEmail,
+    SwissCounterAlert,
     SwissCounterConfig,
     TerminationNotice,
     TransparencySubmission,
@@ -208,3 +209,16 @@ class SwissCounterConfigFactory(DjangoModelFactory[SwissCounterConfig]):
     eur_chf_rate = Decimal("0.94")
     import_vat_rate = Decimal("8.1")
     valid_from = factory.LazyFunction(lambda: dt.datetime(2020, 1, 1, tzinfo=dt.UTC))
+
+
+class SwissCounterAlertFactory(DjangoModelFactory[SwissCounterAlert]):
+    """A Swiss counter alert level already sent this year (CMP.15)."""
+
+    class Meta:
+        model = SwissCounterAlert
+
+    year = factory.LazyFunction(lambda: timezone.now().year)
+    level = 70
+    total_chf = Decimal("70000.00")
+    threshold_chf = Decimal("100000.00")
+    sent_at = factory.LazyFunction(timezone.now)

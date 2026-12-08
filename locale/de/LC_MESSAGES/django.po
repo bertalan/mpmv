@@ -1372,6 +1372,14 @@ msgstr "KI-generiertes Bild"
 msgid "Alert"
 msgstr "Alarm"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Alert levels"
+msgstr "Warnstufen"
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Alerts sent this year"
+msgstr "In diesem Jahr gesendete Warnungen"
+
 #: apps/manager/fitment_forms.py
 msgid "Alias"
 msgstr "Alias"
@@ -4170,6 +4178,10 @@ msgstr "Formularfelder"
 msgid "form page"
 msgstr "Formularseite"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Francs for one euro"
+msgstr "Franken für einen Euro"
+
 #: apps/events/templates/events/event_page.html apps/manager/event_forms.py
 msgid "Free entry"
 msgstr "Freier Eintritt"
@@ -4203,6 +4215,16 @@ msgstr "Vom %(start)s bis %(end)s."
 #: apps/fitment/product_summary.py
 msgid "from %(year)s"
 msgstr "ab %(year)s"
+
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.html
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.txt
+msgid ""
+"From the limit the platform becomes the Swiss VAT supplier of these sales (article 20a of the "
+"Swiss VAT act). Decide the response with the tax advisor before it is reached."
+msgstr ""
+"Ab der Grenze gilt die Plattform als Leistungserbringerin dieser Verkäufe für die Schweizer "
+"Mehrwertsteuer (Artikel 20a des Schweizer Mehrwertsteuergesetzes). Entscheiden Sie das Vorgehen "
+"mit dem Steuerberater, bevor sie erreicht wird."
 
 #: apps/manager/fitment_shop_forms.py apps/manager/templates/manager/shop/_fitment_rows.html
 msgid "From year"
@@ -4967,12 +4989,26 @@ msgstr "Bilder ohne alle Bildvarianten"
 msgid "import batch"
 msgstr "Importcharge"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Import VAT"
+msgstr "Einfuhrsteuer"
+
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.html
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.txt
 #: apps/orders/templates/email/orders/vendor_package_cancelled/body.html
 #: apps/orders/templates/email/orders/vendor_package_cancelled/body.txt
 msgid "Important:"
 msgstr "Wichtig:"
+
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.html
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.txt
+msgid ""
+"In %(year)s the platform has sold CHF %(total_chf)s of small consignments to consumers in "
+"Switzerland (%(share_percent)s%% of CHF %(threshold_chf)s, %(small_consignments)s consignments)."
+msgstr ""
+"Im Jahr %(year)s hat die Plattform Kleinsendungen für CHF %(total_chf)s an Verbraucher in der "
+"Schweiz verkauft (%(share_percent)s%% von CHF %(threshold_chf)s, %(small_consignments)s "
+"Sendungen)."
 
 #: apps/manager/templates/manager/platform/trust_rules.html
 #: apps/manager/templates/manager/platform/trust_rules_detail.html
@@ -5969,6 +6005,10 @@ msgstr "Kein Zugriff"
 #: apps/compliance/templates/email/compliance/notice_decision/body.txt
 msgid "No action"
 msgstr "Keine Maßnahme"
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "No alert yet this year."
+msgstr "In diesem Jahr noch keine Warnung."
 
 #: apps/cms/templates/cms/blog_author_page.html themes/ride/templates/cms/blog_author_page.html
 msgid "No articles by this author yet."
@@ -8829,6 +8869,16 @@ msgstr ""
 msgid "Sales terms of %(name)s (version %(number)s)"
 msgstr "Verkaufsbedingungen von %(name)s (Version %(number)s)"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid ""
+"Sales to consumers in Switzerland whose import tax is small. From the yearly limit the platform "
+"becomes the Swiss VAT supplier of these sales; the owner and staff get an email at each alert "
+"level."
+msgstr ""
+"Verkäufe an Verbraucher in der Schweiz mit geringer Einfuhrsteuer. Ab der Jahresgrenze gilt die "
+"Plattform als Leistungserbringerin dieser Verkäufe für die Schweizer Mehrwertsteuer; Inhaber und "
+"Team erhalten bei jeder Warnstufe eine E-Mail."
+
 #: apps/catalog/taxonomy.py
 msgid "sameAs links"
 msgstr "sameAs-Links"
@@ -9544,6 +9594,10 @@ msgstr ""
 "Nur für den Slider mit automatischem Wechsel: wie lange eine Folie stehen bleibt, in "
 "Millisekunden, zwischen 3000 und 20000. Beispiel: 6000 sind sechs Sekunden."
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Small consignments"
+msgstr "Kleinsendungen"
+
 #: apps/manager/trust_views.py
 msgid "Smallest gap between two orders"
 msgstr "Kleinster Abstand zwischen zwei Bestellungen"
@@ -9905,6 +9959,15 @@ msgid ""
 msgstr ""
 "Schweizer Franken für einen Euro, wie von der Eidgenössischen Steuerverwaltung für den Zeitraum "
 "veröffentlicht, zum Beispiel 0,94."
+
+#: apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Swiss small consignments"
+msgstr "Kleinsendungen in die Schweiz"
+
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/subject.txt
+msgid "Swiss small consignments at %(level)s%% of the yearly limit (%(year)s)"
+msgstr "Kleinsendungen in die Schweiz bei %(level)s%% der Jahresgrenze (%(year)s)"
 
 #: apps/manager/templates/manager/layout.html
 msgid "Switch"
@@ -10505,6 +10568,12 @@ msgstr ""
 #: apps/vendors/models.py
 msgid "The contract version that was accepted."
 msgstr "Die Version des Vertrags, die akzeptiert wurde."
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "The counter has no rate data for this year yet. Ask a developer to add it."
+msgstr ""
+"Für dieses Jahr fehlen dem Zähler noch die Kursdaten. Bitten Sie einen Entwickler, sie "
+"hinzuzufügen."
 
 #: apps/shipping/models.py
 msgid ""
@@ -14340,6 +14409,7 @@ msgstr "Oberste Ebene"
 
 #: apps/manager/templates/manager/platform/order_draft.html
 #: apps/manager/templates/manager/platform/orders.html
+#: apps/manager/templates/manager/platform/swiss_counter.html
 #: apps/manager/templates/manager/shop/orders.html apps/orders/templates/orders/customer_order.html
 #: apps/orders/templates/orders/customer_orders.html
 #: themes/base/templates/components/order_summary.html
@@ -16039,11 +16109,19 @@ msgstr "Im Admin-Bereich geschrieben"
 msgid "Wrong payment reference"
 msgstr "Falsche Zahlungsreferenz"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Year"
+msgstr "Jahr"
+
 #: apps/compliance/models.py
 msgid "Yearly francs of small consignments from which the platform becomes the Swiss VAT supplier."
 msgstr ""
 "Jährlicher Betrag in Franken aus Kleinsendungen, ab dem die Plattform als Leistungserbringerin für"
 " die Schweizer Mehrwertsteuer gilt."
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Yearly limit"
+msgstr "Jahresgrenze"
 
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
