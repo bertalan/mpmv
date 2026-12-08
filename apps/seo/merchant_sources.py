@@ -9,6 +9,8 @@ again, and the first run (`merchant_sync.sync_pair`) calls it.
 
 import logging
 
+from django.db import DatabaseError, IntegrityError, transaction
+
 from apps.core.audit import AuditContext, record
 
 from .merchant_client import MerchantClient, MerchantError
@@ -38,6 +40,15 @@ def item_count(country: str, language: str, client: MerchantClient) -> int | Non
         return None
 
 
+def _drop_orphan(client: MerchantClient, remote_id: str) -> None:
+    """Delete a data source created at Google that has no local row; if that fails too, the
+    name (only) is logged so staff can remove it."""
+    try:
+        client.delete_data_source(remote_id)
+    except MerchantError:
+        logger.error("Orphan Merchant data source left at Google: %s", remote_id)
+
+
 def ensure_data_source(
     country: str, language: str, client: MerchantClient, *, ctx: AuditContext
 ) -> MerchantDataSource:
@@ -48,9 +59,21 @@ def ensure_data_source(
     remote_id = client.create_data_source(
         display_name=f"MPMV {country}/{language}", country=country, language=language
     )
-    source = MerchantDataSource.objects.create(
-        country=country, language=language, remote_id=remote_id
-    )
+    try:
+        with transaction.atomic():
+            source = MerchantDataSource.objects.create(
+                country=country, language=language, remote_id=remote_id
+            )
+    except IntegrityError:
+        # A concurrent call won (one data source per pair): keep its row, drop our orphan.
+        _drop_orphan(client, remote_id)
+        existing = data_source(country, language)
+        if existing is None:
+            raise
+        return existing
+    except DatabaseError:
+        _drop_orphan(client, remote_id)
+        raise
     record(
         ctx,
         DATA_SOURCE_CREATED,

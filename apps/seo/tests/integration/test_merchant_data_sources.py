@@ -8,7 +8,7 @@ from apps.core.tests.factories import PlatformOperatorFactory, utc
 from apps.seo import feed_pairs, merchant_sources
 from apps.seo.feed_pair_engine import PairSpec
 from apps.seo.merchant_client import MerchantError, get_merchant_client
-from apps.seo.merchant_sync import sync_pair
+from apps.seo.merchant_sync import PairNotEnabled, SyncIncomplete, sync_pair
 from apps.seo.models import FeedPair, MerchantDataSource
 from apps.seo.tests import merchant_fake
 from apps.seo.tests.factories import MerchantDataSourceFactory
@@ -111,8 +111,9 @@ def test_a_failed_item_is_counted_and_the_others_go_in(
     _sold("oss")
     _enable(IT)
     fake.fail_on = {"insert_product"}
-    result = sync_pair(IT, ctx=CTX)
-    assert (result.inserted, result.failed) == (0, 1)
+    with pytest.raises(SyncIncomplete) as raised:
+        sync_pair(IT, ctx=CTX)
+    assert (raised.value.result.inserted, raised.value.result.failed) == (0, 1)
 
 
 def test_a_dry_run_run_sends_nothing(fake: merchant_fake.FakeMerchantClient) -> None:
@@ -203,3 +204,58 @@ def test_a_data_source_google_no_longer_has_is_still_cleared_locally(
     MerchantDataSourceFactory.create(country="IT", language="it")
     assert merchant_sources.delete_data_source("IT", "it", fake, ctx=CTX) == 0
     assert not MerchantDataSource.objects.exists()
+
+
+def test_a_failed_local_write_never_reaches_google(
+    fake: merchant_fake.FakeMerchantClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable(IT)
+
+    def boom(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("write failed")
+
+    monkeypatch.setattr(FeedPair.objects, "bulk_create", boom)
+    with pytest.raises(RuntimeError):
+        _disable(IT)
+    assert fake.called("delete_data_source") == []
+    assert MerchantDataSource.objects.count() == 1
+    assert len(fake.sources) == 1
+
+
+def test_a_failed_remote_delete_rolls_the_pair_change_back(
+    fake: merchant_fake.FakeMerchantClient,
+) -> None:
+    _enable(IT)
+    fake.fail_on = {"delete_data_source"}
+    with pytest.raises(MerchantError):
+        _disable(IT)
+    assert FeedPair.objects.filter(country="IT", enabled=True, valid_to__isnull=True).count() == 1
+    assert FeedPair.objects.filter(country="IT").count() == 1
+
+
+class RacingClient(merchant_fake.FakeMerchantClient):
+    """Another call stores its own data source for the pair while ours is being created."""
+
+    def create_data_source(self, *, display_name: str, country: str, language: str) -> str:
+        remote_id = super().create_data_source(
+            display_name=display_name, country=country, language=language
+        )
+        MerchantDataSourceFactory.create(country=country, language=language, remote_id="winner")
+        return remote_id
+
+
+def test_a_concurrent_create_keeps_the_existing_row_and_drops_the_orphan() -> None:
+    racing = RacingClient()
+    source = merchant_sources.ensure_data_source("IT", "it", racing, ctx=CTX)
+    assert source.remote_id == "winner"
+    assert MerchantDataSource.objects.count() == 1
+    assert racing.sources == {}  # the orphan created at Google was deleted
+
+
+def test_a_sync_of_a_pair_that_is_not_enabled_is_refused(
+    fake: merchant_fake.FakeMerchantClient,
+) -> None:
+    _enable(PairSpec("IT", "it", False))
+    with pytest.raises(PairNotEnabled):
+        sync_pair(IT, ctx=CTX)
+    assert fake.calls == []

@@ -7,8 +7,8 @@ Shipping destinations come from `apps.shipping.services` (shipping never imports
 
 SEO.24: enabling a pair creates its Merchant API data source (after the pair is written; a
 failure is logged and `merchant_sync.sync_pair` retries it), disabling one deletes its items and
-data source first (a failure refuses the change) and needs `confirm_removal=True` when it holds
-items. The dry-run shows both, with the item count.
+data source at the end of the same transaction (a failure refuses the change) and needs
+`confirm_removal=True` when it holds items. The dry-run shows both, with the item count.
 """
 
 import logging
@@ -189,9 +189,6 @@ def set_feed_pairs(
             changes.create(merchant_sources.MODEL, spec.key, {"data_source": "to be created"})
     elif any(n != 0 for n in counts.values()) and not confirm_removal:
         raise RemovalNotConfirmed({k: n for k, n in counts.items() if n != 0})
-    elif not dry_run:
-        for spec in disabling:
-            merchant_sources.delete_data_source(spec.country, spec.language, remote, ctx=ctx)
 
     def apply() -> None:
         for row in closing:
@@ -206,6 +203,11 @@ def set_feed_pairs(
 
     with transaction.atomic():
         result = run_mutation(changes, apply, ctx=ctx, action=FEED_PAIRS_CHANGED, dry_run=dry_run)
+        # The irreversible remote delete comes last, inside the transaction: a failed local write
+        # never reaches Google, and a failed remote call rolls the pair change back (refusal).
+        if not dry_run:
+            for spec in disabling:
+                merchant_sources.delete_data_source(spec.country, spec.language, remote, ctx=ctx)
     if not dry_run:
         for spec in enabling:
             try:
