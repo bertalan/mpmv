@@ -4,7 +4,9 @@ A reverse-charge intra-EU supply (nature code `N3.2`) is exempt only if the good
 another member state. Implementing Regulation (EU) 282/2011 art. 45a presumes it when the vendor
 holds at least two non-contradictory proofs issued by two parties independent of each other, of
 the vendor and of the buyer; when the buyer arranges the transport, the buyer's written receipt
-declaration is also needed, due by the 10th day of the month following the dispatch.
+declaration is also needed, due by the 10th day of the month following the dispatch. The
+declaration is not peremptory: one received after the due date still gives the presumption and is
+only flagged late (Commission Explanatory Notes on the 2020 quick fixes, section 5.3.5).
 
 The platform is not the seller (spec 00): it does no bookkeeping for the vendor. These rules only
 tell the vendor which evidence it holds and what is missing. Storage of the documents, the upload
@@ -28,20 +30,46 @@ ARRANGEMENTS: Final = frozenset({VENDOR_ARRANGED, BUYER_ARRANGED})
 
 # --- proof kinds (spec 07 §Proof of intra-EU dispatch) ----------------------------------------
 
+# Group A: transport documents (art. 45a(3)(a)). The presumption needs at least one of them.
 SIGNED_CMR: Final = "signed_cmr"
-CARRIER_INVOICE: Final = "carrier_invoice"
-TRANSPORT_INSURANCE: Final = "transport_insurance"
+BILL_OF_LADING: Final = "bill_of_lading"
+AIRFREIGHT_INVOICE: Final = "airfreight_invoice"
+CARRIER_INVOICE: Final = "carrier_invoice"  # invoice of the carrier or freight forwarder
+# Group B: corroborating documents (art. 45a(3)(b)).
+TRANSPORT_INSURANCE: Final = "transport_insurance"  # insurance policy for the transport
+TRANSPORT_PAYMENT_BANK_DOCUMENT: Final = "transport_payment_bank_document"  # payment of transport
+AUTHORITY_ARRIVAL_CONFIRMATION: Final = "authority_arrival_confirmation"  # e.g. a notary
+WAREHOUSE_RECEIPT: Final = "warehouse_receipt"  # warehouse keeper in the destination state
+# Not listed in the Regulation: online carrier tracking. It is stored as supporting evidence but
+# is neither Group A nor Group B: it never counts towards the presumption, alone or with others.
 TRACKING_RECORD: Final = "tracking_record"
-PROOF_KINDS: Final = frozenset({SIGNED_CMR, CARRIER_INVOICE, TRANSPORT_INSURANCE, TRACKING_RECORD})
-#: Documents relating to the transport itself (art. 45a(3)(a)). At least one of the two proofs
-#: must be one: two proofs of the other kinds alone do not meet the presumption (art. 45a(1)).
-TRANSPORT_DOCUMENTS: Final = frozenset({SIGNED_CMR, CARRIER_INVOICE})
+
+#: Art. 45a(3)(a): documents relating to the transport itself.
+GROUP_A_KINDS: Final = frozenset({SIGNED_CMR, BILL_OF_LADING, AIRFREIGHT_INVOICE, CARRIER_INVOICE})
+#: Art. 45a(3)(b): insurance, bank, public authority and warehouse keeper documents.
+GROUP_B_KINDS: Final = frozenset(
+    {
+        TRANSPORT_INSURANCE,
+        TRANSPORT_PAYMENT_BANK_DOCUMENT,
+        AUTHORITY_ARRIVAL_CONFIRMATION,
+        WAREHOUSE_RECEIPT,
+    }
+)
+#: Supporting only: kept and shown, never counted (see `TRACKING_RECORD`).
+SUPPORTING_KINDS: Final = frozenset({TRACKING_RECORD})
+PROOF_KINDS: Final = GROUP_A_KINDS | GROUP_B_KINDS | SUPPORTING_KINDS
+#: The presumption (art. 45a(1)): two Group A documents from two independent parties, or one
+#: Group A and one Group B document from independent parties. Two Group B documents never do.
+TRANSPORT_DOCUMENTS: Final = GROUP_A_KINDS
 
 # --- issuing parties ---------------------------------------------------------------------------
 
 ISSUER_CARRIER: Final = "carrier"
 ISSUER_FREIGHT_FORWARDER: Final = "freight_forwarder"
 ISSUER_INSURER: Final = "insurer"
+ISSUER_BANK: Final = "bank"
+ISSUER_PUBLIC_AUTHORITY: Final = "public_authority"
+ISSUER_WAREHOUSE_KEEPER: Final = "warehouse_keeper"
 ISSUER_OTHER: Final = "other"
 ISSUER_VENDOR: Final = "vendor"
 ISSUER_BUYER: Final = "buyer"
@@ -50,6 +78,9 @@ ISSUER_KINDS: Final = frozenset(
         ISSUER_CARRIER,
         ISSUER_FREIGHT_FORWARDER,
         ISSUER_INSURER,
+        ISSUER_BANK,
+        ISSUER_PUBLIC_AUTHORITY,
+        ISSUER_WAREHOUSE_KEEPER,
         ISSUER_OTHER,
         ISSUER_VENDOR,
         ISSUER_BUYER,
@@ -238,10 +269,12 @@ def _declaration_contradictions(
 
 
 def _proof_status(proofs: Sequence[DispatchProof]) -> tuple[str, tuple[str, ...], list[str]]:
-    """(status, counted parties, missing) for proofs that do not contradict each other."""
+    """(status, counted parties, missing) for proofs that do not contradict each other.
+
+    Only Group A and Group B documents count; tracking records are supporting only."""
     kinds_by_party: dict[str, set[str]] = {}
     for p in proofs:
-        if p.issuer_kind in NOT_INDEPENDENT:
+        if p.issuer_kind in NOT_INDEPENDENT or p.kind in SUPPORTING_KINDS:
             continue
         kinds_by_party.setdefault(party_key(p.issuer_id), set()).add(p.kind)
     parties = tuple(kinds_by_party)
@@ -286,6 +319,8 @@ def assess_dispatch_proof(
         contradictions.extend(found)
         if declaration is not None and not found:
             declaration_status = DECLARATION_RECEIVED
+            # Not peremptory (Explanatory Notes on the 2020 quick fixes, 5.3.5): a late declaration
+            # still counts; it is only flagged.
             late = due_on is not None and declaration.received_on > due_on
         else:
             overdue = due_on is not None and today > due_on

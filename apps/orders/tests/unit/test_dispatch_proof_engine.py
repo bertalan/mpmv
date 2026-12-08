@@ -119,11 +119,71 @@ def test_two_transport_documents_from_two_carriers_are_complete() -> None:
     assert assess([CMR, invoice]).status == dpe.PROOF_COMPLETE
 
 
-def test_two_proofs_without_a_transport_document_are_partial() -> None:
-    tracking = proof(dpe.TRACKING_RECORD, issuer="Carrier Two Sarl")
-    result = assess([INSURANCE, tracking])
+def test_two_group_b_proofs_without_a_transport_document_are_partial() -> None:
+    bank = proof(dpe.TRANSPORT_PAYMENT_BANK_DOCUMENT, "Bank Three SA", dpe.ISSUER_BANK)
+    result = assess([INSURANCE, bank])
     assert result.status == dpe.PROOF_PARTIAL
     assert result.missing == (dpe.MISSING_TRANSPORT_DOCUMENT,)
+    assert not result.presumption_met
+
+
+@pytest.mark.parametrize("kind", sorted(dpe.GROUP_A_KINDS), ids=lambda kind: f"group_a_{kind}")
+def test_every_group_a_kind_with_another_party_group_a_is_complete(kind: str) -> None:
+    first = proof(kind, "Party One")
+    second = proof(dpe.SIGNED_CMR, "Party Two")
+    assert assess([first, second]).status == dpe.PROOF_COMPLETE
+
+
+@pytest.mark.parametrize(
+    ("kind", "issuer_kind"),
+    [
+        (dpe.TRANSPORT_INSURANCE, dpe.ISSUER_INSURER),
+        (dpe.TRANSPORT_PAYMENT_BANK_DOCUMENT, dpe.ISSUER_BANK),
+        (dpe.AUTHORITY_ARRIVAL_CONFIRMATION, dpe.ISSUER_PUBLIC_AUTHORITY),
+        (dpe.WAREHOUSE_RECEIPT, dpe.ISSUER_WAREHOUSE_KEEPER),
+    ],
+)
+def test_a_group_a_and_a_group_b_proof_from_independent_parties_are_complete(
+    kind: str, issuer_kind: str
+) -> None:
+    result = assess([CMR, proof(kind, "Party Two", issuer_kind)])
+    assert result.status == dpe.PROOF_COMPLETE
+    assert result.presumption_met
+
+
+def test_group_a_and_group_b_from_the_same_party_count_as_one() -> None:
+    same = proof(dpe.TRANSPORT_INSURANCE, "Carrier One GmbH", dpe.ISSUER_INSURER)
+    assert assess([CMR, same]).status == dpe.PROOF_PARTIAL
+
+
+def test_two_group_a_documents_from_the_same_party_are_partial() -> None:
+    lading = proof(dpe.BILL_OF_LADING, "Carrier One GmbH")
+    assert assess([CMR, lading]).status == dpe.PROOF_PARTIAL
+
+
+def test_tracking_alone_never_gives_the_presumption() -> None:
+    tracking = proof(dpe.TRACKING_RECORD, "Carrier One GmbH")
+    result = assess([tracking])
+    assert result.status == dpe.PROOF_MISSING
+    assert not result.presumption_met
+
+
+def test_tracking_is_supporting_only_and_counts_as_neither_group() -> None:
+    tracking = proof(dpe.TRACKING_RECORD, "Carrier Two Sarl")
+    with_a = assess([CMR, tracking])  # a Group A plus tracking: not two proofs
+    assert with_a.status == dpe.PROOF_PARTIAL
+    assert with_a.independent_parties == ("carrier one gmbh",)
+    with_b = assess([INSURANCE, tracking])  # a Group B plus tracking: no Group A either
+    assert with_b.status == dpe.PROOF_PARTIAL
+    assert with_b.missing == (
+        dpe.MISSING_TWO_INDEPENDENT_PARTIES,
+        dpe.MISSING_TRANSPORT_DOCUMENT,
+    )
+
+
+def test_tracking_does_not_help_a_complete_set_nor_hurt_it() -> None:
+    tracking = proof(dpe.TRACKING_RECORD, "Carrier Three Ltd")
+    assert assess([CMR, INSURANCE, tracking]).status == dpe.PROOF_COMPLETE
 
 
 @pytest.mark.parametrize("issuer_kind", [dpe.ISSUER_VENDOR, dpe.ISSUER_BUYER])
