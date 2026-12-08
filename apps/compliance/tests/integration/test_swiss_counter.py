@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 
 from apps.compliance import services
 from apps.compliance.models import SwissCounterConfig
+from apps.compliance.tests.factories import SwissCounterConfigFactory
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog
 from apps.core.validity import NoValidRow
@@ -159,3 +160,10 @@ def test_the_first_version_needs_the_rates() -> None:
             import_vat_rate=D("8.1"), valid_from=START, reason="Start", ctx=CTX
         )
     assert "eur_chf_rate" in exc.value.message_dict
+
+
+def test_the_counter_data_valid_at_a_moment() -> None:
+    row = SwissCounterConfigFactory.create()
+    assert services.swiss_counter_config(dt.datetime(2026, 1, 1, tzinfo=dt.UTC)) == row
+    with pytest.raises(NoValidRow):
+        services.swiss_counter_config(dt.datetime(2019, 1, 1, tzinfo=dt.UTC))
