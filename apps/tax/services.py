@@ -430,6 +430,7 @@ REQUEST_FIELDS = (
     "requested_at",
     "reviewed_at",
     "review_reason",
+    "withdrawn_at",
 )
 
 
@@ -449,6 +450,7 @@ def request_snapshot(request: TaxRegimeChangeRequest) -> dict[str, Any]:
     values["requested_by"] = _public_id(request.requested_by)
     values["reviewed_by"] = _public_id(request.reviewed_by)
     values["profile"] = _public_id(request.profile)
+    values["withdrawn_by"] = _public_id(request.withdrawn_by)
     return values
 
 
@@ -471,6 +473,8 @@ def _clear_review(request: TaxRegimeChangeRequest) -> None:
     request.reviewed_at = None
     request.review_reason = ""
     request.profile = None
+    request.withdrawn_by = None
+    request.withdrawn_at = None
 
 
 def check_fiscal_regime_eligibility(vendor: Vendor, fiscal_regime: str) -> None:

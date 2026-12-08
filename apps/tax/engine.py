@@ -173,12 +173,15 @@ def profile_review_notes(regime: str, exempt_reason: str, *, fiscal_regime: str)
     return {}
 
 
-# --- Regime change workflow (TAX.2): a vendor owner requests, staff approve or reject
+# --- Regime change workflow (TAX.2): a vendor owner requests, staff approve or reject; until
+# the review the vendor owner may withdraw the request (VEN.11)
 
 PENDING: Final = "pending"
 APPROVED: Final = "approved"
 REJECTED: Final = "rejected"
-REQUEST_STATUSES: Final = (PENDING, APPROVED, REJECTED)
+WITHDRAWN: Final = "withdrawn"
+REQUEST_STATUSES: Final = (PENDING, APPROVED, REJECTED, WITHDRAWN)
+REVIEWED_STATUSES: Final = (APPROVED, REJECTED)
 
 
 class RegimeChangeError(Exception):
@@ -194,7 +197,7 @@ class PendingRequestExists(RegimeChangeError):
 
 
 class RequestNotPending(RegimeChangeError):
-    """The request was already approved or rejected."""
+    """The request was already approved, rejected or withdrawn."""
 
 
 class FiscalRegimeChangeNotDue(RegimeChangeError):
@@ -205,6 +208,12 @@ def check_reviewable(status: str) -> None:
     """Only a pending request can be approved or rejected; reviews are final."""
     if status != PENDING:
         raise RequestNotPending(f"the request is {status}, not pending: reviews are final")
+
+
+def check_withdrawable(status: str) -> None:
+    """Only a pending request can be withdrawn (VEN.11): a review or a withdrawal is final."""
+    if status != PENDING:
+        raise RequestNotPending(f"the request is {status}, not pending: it cannot be withdrawn")
 
 
 def resulting_fiscal_regime(

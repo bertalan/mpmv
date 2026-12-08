@@ -478,16 +478,19 @@ class RegimeChangeStatus(models.TextChoices):
     PENDING = engine.PENDING, "Pending review"
     APPROVED = engine.APPROVED, "Approved"
     REJECTED = engine.REJECTED, "Rejected"
+    WITHDRAWN = engine.WITHDRAWN, "Withdrawn"
 
 
 class TaxRegimeChangeRequest(BaseModel):
     """A vendor owner asks for a new VAT regime from a date; staff approve or reject it.
 
     Written only through `apps.tax.services` (`request_regime_change`, `approve_regime_change`,
-    `reject_regime_change`), which check who may act and audit every step. An approval creates
-    the new `VendorTaxProfile` version (`profile`) and, when the request moves it, the vendor's
-    declared fiscal regime (VEN.12), in one transaction. Reviews are final: the rows are the
-    history of the vendor's requests. A vendor has at most one pending request.
+    `reject_regime_change`; `apps.tax.regime_requests.withdraw_regime_change`, VEN.11), which
+    check who may act and audit every step. An approval creates the new `VendorTaxProfile`
+    version (`profile`) and, when the request moves it, the vendor's declared fiscal regime
+    (VEN.12), in one transaction. Until the review a vendor owner may withdraw the request,
+    with no tax effect. Reviews and withdrawals are final: the rows are the history of the
+    vendor's requests. A vendor has at most one pending request.
     """
 
     Status = RegimeChangeStatus
@@ -554,6 +557,16 @@ class TaxRegimeChangeRequest(BaseModel):
         editable=False,
         help_text="The profile version the approval created.",
     )
+    withdrawn_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        editable=False,
+        help_text="The vendor owner who withdrew the request before its review.",
+    )
+    withdrawn_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-requested_at", "-id"]
@@ -583,14 +596,30 @@ class TaxRegimeChangeRequest(BaseModel):
             models.CheckConstraint(
                 condition=(
                     models.Q(
-                        status=engine.PENDING, reviewed_by__isnull=True, reviewed_at__isnull=True
+                        status__in=engine.REVIEWED_STATUSES,
+                        reviewed_by__isnull=False,
+                        reviewed_at__isnull=False,
                     )
                     | (
-                        ~models.Q(status=engine.PENDING)
-                        & models.Q(reviewed_by__isnull=False, reviewed_at__isnull=False)
+                        ~models.Q(status__in=engine.REVIEWED_STATUSES)
+                        & models.Q(reviewed_by__isnull=True, reviewed_at__isnull=True)
                     )
                 ),
-                name="tax_regime_request_reviewed_iff_not_pending",
+                name="tax_regime_request_reviewed_iff_reviewed",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        status=engine.WITHDRAWN,
+                        withdrawn_by__isnull=False,
+                        withdrawn_at__isnull=False,
+                    )
+                    | (
+                        ~models.Q(status=engine.WITHDRAWN)
+                        & models.Q(withdrawn_by__isnull=True, withdrawn_at__isnull=True)
+                    )
+                ),
+                name="tax_regime_request_withdrawn_iff_withdrawn",
             ),
             models.CheckConstraint(
                 condition=(
