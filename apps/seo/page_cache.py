@@ -16,15 +16,20 @@ from typing import Any
 from django.core.cache import caches
 from django.core.cache.backends.base import DEFAULT_TIMEOUT, BaseCache
 from django.core.cache.backends.filebased import FileBasedCache
+from django.db import DatabaseError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.http.response import HttpResponseBase
 
 from apps.core import cache_generations
+from apps.core.alerts import raise_alert
 from apps.core.indexing import is_noindex_forced
+from apps.core.opschecks import Alert
 
 from .page_cache_engine import KeyParts, cache_key
 
 logger = logging.getLogger(__name__)
+
+PURGE_FAILED_ALERT = "page_cache:purge_failed"
 
 
 class LazyFileBasedCache(FileBasedCache):
@@ -128,9 +133,46 @@ def invalidate() -> None:
     The generation number lives in PostgreSQL (ARC.40), so every host builds new keys once its
     memo expires (`cache_generations.MEMO_SECONDS`); this host at once. It is bumped in the
     caller's transaction: a rolled-back change leaves the pages alone. The old entries expire on
-    their own. A database error propagates: a purge that did not happen must not look done.
+    their own.
+
+    Two paths. Called inside the caller's transaction, a database error propagates (the change
+    rolls back with it): a purge that did not happen must not look done. Called from an
+    `on_commit` callback, use `invalidate_on_commit()` instead: Django only logs a failed
+    `robust=True` callback, and the pages would stay stale until the next purge or expiry.
+
+    Accepted by the owner: another host can serve a page for up to `MEMO_SECONDS` (5 s) after a
+    purge, the same window as the ARC.40 footer and help; cart and checkout always use live
+    prices.
     """
     cache_generations.bump(GENERATION)
+
+
+def invalidate_on_commit() -> None:
+    """Purge every cached page once the current transaction commits (outside one: at once).
+
+    The response is already committed when the callback runs, so a failed purge cannot be
+    raised to anyone. It never re-raises: it logs, tracks and raises the OPS alert
+    `page_cache:purge_failed` (e-mail once per repeat window), so staff purge by hand.
+    """
+    transaction.on_commit(_purge_or_alert)
+
+
+def _purge_or_alert() -> None:
+    try:
+        invalidate()
+    except DatabaseError as exc:
+        logger.exception("page cache purge failed after commit")
+        try:
+            raise_alert(
+                Alert(
+                    PURGE_FAILED_ALERT,
+                    "The page cache was not purged after a commit: pages may be stale",
+                    {"area": "seo", "exception": type(exc).__name__},
+                ),
+                exc=exc,
+            )
+        except Exception:  # the database is likely down: the log line above still stands
+            logger.exception("the page cache purge alert could not be raised")
 
 
 def key_for(request: HttpRequest) -> str:
