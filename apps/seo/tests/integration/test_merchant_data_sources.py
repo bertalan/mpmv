@@ -180,13 +180,15 @@ def test_disabling_a_pair_with_no_items_needs_no_confirmation(
     assert not MerchantDataSource.objects.exists()
 
 
-def test_a_failed_delete_refuses_the_change(fake: merchant_fake.FakeMerchantClient) -> None:
+def test_a_failed_delete_keeps_the_row_for_a_retry(fake: merchant_fake.FakeMerchantClient) -> None:
     _enable(IT)
     fake.fail_on = {"delete_data_source"}
-    with pytest.raises(MerchantError):
-        _disable(IT)
-    assert FeedPair.objects.get(valid_to__isnull=True).enabled
+    _disable(IT)
+    assert not FeedPair.objects.get(valid_to__isnull=True).enabled
     assert MerchantDataSource.objects.count() == 1
+    fake.fail_on = set()
+    assert merchant_sources.purge_disabled(fake, ctx=CTX) == 1
+    assert not MerchantDataSource.objects.exists()
 
 
 def test_the_item_count_is_unknown_when_google_cannot_be_asked(
@@ -222,15 +224,26 @@ def test_a_failed_local_write_never_reaches_google(
     assert len(fake.sources) == 1
 
 
-def test_a_failed_remote_delete_rolls_the_pair_change_back(
-    fake: merchant_fake.FakeMerchantClient,
-) -> None:
-    _enable(IT)
-    fake.fail_on = {"delete_data_source"}
-    with pytest.raises(MerchantError):
-        _disable(IT)
-    assert FeedPair.objects.filter(country="IT", enabled=True, valid_to__isnull=True).count() == 1
-    assert FeedPair.objects.filter(country="IT").count() == 1
+class FailsOnSecondDelete(merchant_fake.FakeMerchantClient):
+    def delete_data_source(self, data_source_id: str) -> None:
+        if len(self.called("delete_data_source")) == 1:
+            self.calls.append(("delete_data_source", data_source_id))
+            raise MerchantError("second delete fails")
+        super().delete_data_source(data_source_id)
+
+
+def test_a_failed_remote_delete_leaves_the_pair_disabled_and_is_retried() -> None:
+    client = FailsOnSecondDelete()
+    feed_pairs.set_feed_pairs([IT, DE], ctx=CTX, stepped_up=True, client=client)
+    off = [PairSpec("IT", "it", False), PairSpec("DE", "de", False)]
+    feed_pairs.set_feed_pairs(off, ctx=CTX, stepped_up=True, client=client)
+    assert FeedPair.objects.filter(enabled=True, valid_to__isnull=True).count() == 0
+    # DE went; IT (the second one tried) failed and keeps its row for a retry.
+    assert list(MerchantDataSource.objects.values_list("country", flat=True)) == ["IT"]
+    assert list(client.sources.values()) == [("IT", "it")]
+    feed_pairs.set_feed_pairs([], ctx=CTX, stepped_up=True, client=client)
+    assert not MerchantDataSource.objects.exists()
+    assert not client.sources
 
 
 class RacingClient(merchant_fake.FakeMerchantClient):

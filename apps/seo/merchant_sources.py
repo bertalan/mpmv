@@ -14,7 +14,7 @@ from django.db import DatabaseError, IntegrityError, transaction
 from apps.core.audit import AuditContext, record
 
 from .merchant_client import MerchantClient, MerchantError
-from .models import MerchantDataSource
+from .models import FeedPair, MerchantDataSource
 
 logger = logging.getLogger(__name__)
 
@@ -107,3 +107,26 @@ def delete_data_source(
         None,
     )
     return len(item_ids)
+
+
+def purge_disabled(client: MerchantClient, *, ctx: AuditContext) -> int:
+    """Delete the data source of every pair that is no longer enabled; returns how many went.
+    One pair's failure is logged (the pair name only) and does not stop the others; its row
+    stays, so the next call retries it."""
+    enabled = set(
+        FeedPair.objects.filter(valid_to__isnull=True, enabled=True).values_list(
+            "country", "language"
+        )
+    )
+    purged = 0
+    for source in MerchantDataSource.objects.order_by("country", "language"):
+        if (source.country, source.language) in enabled:
+            continue
+        try:
+            delete_data_source(source.country, source.language, client, ctx=ctx)
+            purged += 1
+        except MerchantError:
+            logger.warning(
+                "Merchant data source not deleted for %s-%s", source.country, source.language
+            )
+    return purged
