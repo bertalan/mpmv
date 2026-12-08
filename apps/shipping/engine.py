@@ -821,8 +821,9 @@ def _band_for(method: MethodSnap, weight: Decimal, default_policy: str) -> BandS
 
 
 def free_shipping_applies(threshold: Decimal | None, goods_net: Decimal | None) -> bool:
-    """Checkout's free-shipping rule: the package's NET goods value reaches the method's threshold.
-    The feed applies it to an item's own net price (SEO.3), so both use this one comparison."""
+    """The free-shipping comparison: the goods value reaches the method's threshold. Checkout still
+    passes the NET value; SHP.17 moves it to the gross value before coupon, which the Google feed
+    (SEO.3) already passes (checkout follows in SHP.17, lane-a)."""
     return threshold is not None and goods_net is not None and goods_net >= threshold
 
 

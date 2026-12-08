@@ -166,18 +166,21 @@ def test_the_feed_shipping_is_what_checkout_charges_for_the_item_not_the_band_to
     assert feed_report("en").left_out == {"no_weight": 1}
 
 
-def test_an_item_whose_net_price_reaches_the_free_shipping_threshold_ships_at_zero(
+def test_an_item_whose_gross_price_reaches_the_free_shipping_threshold_ships_at_zero(
     vendor: Vendor,
 ) -> None:
-    """Checkout charges 0.00 once the goods' net value reaches the method's threshold (lane-a
-    review of #1223): an item alone at 150.00 net with a 120.00 threshold ships free, an item at
-    100.00 pays the band. Under the threshold the band price stays; at exactly 120.00 it is free."""
+    """SHP.17: the threshold is compared with the gross goods value the feed shows. With a 120.00
+    threshold at 22% VAT: net 150.00 (gross 183.00) is free, net 98.36 (gross exactly 120.00) is
+    free, net 98.35 (gross 119.99) and 90.00 pay the band; net 100.00 is free on its gross
+    (122.00) though its net is under the threshold."""
     _ships(vendor, "10.50", free_shipping_threshold=D("120.00"))
     _product(vendor, price_net=D("150.00"))
-    _product(vendor, price_net=D("120.00"))
+    _product(vendor, price_net=D("98.36"))
     _product(vendor, price_net=D("100.00"))
+    _product(vendor, price_net=D("98.35"))
+    _product(vendor, price_net=D("90.00"))
     prices = [i.findtext("g:shipping/g:price", namespaces=NS) for i in _items("en")]
-    assert prices == ["0.00 EUR", "0.00 EUR", "12.81 EUR"]
+    assert prices == ["0.00 EUR", "0.00 EUR", "0.00 EUR", "12.81 EUR", "12.81 EUR"]
 
 
 def test_a_surcharged_area_over_the_threshold_shows_the_surcharge_alone(vendor: Vendor) -> None:

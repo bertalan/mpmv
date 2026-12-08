@@ -141,20 +141,22 @@ def test_a_variant_item_carries_the_group_id_and_the_google_attributes() -> None
     assert root.findtext("channel/item/g:color", namespaces=NS) == "Red"
 
 
-def test_an_item_whose_net_price_reaches_the_threshold_ships_at_the_free_price() -> None:
-    """Checkout compares the goods' NET value with the method's threshold: an item alone that
-    reaches it ships at 0.00 (or an area's surcharge alone), and the feed must show the same."""
+def test_an_item_whose_gross_price_reaches_the_threshold_ships_at_the_free_price() -> None:
+    """SHP.17: the threshold is compared with the GROSS goods value (VAT included), the price the
+    buyer sees. An item alone that reaches it ships at 0.00 (or an area's surcharge alone)."""
     plain = engine.FeedShipping(
-        "IT", "std", D("12.81"), "EUR", D("0.500"), free_from_net=D("120.00"), free_price=D("0")
+        "IT", "std", D("12.81"), "EUR", D("0.500"), free_from=D("50.00"), free_price=D("0")
     )
     area = engine.FeedShipping(
-        "IT", "std", D("21.35"), "EUR", D("0.500"), ("07*",), D("120.00"), D("8.54")
+        "IT", "std", D("21.35"), "EUR", D("0.500"), ("07*",), D("50.00"), D("8.54")
     )
-    shown = engine.applicable_shipping([plain, area], D("0.5"), D("120.00"))
+    shown = engine.applicable_shipping([plain, area], D("0.5"), D("60.00"))
     assert [e.price for e in shown] == [D("0"), D("8.54")]
-    assert engine.applicable_shipping([plain, area], D("0.5"), D("119.99")) == (plain, area)
-    assert engine.applicable_shipping([plain, area], D("0.5")) == (plain, area)  # no net price
-    item = engine.build_item(product(price_net=D("150.00"), shipping=(plain,)))
+    # equality counts (>=); a cent below stays paid
+    assert [e.price for e in engine.applicable_shipping([plain], D("0.5"), D("50.00"))] == [D("0")]
+    assert engine.applicable_shipping([plain, area], D("0.5"), D("49.99")) == (plain, area)
+    assert engine.applicable_shipping([plain, area], D("0.5")) == (plain, area)  # no gross price
+    item = engine.build_item(product(price_gross=D("60.00"), shipping=(plain,)))
     assert item is not None
     assert [e.price for e in item.shipping] == [D("0")]
     xml = engine.feed_xml([item], title="t", link="https://shop.example", language="en")
@@ -164,6 +166,16 @@ def test_an_item_whose_net_price_reaches_the_threshold_ships_at_the_free_price()
         )
         == "0.00 EUR"
     )
+
+
+def test_a_net_price_below_the_threshold_does_not_keep_a_gross_one_above_it_paid() -> None:
+    """Net 49.18 is gross 60.00 at 22% VAT: with a 50.00 threshold it ships free (SHP.17)."""
+    plain = engine.FeedShipping(
+        "IT", "std", D("12.81"), "EUR", D("0.500"), free_from=D("50.00"), free_price=D("0")
+    )
+    item = engine.build_item(product(price_gross=D("60.00"), shipping=(plain,)))
+    assert item is not None
+    assert [e.price for e in item.shipping] == [D("0")]
 
 
 def test_an_entry_without_a_threshold_is_never_free() -> None:

@@ -164,12 +164,12 @@ def test_a_mixed_rate_vendor_is_never_below_checkout_for_any_basket() -> None:
     assert max(totals) == entry.price  # and the all-standard basket is exactly equal
 
 
-def test_the_free_shipping_threshold_is_converted_at_the_same_rate() -> None:
+def test_the_free_shipping_threshold_is_the_amount_compared_with_the_gross_goods() -> None:
     vendor = _vendor("standard")
     _method(vendor, "9.90", free_shipping_threshold=D("120.00"))
     entry = _entry(merchant_shipping_gross([vendor]), "IT")
     assert entry.entry.free_above_net == D("120.00")
-    assert entry.free_above == D("146.40")
+    assert entry.free_above == D("120.00")  # SHP.17: compared with gross, never converted
     assert (entry.entry.goods_threshold_net, entry.price_free) == (D("120.00"), D("0.00"))
 
 

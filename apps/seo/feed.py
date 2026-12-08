@@ -74,7 +74,7 @@ def feed_shipping(gross: GrossMerchantShipping) -> engine.FeedShipping:
         currency=entry.currency,
         weight_kg=entry.weight_kg,
         postal_codes=gross.postal_codes,
-        free_from_net=entry.goods_threshold_net,
+        free_from=entry.goods_threshold_net,
         free_price=gross.price_free,
     )
 
