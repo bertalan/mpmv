@@ -2458,8 +2458,8 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Choisissez une licence"
 
-#: apps/accounts/templates/email/accounts/password_reset/body.html
 #: apps/accounts/templates/email/accounts/activation_link/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.html
 msgid "Choose a new password"
 msgstr "Choisir un nouveau mot de passe"
 
@@ -9674,7 +9674,9 @@ msgstr "Résolvez les points ci-dessus pour passer la commande."
 msgid ""
 "Someone asked to reset the password of your account. If it was you, open the link below within "
 "%(expires_minutes)s minutes and choose a new one."
-msgstr "Quelqu'un a demandé de réinitialiser le mot de passe de ton compte. Si c'était toi, ouvre le lien ci-dessous dans les %(expires_minutes)s minutes et choisis-en un nouveau."
+msgstr ""
+"Quelqu'un a demandé de réinitialiser le mot de passe de ton compte. Si c'était toi, ouvre le lien "
+"ci-dessous dans les %(expires_minutes)s minutes et choisis-en un nouveau."
 
 #: apps/vendors/templates/email/vendors/application_exists/body.html
 #: apps/vendors/templates/email/vendors/application_exists/body.txt
