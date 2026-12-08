@@ -36,7 +36,7 @@ def _jobs_in_code() -> dict[str, str]:
         if "@task(" not in source:
             continue
         for node in ast.walk(ast.parse(source)):
-            if not isinstance(node, ast.FunctionDef):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             names = [_decorator_arg(d, "task") for d in node.decorator_list]
             crons = [_decorator_arg(d, "periodic") for d in node.decorator_list]
