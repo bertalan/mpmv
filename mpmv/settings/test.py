@@ -65,6 +65,7 @@ PAGE_CACHE_ENABLED = False
 
 # Transactional email (ARC.16): the in-memory backend, and the templates of the outbox tests.
 EMAIL_SENDER = "apps.core.mail.MemoryEmailSender"
+MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}}  # OPS.7
 TEMPLATES[0]["DIRS"] = [*TEMPLATES[0]["DIRS"], BASE_DIR / "apps" / "core" / "tests" / "templates"]  # noqa: F405
 
 # I18N.18: absolute URLs come from WAGTAILADMIN_BASE_URL; in tests it matches the default Wagtail

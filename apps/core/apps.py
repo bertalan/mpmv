@@ -25,6 +25,7 @@ class CoreConfig(AppConfig):
         "languageredirect": "retired language prefix; created by the change_languages command, "
         "which audits it",
         "heartbeat": "worker telemetry, not a domain change",
+        "cachegeneration": "cache invalidation counter (ARC.40), not a domain change",
         "throttle": "login counters; the lockouts they cause are audited by accounts",
         "geocodecacheentry": "cache of public geocoding answers, not a domain change",
         "geocoderstate": "provider rate limiter and circuit breaker, operational state",

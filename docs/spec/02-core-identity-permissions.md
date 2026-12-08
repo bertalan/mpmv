@@ -566,9 +566,10 @@ owner, editors and technical superuser. Each role is a group holding dedicated p
 `manager.platform_support`); none is implied by `is_staff`, Wagtail access or another role. The
 platform-wide read of vendor data (`vendors.view_all_vendors`, Q-34) belongs to the roles that
 need it (catalog, finance, support, platform owner); the configuration role sees configuration
-objects only, and a vendor-specific commission override shows the vendor's name and plan, no
-orders, customers or bank data (through impersonation only if a superuser enables it in the
-policy, CORE.10).
+objects only (it holds `core.elevate` so it can confirm their sensitive changes: owner decision
+2026-12-01, D-32; the other holders are the owner, support and finance), and a vendor-specific
+commission override shows the vendor's name and plan, no orders, customers or bank data
+(through impersonation only if a superuser enables it in the policy, CORE.10).
 
 **Role membership, not `has_perm`.** Manager section checks ask `roles.py` whether the actor is
 a member of a role group that the cell allows; they never call `user.has_perm()`, which is

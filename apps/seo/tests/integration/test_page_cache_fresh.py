@@ -124,8 +124,10 @@ def test_the_purge_waits_for_the_commit(django_capture_on_commit_callbacks: Comm
         set_product_price(product, price_net=Decimal("11.00"), ctx=CTX)
         assert ask(view)[0] == "HIT"  # still inside the transaction: nothing dropped yet
     assert callbacks
-    for callback in callbacks:
-        callback()
+    # The listener queues the purge as a new on_commit callback: run those too.
+    with django_capture_on_commit_callbacks(execute=True):
+        for callback in callbacks:
+            callback()
     assert ask(view)[0] == "MISS"
 
 
