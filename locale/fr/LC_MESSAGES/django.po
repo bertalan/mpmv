@@ -2450,6 +2450,9 @@ msgstr "Choisissez une licence"
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 msgid "Choose a new password"
 msgstr "Choisis un nouveau mot de passe"
+#: apps/accounts/templates/email/accounts/activation_link/body.html
+msgid "Choose a new password"
+msgstr "Choisir un nouveau mot de passe"
 
 #: apps/cms/blocks.py
 msgid "Choose a page of this site to link to. Fill in this or the web address below, not both."
@@ -4903,6 +4906,11 @@ msgstr ""
 #: apps/orders/templates/email/orders/staff_draft_link/body.txt
 msgid "If you did not ask for this cart, ignore this email: nothing happens."
 msgstr "Si tu n’as pas demandé ce panier, ignore cet e-mail : il ne se passe rien."
+
+#: apps/accounts/templates/email/accounts/activation_link/body.html
+#: apps/accounts/templates/email/accounts/activation_link/body.txt
+msgid "If you did not expect this message, you can ignore it."
+msgstr "Si vous n'attendiez pas ce message, vous pouvez l'ignorer."
 
 #: apps/compliance/templates/compliance/includes/model_withdrawal_information.html
 msgid ""
@@ -8423,6 +8431,10 @@ msgstr "Mémorise les choix que vous faites, comme votre garage ou la dispositio
 #: apps/vendors/templates/email/vendors/application_reminder/subject.txt
 msgid "Reminder: confirm your email address to finish your application"
 msgstr "Rappel : confirmez votre adresse e-mail pour terminer votre candidature"
+
+#: apps/accounts/templates/email/accounts/activation_link/subject.txt
+msgid "Reminder: set a new password for your account"
+msgstr "Rappel : définissez un nouveau mot de passe pour votre compte"
 
 #: apps/accounts/templates/accounts/mfa/overview.html
 #: apps/accounts/templates/accounts/mfa/setup.html
@@ -12718,6 +12730,34 @@ msgid ""
 msgstr ""
 "L'adresse de contact unique pour les autorités. La loi (DSA article 11) en exige une ; elle est "
 "publiée sur la page publique de contact."
+
+#: apps/accounts/templates/email/accounts/service_notice/subject.txt
+msgid "The site has changed"
+msgstr "Le site a changé"
+
+#: apps/accounts/templates/email/accounts/activation_link/body.html
+#: apps/accounts/templates/email/accounts/activation_link/body.txt
+msgid ""
+"The site has changed and your account needs a new password. Open the link below within "
+"%(expires_hours)s hours and choose one."
+msgstr ""
+"Le site a changé et votre compte a besoin d'un nouveau mot de passe. Ouvrez le lien ci-dessous "
+"dans les %(expires_hours)s heures et choisissez-en un."
+
+#: apps/accounts/templates/email/accounts/service_notice/body.html
+#: apps/accounts/templates/email/accounts/service_notice/body.txt
+msgid ""
+"The site has changed. Your account is still here, but you need to set a new password before you "
+"sign in again. Go to the sign-in page, choose \"Forgot password\" and we will send you a link at "
+"once."
+msgstr ""
+"Le site a changé. Votre compte existe toujours, mais vous devez définir un nouveau mot de passe "
+"avant de vous reconnecter. Allez sur la page de connexion, choisissez « Mot de passe oublié » et "
+"nous vous enverrons un lien tout de suite."
+
+#: apps/accounts/templates/email/accounts/activation_link/subject.txt
+msgid "The site has changed: set a new password for your account"
+msgstr "Le site a changé : définissez un nouveau mot de passe pour votre compte"
 
 #: apps/seo/admin_views.py
 msgid "The site these settings belong to; each site has its own switch."

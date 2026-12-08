@@ -1032,6 +1032,7 @@ ACTION_LINK_SIGNED_IN = "accounts.action_link.signed_in"
 ACTION_LINK_REFUSED = "accounts.action_link.refused"
 ACTION_LINK_OPENED = "accounts.action_link.opened"
 ACTION_LINK_SENT = "accounts.action_link.sent"
+ACTION_LINK_REVOKED = "accounts.action_link.revoked"  # CORE.19: a cancelled batch
 # Refusals with no account to attach them to (a bad signature, a recipient that does not exist)
 # are logged here, not audited: anyone can send those, and the Continue POST is rate limited.
 ACTION_LINK_LOGGER = "mpmv.accounts.action_links"
@@ -1188,6 +1189,37 @@ def _next_generation(purpose: str, object_key: str, user: User, *, dry_run: bool
         issue.generation += 1
         issue.save(update_fields=["generation", "updated_at"])
     return issue.generation
+
+
+def revoke_action_links(
+    purpose: str, object_key: str, user: User, *, ctx: AuditContext, dry_run: bool = False
+) -> ChangeSet:
+    """Revoke every link already issued for (purpose, object, user): they fail as REVOKED.
+
+    Moves the link generation, like issuing a new link does, without sending one. Writes
+    `accounts.action_link.revoked` (purpose and object, never a token) with `ctx`; a dry run
+    writes nothing and only reports the generation change.
+    """
+    before = (
+        ActionLinkIssue.objects.filter(purpose=purpose, object_key=object_key, user=user)
+        .values_list("generation", flat=True)
+        .first()
+        or 0
+    )
+    changes = ChangeSet()
+    changes.update(
+        ACTION_LINK_MODEL,
+        f"{purpose}:{object_key}",
+        {"generation": before},
+        {"generation": before + 1},
+    )
+    return run_mutation(
+        changes,
+        lambda: _next_generation(purpose, object_key, user, dry_run=False),
+        ctx=ctx,
+        action=ACTION_LINK_REVOKED,
+        dry_run=dry_run,
+    )
 
 
 def _current_generation(claims: engine.ActionClaims, user: User) -> int:
