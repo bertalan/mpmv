@@ -49,7 +49,7 @@ from apps.accounts.services import (
 )
 from apps.core.audit import AuditContext, record
 from apps.core.changeset import Change, ChangeSet
-from apps.core.fields import read_upload
+from apps.core.fields import read_upload, sealed
 from apps.core.flags import TtlCache
 from apps.core.models import (
     AuditLog,
@@ -770,7 +770,7 @@ def check_vat_number(
         Vendor.objects.filter(pk=vendor.pk).update(
             vies_status=status,
             vies_checked_at=checked_at,
-            tax_code=tin.tax_code,
+            tax_code=sealed(vendor, "tax_code", tin.tax_code),  # bound to this row (SEC.16)
             tin_country=tin.tin_country,
             updated_at=checked_at,
         )
