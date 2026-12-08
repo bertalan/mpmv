@@ -30,6 +30,7 @@ from apps.catalog.tests.factories import (
     ProductFactory,
     ProductTranslationFactory,
 )
+from apps.core.i18n import primary_language
 from apps.core.models import TranslationStatus
 from apps.fitment.models import FitmentNote, ProductFitmentState
 from apps.fitment.tests.factories import (
@@ -40,12 +41,13 @@ from apps.fitment.tests.factories import (
 )
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory
+from tests.i18n import localized, translated
 
 pytestmark = pytest.mark.django_db
 
 PUBLISHED = TranslationStatus.PUBLISHED
 THEMES = ["base", "ride"]
-PATH = "/product/hand-made-mug/"
+PATH = localized("/product/hand-made-mug/")
 
 
 @pytest.fixture(autouse=True)
@@ -97,25 +99,25 @@ def fitment(page: Any) -> list[tuple[str, str]]:
 def add_specs(product: Product) -> None:
     colour = AttributeFactory.create(code="finish")
     AttributeTranslationFactory.create(
-        attribute=colour, language="en", status=PUBLISHED, name="Finish"
+        attribute=colour, language=primary_language(), status=PUBLISHED, name="Finish"
     )
     glaze = AttributeValueFactory.create(attribute=colour, value="glaze")
     AttributeValueTranslationFactory.create(
-        value=glaze, language="en", status=PUBLISHED, label="Glazed"
+        value=glaze, language=primary_language(), status=PUBLISHED, label="Glazed"
     )
     ProductAttributeFactory.create(product=product, attribute=colour, position=1).values.set(
         [glaze]
     )
     width = AttributeFactory.create(code="width", kind="number", unit="cm")
     AttributeTranslationFactory.create(
-        attribute=width, language="en", status=PUBLISHED, name="Width"
+        attribute=width, language=primary_language(), status=PUBLISHED, name="Width"
     )
     ProductAttributeFactory.create(
         product=product, attribute=width, numeric_value=Decimal("8.500"), position=2
     )
     maker = AttributeFactory.create(code="maker", kind="text")
     AttributeTranslationFactory.create(
-        attribute=maker, language="en", status=PUBLISHED, name="Made by"
+        attribute=maker, language=primary_language(), status=PUBLISHED, name="Made by"
     )
     ProductAttributeFactory.create(product=product, attribute=maker, text_value="Anna", position=3)
 
@@ -166,7 +168,7 @@ def test_specifications_show_the_product_data(client: Client, theme: str) -> Non
     assert rows["Finish"] == "Glazed"
     assert rows["Width"] == "8.5 cm"
     assert rows["Made by"] == "Anna"
-    assert rows["Weight"] == "0.35 kg"
+    assert rows[translated("Weight")] == "0.35 kg"
     assert rows["GTIN"] == "4006381333931"
     assert rows["MPN"] == "MUG-1"
 
@@ -175,13 +177,15 @@ def test_specifications_are_absent_without_data(client: Client, theme: str) -> N
     make_product()
     page = soup(client)
     assert page.select_one(".product-specs") is None
-    assert "Specifications" not in page.get_text()
+    assert translated("Specifications") not in page.get_text()
 
 
 def test_variant_axes_are_not_specifications(client: Client, theme: str) -> None:
     product = make_product()
     axis = AttributeFactory.create(code="size")
-    AttributeTranslationFactory.create(attribute=axis, language="en", status=PUBLISHED, name="Size")
+    AttributeTranslationFactory.create(
+        attribute=axis, language=primary_language(), status=PUBLISHED, name="Size"
+    )
     ProductAttributeFactory.create(product=product, attribute=axis, is_variant_axis=True)
     assert soup(client).select_one(".product-specs") is None
 
@@ -204,7 +208,7 @@ def test_fitment_shows_years_notes_and_exclusions(client: Client, theme: str) ->
     make = FitmentNodeFactory.create(name="Brand")
     model = FitmentNodeFactory.create(parent=make, name="Roadster")
     note = FitmentNote.objects.create(code="rear")
-    FitmentNoteTranslationFactory.create(note=note, language="en", text="Rear only")
+    FitmentNoteTranslationFactory.create(note=note, language=primary_language(), text="Rear only")
     ProductFitmentFactory.create(
         product=product,
         node=model,
@@ -214,7 +218,7 @@ def test_fitment_shows_years_notes_and_exclusions(client: Client, theme: str) ->
     ProductFitmentFactory.create(product=product, node=make, is_exclusion=True)
     texts = [text for _make, text in fitment(soup(client))]
     assert any("Roadster" in t and "2015" in t and "2020" in t and "Rear only" in t for t in texts)
-    assert any("Not for" in t for t in texts)
+    assert any(translated("Not for") in t for t in texts)
 
 
 def test_a_universal_product_says_so_without_a_list(client: Client, theme: str) -> None:
@@ -224,7 +228,7 @@ def test_a_universal_product_says_so_without_a_list(client: Client, theme: str) 
     box = page.select_one(".product-fitment")
     assert box is not None
     assert box.select_one("li") is None
-    assert "Fits everything" in box.get_text()
+    assert translated("Fits everything.") in box.get_text()
 
 
 def test_fitment_is_absent_when_undeclared_or_empty(client: Client, theme: str) -> None:

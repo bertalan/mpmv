@@ -34,6 +34,8 @@ from apps.cart.models import CartLine
 from apps.cart.tests.factories import CartLineFactory
 from apps.catalog.models import (
     BrandBatch,
+    Bundle,
+    BundleComponent,
     PriceHistory,
     Product,
     ProductAttribute,
@@ -48,6 +50,8 @@ from apps.catalog.models import (
 )
 from apps.catalog.tests.factories import (
     BrandBatchFactory,
+    BundleComponentFactory,
+    BundleFactory,
     PriceHistoryFactory,
     ProductAttributeFactory,
     ProductFactory,
@@ -87,16 +91,22 @@ from apps.compliance.tests.factories import (
 )
 from apps.core.models import TranslationStatus
 from apps.core.tests.factories import utc
-from apps.events.models import EventPage, VendorEventPolicy
-from apps.events.tests.factories import EventPageFactory, VendorEventPolicyFactory
+from apps.events.models import EventFitment, EventPage, VendorEventPolicy
+from apps.events.tests.factories import (
+    EventFitmentFactory,
+    EventPageFactory,
+    VendorEventPolicyFactory,
+)
 from apps.fitment.models import FitmentNodeProposal, ProductFitment, ProductFitmentState
 from apps.fitment.tests.factories import (
     FitmentCategoryFactory,
+    FitmentNodeFactory,
     FitmentNodeProposalFactory,
     ProductFitmentFactory,
     ProductFitmentStateFactory,
 )
 from apps.ingest.models import (
+    EnrichmentVersion,
     ImportRun,
     ItemChange,
     MappingTable,
@@ -111,6 +121,7 @@ from apps.ingest.models import (
     SupplierSource,
 )
 from apps.ingest.tests.factories import (
+    EnrichmentVersionFactory,
     ImportRunFactory,
     ItemChangeFactory,
     MappingTableFactory,
@@ -274,6 +285,9 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     ),
     BrandBatch: lambda vendor: BrandBatchFactory.create(vendor=vendor),
     SkuAlias: lambda vendor: renamed_product_alias(vendor),
+    # CAT.16: a bundle belongs to the vendor of its product; a component row to the bundle's.
+    Bundle: lambda vendor: BundleFactory.create(product__vendor=vendor),
+    BundleComponent: lambda vendor: BundleComponentFactory.create(bundle__product__vendor=vendor),
     ProductImage: lambda vendor: ProductImageFactory.create(
         product=ProductFactory.create(vendor=vendor)
     ),
@@ -294,6 +308,9 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     SourceItem: lambda vendor: SourceItemFactory.create(source__vendor=vendor),
     SourceObservation: lambda vendor: SourceObservationFactory.create(item__source__vendor=vendor),
     ProductDraft: lambda vendor: ProductDraftFactory.create(item__source__vendor=vendor),
+    EnrichmentVersion: lambda vendor: EnrichmentVersionFactory.create(
+        draft__item__source__vendor=vendor
+    ),
     SourceState: lambda vendor: SourceStateFactory.create(item__source__vendor=vendor),
     SourceStateVersion: lambda vendor: SourceStateVersionFactory.create(
         item__source__vendor=vendor
@@ -367,6 +384,9 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     ConnectedAccount: lambda vendor: ConnectedAccountFactory.create(vendor=vendor),
     # EVT.1: a draft event page under the primary language's events index.
     EventPage: lambda vendor: EventPageFactory.create(vendor=vendor),
+    EventFitment: lambda vendor: EventFitmentFactory.create(
+        page=EventPageFactory.create(vendor=vendor), node=FitmentNodeFactory.create()
+    ),
     VendorEventPolicy: lambda vendor: VendorEventPolicyFactory.create(vendor=vendor),
     # CMS.4: a vendor's story page under the primary language's home.
     VendorLandingPage: lambda vendor: VendorLandingPageFactory.create(vendor=vendor),
@@ -597,6 +617,10 @@ ENDPOINTS: dict[str, Access] = {
     "site_links": StaffOnly(
         "Temporary list of the site's pages for STAGE testing (OPS.12), staff only; a signed-in "
         "non-staff user gets 404."
+    ),
+    "shipping_simulator": StaffOnly(
+        "Staff cart simulator (SHP.7): platform staff only, a signed-in non-staff user gets 404; "
+        "it previews a virtual cart and saves nothing."
     ),
     "levels:options": NoVendorData(OWN_ACCOUNT),
     "levels:window": NoVendorData(OWN_ACCOUNT),
@@ -1054,6 +1078,14 @@ ENDPOINTS: dict[str, Access] = {
     "manager:platform:amendment_settings": StaffOnly(
         "The amendment settings in force (ORD.20 part 3): platform configuration, no vendor "
         "data; the configuration role and the platform owner only."
+    ),
+    "manager:platform:config": StaffOnly(
+        "Configuration and tax (ARC.24): the operator settings and their versions, platform "
+        "configuration with no vendor data; the configuration role and the platform owner only."
+    ),
+    "manager:platform:config_identity": StaffOnly(
+        "The operator's identity and contact settings with a dry-run preview (ARC.24): the "
+        "configuration role only; the POST needs the operator_config session level."
     ),
     "manager:platform:trust_rules": StaffOnly(
         "The trust rules versions (TRU.1 part 2): platform configuration, no vendor data; the "
