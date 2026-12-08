@@ -12,7 +12,7 @@ from wagtail.models import Site
 from apps.core.countries import EU_MEMBER_STATES
 from apps.core.i18n import primary_language
 from apps.seo import engine, feed_exclusion_engine
-from apps.seo.models import ConsentLog, FeedExclusion, FeedPair, SeoSettings
+from apps.seo.models import ConsentLog, FeedExclusion, FeedPair, MerchantDataSource, SeoSettings
 
 
 class SeoSettingsFactory(DjangoModelFactory[SeoSettings]):
@@ -60,6 +60,17 @@ class FeedPairFactory(DjangoModelFactory[FeedPair]):
     language = factory.Sequence(lambda n: f"x{n}")
     enabled = False
     valid_from = factory.LazyFunction(lambda: timezone.now() - dt.timedelta(days=1))
+
+
+class MerchantDataSourceFactory(DjangoModelFactory[MerchantDataSource]):
+    """The Merchant data source of a pair; pass `country` and `language`."""
+
+    class Meta:
+        model = MerchantDataSource
+
+    country = factory.Iterator(sorted(EU_MEMBER_STATES))
+    language = factory.Sequence(lambda n: f"x{n}")
+    remote_id = factory.Sequence(lambda n: f"accounts/1/dataSources/{n}")
 
 
 class FeedExclusionFactory(DjangoModelFactory[FeedExclusion]):

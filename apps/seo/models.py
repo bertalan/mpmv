@@ -179,3 +179,26 @@ class FeedExclusion(models.Model):
 
     def __str__(self) -> str:
         return f"{self.mode}: {self.category_id or self.product_id}"
+
+
+class MerchantDataSource(models.Model):
+    """The Merchant API primary data source of one (country, language) pair (SEO.24): its remote
+    name, kept across the pair's versions (a `FeedPair` row is never edited). Written only by
+    `merchant_sources` (created when the pair is enabled, deleted when it is disabled)."""
+
+    country = models.CharField(max_length=2)
+    language = models.CharField(max_length=16)
+    remote_id = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("Merchant data source")
+        verbose_name_plural = _("Merchant data sources")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["country", "language"], name="seo_merchantdatasource_one_per_pair"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.country}/{self.language}"
