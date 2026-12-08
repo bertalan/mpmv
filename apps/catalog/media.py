@@ -401,6 +401,7 @@ def set_media_ai_origin(
         if dry_run or changes.is_empty:
             return changes
         MediaImage.objects.filter(pk=stored.pk).update(ai_origin=ai_origin)
+        purge_public_pages("image AI origin")  # the AI label is shown on pages (SEO.6)
         audit_changes(changes, ctx=ctx, action=MEDIA_IMAGE_AI_ORIGIN_SET)
     image.ai_origin = ai_origin
     return changes
