@@ -5,6 +5,7 @@ tables, and two vendor tests that need the rows the migrations seed (CMS home pa
 scheme, activation requirements) then failed ("The fitment scheme row is missing" in the log).
 """
 
+import ast
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -52,15 +53,34 @@ def test_the_order_of_ordinary_tests_is_kept(fixture: str) -> None:
     assert [item.name for item in items] == ["b", "a", "flusher"]
 
 
-# Autouse fixtures of the root conftest that need Django: the sample project overrides them.
-_NEUTRALISED = (
-    "_reproducible_factories",
-    "_migration_tests_start_from_flushed_tables",
-    "_no_language_leaks_between_tests",
-    "_no_operator_setting_leaks_between_tests",
-    "_no_footer_cache_leaks_between_tests",
-    "_reset_breach_checker",
-)
+def _autouse_fixtures(conftest: Path) -> tuple[str, ...]:
+    """Every `@pytest.fixture(autouse=True)` of the root conftest, read from its source.
+
+    Most need Django, which the sample project does not load, so the sample overrides them all
+    with empty fixtures. Reading the names keeps a renamed or new autouse fixture from breaking
+    this test (ARC.40 renamed one).
+    """
+    names = []
+    for node in ast.walk(ast.parse(conftest.read_text())):
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for decorator in node.decorator_list:
+            if isinstance(decorator, ast.Call) and any(
+                keyword.arg == "autouse"
+                and isinstance(keyword.value, ast.Constant)
+                and keyword.value.value is True
+                for keyword in decorator.keywords
+            ):
+                names.append(node.name)
+    return tuple(names)
+
+
+_NEUTRALISED = _autouse_fixtures(ROOT / "conftest.py")
+
+
+def test_the_root_conftest_autouse_fixtures_are_found() -> None:
+    assert "_reproducible_factories" in _NEUTRALISED
+    assert "_no_cache_leaks_between_tests" in _NEUTRALISED
 
 
 def _project(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> None:
