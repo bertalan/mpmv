@@ -6048,6 +6048,7 @@ msgstr ""
 "Derzeit ist mehr als eine Version gültig, was nie vorkommen darf: Alles, was den Betreiber braucht"
 " (Checkout, Rechnungen, Steuern), bricht mit einem Fehler ab, bis die Überschneidung behoben ist. "
 "Dies sind die Werte der neuesten Version; die überschneidenden Versionen sind unten markiert."
+
 #: apps/catalog/bundles.py
 msgid "Most times one customer can use the discount."
 msgstr "Wie oft ein Kunde den Rabatt höchstens nutzen kann."
@@ -12904,13 +12905,14 @@ msgstr ""
 "Die öffentliche ID des Inhalts, wie sie im Manager angezeigt wird (ein langer Code aus Buchstaben,"
 " Zahlen und Bindestrichen)."
 
+#: apps/catalog/bundle_services.py apps/catalog/bundles.py
+msgid "The quantity must be at least 1."
+msgstr "Die Menge muss mindestens 1 betragen."
+
 #: apps/orders/simulator_views.py
 msgid "The quantity of one item must be 1 to %(max)d, summing repeated lines."
 msgstr ""
 "Die Menge eines Artikels muss zwischen 1 und %(max)d liegen, wiederholte Zeilen werden addiert."
-#: apps/catalog/bundle_services.py apps/catalog/bundles.py
-msgid "The quantity must be at least 1."
-msgstr "Die Menge muss mindestens 1 betragen."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -14443,6 +14445,14 @@ msgstr "Dieses Produkt ist bereits im Bundle."
 msgid "This product is no longer available."
 msgstr "Dieses Produkt ist nicht mehr verfügbar."
 
+#: apps/catalog/bundles.py
+msgid "This product's shop has not agreed to bundles."
+msgstr "Der Shop dieses Produkts hat Bundles nicht zugestimmt."
+
+#: apps/catalog/bundles.py
+msgid "This product's shop is not active."
+msgstr "Der Shop dieses Produkts ist nicht aktiv."
+
 #: apps/orders/ui/forms.py
 msgid ""
 "This province does not match the postcode. Check both: the postcode decides the shipping. If your "
@@ -14451,13 +14461,6 @@ msgstr ""
 "Diese Provinz passt nicht zur Postleitzahl. Prüfe beides: Die Postleitzahl bestimmt den Versand. "
 "Wenn deine Adresse so richtig ist, kreuze das Kästchen unten an und der Verkäufer erstellt ein "
 "Angebot für den Versand."
-#: apps/catalog/bundles.py
-msgid "This product's shop has not agreed to bundles."
-msgstr "Der Shop dieses Produkts hat Bundles nicht zugestimmt."
-
-#: apps/catalog/bundles.py
-msgid "This product's shop is not active."
-msgstr "Der Shop dieses Produkts ist nicht aktiv."
 
 #: apps/orders/ui/present.py
 msgid ""

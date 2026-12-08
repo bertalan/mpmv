@@ -5992,6 +5992,7 @@ msgstr ""
 "(pago del pedido, facturas, impuestos) se detiene con un error hasta que se corrija el "
 "solapamiento. Estos son los valores de la última versión; las versiones solapadas se señalan "
 "abajo."
+
 #: apps/catalog/bundles.py
 msgid "Most times one customer can use the discount."
 msgstr "Número máximo de veces que un cliente puede usar el descuento."
@@ -12774,12 +12775,13 @@ msgstr ""
 "El id público del contenido, tal como aparece en el Manager (un código largo con letras, números y"
 " guiones)."
 
-#: apps/orders/simulator_views.py
-msgid "The quantity of one item must be 1 to %(max)d, summing repeated lines."
-msgstr "La cantidad de un artículo debe estar entre 1 y %(max)d, sumando las líneas repetidas."
 #: apps/catalog/bundle_services.py apps/catalog/bundles.py
 msgid "The quantity must be at least 1."
 msgstr "La cantidad debe ser al menos 1."
+
+#: apps/orders/simulator_views.py
+msgid "The quantity of one item must be 1 to %(max)d, summing repeated lines."
+msgstr "La cantidad de un artículo debe estar entre 1 y %(max)d, sumando las líneas repetidas."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -14289,6 +14291,14 @@ msgstr "Este producto ya está en el paquete."
 msgid "This product is no longer available."
 msgstr "Este producto ya no está disponible."
 
+#: apps/catalog/bundles.py
+msgid "This product's shop has not agreed to bundles."
+msgstr "La tienda de este producto no ha aceptado los paquetes."
+
+#: apps/catalog/bundles.py
+msgid "This product's shop is not active."
+msgstr "La tienda de este producto no está activa."
+
 #: apps/orders/ui/forms.py
 msgid ""
 "This province does not match the postcode. Check both: the postcode decides the shipping. If your "
@@ -14297,13 +14307,6 @@ msgstr ""
 "Esta provincia no coincide con el código postal. Revisa ambos: el código postal decide el envío. "
 "Si tu dirección es correcta tal como está, marca la casilla de abajo y el vendedor te enviará un "
 "presupuesto del envío."
-#: apps/catalog/bundles.py
-msgid "This product's shop has not agreed to bundles."
-msgstr "La tienda de este producto no ha aceptado los paquetes."
-
-#: apps/catalog/bundles.py
-msgid "This product's shop is not active."
-msgstr "La tienda de este producto no está activa."
 
 #: apps/orders/ui/present.py
 msgid ""

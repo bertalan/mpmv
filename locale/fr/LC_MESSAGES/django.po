@@ -6044,6 +6044,7 @@ msgstr ""
 "utilise l'opérateur (paiement de la commande, factures, taxes) s'arrête sur une erreur tant que le"
 " chevauchement n'est pas corrigé. Voici les valeurs de la dernière version ; les versions qui se "
 "chevauchent sont signalées ci-dessous."
+
 #: apps/catalog/bundles.py
 msgid "Most times one customer can use the discount."
 msgstr "Nombre maximal de fois qu'un client peut utiliser la remise."
@@ -12880,13 +12881,14 @@ msgstr ""
 "L'identifiant public du contenu, tel qu'il apparaît dans le Manager (un long code composé de "
 "lettres, de chiffres et de tirets)."
 
+#: apps/catalog/bundle_services.py apps/catalog/bundles.py
+msgid "The quantity must be at least 1."
+msgstr "La quantité doit être d'au moins 1."
+
 #: apps/orders/simulator_views.py
 msgid "The quantity of one item must be 1 to %(max)d, summing repeated lines."
 msgstr ""
 "La quantité d'un article doit être comprise entre 1 et %(max)d, lignes répétées additionnées."
-#: apps/catalog/bundle_services.py apps/catalog/bundles.py
-msgid "The quantity must be at least 1."
-msgstr "La quantité doit être d'au moins 1."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -14412,6 +14414,14 @@ msgstr "Ce produit est déjà dans le lot."
 msgid "This product is no longer available."
 msgstr "Ce produit n'est plus disponible."
 
+#: apps/catalog/bundles.py
+msgid "This product's shop has not agreed to bundles."
+msgstr "La boutique de ce produit n'a pas accepté les lots."
+
+#: apps/catalog/bundles.py
+msgid "This product's shop is not active."
+msgstr "La boutique de ce produit n'est pas active."
+
 #: apps/orders/ui/forms.py
 msgid ""
 "This province does not match the postcode. Check both: the postcode decides the shipping. If your "
@@ -14420,13 +14430,6 @@ msgstr ""
 "Cette province ne correspond pas au code postal. Vérifie les deux : c'est le code postal qui "
 "détermine la livraison. Si ton adresse est correcte telle quelle, coche la case ci-dessous et le "
 "vendeur te fera un devis pour la livraison."
-#: apps/catalog/bundles.py
-msgid "This product's shop has not agreed to bundles."
-msgstr "La boutique de ce produit n'a pas accepté les lots."
-
-#: apps/catalog/bundles.py
-msgid "This product's shop is not active."
-msgstr "La boutique de ce produit n'est pas active."
 
 #: apps/orders/ui/present.py
 msgid ""
