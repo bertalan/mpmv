@@ -20,10 +20,32 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
     from django.test import Client
+    from pytest_django.plugin import DjangoDbBlocker
 
     from apps.accounts.models import User
     from apps.core.changeset import ChangeSet
     from tests.tenancy import CrossTenant
+
+
+@pytest.fixture(autouse=True)
+def _migration_tests_restore_schema(request: pytest.FixtureRequest) -> "Iterator[None]":
+    """I18N.26: a migration test moves the shared test database back in time and restores it as
+    its last line. When an assertion failed first, the schema stayed old and every later
+    `transaction=True` test on the same xdist worker failed on a missing table or column. For the
+    modules that use `MigrationExecutor`, always migrate forward to the leaf nodes at teardown."""
+    module = request.module
+    marker = request.node.get_closest_marker("django_db")
+    transactional = marker is not None and bool(
+        marker.kwargs.get("transaction") or marker.kwargs.get("reset_sequences")
+    )
+    if "MigrationExecutor" not in vars(module) or not transactional:
+        yield
+        return
+    request.getfixturevalue("transactional_db")  # set up first: this teardown runs before the flush
+    yield
+    from tests.migration_restore import restore_leaf_schema
+
+    restore_leaf_schema()
 
 
 @pytest.fixture
@@ -34,21 +56,54 @@ def admin_open(settings: Any) -> None:
 
 
 @pytest.fixture
-def default_languages(settings: Any) -> None:
+def default_languages(settings: Any) -> "Iterator[None]":
     """I18N.15: pins the default language set (English primary, then it, de, fr, es) for tests
     whose subject is exactly that set. The suite also runs with another `MPMV_LANGUAGES` (CI job
-    `it,de`), so a test must not read the default from the environment it runs in."""
+    `it,de`), so a test must not read the default from the environment it runs in.
+
+    The URL resolver keeps one reverse table per language, built with the language prefix of the
+    primary language of that moment, and a change of `LANGUAGE_CODE` does not reset it: the URL
+    caches are cleared on both sides, or `/it/cart/` reverses to `/cart/` after an `it,de` test.
+    """
+    from django.urls import clear_url_caches
+
     from mpmv.settings.languages import ALL_LANGUAGE_CODES, language_settings
 
     settings.LANGUAGE_CODE, settings.LANGUAGES = language_settings(ALL_LANGUAGE_CODES)
     settings.WAGTAIL_CONTENT_LANGUAGES = settings.LANGUAGES
+    clear_url_caches()
+    yield
+    clear_url_caches()
+
+
+# pytest-django fixtures that give a test the database without the `django_db` marker.
+DB_FIXTURES = (
+    "db",
+    "transactional_db",
+    "django_db_reset_sequences",
+    "django_db_serialized_rollback",
+)
 
 
 @pytest.fixture
-def english_interface(default_languages: None) -> "Iterator[None]":
-    """Renders in English: for tests that assert the English msgids of the interface."""
+def english_interface(default_languages: None, request: pytest.FixtureRequest) -> "Iterator[None]":
+    """Renders in English: for tests that assert the English msgids of the interface.
+
+    The database was migrated under the job's own primary language (`it` in the `it,de` job), so
+    a database test also gets the Wagtail locale of the pinned one: without it the header menu's
+    `Locale.get_active()` fails and every full page answers 500.
+    """
+    from django.conf import settings as django_settings
     from django.utils import translation
 
+    db_fixture = next((name for name in DB_FIXTURES if name in request.fixturenames), None)
+    if request.node.get_closest_marker("django_db") or db_fixture:
+        from wagtail.models import Locale
+
+        if db_fixture:  # it may come after this fixture: open the database first
+            request.getfixturevalue(db_fixture)
+
+        Locale.objects.get_or_create(language_code=django_settings.LANGUAGE_CODE)
     with translation.override("en"):
         yield
 
@@ -148,12 +203,19 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         item.add_marker(getattr(pytest.mark, suite))
         if "security" in Path(str(item.path)).parts[:-1]:
             item.add_marker(pytest.mark.security)
+        if _runs_migrations(item):
+            item.add_marker(pytest.mark.slow)
         if _flushes_database(item):
             # Under xdist (--dist loadgroup) a transactional test flushes the rows its worker's
             # database got from data migrations. pytest-django runs those tests last; the group
             # keeps that order: the group starts only after every other test is handed out, and
             # a worker that ran it takes no ordinary test afterwards.
             item.add_marker(pytest.mark.xdist_group(name=f"flush-{item.nodeid}"))
+
+
+def _runs_migrations(item: pytest.Item) -> bool:
+    """OPS.7: a module that moves the schema with a `MigrationExecutor` (migration round trips)."""
+    return getattr(getattr(item, "module", None), "MigrationExecutor", None) is not None
 
 
 def _flushes_database(item: pytest.Item) -> bool:
@@ -273,13 +335,73 @@ def cross_tenant(db: None) -> "CrossTenant":
     return make_cross_tenant(OWNED_OBJECTS.values())
 
 
-@pytest.fixture
-def demo_seed(db: None) -> "ChangeSet":
-    """The ARC.10 demo data set: vendors A-E with every VAT regime, 50 EN/IT products, shipping,
-    CMS pages and events, built through the services (`apps.seed`, docs/dev/demo-seed.md)."""
+@pytest.fixture(scope="module")
+def _module_seed(
+    django_db_setup: None, django_db_blocker: "DjangoDbBlocker", request: pytest.FixtureRequest
+) -> "Iterator[ChangeSet]":
+    """OPS.7: the demo seed, built once per test module inside one open transaction.
+
+    Every test then runs in a savepoint on top of it and rolls back its own changes, so the
+    seed (about 5 s) is not rebuilt for each test. The transaction is rolled back at the end of
+    the module. A test of the module that does not ask for `demo_seed` would see the seeded rows:
+    `_no_unseeded_test_in_a_seeded_module` fails it, so such tests go before the first seeded one
+    or into their own module.
+
+    A module that uses `demo_seed` must not hold a `transaction=True` test or import
+    `MigrationExecutor`: their flush or DDL would run inside the open module transaction
+    (guarded: the fixture and `_no_unseeded_test_in_a_seeded_module` fail loudly).
+    """
+    from django.db import transaction
+
+    if "MigrationExecutor" in vars(request.module):
+        pytest.fail("a module that uses `demo_seed` must not import MigrationExecutor (OPS.7)")
+
     from apps.seed.services import TEST_CONTEXT, seed
 
-    return seed(ctx=TEST_CONTEXT)
+    with django_db_blocker.unblock():
+        atomic = transaction.atomic()
+        atomic.__enter__()
+        request.module._MODULE_SEED_ACTIVE = True
+        try:
+            yield seed(ctx=TEST_CONTEXT)
+        finally:
+            request.module._MODULE_SEED_ACTIVE = False
+            transaction.set_rollback(True)
+            atomic.__exit__(None, None, None)
+
+
+@pytest.fixture(autouse=True)
+def _no_unseeded_test_in_a_seeded_module(request: pytest.FixtureRequest) -> None:
+    """Fail a test that would see the module's shared seed without asking for it.
+
+    The guard depends on test order: it trips for a non-seed test that runs after the first
+    seeded test of its module. CI (xdist `load`/`loadgroup`, collection order) never does that,
+    but local reordering does (`--ff`, `--lf`, a hand-picked node-id order, pytest-randomly):
+    such a failure is this guard, not a broken test. Run the module in file order instead.
+    A `transaction=True` test in a seeded module fails too: its flush would wipe the seed.
+    """
+    if getattr(request.module, "_MODULE_SEED_ACTIVE", False) and _flushes_database(request.node):
+        pytest.fail(
+            "a transaction=True test cannot share a module with `demo_seed`: its flush would "
+            "truncate inside the module's open transaction; move it to another module"
+        )
+    if getattr(request.module, "_MODULE_SEED_ACTIVE", False) and "demo_seed" not in (
+        request.fixturenames
+    ):
+        pytest.fail(
+            "this test runs after the module's shared demo seed was built and would see its "
+            "rows: move it above the first test that uses `demo_seed`, or into another module"
+        )
+
+
+@pytest.fixture
+def demo_seed(db: None, _module_seed: "ChangeSet") -> "ChangeSet":
+    """The ARC.10 demo data set: vendors A-E with every VAT regime, 50 EN/IT products, shipping,
+    CMS pages and events, built through the services (`apps.seed`, docs/dev/demo-seed.md).
+
+    Built once per test module (OPS.7, `_module_seed`); each test sees it and rolls back its own
+    changes. The value is the ChangeSet of that first run."""
+    return _module_seed
 
 
 @pytest.fixture
@@ -342,14 +464,19 @@ def consumer_prices(db: None) -> "Iterator[None]":
 
 
 @pytest.fixture(autouse=True)
-def _no_footer_cache_leaks_between_tests() -> "Iterator[None]":
-    """The cached footer (CMS.17) is keyed by site id; a rolled-back site or footer row fires no
-    signal, so the next test would read the previous test's footer."""
-    from apps.cms.footer_cache import drop_footer_cache
+def _no_cache_leaks_between_tests() -> "Iterator[None]":
+    """Every test starts with an empty local cache and no generation memo (ARC.40). A rolled-back
+    row fires no signal, and a rolled-back generation (CMS.17 footer, ARC.32 help) comes back to
+    a number the previous test may have cached a payload under."""
+    from django.core.cache import cache
 
-    drop_footer_cache()
+    from apps.core import cache_generations
+
+    cache.clear()
+    cache_generations.forget()
     yield
-    drop_footer_cache()
+    cache.clear()
+    cache_generations.forget()
 
 
 @pytest.fixture(autouse=True)

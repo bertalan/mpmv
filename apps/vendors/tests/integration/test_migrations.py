@@ -4,14 +4,18 @@ Rows written before the translation workflow existed were live, so they become `
 their `source_hash` is filled so that none of them starts out stale.
 """
 
+from typing import Any
+
 import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
-from apps.core.i18n import primary_language
 from apps.core.translations import PUBLISHED, source_hash
 from apps.vendors.models import Vendor, VendorTranslation
-from tests.i18n import other_language
+
+# The migration treats `en` as the source language, whatever languages are configured now.
+SOURCE = "en"
+SECOND = "it"
 
 BEFORE = [("vendors", "0002_vendormember")]
 
@@ -19,7 +23,9 @@ TEXTS = ("tagline", "description", "shipping_policy", "refund_policy", "cancella
 
 
 @pytest.mark.django_db(transaction=True)
-def test_existing_translations_are_kept_published_and_not_stale() -> None:
+def test_existing_translations_are_kept_published_and_not_stale(settings: Any) -> None:
+    # 0003 treats `en` as the source and 0026 reads the configured source language: pin both.
+    settings.LANGUAGE_CODE = SOURCE
     executor = MigrationExecutor(connection)
     executor.migrate(BEFORE)
     old_apps = executor.loader.project_state(BEFORE).apps
@@ -47,10 +53,8 @@ def test_existing_translations_are_kept_published_and_not_stale() -> None:
         "refund_policy": "Refunds within 14 days.",
         "cancellation_policy": "Cancel before shipping.",
     }
-    OldTranslation.objects.create(vendor=vendor_a, language=primary_language(), **en_texts)
-    OldTranslation.objects.create(
-        vendor=vendor_a, language=other_language(), tagline="Attrezzatura"
-    )
+    OldTranslation.objects.create(vendor=vendor_a, language=SOURCE, **en_texts)
+    OldTranslation.objects.create(vendor=vendor_a, language=SECOND, tagline="Attrezzatura")
     OldTranslation.objects.create(vendor=vendor_b, language="de", tagline="Ausrüstung")
 
     executor.loader.build_graph()
@@ -61,22 +65,22 @@ def test_existing_translations_are_kept_published_and_not_stale() -> None:
         for row in VendorTranslation.objects.select_related("vendor")
     }
     assert set(rows) == {
-        ("vendor-a", primary_language()),
-        ("vendor-a", other_language()),
+        ("vendor-a", SOURCE),
+        ("vendor-a", SECOND),
         ("vendor-b", "de"),
     }
-    en = rows["vendor-a", primary_language()]
+    en = rows["vendor-a", SOURCE]
     # The storefront texts became rich text later (0025): plain text is now paragraphs.
     expected = {
         name: value if name == "tagline" else f"<p>{value}</p>" for name, value in en_texts.items()
     }
     assert {name: getattr(en, name) for name in TEXTS} == expected
-    assert rows["vendor-a", other_language()].tagline == "Attrezzatura"
+    assert rows["vendor-a", SECOND].tagline == "Attrezzatura"
     assert rows["vendor-b", "de"].tagline == "Ausrüstung"
 
     assert {row.status for row in rows.values()} == {PUBLISHED}
     assert en.source_hash == source_hash(expected)
-    assert rows["vendor-a", other_language()].source_hash == en.source_hash
+    assert rows["vendor-a", SECOND].source_hash == en.source_hash
     assert rows["vendor-b", "de"].source_hash == ""  # no EN source to compare with
     assert not any(row.is_stale for row in rows.values())
 
@@ -104,7 +108,7 @@ def test_json_addresses_move_to_structured_fields_and_back() -> None:
             "postal_code": "00100",
             "city": "Rome",
             "region": "RM",
-            "country": other_language(),
+            "country": "IT",  # an address country, never a language code
         },
         **common,
     )

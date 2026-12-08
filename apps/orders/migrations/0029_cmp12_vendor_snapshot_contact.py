@@ -60,7 +60,7 @@ _PINNED = "$$ LANGUAGE plpgsql SET search_path = pg_catalog, public;"
 
 def with_contact_scrub(guard: str) -> str:
     """The vendor order guard with the exception above and a fixed `search_path` (as orders
-    0025). Fails loudly on a changed shape."""
+    0028). Fails loudly on a changed shape."""
     for snippet in (_IMMUTABLE, _STATE_BLOCK, _LANGUAGE):
         if guard.count(snippet) != 1:
             raise RuntimeError(f"vendor order guard: expected one {snippet.strip()!r}")
@@ -72,7 +72,7 @@ def with_contact_scrub(guard: str) -> str:
 
 
 class Migration(migrations.Migration):
-    dependencies = [("orders", "0025_cmp12_retention_from_tax_date")]
+    dependencies = [("orders", "0028_cmp12_retention_from_tax_date")]
 
     operations = [
         migrations.AlterField(
