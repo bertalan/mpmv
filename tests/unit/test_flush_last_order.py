@@ -63,8 +63,10 @@ _NEUTRALISED = (
 )
 
 
-def _project(pytester: pytest.Pytester) -> None:
+def _project(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> None:
     """A tiny project with the real root conftest and the real flush-last plugin."""
+    # The CI shards set MPMV_TEST_SHARD; the subprocess would inherit it and deselect the sample.
+    monkeypatch.delenv("MPMV_TEST_SHARD", raising=False)
     pytester.makeconftest((ROOT / "conftest.py").read_text())
     (pytester.path / "tests").mkdir()
     (pytester.path / "tests" / "__init__.py").write_text("")
@@ -87,8 +89,10 @@ def _project(pytester: pytest.Pytester) -> None:
 _ARGS = ("-p", "no:django", "-p", "no:cacheprovider", "-p", "no:xdist", "-v")
 
 
-def test_the_real_hooks_put_the_flushing_test_last(pytester: pytest.Pytester) -> None:
-    _project(pytester)
+def test_the_real_hooks_put_the_flushing_test_last(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _project(pytester, monkeypatch)
     result = pytester.runpytest_subprocess(*_ARGS)
     result.assert_outcomes(passed=3)
     names = [line.split("::")[1].split()[0] for line in result.outlines if "PASSED" in line]
@@ -96,9 +100,9 @@ def test_the_real_hooks_put_the_flushing_test_last(pytester: pytest.Pytester) ->
 
 
 def test_the_suite_marker_is_still_set_before_the_marker_deselection(
-    pytester: pytest.Pytester,
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _project(pytester)
+    _project(pytester, monkeypatch)
     selected = pytester.runpytest_subprocess(*_ARGS, "-m", "unit")
     selected.assert_outcomes(passed=3)
     other = pytester.runpytest_subprocess(*_ARGS, "-m", "e2e")
