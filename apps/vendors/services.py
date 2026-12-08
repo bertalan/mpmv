@@ -1723,6 +1723,13 @@ def in_suggestions_allowed(vendor: Vendor, at: dt.datetime | None = None) -> boo
     return consent is not None and consent.in_suggestions
 
 
+def in_bundles_allowed(vendor: Vendor, at: dt.datetime | None = None) -> bool:
+    """Whether this vendor's products may be part of others' bundles (CAT.16); no version:
+    opted out."""
+    consent = current_cross_vendor_consent(vendor, at)
+    return consent is not None and consent.in_bundles
+
+
 def vendors_in_suggestions(at: dt.datetime | None = None) -> QuerySet[Vendor]:
     """The vendors whose version in force at `at` (default: now) allows other vendors'
     suggestions; usable as a subquery (`vendor__in=`)."""

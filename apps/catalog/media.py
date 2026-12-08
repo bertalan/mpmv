@@ -140,12 +140,15 @@ def upload_image(
     caption: str = "",
     ai_origin: str = ai_labels.AI_NONE,
     dry_run: bool = False,
+    reuse_library: bool = True,
 ) -> ChangeSet:
     """Add an uploaded image to the product's gallery (or `variant`'s own), with renditions.
 
     The upload is checked like every image (SEC.2) and must carry its licence and author
     (CMS.8). A file the vendor already uploaded is reused, not stored again; the same file twice
-    in one gallery and language is refused. `alt_text` and `caption` are in the source language.
+    in one gallery and language is refused (`reuse_library=False` always makes an own library
+    entry, so a pipeline never shares one with another product).
+    `alt_text` and `caption` are in the source language.
     Returns the `ChangeSet`; the new row is `ProductImage.objects.filter(product=...)`'s latest.
     """
     _authorise(product.vendor, ctx)
@@ -186,6 +189,8 @@ def upload_image(
             )
             .select_related("image")
             .first()
+            if reuse_library
+            else None
         )
         image = known.image if known is not None else candidate
         last = _gallery(product, variant).order_by("-position").values_list("position", flat=True)
