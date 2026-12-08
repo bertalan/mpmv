@@ -1,0 +1,47 @@
+{% extends "manager/layout.html" %}
+{% load i18n %}
+{% comment %}Configuration and tax (ARC.24): the operator version in force by group, every version, read only.{% endcomment %}
+{% block manager_content %}
+  <h1>{{ title }}</h1>
+  <p class="manager-lead">{% translate "Who runs the platform and its tax position. A change is a new version from a date; an old version is never edited, so every order and document keeps the values it was made with." %}</p>
+  {% if operator %}
+    {% if overlapping %}
+      <div data-config-overlap>{% include "components/alert.html" with level="danger" message=_("More than one version is in force now, which must never happen: everything that needs the operator (checkout, invoices, tax) stops with an error until the overlap is fixed. These are the values of the latest version; the overlapping versions are marked below.") only %}</div>
+    {% elif not in_force %}{% include "components/alert.html" with level="warning" message=_("No version is in force now. These are the values of the latest version.") only %}{% endif %}
+    {% for group in groups %}
+      <h2>{{ group.heading }}</h2>
+      <dl class="manager-facts" data-config-group>
+        {% for row in group.rows %}<dt>{{ row.label }}</dt><dd>{{ row.value }}</dd>{% endfor %}
+      </dl>
+      {% if group.note %}<p>{{ group.note }}</p>{% endif %}
+      {% if group.url %}<p>{% include "components/button.html" with label=group.action url=group.url only %}</p>{% endif %}
+    {% endfor %}
+  {% else %}
+    {% include "components/alert.html" with level="info" message=_("No operator version is configured yet.") only %}
+  {% endif %}
+  <h2>{% translate "Versions" %}</h2>
+  <div class="table-scroll" role="region" aria-labelledby="config-history-caption" tabindex="0">
+    <table class="table" data-config-history>
+      <caption id="config-history-caption">{% blocktranslate %}Operator versions, newest first. Dates and times are in the business time zone, {{ zone }}.{% endblocktranslate %}</caption>
+      <thead><tr>
+        <th scope="col">{% translate "Valid from" %}</th>
+        <th scope="col">{% translate "Valid to" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+        <th scope="col">{% translate "Legal name" %}</th>
+      </tr></thead>
+      <tbody>
+        {% for version in versions %}<tr>
+          <th scope="row">{{ version.valid_from|date:"SHORT_DATETIME_FORMAT" }}</th>
+          <td>{% if version.valid_to %}{{ version.valid_to|date:"SHORT_DATETIME_FORMAT" }}{% else %}{% translate "Open" %}{% endif %}</td>
+          <td>{% if version.pk in overlapping %}<strong>{% translate "Overlapping" %}</strong>{% elif version.pk == in_force.pk %}<strong>{% translate "In force" %}</strong>{% else %}{% translate "Not in force" %}{% endif %}</td>
+          <td>{{ version.legal_name }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="4">{% translate "Nothing to show." %}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <h2>{% translate "Other settings" %}</h2>
+  <ul>
+    <li><a href="{% url 'manager:platform:amendment_settings' %}">{% translate "Order change settings" %}</a></li>
+  </ul>
+{% endblock %}
