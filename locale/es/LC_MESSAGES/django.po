@@ -622,14 +622,15 @@ msgstr ""
 "oficiales. Los buscadores los usan para reconocer a la empresa. Ejemplo: "
 "[\"https://www.wikidata.org/wiki/Q7\"]."
 
-#: apps/events/models.py
-msgid "A make covers all its models. Leave the list empty for an event for everyone."
-msgstr "Una marca incluye todos sus modelos. Deje la lista vacía para un evento abierto a todos."
 #: apps/catalog/models.py
 msgid "A machine text cannot be reviewed or published until a person has read and checked it."
 msgstr ""
 "Un texto escrito por una máquina no puede revisarse ni publicarse hasta que una persona lo haya "
 "leído y comprobado."
+
+#: apps/events/models.py
+msgid "A make covers all its models. Leave the list empty for an event for everyone."
+msgstr "Una marca incluye todos sus modelos. Deje la lista vacía para un evento abierto a todos."
 
 #: apps/events/templates/email/events/event_changes_requested/body.html
 #: apps/events/templates/email/events/event_changes_requested/body.txt
@@ -741,13 +742,14 @@ msgstr ""
 "Un recordatorio privado de por qué existe la regla, de hasta 200 caracteres. Los visitantes nunca "
 "lo ven."
 
+#: apps/events/services.py
+msgid "A product grid can show only your own products."
+msgstr "Una cuadrícula de productos solo puede mostrar sus propios productos."
+
 #: apps/catalog/bundles.py
 msgid "A product of this shop or of another shop that agreed to bundles. Not the bundle itself."
 msgstr ""
 "Un producto de esta tienda o de otra tienda que ha aceptado los paquetes. No el paquete en sí."
-#: apps/events/services.py
-msgid "A product grid can show only your own products."
-msgstr "Una cuadrícula de productos solo puede mostrar sus propios productos."
 
 #: apps/fitment/garage_views.py
 msgid "A profile name has at most %(max)d characters."
@@ -1821,12 +1823,13 @@ msgstr "Pregunte al vendedor por este producto: no se vende en línea."
 msgid "At a drop-off point"
 msgstr "En un punto de entrega"
 
-#: apps/orders/simulator_views.py
-msgid "At most %(max)d lines."
-msgstr "Como máximo %(max)d líneas."
 #: apps/events/services.py
 msgid "At most %(max)d exclusions."
 msgstr "Como máximo %(max)d exclusiones."
+
+#: apps/orders/simulator_views.py
+msgid "At most %(max)d lines."
+msgstr "Como máximo %(max)d líneas."
 
 #: apps/orders/amendment_engine.py
 msgid "at the new address %(why)s"
@@ -2568,13 +2571,14 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Elija una licencia"
 
+#: apps/events/services.py
+msgid "Choose a moderation mode."
+msgstr "Elija un modo de moderación."
+
 #: apps/accounts/templates/email/accounts/activation_link/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 msgid "Choose a new password"
 msgstr "Elige una nueva contraseña"
-#: apps/events/services.py
-msgid "Choose a moderation mode."
-msgstr "Elija un modo de moderación."
 
 #: apps/cms/blocks.py
 msgid "Choose a page of this site to link to. Fill in this or the web address below, not both."
@@ -4022,10 +4026,6 @@ msgstr "entrega prevista el %(day)s"
 msgid "Estonia"
 msgstr "Estonia"
 
-#: apps/shipping/templates/email/shipping/health_report/body.html
-#: apps/shipping/templates/email/shipping/health_report/body.txt
-msgid "EU countries that no shipping zone covers"
-msgstr "Países de la UE que ninguna zona de envío cubre"
 #: apps/compliance/subprocessors.py
 msgid "EU"
 msgstr "UE"
@@ -4033,6 +4033,11 @@ msgstr "UE"
 #: apps/compliance/subprocessors.py
 msgid "EU and USA"
 msgstr "UE y Estados Unidos"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "EU countries that no shipping zone covers"
+msgstr "Países de la UE que ninguna zona de envío cubre"
 
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
@@ -4056,12 +4061,13 @@ msgstr "Eventos"
 msgid "Events awaiting review"
 msgstr "Eventos pendientes de revisión"
 
-#: apps/events/templates/events/_filters.html
-msgid "Events for everyone, with no vehicle, are left out."
-msgstr "Los eventos para todos, sin vehículo, no se muestran."
 #: apps/events/services.py
 msgid "Events cannot be written in this language."
 msgstr "Los eventos no pueden escribirse en este idioma."
+
+#: apps/events/templates/events/_filters.html
+msgid "Events for everyone, with no vehicle, are left out."
+msgstr "Los eventos para todos, sin vehículo, no se muestran."
 
 #: apps/events/templates/events/event_calendar.html
 msgid "Events in %(month)s"
@@ -4505,12 +4511,13 @@ msgstr "Al generar nuevos códigos, todos los códigos anteriores dejan de funci
 msgid "Generic (show all)"
 msgstr "Genérico (mostrar todo)"
 
-#: apps/manager/country_names.py
-msgid "Germany"
-msgstr "Alemania"
 #: apps/compliance/subprocessors.py
 msgid "Geocoding provider"
 msgstr "Proveedor de geocodificación"
+
+#: apps/manager/country_names.py
+msgid "Germany"
+msgstr "Alemania"
 
 #: apps/compliance/templates/compliance/privacy_account.html
 #: themes/ride/templates/compliance/privacy_account.html
@@ -4620,9 +4627,6 @@ msgstr "Legislación aplicable"
 msgid "Governing law: %(country)s."
 msgstr "Legislación aplicable: %(country)s."
 
-#: apps/manager/country_names.py
-msgid "Greece"
-msgstr "Grecia"
 #: apps/compliance/services.py
 msgid "GPSR: the email or web address of the EU responsible person is missing."
 msgstr "GPSR: falta la dirección de correo electrónico o web de la persona responsable en la UE."
@@ -4654,6 +4658,10 @@ msgstr "GPSR: falta la dirección postal de la persona responsable en la UE."
 #: apps/compliance/services.py
 msgid "GPSR: the product needs an identifier (GTIN, MPN, model or batch number)."
 msgstr "GPSR: el producto necesita un identificador (GTIN, MPN, modelo o número de lote)."
+
+#: apps/manager/country_names.py
+msgid "Greece"
+msgstr "Grecia"
 
 #: apps/manager/event_block_forms.py
 msgid "Grid"
@@ -5836,12 +5844,13 @@ msgstr "Enlace a uno de sus propios eventos en lugar de una dirección web."
 msgid "Link to the full listing"
 msgstr "Enlace al listado completo"
 
-#: apps/manager/country_names.py
-msgid "Lithuania"
-msgstr "Lituania"
 #: apps/events/services.py
 msgid "Links must not use javascript: or data: addresses."
 msgstr "Los enlaces no pueden usar direcciones javascript: ni data:."
+
+#: apps/manager/country_names.py
+msgid "Lithuania"
+msgstr "Lituania"
 
 #: apps/seo/site_links.py
 msgid "Liveness probe"
@@ -7060,12 +7069,13 @@ msgstr "Solo se puede retirar un preaviso en curso."
 msgid "Only a postponed event has a previous start."
 msgstr "Solo un evento aplazado tiene un inicio anterior."
 
-#: apps/catalog/bundles.py
-msgid "Only a published product can be added to a bundle."
-msgstr "Solo un producto publicado puede añadirse a un paquete."
 #: apps/events/services.py
 msgid "Only a published event can be cancelled."
 msgstr "Solo un evento publicado puede cancelarse."
+
+#: apps/catalog/bundles.py
+msgid "Only a published product can be added to a bundle."
+msgstr "Solo un producto publicado puede añadirse a un paquete."
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -7450,14 +7460,12 @@ msgstr "Pedido %(order_number)s: tu pedido con %(vendor_name)s ha sido modificad
 msgid "Order again"
 msgstr "Pedir de nuevo"
 
-#: apps/manager/site_map.py apps/manager/templates/manager/platform/amendment_settings.html
-#: apps/manager/templates/manager/platform/config.html
 #: apps/compliance/subprocessors.py
 msgid "Order and account emails"
 msgstr "Correos de pedidos y de cuentas"
 
-#: apps/manager/sections.py apps/manager/site_map.py
-#: apps/manager/templates/manager/platform/amendment_settings.html
+#: apps/manager/site_map.py apps/manager/templates/manager/platform/amendment_settings.html
+#: apps/manager/templates/manager/platform/config.html
 msgid "Order change settings"
 msgstr "Ajustes de los cambios de pedidos"
 
@@ -9778,6 +9786,7 @@ msgstr "Envío (neto)"
 #: apps/orders/templates/orders/staff/simulator.html
 msgid "Shipping and cart simulator"
 msgstr "Simulador de envío y carrito"
+
 #: apps/compliance/subprocessors.py
 msgid "Shipping carriers"
 msgstr "Transportistas"
@@ -14580,6 +14589,7 @@ msgstr "Esta contraseña ha aparecido en una filtración de datos conocida. Elij
 #: apps/catalog/bundle_services.py
 msgid "This product cannot be added to the bundle."
 msgstr "Este producto no puede añadirse al paquete."
+
 #: apps/compliance/services.py
 msgid ""
 "This product cannot be shipped to %(country)s: its safety warnings are not available in a language"
@@ -14605,6 +14615,22 @@ msgstr "Este producto ya está en el paquete."
 msgid "This product is no longer available."
 msgstr "Este producto ya no está disponible."
 
+#: apps/compliance/services.py
+msgid ""
+"This product is published: the change would remove mandatory GPSR data. Unpublish it first or keep"
+" the data complete."
+msgstr ""
+"Este producto está publicado: el cambio eliminaría datos GPSR obligatorios. Retírelo antes de la "
+"publicación o mantenga los datos completos."
+
+#: apps/compliance/services.py
+msgid ""
+"This product is restricted by a statement of reasons; only platform staff can lift the "
+"restriction."
+msgstr ""
+"Este producto está restringido por una exposición de motivos; solo el personal de la plataforma "
+"puede levantar la restricción."
+
 #: apps/catalog/bundles.py
 msgid "This product's shop has not agreed to bundles."
 msgstr "La tienda de este producto no ha aceptado los paquetes."
@@ -14621,21 +14647,6 @@ msgstr ""
 "Esta provincia no coincide con el código postal. Revisa ambos: el código postal decide el envío. "
 "Si tu dirección es correcta tal como está, marca la casilla de abajo y el vendedor te enviará un "
 "presupuesto del envío."
-#: apps/compliance/services.py
-msgid ""
-"This product is published: the change would remove mandatory GPSR data. Unpublish it first or keep"
-" the data complete."
-msgstr ""
-"Este producto está publicado: el cambio eliminaría datos GPSR obligatorios. Retírelo antes de la "
-"publicación o mantenga los datos completos."
-
-#: apps/compliance/services.py
-msgid ""
-"This product is restricted by a statement of reasons; only platform staff can lift the "
-"restriction."
-msgstr ""
-"Este producto está restringido por una exposición de motivos; solo el personal de la plataforma "
-"puede levantar la restricción."
 
 #: apps/orders/ui/present.py
 msgid ""
@@ -14925,13 +14936,6 @@ msgstr "Marca la casilla para aceptar las condiciones antes de hacer el pedido."
 msgid "Tick the box to confirm the statement. Without it the report cannot be sent."
 msgstr "Marque la casilla para confirmar la declaración. Sin ella no se puede enviar la denuncia."
 
-#: apps/orders/ui/forms.py
-msgid ""
-"Tick this only if we tell you that the province does not match the postcode and your address is "
-"right. The seller then confirms the shipping price before you pay."
-msgstr ""
-"Marca esta casilla solo si te indicamos que la provincia no coincide con el código postal y tu "
-"dirección es correcta. El vendedor confirma entonces el coste del envío antes de que pagues."
 #: apps/compliance/privacy_views.py
 msgid "Tick the confirmation to erase your account."
 msgstr "Marca la confirmación para eliminar tu cuenta."
@@ -14939,6 +14943,14 @@ msgstr "Marca la confirmación para eliminar tu cuenta."
 #: apps/orders/legal.py
 msgid "Tick the second box to approve the listed clauses before you place the order."
 msgstr "Marca la segunda casilla para aprobar las cláusulas indicadas antes de hacer el pedido."
+
+#: apps/orders/ui/forms.py
+msgid ""
+"Tick this only if we tell you that the province does not match the postcode and your address is "
+"right. The seller then confirms the shipping price before you pay."
+msgstr ""
+"Marca esta casilla solo si te indicamos que la provincia no coincide con el código postal y tu "
+"dirección es correcta. El vendedor confirma entonces el coste del envío antes de que pagues."
 
 #: apps/cms/models.py
 msgid ""
@@ -15634,6 +15646,7 @@ msgstr "Políticas de moderación de los vendedores"
 #: apps/shipping/templates/email/shipping/health_report/body.txt
 msgid "Vendor zones with no default shipping method"
 msgstr "Zonas de vendedores sin método de envío predeterminado"
+
 #: apps/catalog/search_page.py
 msgid "Vendors"
 msgstr "Vendedores"
