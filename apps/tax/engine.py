@@ -985,7 +985,9 @@ def resolve_goods_tax(ctx: TaxContext, category: FiscalCategory) -> TaxDecision:
 
     The vendor-country rate of 5, 6 and Northern Ireland is the rate of the vendor's territory
     when it has rates of its own (`vendor_rate_code`, TAX.14): a Madeira vendor charges the
-    Madeira rate at home, in mainland Portugal and as a `domestic_only` vendor abroad.
+    Madeira rate at home, in mainland Portugal and as a `domestic_only` vendor abroad. A
+    `domestic_only` vendor delivering into another country's own-rates territory charges its own
+    rate (origin principle, art. 59c); under OSS that territory's rate applies.
 
     Rates come from the context's table; a missing rate raises `MissingTaxRate` (T6). A blank or
     invalid destination country raises `InvalidCountry`: there is no default country (T18).
@@ -1038,8 +1040,11 @@ def resolve_goods_tax(ctx: TaxContext, category: FiscalCategory) -> TaxDecision:
         )
     if destination == vendor_country or profile.regime == DOMESTIC_ONLY:
         # Delivered at home, or a domestic_only vendor: the vendor's own rate (its territory's,
-        # TAX.14); a mainland vendor delivering into an own-rates territory uses that territory's.
-        if vendor_rates != vendor_country:
+        # TAX.14). A domestic_only distance sale abroad stays taxable where the goods leave
+        # (origin principle, art. 32 and 59c Directive 2006/112/EC), so a foreign own-rates
+        # territory never applies; only a mainland vendor delivering into an own-rates
+        # territory of its own country uses that territory's rate.
+        if vendor_rates != vendor_country or destination != vendor_country:
             code = vendor_rates
         else:
             code = rate_code if own_rates else vendor_country

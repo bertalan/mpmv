@@ -364,10 +364,19 @@ def test_m1_a_vendor_selling_into_its_own_countrys_own_rates_territory(
 
 
 def test_m1_a_domestic_only_vendor_selling_into_a_foreign_own_rates_territory() -> None:
+    """Origin principle: under the threshold the sale stays taxable where the goods leave
+    (art. 32 and 59c Directive 2006/112/EC), so the vendor's own rate, never the territory's.
+    The territory rate differs from the Italian one here so a wrong branch cannot pass."""
+    rates = engine.RateTable({**RATES.rates, ("PT-20", engine.STANDARD): D("21")})
     d = engine.resolve_goods_tax(
-        ctx(vendor="IT", destination="PT", postcode="9050", profile=DOMESTIC), engine.STANDARD
+        ctx(vendor="IT", destination="PT", postcode="9050", profile=DOMESTIC, rates=rates),
+        engine.STANDARD,
     )
-    assert d.rate == D("22")
+    assert (d.rate, d.reason, d.country_of_taxation) == (
+        D("22"),
+        "domestic_vendor_country",
+        "IT",
+    )
 
 
 def test_m1_the_mainland_of_that_country_keeps_the_country_rate() -> None:

@@ -44,6 +44,13 @@ def madeira(*, vendor_territory: str | None = MADEIRA, **kwargs: Any) -> engine.
     )
 
 
+def italian(**kwargs: Any) -> engine.TaxContext:
+    """An Italian mainland vendor delivering to a Portuguese address."""
+    return dataclasses.replace(
+        ctx(vendor="IT", destination="PT", rates=RATES, **kwargs), territories=TERRITORIES
+    )
+
+
 def decide(c: engine.TaxContext, category: str = engine.STANDARD) -> engine.TaxDecision:
     return engine.resolve_goods_tax(c, category)
 
@@ -87,6 +94,37 @@ def test_a_madeira_domestic_only_vendor_selling_to_italy_charges_the_madeira_rat
     assert (d.rate, d.reason, d.country_of_taxation) == (
         D("21"),
         "domestic_vendor_country",
+        "PT",
+    )
+
+
+# Advisor answer (8 Dec 2026): a vendor under the EUR 10,000 threshold stays taxable in the Member
+# State of departure (art. 59c Directive 2006/112/EC), at the rate of the place where the goods
+# leave (art. 32); above it (OSS) the destination's rate applies.
+def test_an_italian_domestic_only_vendor_to_a_madeira_consumer_charges_italian_vat() -> None:
+    d = decide(italian(postcode="9050-100", profile=DOMESTIC))
+    assert (d.rate, d.reason, d.country_of_taxation) == (
+        D("22"),
+        "domestic_vendor_country",
+        "IT",
+    )
+
+
+def test_an_italian_domestic_only_vendor_to_an_azores_consumer_charges_italian_vat() -> None:
+    d = decide(italian(postcode="9500-101", profile=DOMESTIC))
+    assert (d.rate, d.reason, d.country_of_taxation) == (
+        D("22"),
+        "domestic_vendor_country",
+        "IT",
+    )
+
+
+def test_an_italian_oss_vendor_selling_to_a_madeira_consumer_charges_the_madeira_rate() -> None:
+    """Destination principle, declared through the OSS under Portugal."""
+    d = decide(italian(postcode="9050-100", profile=OSS))
+    assert (d.rate, d.reason, d.country_of_taxation) == (
+        D("21"),
+        "standard_destination",
         "PT",
     )
 
