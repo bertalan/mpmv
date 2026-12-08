@@ -219,6 +219,11 @@ MFA_LOGIN_URL = LOGIN_URL  # /account/login/: the django-admin login is loopback
 # its own, and Continue POSTs allowed per client IP every 15 minutes.
 ACTION_LINK_MAX_AGE = 72 * 3600  # seconds
 ACTION_LINK_RATE_LIMIT = 30
+# CORE.33: customer password reset. A link lives one hour; limits per 15 min (IP) and per hour
+# (address, silent so a real and an unknown address look alike).
+PASSWORD_RESET_TIMEOUT = 3600  # seconds
+PASSWORD_RESET_IP_LIMIT = 10
+PASSWORD_RESET_EMAIL_LIMIT = 3
 # Vendor claim (VEN.24): validity of a claim link, wrong VAT numbers or TINs before the claim
 # locks (staff then regenerate the link), and claim-page POSTs allowed per IP every 15 minutes.
 VENDOR_CLAIM_LINK_MAX_AGE = 72 * 3600  # seconds
@@ -410,6 +415,11 @@ LOCALE_PATHS = [BASE_DIR / "locale"]
 # provider webhook (`/webhooks/email/`) is off while MPMV_EMAIL_WEBHOOK_SECRET is empty. Empty
 # variables mean the defaults below; settings holding live data refuse the console sender and a
 # localhost address (system checks core.E501, core.E502).
+# Django's own mail layer (OPS.7): set explicitly, because the implicit default mailer goes away
+# in Django 2028 (RemovedInDjango2028Warning). Only Wagtail's admin mail uses it (Wagtail email
+# management is off); everything we send goes through EMAIL_SENDER. Same backend as the old
+# implicit default, so behaviour does not change.
+MAILERS = {"default": {"BACKEND": "django.core.mail.backends.smtp.EmailBackend"}}
 EMAIL_SENDER = env_str("MPMV_EMAIL_SENDER", "") or "apps.core.mail.ConsoleEmailSender"
 DEFAULT_FROM_EMAIL = env_str("MPMV_EMAIL_FROM", "") or "no-reply@localhost"
 EMAIL_WEBHOOK_SECRET = env_str("MPMV_EMAIL_WEBHOOK_SECRET", "")
@@ -868,3 +878,8 @@ ORDER_HOLD_MINUTES = 60
 # Months after an order during which its non-fiscal data is kept; then `minimise_order` may
 # drop it (D-29). The fiscal snapshot is kept 10 years from the end of the order's year.
 ORDER_ACTIVE_PHASE_MONTHS = 24  # can only lengthen the 24-month floor enforced in the database
+
+# CORE.19: account activation and service messages. Messages (links and reminders) a Manager
+# send may queue per hour, over every batch; Support prepares at most this many recipients a day.
+ACTIVATION_RATE_PER_HOUR = 500
+ACTIVATION_SUPPORT_LIMIT = 20
