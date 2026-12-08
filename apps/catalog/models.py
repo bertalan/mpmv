@@ -57,6 +57,7 @@ from .attributes import (
     AttributeValue,
     AttributeValueTranslation,
 )
+from .bundles import Bundle, BundleComponent, DiscountType
 from .fields import (
     SkuField,
     language_field,
@@ -86,8 +87,11 @@ __all__ = [
     "Brand",
     "BrandBatch",
     "BrandTranslation",
+    "Bundle",
+    "BundleComponent",
     "Category",
     "CategoryTranslation",
+    "DiscountType",
     "FiscalCategory",
     "Manufacturer",
     "Product",
@@ -262,6 +266,7 @@ def _with_sku_key(item: "Product | Variant", kwargs: dict[str, Any]) -> None:
 class ProductKind(models.TextChoices):
     SIMPLE = "simple", "Simple"
     VARIABLE = "variable", "Variable"
+    BUNDLE = "bundle", "Bundle"
 
 
 class ProductStatus(models.TextChoices):

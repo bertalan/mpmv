@@ -6,6 +6,7 @@ cases through every upload path of the site.
 
 import io
 import random
+import sys
 import threading
 import time
 from pathlib import Path
@@ -831,7 +832,12 @@ def test_other_markup_is_never_an_image() -> None:
 
 def test_importing_weasyprint_does_not_relax_truncated_image_handling() -> None:
     """WeasyPrint sets LOAD_TRUNCATED_IMAGES process-wide; the guard must not rely on it."""
-    import weasyprint.images  # noqa: F401
+    try:
+        import weasyprint.images  # noqa: F401
+    except OSError as error:  # pragma: no cover (macOS without the Pango/GObject libraries)
+        if sys.platform == "linux":
+            raise  # CI and the runtime image must have the libraries: a real regression
+        pytest.skip(f"WeasyPrint system libraries are not loadable here: {error}")
     from PIL import ImageFile
 
     ImageFile.LOAD_TRUNCATED_IMAGES = True

@@ -10,6 +10,7 @@ import pytest
 from bs4 import BeautifulSoup
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 from wagtail.models import Workflow
 
 from apps.accounts.tests.factories import UserFactory
@@ -18,7 +19,7 @@ from apps.cms.checks import check_snippet_workflow
 from apps.cms.models import ContentSnippet, content_snippet_workflow
 from apps.cms.services import SeedReport
 from apps.cms.tests.factories import ContentSnippetFactory, StandardPageFactory
-from tests.i18n import translated
+from tests.i18n import translated, translated_plural
 
 pytestmark = pytest.mark.django_db
 
@@ -131,8 +132,14 @@ def test_deleting_a_used_snippet_warns_with_the_page_count() -> None:
         )
         page.save_revision().publish()
     html = _delete_page(snippet)
-    assert "still used by 2 pages" in html
-    assert "stop showing this text" in html
+    warning = translated_plural(
+        "Warning: this snippet is still used by %(counter)s page. If you delete it, that page "
+        "will stop showing this text.",
+        "Warning: this snippet is still used by %(counter)s pages. If you delete it, those pages "
+        "will stop showing this text.",
+        2,
+    )
+    assert escape(warning % {"counter": 2}) in html
 
 
 def test_deleting_an_unused_snippet_shows_no_warning() -> None:
