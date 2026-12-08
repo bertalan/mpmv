@@ -616,11 +616,12 @@ def test_a_country_skipped_by_the_shipping_export_is_logged_and_reported(
 # --- Variants and checkout's shipping rules (lane-a review of #1238) ---------------------------
 
 
-def test_a_variant_whose_price_reaches_the_threshold_ships_free_like_checkout(
+def test_a_variant_whose_gross_price_reaches_the_threshold_ships_free(
     vendor: Vendor,
 ) -> None:
-    """Checkout compares the variant's own net price (its override, else the product's) with the
-    method's threshold: the 20.00 variant reaches 15.00 and ships at 0.00, the 10.00 one pays."""
+    """SHP.17: the variant's own gross price (its override, else the product's, VAT included)
+    is compared with the method's threshold: the 20.00 net variant (24.40) reaches 15.00 and ships
+    at 0.00, the 10.00 net one (12.20) pays."""
     _ships(vendor, free_shipping_threshold=D("15.00"))
     _variable(vendor)
     found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
