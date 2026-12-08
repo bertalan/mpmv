@@ -65,7 +65,7 @@ class ShippingConfigVersion(Model):            # replaces the option backups
 `cost_net` for the same weight range, for example a fuel or handling supplement that changes more
 often than the carrier tariff. Rules:
 
-- Unit and type: an amount in the platform currency, `MoneyField` (`DecimalField(12, 2)`), **net of
+- Unit and type: an amount in the platform currency (EUR; a vendor currency only once D-50 enables it, [19](19-multi-currency.md) CUR.6), `MoneyField` (`DecimalField(12, 2)`), **net of
   VAT** like `cost_net`; default `0.00`; never negative (check constraint with `cost_net`).
 - The price of a band is `cost_net + surcharge_net` (`BandSnap.price`). Both are exact two-decimal
   amounts, so the sum needs no extra rounding; the rate is still quantised to cents with
