@@ -662,9 +662,11 @@ class VendorPackage:
 
     @property
     def weight_kg(self) -> Decimal:
-        """Sum of weight x quantity, kg to 3 decimals, half up."""
-        total = sum((line.weight_kg * line.quantity for line in self.lines), Decimal(0))
-        return total.quantize(_THOUSANDTH, rounding=ROUND_HALF_UP)
+        """Sum of weight x quantity, kg to 3 decimals, half up (`unit_weight_kg`, which the feed
+        and the export share with checkout)."""
+        return unit_weight_kg(
+            sum((line.weight_kg * line.quantity for line in self.lines), Decimal(0))
+        )
 
     @property
     def goods_net(self) -> Decimal:
