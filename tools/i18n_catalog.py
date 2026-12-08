@@ -47,6 +47,7 @@ EVENT_FILES = (
             "event_page",
             "event_past",
             "_filters",
+            "_fitment_badge",
             "_links",
             "_results",
             "_summary",
@@ -72,6 +73,7 @@ SCOPES = (
     "apps/compliance/forms.py",  # WithdrawalLookupForm (CMP.6): its help texts are translated
     "apps/compliance/views.py",  # withdrawal and notice errors, the form PDF 503 (I18N.20)
     "apps/compliance/templates/email",  # the compliance emails (I18N.20 3c)
+    "apps/shipping/templates/email",  # the shipping health report email (SHP.8)
     "apps/vendors/admin.py",  # help texts of the plan and commission rule forms (ARC.30)
     "apps/cms/models.py",  # HelpEntry (ARC.32): its help texts are translated
     "apps/vendors/models.py",
@@ -194,6 +196,7 @@ FILES = (
     "apps/orders/amendment_engine.py",  # the classification reasons and refusals (ORD.20)
     "apps/orders/amendment_notices.py",
     "apps/orders/models.py",  # the state labels staff and the order pages show
+    "apps/core/forms.py",  # the image form refusals (CMP.8 AI origin)
     "apps/core/models.py",  # the image licence and author labels, the seeded "Own work"
     "apps/themes/models.py",  # the theme settings field labels
     "apps/orders/staff_drafts.py",  # the refusals staff read on a prepared cart (ORD.32)
