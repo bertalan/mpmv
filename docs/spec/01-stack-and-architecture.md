@@ -169,6 +169,7 @@ when a new mutating service has neither `dry_run` nor a place in this table (ARC
 | `apps.api.services.purge_expired_refused_keys` | throttle counter | Deletes refused-key rows older than the window (CORE.20) |
 | `apps.api.services.purge_mutation_log` | telemetry | Deletes API call log rows past their 12 months, which the trigger alone allows (CORE.29) |
 | `apps.cms.services.sync_locales` | migration hook | Post-migrate handler that adds the missing Wagtail locales |
+| `apps.core.language_services.sync_language_state` | migration hook | Post-migrate handler that records the configured languages (I18N.15) |
 | `apps.cms.services.seed_site` | migration hook | Idempotent setup seed (`seed_cms`) that only adds missing sample pages |
 | `apps.core.services.record_heartbeat` | telemetry | Operational heartbeat of a scheduled job |
 | `apps.core.services.record_throttle_failure` | throttle counter | Counts one failed attempt |
