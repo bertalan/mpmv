@@ -5608,10 +5608,8 @@ msgstr ""
 " abrir."
 
 #: apps/manager/templates/manager/shop/order.html
-msgid "Masked: this order is kept for tax purposes only, so the buyer's personal data are hidden."
-msgstr ""
-"Ocultos: este pedido se conserva solo con fines fiscales, por eso los datos personales del "
-"comprador están ocultos."
+msgid "Masked: the buyer's personal data are hidden on this order."
+msgstr "Ocultos: los datos personales del comprador están ocultos en este pedido."
 
 #: apps/catalog/product_pages.py
 msgid "Material"

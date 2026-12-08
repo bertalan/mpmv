@@ -365,9 +365,10 @@ def address_lines(address: Any) -> list[str]:
 class VendorOrderDetailView(ManagerView):
     """One sub-order with what the vendor needs to ship it, and the actions it may take now.
 
-    Privacy: fields are picked one by one; the buyer's e-mail and billing data never reach the
-    template (VendorOrder docstring). A `restricted_tax_only` order shows the name masked and no
-    address (ORD.14, D-30), and no raw value reaches the template context either.
+    Privacy: fields are picked one by one and no model instance enters the context; the buyer's
+    e-mail and billing data never reach the template (VendorOrder docstring). A
+    `restricted_tax_only` order shows the name masked and no address (ORD.14, D-30), and no raw
+    value reaches the template context either.
     """
 
     section = "shop.orders"
@@ -418,8 +419,12 @@ class VendorOrderDetailView(ManagerView):
         show_address = (
             sub.state in {"pending", "accepted", "shipped"} and order.privacy_status == "active"
         )
+        # Privacy (ORD.14): no model instance goes into the context, only picked values, so a
+        # template, a debug page or an error report cannot reach the order's raw personal fields.
         context.update(
-            sub=sub,
+            state_label=sub.get_state_display(),
+            tracking_number=sub.tracking_number,
+            carrier=sub.carrier,
             version_number=version.number if version is not None else None,
             can_amend=version is not None and sub.state in {"pending", "accepted"},
             amend_url=reverse("manager:shop:order_amend", args=[sub.public_id]),

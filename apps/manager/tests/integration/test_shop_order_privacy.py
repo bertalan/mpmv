@@ -7,9 +7,13 @@ masked form.
 """
 
 import datetime as dt
+import types
 import zoneinfo
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
+from django.db.models import Model
 from django.test import Client
 
 from apps.accounts.models import User
@@ -92,6 +96,43 @@ def assert_no_raw_value(text: str) -> None:
         assert raw not in text, raw
 
 
+# The values long and specific enough that no unrelated string (a token, a factory name) holds them.
+DISTINCT_RAW = [NAME, EMAIL, VAT, TAX_ID, "42 Sample Road", "Fakeville", "+39 333 0001122"]
+_OPAQUE = (type, types.ModuleType, types.FunctionType, types.MethodType, types.BuiltinFunctionType)
+
+
+def walk(value: Any, seen: set[int], depth: int = 0) -> Iterator[Any]:
+    """Every value reachable from `value`: containers, and the attributes of any object."""
+    if depth > 6 or id(value) in seen or isinstance(value, _OPAQUE):
+        return
+    seen.add(id(value))
+    yield value
+    if isinstance(value, str | bytes | int | float | bool | dt.date | dt.datetime | type(None)):
+        return
+    if isinstance(value, dict):
+        children: list[Any] = [*value.keys(), *value.values()]
+    elif isinstance(value, list | tuple | set | frozenset):
+        children = list(value)
+    else:
+        try:
+            children = [v for k, v in vars(value).items() if not k.startswith("__")]
+        except TypeError:  # no instance dict (slots, C types)
+            return
+    for child in children:
+        yield from walk(child, seen, depth + 1)
+
+
+def context_values(response: Any) -> list[Any]:
+    """Every value the rendered templates could reach, from each template's flattened context."""
+    contexts = response.context
+    assert contexts is not None
+    seen: set[int] = set()
+    found: list[Any] = []
+    for context in contexts if isinstance(contexts, list) else [contexts]:
+        found.extend(walk(context.flatten(), seen))
+    return found
+
+
 @pytest.mark.parametrize("role", ["owner", "staff"])
 def test_a_restricted_order_shows_the_masked_name_and_no_raw_personal_field(
     client: Client, vendor: Vendor, owner: User, sub: VendorOrder, role: str
@@ -118,7 +159,15 @@ def test_the_template_context_holds_no_raw_personal_field(
     assert context is not None
     assert context["customer_name"] == "J*** E***"
     assert context["address"] == []
-    assert_no_raw_value(repr({k: context[k] for k in ("customer_name", "address", "country")}))
+    values = context_values(response)
+    # No order model at all: a VendorOrder would carry its Order, and the Order every raw field.
+    leaked = [v for v in values if isinstance(v, Model) and v._meta.app_label == "orders"]
+    assert leaked == []
+    for value in values:
+        if isinstance(value, str):
+            for raw in DISTINCT_RAW:
+                assert raw not in value, (raw, value)
+    assert_no_raw_value(response.text)
 
 
 def test_an_active_order_is_shown_normally(client: Client, owner: User, sub: VendorOrder) -> None:
