@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0035_platformoperator_business_time_zone"),
+        ("core", "0036_media_image_ai_origin"),
     ]
 
     operations = [
