@@ -2412,6 +2412,9 @@ msgstr "Modificar los datos"
 #: apps/manager/config_views.py
 msgid "Change identity and contact"
 msgstr "Cambiar identidad y contacto"
+#: apps/accounts/templates/accounts/password/reset_set.html
+msgid "Change my password"
+msgstr "Cambiar mi contraseña"
 
 #: apps/manager/templates/manager/amendment.html
 msgid "Change order %(number)s"
@@ -2524,6 +2527,7 @@ msgstr "Comprobar la muestra"
 msgid "Check the spelling, try fewer words or a part of the product code."
 msgstr "Revisa la ortografía, prueba con menos palabras o con una parte del código del producto."
 
+#: apps/accounts/templates/accounts/password/reset_sent.html
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid "Check your email"
 msgstr "Revise su correo electrónico"
@@ -2581,6 +2585,7 @@ msgid "Choose a licence"
 msgstr "Elija una licencia"
 
 #: apps/accounts/templates/email/accounts/activation_link/body.html
+#: apps/accounts/templates/accounts/password/reset_set.html
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 msgid "Choose a new password"
 msgstr "Elige una nueva contraseña"
@@ -3840,7 +3845,8 @@ msgstr "Efectos del desistimiento"
 msgid "Either remove the line or change its quantity, not both."
 msgstr "Elimine la línea o cambie su cantidad, pero no ambas cosas."
 
-#: apps/manager/amendment_forms.py apps/manager/templates/manager/login.html
+#: apps/accounts/password_reset_forms.py apps/manager/amendment_forms.py
+#: apps/manager/templates/manager/login.html
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
 #: themes/base/templates/components/seller_details.html
@@ -4399,6 +4405,11 @@ msgstr "Para los usuarios del servicio"
 #: apps/fitment/templates/fitment/_garage_saver.html
 msgid "Forget my garage"
 msgstr "Olvidar mi garaje"
+
+#: apps/accounts/templates/accounts/password/reset_request.html
+#: apps/manager/templates/manager/login.html
+msgid "Forgot your password?"
+msgstr "¿Has olvidado tu contraseña?"
 
 #: apps/accounts/templates/accounts/admin/login.html
 msgid "Forgotten your login credentials?"
@@ -5129,6 +5140,9 @@ msgstr "Identidad y contacto"
 #: apps/ingest/templates/email/ingest/daily_report/body.txt
 msgid "Identity anomalies"
 msgstr "Anomalías de identidad"
+#: apps/accounts/templates/accounts/password/reset_sent.html
+msgid "If an account exists for that address, we sent you a link. It works once and expires soon."
+msgstr "Si existe una cuenta con esa dirección, te hemos enviado un enlace. Funciona una sola vez y caduca pronto."
 
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.txt
@@ -5786,6 +5800,7 @@ msgstr "enlace"
 msgid "Link after the launch"
 msgstr "Enlace tras el lanzamiento"
 
+#: apps/accounts/templates/accounts/password/reset_invalid.html
 #: apps/vendors/templates/vendors/apply/invalid.html
 #: apps/vendors/templates/vendors/claim/invalid.html
 msgid "Link not valid"
@@ -6268,6 +6283,14 @@ msgstr "Nuevo nodo"
 msgid "New paid order %(order_number)s"
 msgstr "Nuevo pedido pagado %(order_number)s"
 
+#: apps/accounts/password_reset_forms.py
+msgid "New password"
+msgstr "Nueva contraseña"
+
+#: apps/accounts/password_reset_forms.py
+msgid "New password, again"
+msgstr "Nueva contraseña, otra vez"
+
 #: apps/manager/amendment_forms.py
 msgid "New quantity of %(title)s (now %(quantity)s)"
 msgstr "Nueva cantidad de %(title)s (ahora %(quantity)s)"
@@ -6714,6 +6737,7 @@ msgstr "Aún no disponible en este idioma; se muestra en %(endonym)s"
 msgid "Note"
 msgstr "Nota"
 
+#: apps/accounts/templates/accounts/password/reset_sent.html
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid "Nothing arrived after a few minutes? Check your spam folder."
 msgstr "¿No ha llegado nada tras unos minutos? Revise su carpeta de correo no deseado."
@@ -7963,6 +7987,10 @@ msgid "Pick one of your own images. Upload new ones in the image library first. 
 msgstr ""
 "Elija una de sus propias imágenes. Suba primero las nuevas a la biblioteca de imágenes. "
 "Obligatorio."
+
+#: apps/accounts/password_reset_forms.py
+msgid "Pick one you do not use anywhere else. A longer phrase is better."
+msgstr "Elige una que no uses en ningún otro sitio. Una frase más larga es mejor."
 
 #: apps/cms/blocks.py
 msgid "Pick the picture from the library or upload a new one. Required."
@@ -9601,6 +9629,14 @@ msgstr "Enviar"
 msgid "Send for review"
 msgstr "Enviar para revisión"
 
+#: apps/accounts/templates/accounts/password/reset_invalid.html
+msgid "Send me a new link"
+msgstr "Envíame un nuevo enlace"
+
+#: apps/accounts/templates/accounts/password/reset_request.html
+msgid "Send me the link"
+msgstr "Envíame el enlace"
+
 #: apps/vendors/templates/vendors/apply/form.html
 msgid "Send my application"
 msgstr "Enviar mi solicitud"
@@ -9940,9 +9976,9 @@ msgstr "Mostrar solo los productos de una categoría y de las categorías que de
 msgid "Show only the products of one vendor."
 msgstr "Mostrar solo los productos de un vendedor."
 
-#: apps/accounts/forms.py apps/accounts/templates/accounts/password/change.html
-#: apps/manager/templates/manager/login.html apps/vendors/forms.py
-#: apps/vendors/templates/vendors/claim/account.html
+#: apps/accounts/forms.py apps/accounts/password_reset_forms.py
+#: apps/accounts/templates/accounts/password/change.html apps/manager/templates/manager/login.html
+#: apps/vendors/forms.py apps/vendors/templates/vendors/claim/account.html
 #: apps/vendors/templates/vendors/claim/sign_in.html
 #: themes/ride/templates/accounts/password/change.html themes/ride/templates/manager/login.html
 msgid "Show password"
@@ -10603,6 +10639,10 @@ msgstr ""
 msgid "Tell us why you think the content is illegal. Required."
 msgstr "Díganos por qué considera que el contenido es ilegal. Obligatorio."
 
+#: apps/accounts/templates/accounts/password/reset_request.html
+msgid "Tell us your email address and we send you a link to choose a new password."
+msgstr "Dinos tu dirección de correo y te enviamos un enlace para elegir una nueva contraseña."
+
 #: apps/manager/sections.py apps/manager/site_map.py
 msgid "Termination notice"
 msgstr "Preaviso de baja"
@@ -10761,6 +10801,10 @@ msgid ""
 msgstr ""
 "La dirección que indicó al hacer el pedido. Demuestra que el pedido es suyo y a ella se envía la "
 "confirmación de su desistimiento. Obligatorio."
+
+#: apps/accounts/password_reset_forms.py
+msgid "The address you signed up with. If we know it, we send you a link there."
+msgstr "La dirección con la que te registraste. Si la conocemos, te enviamos allí un enlace."
 
 #: apps/manager/stray_views.py
 msgid "The alert is closed. Support gets no more reminders."
@@ -12020,6 +12064,10 @@ msgstr ""
 #: apps/manager/templates/manager/platform/order_draft.html
 msgid "The link goes to"
 msgstr "El enlace se envía a"
+
+#: apps/accounts/templates/accounts/password/reset_invalid.html
+msgid "The link has expired or was already used. Ask for a new one."
+msgstr "El enlace ha caducado o ya se usó. Pide uno nuevo."
 
 #: apps/vendors/templates/vendors/apply/invalid.html
 msgid ""
@@ -13782,6 +13830,10 @@ msgstr "La traducción"
 msgid "The translation is saved as a draft. Submit it when it is ready."
 msgstr "La traducción se ha guardado como borrador. Envíela cuando esté lista."
 
+#: apps/accounts/password_reset_forms.py
+msgid "The two passwords are not the same."
+msgstr "Las dos contraseñas no coinciden."
+
 #: apps/vendors/views.py
 msgid "The two passwords do not match."
 msgstr "Las dos contraseñas no coinciden."
@@ -14438,6 +14490,7 @@ msgstr "Este enlace ha caducado. Pide uno nuevo a soporte."
 msgid "This link is for another customer. Sign out, then open it again."
 msgstr "Este enlace es para otro cliente. Cierra la sesión y vuelve a abrirlo."
 
+#: apps/accounts/templates/accounts/password/reset_invalid.html
 #: apps/vendors/templates/vendors/apply/invalid.html
 msgid "This link is not valid"
 msgstr "Este enlace no es válido"
@@ -15089,8 +15142,9 @@ msgid_plural "Too many attempts. Please try again in %(minutes)s minutes."
 msgstr[0] "Demasiados intentos. Vuelva a intentarlo en %(minutes)s minuto."
 msgstr[1] "Demasiados intentos. Vuelva a intentarlo en %(minutes)s minutos."
 
-#: apps/accounts/action_link_views.py apps/accounts/decorators.py apps/manager/stray_views.py
-#: apps/orders/customer_views.py apps/vendors/views.py
+#: apps/accounts/action_link_views.py apps/accounts/decorators.py
+#: apps/accounts/password_reset_views.py apps/manager/stray_views.py apps/orders/customer_views.py
+#: apps/vendors/views.py
 msgid "Too many attempts. Please try again later."
 msgstr "Demasiados intentos. Inténtelo de nuevo más tarde."
 
@@ -15272,6 +15326,10 @@ msgstr "Tipo de archivo"
 #: apps/cms/choosers.py
 msgid "Type part of a product name, SKU, brand or vendor name."
 msgstr "Escriba una parte del nombre del producto, del SKU, de la marca o del nombre del vendedor."
+
+#: apps/accounts/password_reset_forms.py
+msgid "Type the same password once more."
+msgstr "Escribe la misma contraseña otra vez."
 
 #: apps/manager/session_views.py
 msgid "Type the words exactly as shown."
@@ -15833,6 +15891,10 @@ msgstr "No hemos encontrado este producto."
 #: apps/orders/ui/views.py
 msgid "We could not open your cart."
 msgstr "No hemos podido abrir tu carrito."
+
+#: apps/accounts/password_reset_views.py
+msgid "We could not verify that you are human. Please try again."
+msgstr "No hemos podido comprobar que eres una persona. Inténtalo de nuevo."
 
 #: apps/orders/templates/email/orders/item_unavailable/body.html
 #: apps/orders/templates/email/orders/item_unavailable/body.txt
@@ -17359,6 +17421,10 @@ msgid ""
 msgstr ""
 "Su contraseña aparece en una filtración de datos conocida, así que otras personas podrían "
 "conocerla. Elija una nueva contraseña antes de continuar."
+
+#: apps/accounts/password_reset_views.py
+msgid "Your password is changed. Sign in with the new one."
+msgstr "Tu contraseña ha cambiado. Inicia sesión con la nueva."
 
 #: apps/accounts/breach.py
 msgid "Your password must not appear in a known data breach."

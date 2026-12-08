@@ -660,6 +660,20 @@ ENDPOINTS: dict[str, Access] = {
         "Secure action link (CORE.15): a Continue page for a signed token; shows no object.",
         kwargs={"token": "not-a-token"},
     ),
+    "account_recovery:reset": NoVendorData(
+        "Password reset request (CORE.33): asks for an email and shows the same neutral page "
+        "for every address; reads no vendor data."
+    ),
+    "account_recovery:reset_sent": NoVendorData("Static neutral reset page (CORE.33)."),
+    "account_recovery:reset_link": NoVendorData(
+        "Emailed reset link (CORE.33): shows only the generic 'link not valid' page or a "
+        "redirect; reads no vendor data.",
+        kwargs={"token": "not-a-token"},
+    ),
+    "account_recovery:reset_set": NoVendorData(
+        "Set-password page of the reset (CORE.33): without a link opened in the session it "
+        "shows only the generic 'link not valid' page; reads no vendor data."
+    ),
     "action_link:continue": NoVendorData(
         "Secure action link Continue POST (CORE.15): a token of another user or object is "
         "refused before anything is shown."
