@@ -16,7 +16,13 @@ from apps.core.audit import AuditContext
 from apps.core.models import PlatformOperator
 from apps.core.tests.factories import PlatformOperatorFactory
 from apps.ledger import services
-from apps.ledger.models import LedgerEntry, Refund, RefundChannel
+from apps.ledger.models import (
+    LedgerEntry,
+    ReconciliationAnomaly,
+    ReconciliationRun,
+    Refund,
+    RefundChannel,
+)
 from apps.orders.tests.factories import VendorOrderFactory
 from apps.vendors.tests.factories import VendorFactory
 
@@ -80,3 +86,32 @@ class RefundFactory(DjangoModelFactory[Refund]):
     refunded_gross = Decimal("5.00")
     declared_date = factory.LazyFunction(dt.date.today)
     declared_method = "bank transfer"
+
+
+class ReconciliationRunFactory(DjangoModelFactory[ReconciliationRun]):
+    """One nightly run; each row gets its own one-day window (one run per provider and night)."""
+
+    class Meta:
+        model = ReconciliationRun
+        skip_postgeneration_save = True
+
+    provider = "test-provider"
+    window_start = factory.Sequence(
+        lambda n: dt.datetime(2024, 1, 1, tzinfo=dt.UTC) + dt.timedelta(days=n)
+    )
+    window_end = factory.LazyAttribute(lambda o: o.window_start + dt.timedelta(days=1))
+    matched = 0
+    pending = 0
+    ledger_net = Decimal("0.00")
+    provider_net = Decimal("0.00")
+
+
+class ReconciliationAnomalyFactory(DjangoModelFactory[ReconciliationAnomaly]):
+    class Meta:
+        model = ReconciliationAnomaly
+        skip_postgeneration_save = True
+
+    run = factory.SubFactory(ReconciliationRunFactory)
+    kind = "missing_in_ledger"
+    ref = factory.Sequence(lambda n: f"test-ref-{n}")
+    provider_amount = Decimal("10.00")

@@ -22,7 +22,11 @@ from apps.ledger import engine, reconciliation, services
 from apps.ledger import reconciliation_engine as rec
 from apps.ledger import tasks as ledger_tasks
 from apps.ledger.models import ReconciliationRun, RefundChannel
-from apps.ledger.tests.factories import RefundFactory
+from apps.ledger.tests.factories import (
+    ReconciliationAnomalyFactory,
+    ReconciliationRunFactory,
+    RefundFactory,
+)
 from apps.orders.tests.factories import VendorOrderFactory
 from apps.payments.engine import MovementKind, ProviderError, TransferMovement
 from apps.payments.fake import FakePaymentProvider
@@ -274,3 +278,11 @@ def test_the_job_skips_without_a_provider(settings: Any, caplog: pytest.LogCaptu
 
     assert not ReconciliationRun.objects.exists()
     assert any("not reconciled" in r.getMessage() for r in caplog.records)
+
+
+def test_factories_build_runs_with_their_anomalies() -> None:
+    run = ReconciliationRunFactory.create()
+    anomaly = ReconciliationAnomalyFactory.create(run=run)
+    other = ReconciliationRunFactory.create()
+    assert list(run.anomalies.all()) == [anomaly]
+    assert other.window_end != run.window_end
