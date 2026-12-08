@@ -9,7 +9,7 @@ from django.http.response import HttpResponseBase
 from django.middleware.csp import get_nonce
 from django.utils.cache import patch_vary_headers
 
-from apps.core.indexing import NOINDEX, is_noindex
+from apps.core.indexing import NOINDEX, PRIVATE_PATHS, is_noindex
 
 from . import page_cache
 from . import page_cache_engine as engine
@@ -58,6 +58,7 @@ class PageCacheMiddleware:
             cookie_names=request.COOKIES.keys(),
             bypass_cookies=self._bypass_cookies(),
             authorization="HTTP_AUTHORIZATION" in request.META,
+            private_paths=PRIVATE_PATHS,
         )
         if reason:
             response = self.get_response(request)
