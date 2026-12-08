@@ -1166,6 +1166,11 @@ msgstr "Actions"
 msgid "Active"
 msgstr "Actif"
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Active vendors with no shipping method"
+msgstr "Vendeurs actifs sans mode d'expédition"
+
 #: apps/manager/templates/manager/shop/_event_blocks.html
 #: themes/base/templates/components/garage_merge_notice.html
 msgid "Add"
@@ -1597,6 +1602,8 @@ msgstr[1] "Et %(counter)s autres."
 
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.html
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.txt
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
 msgid "And %(more)s more."
 msgstr "Et %(more)s de plus."
 
@@ -3115,6 +3122,11 @@ msgstr ""
 "Les clients voient ce texte. Une modification est visible immédiatement et les modérateurs en sont"
 " informés."
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Daily shipping health check. Fix the problems in the staff admin."
+msgstr "Contrôle quotidien des expéditions. Corrigez les problèmes dans l'administration."
+
 #: apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/platform/dashboard.html
 #: apps/manager/templates/manager/shop/dashboard.html
@@ -3800,6 +3812,11 @@ msgstr "livraison prévue du %(first)s au %(last)s"
 #: apps/orders/ui/present.py
 msgid "estimated delivery on %(day)s"
 msgstr "livraison prévue le %(day)s"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "EU countries that no shipping zone covers"
+msgstr "Pays de l'UE qu'aucune zone d'expédition ne couvre"
 
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
@@ -8123,6 +8140,11 @@ msgstr ""
 "Publiée dans la base de données de transparence de l'UE : pas de noms, d'e-mails, d'adresses web "
 "ni de numéros de téléphone. Laissez vide pour le texte standard."
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Published products without a weight"
+msgstr "Produits publiés sans poids"
+
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid ""
 "Publishing adds a new version and puts it in force. Orders already placed keep the version they "
@@ -9218,6 +9240,16 @@ msgstr "Expédition"
 msgid "Shipping cost the shop absorbs"
 msgstr "Frais d’expédition pris en charge par la boutique"
 
+#: apps/shipping/templates/email/shipping/health_report/subject.txt
+msgid "Shipping health check: %(counter)s problem"
+msgid_plural "Shipping health check: %(counter)s problems"
+msgstr[0] "Contrôle des expéditions : %(counter)s problème"
+msgstr[1] "Contrôle des expéditions : %(counter)s problèmes"
+
+#: apps/shipping/templates/email/shipping/health_report/subject.txt
+msgid "Shipping health check: all clear"
+msgstr "Contrôle des expéditions : tout est en ordre"
+
 #: apps/manager/templates/manager/amendment.html
 msgid "Shipping held until"
 msgstr "Expédition bloquée jusqu’au"
@@ -9237,6 +9269,16 @@ msgstr "Mode d’expédition"
 #: apps/orders/amendment_notices.py
 msgid "Shipping method changed to %(method)s"
 msgstr "Mode d’expédition modifié en %(method)s"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Shipping methods with gaps between weight bands"
+msgstr "Modes d'expédition avec des trous entre les tranches de poids"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Shipping methods without weight bands"
+msgstr "Modes d'expédition sans tranches de poids"
 
 #: apps/manager/forms.py
 msgid "Shipping policy"
@@ -14787,9 +14829,19 @@ msgstr "Guide des vendeurs"
 msgid "Vendor moderation policies"
 msgstr "Règles de modération des vendeurs"
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Vendor zones with no default shipping method"
+msgstr "Zones de vendeurs sans mode d'expédition par défaut"
+
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "Vendors checked"
 msgstr "Vendeurs vérifiés"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Vendors that are not active but still have shipping methods"
+msgstr "Vendeurs inactifs qui ont encore des modes d'expédition"
 
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "Vendors whose badges would change"

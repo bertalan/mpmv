@@ -1172,6 +1172,11 @@ msgstr "Aktionen"
 msgid "Active"
 msgstr "Aktiv"
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Active vendors with no shipping method"
+msgstr "Aktive Verkäufer ohne Versandart"
+
 #: apps/manager/templates/manager/shop/_event_blocks.html
 #: themes/base/templates/components/garage_merge_notice.html
 msgid "Add"
@@ -1607,6 +1612,8 @@ msgstr[1] "Und %(counter)s weitere."
 
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.html
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.txt
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
 msgid "And %(more)s more."
 msgstr "Und %(more)s weitere."
 
@@ -3127,6 +3134,11 @@ msgid "Customers see this text. A change is live at once and the moderators are 
 msgstr ""
 "Kunden sehen diesen Text. Eine Änderung ist sofort online, und die Moderatoren werden informiert."
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Daily shipping health check. Fix the problems in the staff admin."
+msgstr "Tägliche Prüfung der Versandkonfiguration. Beheben Sie die Probleme im Staff-Admin."
+
 #: apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/platform/dashboard.html
 #: apps/manager/templates/manager/shop/dashboard.html
@@ -3808,6 +3820,11 @@ msgstr "voraussichtliche Lieferung vom %(first)s bis %(last)s"
 #: apps/orders/ui/present.py
 msgid "estimated delivery on %(day)s"
 msgstr "voraussichtliche Lieferung am %(day)s"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "EU countries that no shipping zone covers"
+msgstr "EU-Länder, die keine Versandzone abdeckt"
 
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
@@ -8134,6 +8151,11 @@ msgstr ""
 "Wird in der EU-Transparenzdatenbank veröffentlicht: keine Namen, E-Mail-Adressen, Webadressen oder"
 " Telefonnummern. Lassen Sie das Feld leer für den Standardtext."
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Published products without a weight"
+msgstr "Veröffentlichte Produkte ohne Gewicht"
+
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid ""
 "Publishing adds a new version and puts it in force. Orders already placed keep the version they "
@@ -9229,6 +9251,16 @@ msgstr "Versand"
 msgid "Shipping cost the shop absorbs"
 msgstr "Versandkosten, die der Shop übernimmt"
 
+#: apps/shipping/templates/email/shipping/health_report/subject.txt
+msgid "Shipping health check: %(counter)s problem"
+msgid_plural "Shipping health check: %(counter)s problems"
+msgstr[0] "Versandprüfung: %(counter)s Problem"
+msgstr[1] "Versandprüfung: %(counter)s Probleme"
+
+#: apps/shipping/templates/email/shipping/health_report/subject.txt
+msgid "Shipping health check: all clear"
+msgstr "Versandprüfung: alles in Ordnung"
+
 #: apps/manager/templates/manager/amendment.html
 msgid "Shipping held until"
 msgstr "Versand gesperrt bis"
@@ -9248,6 +9280,16 @@ msgstr "Versandart"
 #: apps/orders/amendment_notices.py
 msgid "Shipping method changed to %(method)s"
 msgstr "Versandart geändert auf %(method)s"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Shipping methods with gaps between weight bands"
+msgstr "Versandarten mit Lücken zwischen den Gewichtsstufen"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Shipping methods without weight bands"
+msgstr "Versandarten ohne Gewichtsstufen"
 
 #: apps/manager/forms.py
 msgid "Shipping policy"
@@ -12027,8 +12069,8 @@ msgid ""
 "The payment for order %(order_number)s was not completed, so nothing has been charged and the "
 "order is still waiting for payment."
 msgstr ""
-"Die Zahlung für Bestellung %(order_number)s wurde nicht abgeschlossen. Dir wurde nichts berechnet, "
-"und die Bestellung wartet weiterhin auf die Zahlung."
+"Die Zahlung für Bestellung %(order_number)s wurde nicht abgeschlossen. Dir wurde nichts berechnet,"
+" und die Bestellung wartet weiterhin auf die Zahlung."
 
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
 msgid "The payment form could not be loaded. Please reload this page in a moment."
@@ -13652,8 +13694,8 @@ msgstr ""
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "This is a service message about an order you placed. It is not an advertisement."
 msgstr ""
-"Dies ist eine Servicemitteilung zu einer von dir aufgegebenen Bestellung. Es handelt sich nicht um "
-"Werbung."
+"Dies ist eine Servicemitteilung zu einer von dir aufgegebenen Bestellung. Es handelt sich nicht um"
+" Werbung."
 
 #: apps/orders/amendments.py
 msgid "This is a substantial change: it needs the customer's acceptance first."
@@ -14835,9 +14877,19 @@ msgstr "Verkäuferleitfaden"
 msgid "Vendor moderation policies"
 msgstr "Moderationsregeln der Verkäufer"
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Vendor zones with no default shipping method"
+msgstr "Verkäuferzonen ohne Standard-Versandart"
+
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "Vendors checked"
 msgstr "Geprüfte Verkäufer"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Vendors that are not active but still have shipping methods"
+msgstr "Nicht aktive Verkäufer, die noch Versandarten haben"
 
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "Vendors whose badges would change"
