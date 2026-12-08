@@ -59,6 +59,7 @@ from apps.core.services import (
     current_operator,
 )
 from apps.shipping import engine as shipping_engine
+from apps.shipping import provinces
 from apps.shipping.services import quote_shipping
 from apps.tax import engine as tax_engine
 from apps.tax import services as tax_services
@@ -329,6 +330,14 @@ def check_destination(
         raise AmendmentRefused(
             gettext("%(country)r is not a country the address can be in.") % {"country": country}
         ) from None
+    if provinces.contradicts(destination.country, destination.postcode, destination.state):
+        # ORD.42: the shipping follows the postcode, so the province must agree with it.
+        raise AmendmentRefused(
+            gettext(
+                "The province of the new address does not match its postcode, so the address "
+                "cannot be changed to it."
+            )
+        )
     place = _place(destination.country, postcode)
 
     def blocked(error: Exception) -> AmendmentBlocked:

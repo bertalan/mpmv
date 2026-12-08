@@ -16,6 +16,8 @@ import factory.random
 import pytest
 from hypothesis import HealthCheck, settings
 
+from tests._flush_last_plugin import flushes_database
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
@@ -147,6 +149,9 @@ for _name, _profile in HYPOTHESIS_PROFILES.items():
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "ci"))
 
 
+pytest_plugins = ["tests._flush_last_plugin"]
+
+
 def suite_for(path: Path) -> str | None:
     """Return the suite a test file belongs to, from its parent directories."""
     for part in reversed(path.parts[:-1]):
@@ -205,7 +210,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(pytest.mark.security)
         if _runs_migrations(item):
             item.add_marker(pytest.mark.slow)
-        if _flushes_database(item):
+        if flushes_database(item):
             # Under xdist (--dist loadgroup) a transactional test flushes the rows its worker's
             # database got from data migrations. pytest-django runs those tests last; the group
             # keeps that order: the group starts only after every other test is handed out, and
@@ -216,19 +221,6 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 def _runs_migrations(item: pytest.Item) -> bool:
     """OPS.7: a module that moves the schema with a `MigrationExecutor` (migration round trips)."""
     return getattr(getattr(item, "module", None), "MigrationExecutor", None) is not None
-
-
-def _flushes_database(item: pytest.Item) -> bool:
-    """True for a test that truncates the database (transaction=True, TransactionTestCase)."""
-    marker = item.get_closest_marker("django_db")
-    if marker is not None and marker.kwargs.get("transaction"):
-        return True
-    cls = getattr(item, "cls", None)
-    if cls is not None:
-        from django.test import TestCase, TransactionTestCase
-
-        return issubclass(cls, TransactionTestCase) and not issubclass(cls, TestCase)
-    return "transactional_db" in getattr(item, "fixturenames", ())
 
 
 def pytest_report_header() -> str:
@@ -262,7 +254,7 @@ def _migration_tests_start_from_flushed_tables(request: pytest.FixtureRequest) -
     anyway, and these tests run last (see `xdist_group` above).
     """
     module = request.module
-    if "MigrationExecutor" not in vars(module) or not _flushes_database(request.node):
+    if "MigrationExecutor" not in vars(module) or not flushes_database(request.node):
         return
     request.getfixturevalue("transactional_db")
     from django.core.management import call_command
@@ -380,7 +372,7 @@ def _no_unseeded_test_in_a_seeded_module(request: pytest.FixtureRequest) -> None
     such a failure is this guard, not a broken test. Run the module in file order instead.
     A `transaction=True` test in a seeded module fails too: its flush would wipe the seed.
     """
-    if getattr(request.module, "_MODULE_SEED_ACTIVE", False) and _flushes_database(request.node):
+    if getattr(request.module, "_MODULE_SEED_ACTIVE", False) and flushes_database(request.node):
         pytest.fail(
             "a transaction=True test cannot share a module with `demo_seed`: its flush would "
             "truncate inside the module's open transaction; move it to another module"
