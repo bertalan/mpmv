@@ -586,6 +586,13 @@ if CAPTCHA_ENABLED:
         "frame-src": [_TURNSTILE_ORIGIN],
     }
 
+# Google Merchant API (SEO.24): the account and a bearer token come from the environment, never
+# from the repository. `apps.seo.merchant_client.get_merchant_client` builds the client through
+# MERCHANT_CLIENT_FACTORY (tests point it at a fake).
+MERCHANT_ACCOUNT_ID = env_str("MPMV_MERCHANT_ACCOUNT_ID", "")
+MERCHANT_ACCESS_TOKEN = env_str("MPMV_MERCHANT_ACCESS_TOKEN", "")
+MERCHANT_CLIENT_FACTORY = "apps.seo.merchant_client.HttpMerchantClient"
+
 # VIES VAT number checks (TAX.5): the EU REST API behind apps.tax.vies.ViesClient, asked once per
 # check with a timeout (retries only in the tax.recheck_vat_number job). Valid and invalid answers
 # are reused for VIES_CACHE_SECONDS, "VIES down" only for VIES_UNAVAILABLE_CACHE_SECONDS.

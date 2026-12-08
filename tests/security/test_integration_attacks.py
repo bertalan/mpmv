@@ -175,6 +175,7 @@ OUTBOUND_CALL_SITES = {
     "apps/tax/vies.py": "settings.VIES_API_URL; the VAT number only in the JSON body",
     "apps/core/maps/adapters.py": "the tile URL template from settings; redirects refused",
     "apps/payments/stripe_client.py": "the fixed Stripe API base (lane A, PAY.2)",
+    "apps/seo/merchant_client.py": "the fixed Merchant API base (SEO.24); ids only in the path",
     "mpmv/healthcheck.py": "the container's own loopback health URL",
 }
 _OUTBOUND = re.compile(
