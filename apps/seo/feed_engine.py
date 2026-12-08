@@ -48,10 +48,10 @@ class FeedShipping:
     currency: str
     weight_kg: Decimal  # the unit weight priced, kg to 3 decimals as checkout rounds it
     postal_codes: tuple[str, ...] = ()
-    # The method's free-shipping threshold on the NET goods value and the gross price checkout
-    # charges once an item alone reaches it (0.00, or an area's surcharge alone); None: no
-    # threshold. `applicable_shipping` applies them to the item's own net price.
-    free_from_net: Decimal | None = None
+    # The method's free-shipping threshold, compared with the GROSS goods value (SHP.17), and the
+    # gross price charged once an item alone reaches it (0.00, or an area's surcharge alone);
+    # None: no threshold. `applicable_shipping` applies them to the item's own gross price.
+    free_from: Decimal | None = None
     free_price: Decimal | None = None
 
 
@@ -77,7 +77,7 @@ class FeedProduct:
     google_category_id: int | None = None
     weight_kg: Decimal | None = None
     shipping: tuple[FeedShipping, ...] = ()
-    price_net: Decimal | None = None  # the net unit price checkout compares with the threshold
+    price_net: Decimal | None = None  # the net unit price (kept for reference)
     vendor_id: int | None = None  # whose shipping skips explain a missing entry (`shipping_gap`)
 
 
@@ -109,20 +109,20 @@ def money(amount: Decimal, currency: str) -> str:
 
 
 def applicable_shipping(
-    entries: Iterable[FeedShipping], weight_kg: Decimal | None, price_net: Decimal | None = None
+    entries: Iterable[FeedShipping], weight_kg: Decimal | None, price_gross: Decimal | None = None
 ) -> tuple[FeedShipping, ...]:
     """The entries priced for this item's weight (the weight as checkout rounds it), each at what
-    checkout charges for the item alone: the free price once its net price reaches the method's
-    threshold (`free_shipping_applies`, checkout's own rule). None for an item without weight;
-    without a net price the full price stays (never below checkout)."""
+    checkout charges for the item alone: the free price once its gross price (the one the buyer
+    sees, VAT included) reaches the method's threshold (SHP.17). None for an item without weight;
+    without a gross price the full price stays."""
     if weight_kg is None:
         return ()
     weight = unit_weight_kg(weight_kg)
-    return tuple(_at_price(e, price_net) for e in entries if e.weight_kg == weight)
+    return tuple(_at_price(e, price_gross) for e in entries if e.weight_kg == weight)
 
 
-def _at_price(entry: FeedShipping, price_net: Decimal | None) -> FeedShipping:
-    if entry.free_price is None or not free_shipping_applies(entry.free_from_net, price_net):
+def _at_price(entry: FeedShipping, price_gross: Decimal | None) -> FeedShipping:
+    if entry.free_price is None or not free_shipping_applies(entry.free_from, price_gross):
         return entry
     return replace(entry, price=entry.free_price)
 
@@ -154,7 +154,7 @@ def listed(product: FeedProduct) -> bool:
 def build_item(product: FeedProduct) -> FeedItem | None:
     if not listed(product) or product.price_gross is None:
         return None
-    shipping = applicable_shipping(product.shipping, product.weight_kg, product.price_net)
+    shipping = applicable_shipping(product.shipping, product.weight_kg, product.price_gross)
     if not shipping:  # checkout cannot ship it (`shipping_gap`): never listed without shipping
         return None
     return FeedItem(

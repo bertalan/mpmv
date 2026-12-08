@@ -30,10 +30,10 @@ postcodes of the tax territories their patterns reach, whichever is highest; a g
 include `BT` postcodes is priced for Northern Ireland too. Merchant reads the more specific
 postal-code group first. The special areas of SHP.14 come as entries of their own from `shipping`
 and go through the same step (see the notes in `shipping.engine`).
-`free_above` is the net threshold converted at the entry's rate: a gross threshold at or above
-what checkout compares, so the feed never promises free shipping before checkout does.
+`free_above` is the vendor's threshold as it is, compared with the gross goods value before any
+coupon (SHP.17), so it is not converted at the entry's rate.
 `price_free` is what the consumer pays once the goods reach the method's threshold (0.00, or an
-area's surcharge alone) at the same rate; the SEO.3 feed shows it on an item whose own net price
+area's surcharge alone) at the same rate; the SEO.3 feed shows it on an item whose own gross price
 reaches the threshold, as checkout charges that item alone.
 """
 
@@ -67,7 +67,7 @@ class GrossMerchantShipping:
 
     entry: MerchantShipping  # the net entry (`price_net`, `free_above_net`)
     price: Decimal  # what the consumer pays for the shipment, VAT included
-    free_above: Decimal | None  # the net threshold at the same rate (gross)
+    free_above: Decimal | None  # the threshold, compared with the gross goods value (SHP.17)
     vat_rate: Decimal  # the percentage applied (0 for a vendor that charges none)
     postal_codes: tuple[str, ...] = ()
     price_free: Decimal | None = None  # `entry.price_net_free` at the same rate (gross)
@@ -299,7 +299,7 @@ def merchant_shipping_gross(
                 GrossMerchantShipping(
                     entry=entry,
                     price=worst.gross,
-                    free_above=None if threshold is None else gross_amount(threshold, worst.rate),
+                    free_above=threshold,
                     vat_rate=worst.rate,
                     postal_codes=group.codes,
                     price_free=None if free is None else gross_amount(free, worst.rate),
