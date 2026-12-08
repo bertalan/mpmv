@@ -162,7 +162,9 @@ def test_m5_a_valid_answer_older_than_the_cache_age_is_not_trusted(
     assert ctx.vat_check.stale is True
 
 
-def test_m1_a_pt_vendor_delivering_to_madeira_gets_the_territory_rate() -> None:
+def test_m1_a_mainland_pt_vendor_delivering_to_madeira_gets_the_mainland_rate() -> None:
+    """A domestic supply is taxed where the goods are when transport starts (owner decision
+    8 Dec 2026, art. 32 Directive 2006/112/EC): the territory's own rate is loaded but unused."""
     PlatformOperatorFactory.create(open_ended=True, valid_from=utc(2026, 1, 1), country="IT")
     vendor = VendorFactory.create(country="PT")
     VendorTaxProfileFactory.create(vendor=vendor, oss=True, valid_from=utc(2027, 1, 1))
@@ -181,7 +183,12 @@ def test_m1_a_pt_vendor_delivering_to_madeira_gets_the_territory_rate() -> None:
     ctx = services.build_tax_context(
         vendor, destination_country="PT", destination_postcode="9050", at=AT
     )
-    assert engine.resolve_goods_tax(ctx, engine.STANDARD).rate == Decimal("22")
+    d = engine.resolve_goods_tax(ctx, engine.STANDARD)
+    assert (d.rate, d.reason, d.country_of_taxation) == (
+        Decimal("23"),
+        "domestic_vendor_country",
+        "PT",
+    )
 
 
 def test_m6_an_own_rates_territory_without_its_rate_row_blocks_the_sale(

@@ -352,15 +352,21 @@ def test_t17() -> None: ...
 def test_t18() -> None: ...
 
 
-# M1: the own-rates territory rate applies in every branch, not only the OSS one
+# M1: an own-rates territory is the vendor's own rate, or a foreign OSS destination's rate
 @pytest.mark.parametrize("profile", [OSS, DOMESTIC])
-def test_m1_a_vendor_selling_into_its_own_countrys_own_rates_territory(
+def test_m1_a_mainland_vendor_selling_into_its_own_countrys_own_rates_territory(
     profile: engine.VendorTaxProfileSnapshot,
 ) -> None:
+    """A domestic supply is taxed where the goods are when transport starts (owner decision
+    8 Dec 2026, art. 32 Directive 2006/112/EC): the mainland rate, not the territory's."""
     d = engine.resolve_goods_tax(
         ctx(vendor="PT", destination="PT", postcode="9050", profile=profile), engine.STANDARD
     )
-    assert d.rate == D("22")
+    assert (d.rate, d.reason, d.country_of_taxation) == (
+        D("23"),
+        "domestic_vendor_country",
+        "PT",
+    )
 
 
 def test_m1_a_domestic_only_vendor_selling_into_a_foreign_own_rates_territory() -> None:

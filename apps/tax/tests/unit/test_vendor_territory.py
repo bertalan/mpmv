@@ -83,6 +83,21 @@ def test_a_madeira_vendor_selling_to_the_azores_charges_its_own_rate() -> None:
     assert (d.rate, d.reason) == (D("21"), "domestic_vendor_country")
 
 
+# Owner decision 8 Dec 2026: a domestic Portuguese supply with transport is taxed at the rate of
+# the place where the goods are when transport starts (art. 32), symmetric to the cases above.
+@pytest.mark.parametrize("profile", [OSS, DOMESTIC])
+@pytest.mark.parametrize("postcode", ["9050-100", "9500-101"])  # Madeira, the Azores
+def test_a_mainland_vendor_selling_into_an_own_rates_territory_charges_the_mainland_rate(
+    profile: engine.VendorTaxProfileSnapshot, postcode: str
+) -> None:
+    d = decide(madeira(vendor_territory=None, destination="PT", postcode=postcode, profile=profile))
+    assert (d.rate, d.reason, d.country_of_taxation) == (
+        D("23"),
+        "domestic_vendor_country",
+        "PT",
+    )
+
+
 # Done when: ... and to Italy
 def test_a_madeira_oss_vendor_selling_to_an_italian_consumer_charges_the_italian_rate() -> None:
     d = decide(madeira(destination="IT"))
