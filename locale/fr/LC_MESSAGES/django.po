@@ -3184,12 +3184,12 @@ msgstr "Jours de préavis avant la suppression"
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "Dear %(customer_name)s,"
-msgstr "Bonjour %(customer_name)s,"
+msgstr "Salut %(customer_name)s,"
 
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "Dear customer,"
-msgstr "Bonjour,"
+msgstr "Salut,"
 
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "Debits"
@@ -11128,7 +11128,7 @@ msgid ""
 "The items are held for you until %(deadline)s. After that time the items are released and the "
 "order may be cancelled."
 msgstr ""
-"Les articles sont réservés pour vous jusqu’au %(deadline)s. Passé ce délai, les articles sont "
+"Les articles sont réservés pour toi jusqu’au %(deadline)s. Passé ce délai, les articles sont "
 "libérés et la commande peut être annulée."
 
 #: apps/ingest/models.py
@@ -12003,8 +12003,8 @@ msgid ""
 "The payment for order %(order_number)s was not completed, so nothing has been charged and the "
 "order is still waiting for payment."
 msgstr ""
-"Le paiement de la commande %(order_number)s n’a pas été finalisé : rien ne vous a été débité et la"
-" commande est toujours en attente de paiement."
+"Le paiement de la commande %(order_number)s n’a pas été finalisé : rien ne t’a été débité et la "
+"commande est toujours en attente de paiement."
 
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
 msgid "The payment form could not be loaded. Please reload this page in a moment."
@@ -13626,8 +13626,8 @@ msgstr ""
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "This is a service message about an order you placed. It is not an advertisement."
 msgstr ""
-"Ceci est un message de service concernant une commande que vous avez passée. Il ne s’agit pas "
-"d’une publicité."
+"Ceci est un message de service concernant une commande que tu as passée. Il ne s’agit pas d’une "
+"publicité."
 
 #: apps/orders/amendments.py
 msgid "This is a substantial change: it needs the customer's acceptance first."
@@ -14298,7 +14298,7 @@ msgstr ""
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "To try the payment again, open your order here:"
-msgstr "Pour essayer à nouveau le paiement, ouvrez votre commande ici :"
+msgstr "Pour essayer à nouveau le paiement, ouvre ta commande ici :"
 
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid ""

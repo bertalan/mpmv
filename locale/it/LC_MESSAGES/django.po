@@ -3154,12 +3154,12 @@ msgstr "Giorni di preavviso prima della cancellazione"
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "Dear %(customer_name)s,"
-msgstr "Gentile %(customer_name)s,"
+msgstr "Ciao %(customer_name)s,"
 
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "Dear customer,"
-msgstr "Gentile cliente,"
+msgstr "Ciao,"
 
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "Debits"
@@ -11055,7 +11055,7 @@ msgid ""
 "The items are held for you until %(deadline)s. After that time the items are released and the "
 "order may be cancelled."
 msgstr ""
-"Gli articoli sono riservati per Lei fino a %(deadline)s. Dopo tale termine gli articoli vengono "
+"Gli articoli sono riservati per te fino a %(deadline)s. Dopo tale termine gli articoli vengono "
 "rilasciati e l’ordine può essere annullato."
 
 #: apps/ingest/models.py
@@ -11912,7 +11912,7 @@ msgid ""
 "The payment for order %(order_number)s was not completed, so nothing has been charged and the "
 "order is still waiting for payment."
 msgstr ""
-"Il pagamento dell’ordine %(order_number)s non è stato completato: non Le è stato addebitato nulla "
+"Il pagamento dell’ordine %(order_number)s non è stato completato: non ti è stato addebitato nulla "
 "e l’ordine è ancora in attesa di pagamento."
 
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
@@ -13513,7 +13513,7 @@ msgstr ""
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "This is a service message about an order you placed. It is not an advertisement."
 msgstr ""
-"Questo è un messaggio di servizio relativo a un ordine da Lei effettuato. Non è una comunicazione "
+"Questo è un messaggio di servizio relativo a un ordine che hai effettuato. Non è una comunicazione "
 "pubblicitaria."
 
 #: apps/orders/amendments.py
@@ -14173,7 +14173,7 @@ msgstr ""
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "To try the payment again, open your order here:"
-msgstr "Per riprovare il pagamento, apra il Suo ordine qui:"
+msgstr "Per riprovare il pagamento, apri il tuo ordine qui:"
 
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid ""

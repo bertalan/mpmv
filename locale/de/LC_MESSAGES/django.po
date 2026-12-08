@@ -3194,12 +3194,12 @@ msgstr "Tage Vorankündigung vor der Löschung"
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "Dear %(customer_name)s,"
-msgstr "Guten Tag %(customer_name)s,"
+msgstr "Hallo %(customer_name)s,"
 
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "Dear customer,"
-msgstr "Guten Tag,"
+msgstr "Hallo,"
 
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "Debits"
@@ -11151,7 +11151,7 @@ msgid ""
 "The items are held for you until %(deadline)s. After that time the items are released and the "
 "order may be cancelled."
 msgstr ""
-"Die Artikel sind bis %(deadline)s für Sie reserviert. Danach werden die Artikel wieder "
+"Die Artikel sind bis %(deadline)s für dich reserviert. Danach werden die Artikel wieder "
 "freigegeben, und die Bestellung kann storniert werden."
 
 #: apps/ingest/models.py
@@ -12027,8 +12027,8 @@ msgid ""
 "The payment for order %(order_number)s was not completed, so nothing has been charged and the "
 "order is still waiting for payment."
 msgstr ""
-"Die Zahlung für Bestellung %(order_number)s wurde nicht abgeschlossen. Es wurde Ihnen nichts "
-"berechnet, und die Bestellung wartet weiterhin auf die Zahlung."
+"Die Zahlung für Bestellung %(order_number)s wurde nicht abgeschlossen. Dir wurde nichts berechnet, "
+"und die Bestellung wartet weiterhin auf die Zahlung."
 
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
 msgid "The payment form could not be loaded. Please reload this page in a moment."
@@ -13652,8 +13652,8 @@ msgstr ""
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "This is a service message about an order you placed. It is not an advertisement."
 msgstr ""
-"Dies ist eine Servicemitteilung zu einer von Ihnen aufgegebenen Bestellung. Es handelt sich nicht "
-"um Werbung."
+"Dies ist eine Servicemitteilung zu einer von dir aufgegebenen Bestellung. Es handelt sich nicht um "
+"Werbung."
 
 #: apps/orders/amendments.py
 msgid "This is a substantial change: it needs the customer's acceptance first."
@@ -14341,7 +14341,7 @@ msgstr ""
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "To try the payment again, open your order here:"
-msgstr "Um die Zahlung erneut zu versuchen, öffnen Sie Ihre Bestellung hier:"
+msgstr "Um die Zahlung erneut zu versuchen, öffne deine Bestellung hier:"
 
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid ""

@@ -3156,12 +3156,12 @@ msgstr "Días de aviso antes de la eliminación"
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "Dear %(customer_name)s,"
-msgstr "Estimado/a %(customer_name)s:"
+msgstr "Hola %(customer_name)s,"
 
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "Dear customer,"
-msgstr "Estimado/a cliente:"
+msgstr "Hola,"
 
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "Debits"
@@ -11043,7 +11043,7 @@ msgid ""
 "The items are held for you until %(deadline)s. After that time the items are released and the "
 "order may be cancelled."
 msgstr ""
-"Los artículos están reservados para usted hasta el %(deadline)s. Transcurrido ese plazo, los "
+"Los artículos están reservados para ti hasta el %(deadline)s. Transcurrido ese plazo, los "
 "artículos se liberan y el pedido puede cancelarse."
 
 #: apps/ingest/models.py
@@ -11900,7 +11900,7 @@ msgid ""
 "The payment for order %(order_number)s was not completed, so nothing has been charged and the "
 "order is still waiting for payment."
 msgstr ""
-"El pago del pedido %(order_number)s no se ha completado: no se le ha cobrado nada y el pedido "
+"El pago del pedido %(order_number)s no se ha completado: no se te ha cobrado nada y el pedido "
 "sigue pendiente de pago."
 
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
@@ -13510,7 +13510,7 @@ msgstr ""
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "This is a service message about an order you placed. It is not an advertisement."
-msgstr "Este es un mensaje de servicio sobre un pedido que usted realizó. No es publicidad."
+msgstr "Este es un mensaje de servicio sobre un pedido que realizaste. No es publicidad."
 
 #: apps/orders/amendments.py
 msgid "This is a substantial change: it needs the customer's acceptance first."
@@ -14172,7 +14172,7 @@ msgstr ""
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid "To try the payment again, open your order here:"
-msgstr "Para volver a intentar el pago, abra su pedido aquí:"
+msgstr "Para volver a intentar el pago, abre tu pedido aquí:"
 
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid ""
