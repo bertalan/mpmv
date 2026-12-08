@@ -1054,6 +1054,14 @@ ENDPOINTS: dict[str, Access] = {
         "The amendment settings in force (ORD.20 part 3): platform configuration, no vendor "
         "data; the configuration role and the platform owner only."
     ),
+    "manager:platform:config": StaffOnly(
+        "Configuration and tax (ARC.24): the operator settings and their versions, platform "
+        "configuration with no vendor data; the configuration role and the platform owner only."
+    ),
+    "manager:platform:config_identity": StaffOnly(
+        "The operator's identity and contact settings with a dry-run preview (ARC.24): the "
+        "configuration role only; the POST needs the operator_config session level."
+    ),
     "manager:platform:trust_rules": StaffOnly(
         "The trust rules versions (TRU.1 part 2): platform configuration, no vendor data; the "
         "configuration role and the platform owner only."
