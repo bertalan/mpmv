@@ -69,6 +69,7 @@ SCOPES = (
     "apps/events/templates/email",  # the event moderation emails (EVT.11)
     "apps/catalog/templates/email",  # brand rejected notice to the vendor (I18N.20 3c)
     "apps/core/templates/email",  # the operations alert to staff (I18N.20 3c)
+    "apps/ingest/templates/email",  # the ingest daily report to staff (ING.10)
     "apps/orders/customer_views.py",  # the customer area labels (ORD.7)
     "apps/orders/simulator_views.py",  # the staff cart simulator form (SHP.7)
     "apps/compliance/forms.py",  # WithdrawalLookupForm (CMP.6): its help texts are translated
@@ -192,6 +193,7 @@ EXTRA_FILES = (
 )
 # Single Python modules scanned in full: customer-facing messages of apps that are not in SCOPES.
 FILES = (
+    "apps/ingest/onboarding.py",  # the wizard refusals and checklist labels (ING.13)
     "apps/orders/messages.py",
     "apps/orders/amendments.py",
     "apps/orders/amendment_engine.py",  # the classification reasons and refusals (ORD.20)
@@ -202,6 +204,8 @@ FILES = (
     "apps/themes/models.py",  # the theme settings field labels
     "apps/orders/staff_drafts.py",  # the refusals staff read on a prepared cart (ORD.32)
     "apps/orders/tz.py",  # the business time zone refusal in the operator admin (ARC.27)
+    "apps/catalog/bundles.py",  # bundle validation messages vendors and staff read (CAT.16)
+    "apps/catalog/bundle_services.py",
 )
 # Apps scanned for `help_text=` strings only (ARC.31: field help is translated; the rest of these
 # apps joins SCOPES with I18N.7). Python files, each string inside a `help_text=` argument.

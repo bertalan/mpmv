@@ -451,9 +451,7 @@ def check_encrypted_data(
                 continue  # CORE.27: `migrate` checks first; the column may not exist yet
             try:
                 with transaction.atomic(using=alias):
-                    usage = encryption.key_usage(
-                        connection, column.model._meta.db_table, column.column
-                    )
+                    usage = encryption.key_usage(connection, column)
             except DatabaseError:
                 continue  # not migrated yet
             messages += _column_messages(column, usage, keyring)
@@ -466,7 +464,7 @@ def _column_messages(
     label = column.context
     rotate = "Run `manage.py rotate_field_keys`."
     messages: list[checks.CheckMessage] = []
-    for key_id, (count, sample) in usage.items():
+    for key_id, (count, sample, row) in usage.items():
         if key_id == encryption.CLEARTEXT:
             messages.append(
                 checks.Warning(
@@ -483,7 +481,7 @@ def _column_messages(
             )
         else:
             try:
-                keyring.decrypt(sample, context=label)
+                keyring.decrypt(sample, context=label, row=row)
             except DecryptionError:
                 messages.append(
                     checks.Error(
