@@ -198,15 +198,8 @@ def test_m6_an_own_rates_territory_without_its_rate_row_blocks_the_sale(
         engine.resolve_goods_tax(ctx, engine.STANDARD)
 
 
-def test_q3_a_vendor_established_in_an_own_rates_territory_is_not_supported() -> None:
-    PlatformOperatorFactory.create(open_ended=True, valid_from=utc(2026, 1, 1), country="IT")
-    TerritoryFactory.create(
-        code="PT-20", country="PT", vat_status=engine.OWN_RATES, postcode_patterns=["9000..9499"]
-    )
-    vendor = VendorFactory.create(country="PT", registered_postal_code="9050")
-    VendorTaxProfileFactory.create(vendor=vendor, oss=True, valid_from=utc(2027, 1, 1))
-    with pytest.raises(engine.UnresolvedTerritory):
-        services.build_tax_context(vendor, destination_country="PT", at=AT)
+# Q3 (a vendor established in an own-rates territory) is supported since TAX.14:
+# test_vendor_territory.py.
 
 
 def test_d26_the_legal_note_of_an_other_exemption_comes_from_the_profile() -> None:

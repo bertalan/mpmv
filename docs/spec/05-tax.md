@@ -110,6 +110,7 @@ class TaxContext:
     destination_postcode: str | None          # for special territories
     customer: Literal["b2c"] | B2BValidated   # B2BValidated(vat_country, vat_number, checked_at)
     rates: RateTable
+    vendor_territory: str | None              # TAX.14: territory code of the vendor's establishment
 
 @dataclass(frozen=True)
 class TaxDecision:
@@ -167,8 +168,17 @@ Intended differences from today:
   (VAT Directive art. 33, OSS since 2021). The billing country only validates B2B data: a
   validated business receiving goods in the vendor's country pays the vendor country's VAT. The
   basis is the named constant `GOODS_COUNTRY_BASIS` in the tax engine.
-- Fail closed until built: a sale to a `special` territory raises a blocking error, and so does a
-  vendor established in such a territory (not supported: the context has no vendor territory).
+- Fail closed until built: a sale to a `special` territory raises a blocking error.
+- Vendor territory (TAX.14, D-26.3): the context carries the code of the territory the vendor is
+  established in, read from its registered office's postcode against the territory table (the
+  same match as a delivery address; with no table row there is no territory). A vendor in a
+  territory with rates of its own (Madeira, the Azores) charges that territory's rate wherever the
+  tree applies the vendor country's rate: at home (mainland and other territories of its country
+  included), as a `domestic_only` vendor abroad, for a business with a number of its own country
+  (D-26.1) and in Northern Ireland. OSS, reverse charge, export and outside-VAT destinations are
+  unchanged. A missing territory rate is a blocking error, never the mainland rate (T6). A vendor
+  established outside the VAT area, in a `special` territory or in a territory unknown to the
+  table still raises `UnresolvedTerritory` (CMP.28 refuses or reviews such vendors).
 - The carrier `force_vat` flag goes away (D-03, decided: adviser opinion 2026-11-11): shipping charged by the vendor
   always follows the goods' VAT treatment, and no "force VAT" or other treatment option is offered
   (TAX.17). The pro-rata split across rates, with the rounding cent on the largest base, is final.

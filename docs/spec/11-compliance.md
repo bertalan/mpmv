@@ -894,8 +894,9 @@ regulatory check and when the platform grows.
   their own rates.
 - Vendor onboarding (the CMP.13 gate) refuses an establishment in an out-of-VAT territory, or
   routes it to manual review.
-- Taxing a Madeira or Azores vendor's orders with its territory rates needs TAX.14 (vendor
-  territory in `TaxContext`); until then TAX.3 refuses such a vendor with `UnresolvedTerritory`.
+- A Madeira or Azores vendor's orders are taxed with its territory rates through TAX.14 (vendor
+  territory in `TaxContext`). A vendor established outside the VAT area (the Canaries) or in a
+  `special` territory is still refused by the tax engine with `UnresolvedTerritory`.
 
 ## 11.3 Tasks
 

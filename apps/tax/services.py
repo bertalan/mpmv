@@ -14,6 +14,7 @@ puts the cache, the VIES client and the fail-closed policy together.
 import dataclasses
 import datetime as dt
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -1218,25 +1219,17 @@ def rate_table(at: dt.datetime) -> engine.RateTable:
 def vendor_tax_snapshot(
     vendor: Vendor,
     at: dt.datetime,
-    territories: tuple[engine.TerritoryRule, ...],
     *,
     profile: VendorTaxProfile | None = None,
 ) -> engine.VendorTaxProfileSnapshot:
     """The vendor's tax profile valid at `at`, as the goods tax decision reads it.
 
-    Raises `NoVendorTaxProfile` without one, and `UnresolvedTerritory` for a vendor established
-    in a territory with rates of its own or outside the VAT area: the context has no vendor
-    territory (Q3), detectable only with a postcode. `profile` is the one valid at `at` when
-    the caller already read it (`current_tax_profiles`).
+    Raises `NoVendorTaxProfile` without one. `profile` is the one valid at `at` when the caller
+    already read it (`current_tax_profiles`). The vendor's territory is not part of the profile:
+    it is `vendor_territory`, in the context (TAX.14).
     """
     if profile is None:
         profile = current_tax_profile(vendor, at)
-    if vendor.registered_postal_code and engine.find_territory(
-        vendor.country, vendor.registered_postal_code, territories
-    ):
-        raise engine.UnresolvedTerritory(
-            "a vendor established in a special territory is not supported by the tax engine"
-        )
     return engine.VendorTaxProfileSnapshot(
         regime=profile.regime,
         exempt_reason=profile.exempt_reason,
@@ -1250,6 +1243,13 @@ def vendor_tax_snapshot(
 
 def _stale(customer_vat: VatValidation, at: dt.datetime) -> bool:
     return at - customer_vat.checked_at > dt.timedelta(seconds=settings.VIES_CACHE_SECONDS)
+
+
+def vendor_territory(vendor: Vendor, territories: Iterable[engine.TerritoryRule]) -> str | None:
+    """The code of the territory the vendor is established in (TAX.14): its registered office's
+    postcode read against the territory table, the same match as a delivery address. None on the
+    mainland or without a postcode; the engine decides what the territory allows."""
+    return engine.vendor_territory(vendor.country, vendor.registered_postal_code, territories)
 
 
 def validated_business(
@@ -1283,7 +1283,7 @@ def build_tax_context(
     """
     at = at or timezone.now()
     territories = tuple(territory_rules())
-    vendor_profile = vendor_tax_snapshot(vendor, at, territories)
+    vendor_profile = vendor_tax_snapshot(vendor, at)
     operator = current_operator(at)
     customer = validated_business(customer_vat, at=at)
     vat_check: engine.VatCheckSnapshot | None = None
@@ -1307,4 +1307,5 @@ def build_tax_context(
         rates=rate_table(at),
         territories=territories,
         vat_check=vat_check,
+        vendor_territory=vendor_territory(vendor, territories),
     )
