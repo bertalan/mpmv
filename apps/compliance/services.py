@@ -2474,7 +2474,7 @@ def swiss_counter(
     )
     sales = (
         VendorOrder.objects.filter(
-            order__shipping_country=engine.SWISS_COUNTRY,
+            order__shipping_country__in=engine.SWISS_COUNTRIES,
             order__customer_tax_status=CustomerTaxStatus.B2C,
             order__paid_at__gte=start,
             order__paid_at__lt=end,
