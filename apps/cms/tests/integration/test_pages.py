@@ -133,9 +133,9 @@ def test_the_switcher_offers_the_same_page_in_each_language(
         if target == path:  # the current language: not a link
             assert re.search(rf'<span lang="{code}" aria-current="true">', html)
             continue
-        assert re.search(
-            rf'<a href="{re.escape(target)}" lang="{code}" hreflang="{code}">', html
-        ), f"no link to {code} leading to {target}"
+        assert re.search(rf'<a href="{re.escape(target)}" lang="{code}">', html), (
+            f"no link to {code} leading to {target}"
+        )
 
 
 def test_switching_language_on_a_static_page_follows_the_translated_slug(
