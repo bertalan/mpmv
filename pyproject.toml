@@ -360,6 +360,14 @@ source_modules = ["apps.orders.amendment_engine"]
 forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
 ignore_imports = ["apps.core.text -> django"]
 
+# ORD.13: the intra-EU dispatch-proof rules are a pure module of orders too (same rule as ARC.18).
+[[tool.importlinter.contracts]]
+name = "The dispatch-proof engine is pure: no Django, models or services (ARC.18, ORD.13)"
+type = "forbidden"
+source_modules = ["apps.orders.dispatch_proof_engine"]
+forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
+ignore_imports = ["apps.core.text -> django"]
+
 # VEN.8: the ledger <-> provider reconciliation matcher is pure too (same rule as ARC.18).
 [[tool.importlinter.contracts]]
 name = "The reconciliation engine is pure: no Django, models or services (ARC.18, VEN.8)"
