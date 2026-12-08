@@ -40,12 +40,6 @@ def _cms_site(request: pytest.FixtureRequest, settings: Any) -> None:
     from apps.cms.services import seed_site
 
     seed_site()
-    # The fitment scheme row is seeded by migration fitment 0001 and read on every listing
-    # (FIT.8): the flush removes it too, so put the default row back, as the migration does.
-    from apps.fitment.models import FitmentScheme
-
-    if not FitmentScheme.objects.exists():
-        FitmentScheme.objects.create()
     # Canonical, hreflang and JSON-LD URLs come from the Wagtail site root, never the Host
     # header (I18N.6): point the default site at the live server so the root is its URL.
     from urllib.parse import urlsplit
