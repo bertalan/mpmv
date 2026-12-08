@@ -2414,6 +2414,7 @@ msgstr "Modifica i dati"
 #: apps/manager/config_views.py
 msgid "Change identity and contact"
 msgstr "Modifica identità e contatti"
+
 #: apps/accounts/templates/accounts/password/reset_set.html
 msgid "Change my password"
 msgstr "Cambia la mia password"
@@ -2587,8 +2588,8 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Scegli una licenza"
 
-#: apps/accounts/templates/email/accounts/activation_link/body.html
 #: apps/accounts/templates/accounts/password/reset_set.html
+#: apps/accounts/templates/email/accounts/activation_link/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 msgid "Choose a new password"
 msgstr "Scegli una nuova password"
@@ -5139,9 +5140,12 @@ msgstr "Identità e contatti"
 #: apps/ingest/templates/email/ingest/daily_report/body.txt
 msgid "Identity anomalies"
 msgstr "Anomalie di identità"
+
 #: apps/accounts/templates/accounts/password/reset_sent.html
 msgid "If an account exists for that address, we sent you a link. It works once and expires soon."
-msgstr "Se esiste un account con quell'indirizzo, ti abbiamo mandato un link. Funziona una volta sola e scade presto."
+msgstr ""
+"Se esiste un account con quell'indirizzo, ti abbiamo mandato un link. Funziona una volta sola e "
+"scade presto."
 
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.txt
