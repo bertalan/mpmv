@@ -19,7 +19,7 @@ from pytest_django.fixtures import Settings as SettingsWrapper
 from apps.cms.services import seed_site
 from apps.themes import views
 from apps.themes.services import use_theme
-from tests.i18n import other_language
+from tests.i18n import other_language, translated
 
 pytestmark = pytest.mark.django_db
 
@@ -51,7 +51,7 @@ def assert_base_page(html: str) -> None:
 def assert_full_chrome(html: str) -> None:
     assert 'id="site-nav"' in part(html, "header")
     assert 'class="language-switcher"' in part(html, "header")
-    assert '<nav aria-label="Footer">' in part(html, "footer")
+    assert f'<nav aria-label="{translated("Footer")}">' in part(html, "footer")
 
 
 def test_404_renders_with_base_and_the_full_chrome(client: Client) -> None:
@@ -107,7 +107,7 @@ def test_400_renders_with_base_and_no_query(
 
 def test_the_footer_shows_the_footer_menu(client: Client) -> None:
     footer = part(client.get("/").content.decode(), "footer")
-    nav = re.search(r'<nav aria-label="Footer">(.*?)</nav>', footer, re.DOTALL)
+    nav = re.search(rf'<nav aria-label="{translated("Footer")}">(.*?)</nav>', footer, re.DOTALL)
     assert nav is not None
     assert re.search(r"<a href=\"[^\"]+\">[^<]+</a>", nav.group(1))
 

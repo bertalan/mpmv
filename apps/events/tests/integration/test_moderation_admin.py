@@ -28,6 +28,7 @@ from apps.events.services import hide_event, save_event_draft, submit_event
 from apps.events.tests.factories import STARTS_AT, primary_index
 from apps.vendors.models import Vendor, VendorMember
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -304,7 +305,7 @@ def test_moderators_see_the_events_awaiting_review(client: Client) -> None:
 def test_the_review_list_says_when_nothing_waits(client: Client) -> None:
     _staff(client)
     html = client.get(reverse("events_admin:review")).content.decode()
-    assert "No event is awaiting review." in html
+    assert translated("No event is awaiting review.") in html
 
 
 def test_a_non_moderator_editor_cannot_open_the_review_list(client: Client) -> None:
