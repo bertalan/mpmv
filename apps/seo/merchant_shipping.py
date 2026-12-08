@@ -86,10 +86,13 @@ class _Group:
 
 
 def _categories(vendor: Vendor) -> list[str]:
+    """The VAT categories of the vendor's goods, each once. `order_by()` clears the `Product`
+    default ordering, which would put its columns in the SELECT and defeat `distinct()`."""
     return sorted(
         Product.objects.filter(
             vendor=vendor, status=ProductStatus.PUBLISHED, sales_mode=SalesMode.BUY
         )
+        .order_by()
         .values_list("fiscal_category", flat=True)
         .distinct()
     )
