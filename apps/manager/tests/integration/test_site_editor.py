@@ -57,7 +57,7 @@ def test_the_group_is_seeded_with_its_page_grant_and_no_drift() -> None:
 
 
 def test_the_seed_migration_is_idempotent() -> None:
-    migration = importlib.import_module("apps.manager.migrations.0008_site_editor_role")
+    migration = importlib.import_module("apps.manager.migrations.0009_site_editor_role")
     migration.seed(apps, None)
     migration.seed(apps, None)
     assert GroupPagePermission.objects.filter(group__name="Platform: site editor").count() == 1
@@ -271,7 +271,7 @@ def test_every_manager_platform_route_is_refused() -> None:
 
 
 def test_unseed_removes_the_grant_and_the_seed_defers_or_raises_only_on_a_broken_tree() -> None:
-    migration = importlib.import_module("apps.manager.migrations.0008_site_editor_role")
+    migration = importlib.import_module("apps.manager.migrations.0009_site_editor_role")
     migration.unseed(apps, None)
     assert not GroupPagePermission.objects.filter(group__name="Platform: site editor").exists()
     migration.seed(apps, None)

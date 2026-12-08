@@ -39,7 +39,7 @@ def unseed(apps, schema_editor):  # type: ignore[no-untyped-def]
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("manager", "0007_rename_catalogue_group"),
+        ("manager", "0008_role_groups_config_elevate"),
         ("wagtailcore", "0098_apitoken"),
         ("auth", "0012_alter_user_first_name_max_length"),
         ("contenttypes", "0002_remove_content_type_name"),
