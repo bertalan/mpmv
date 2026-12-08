@@ -51,6 +51,20 @@ def source_home() -> HomePage:
     return home
 
 
+def test_another_language_shows_the_english_landing_without_its_hreflang(
+    indexed: None, client: Client
+) -> None:
+    other = other_language()
+    copy = HomePage.objects.get(locale__language_code=other, depth=2)
+    assert copy.alias_of_id == source_home().pk
+
+    html = client.get(f"{language_prefix(other)}/").content.decode()
+    assert data.LANDING_HERO[0] in html
+    assert other not in HREFLANG.findall(html)
+    assert other not in HREFLANG.findall(client.get("/").content.decode())
+    assert primary_language() in HREFLANG.findall(html)
+
+
 def test_the_seed_builds_the_landing_from_existing_blocks(demo_seed: ChangeSet) -> None:
     kinds = [block.block_type for block in source_home().body]
     assert kinds == ["hero", *["paragraph"] * 4, "strip", "faq", "cta", "cta"]
@@ -71,6 +85,38 @@ def test_the_home_shows_every_section_and_links_to_apply_and_the_shop(
     assert client.get(shop.url).status_code == 200
 
 
+def test_the_home_prints_every_faq_question_every_testimonial_and_three_steps(
+    demo_seed: ChangeSet, client: Client
+) -> None:
+    html = client.get("/").content.decode()
+    for question, _answer in data.LANDING_FAQ:
+        assert question in html, question
+    for _quote, author, role in data.LANDING_QUOTES:
+        for text in (author, role):
+            assert text in html, text
+    assert len(data.LANDING_QUOTES) == 3
+    assert data.LANDING_STEPS.count("<li>") == 3
+    steps = html.split("<h2>How it works</h2>", 1)[1].split("</ol>", 1)[0]
+    assert steps.count("<li>") == 3
+
+
+def test_the_fees_section_is_the_marked_placeholder_with_no_invented_figure(
+    demo_seed: ChangeSet, client: Client
+) -> None:
+    """No source of real terms is rendered yet: the section says the figures are the operator's
+    and contains no percentage or amount."""
+    fees = client.get("/").content.decode().split("<h2>Fees</h2>", 1)[1].split("</p>", 1)[0]
+    assert "Example fee, set by the operator" in fees
+    assert not re.search(r"\d", fees)
+
+
+def test_the_seeded_home_is_canonical_to_itself(indexed: None, client: Client) -> None:
+    html = client.get("/").content.decode()
+    canonical = re.findall(r'<link rel="canonical" href="([^"]+)"', html)
+    assert len(canonical) == 1
+    assert canonical[0].endswith(source_home().url)
+
+
 def test_a_second_run_changes_nothing(demo_seed: ChangeSet) -> None:
     before = [
         (page.pk, page.alias_of_id, page.body.get_prep_value())
@@ -82,20 +128,6 @@ def test_a_second_run_changes_nothing(demo_seed: ChangeSet) -> None:
         for page in HomePage.objects.order_by("pk")
     ]
     assert after == before
-
-
-def test_another_language_shows_the_english_landing_without_its_hreflang(
-    indexed: None, client: Client
-) -> None:
-    other = other_language()
-    copy = HomePage.objects.get(locale__language_code=other, depth=2)
-    assert copy.alias_of_id == source_home().pk
-
-    html = client.get(f"{language_prefix(other)}/").content.decode()
-    assert data.LANDING_HERO[0] in html
-    assert other not in HREFLANG.findall(html)
-    assert other not in HREFLANG.findall(client.get("/").content.decode())
-    assert primary_language() in HREFLANG.findall(html)
 
 
 def _no_ids(page: HomePage) -> list[dict[str, object]]:

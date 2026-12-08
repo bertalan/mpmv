@@ -27,6 +27,7 @@ dependencies = [
   "weasyprint==70.0",
   "polib>=1.2",  # gettext catalogs: tools/i18n_catalog.py, i18n review files (I18N.13)
   "openpyxl>=3.1.5",  # XLSX review files (I18N.13); already pulled in by Wagtail
+  "pyyaml>=6.0.3",  # YAML vendor mappings (ING.13 yaml_light adapter, imported at startup); also OPS.4
   "markdown>=3.5",  # help files rendered by sync_help at runtime (ARC.36); also tools/build_docs.py
 ]
 
@@ -45,7 +46,6 @@ dev = [
   "factory-boy>=3.3.3",
   "openapi-spec-validator>=0.9.0",
   # OPS.4: workflow and Dependabot config checks, CycloneDX SBOM of the Python environment.
-  "pyyaml>=6.0.3",
   "types-pyyaml>=6.0",
   "check-jsonschema>=0.39.0",
   "cyclonedx-bom>=7.6.0,<9",
@@ -141,6 +141,7 @@ markers = [
   "e2e: Playwright against a live server",
   "consent_banner: e2e test that meets the consent banner (others start with a choice made)",
   "keep_seeded_territories: tax integration test that runs against the territories seeded by migration 0006 (TAX.7)",
+  "slow: migration round trips (OPS.7), a few seconds each; CI still runs them, `-m \"not slow\"` skips them locally",
   "security_slow: slow security cases, run nightly by security-nightly (SEC.5)",
   "security: attack scenarios in tests/security (SEC.5), run with the integration suite",
   "rate_change: ORD.20 amendment test whose standard rate changes from 22 % to 23 % by a TAX.6 validity period",
@@ -351,10 +352,56 @@ source_modules = ["apps.*.engine"]
 forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
 ignore_imports = ["apps.core.text -> django"]
 
+# ARC.18: the `<topic>_engine` modules (media_cleanup_engine, refund_engine, ...) are pure too.
+# Coherence check 58 found them outside the contract above, which only covers `engine.py`.
+# import-linter wildcards replace a whole module only, so the modules are listed: a new
+# `*_engine` module must be added here (the two older ones have their own contracts below).
+[[tool.importlinter.contracts]]
+name = "Topic engines are pure: no Django, models or services in the topic engine modules (ARC.18)"
+type = "forbidden"
+source_modules = [
+  "apps.catalog.media_cleanup_engine",
+  "apps.cms.retention_engine",
+  "apps.compliance.supply_records_engine",
+  "apps.core.language_engine",
+  "apps.ingest.enrich_engine",
+  "apps.ingest.legacy_engine",
+  "apps.ledger.refund_engine",
+  "apps.orders.legal_engine",
+  "apps.payments.stripe_engine",
+  "apps.seo.graph_engine",
+  "apps.seo.llms_engine",
+  "apps.seo.meta_engine",
+  "apps.seo.site_links_engine",
+  "apps.seo.sitemap_engine",
+  "apps.vendors.return_engine",
+  "apps.vendors.terms_engine",
+]
+forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
+ignore_imports = ["apps.core.text -> django"]
+# Left out, still impure: apps.seo.page_cache_engine imports apps.core.indexing, which imports
+# django (SEO.6 page cache). Add it here once that import is removed (follow-up of ARC.18).
+
 # ORD.20: the order amendment engine is a pure module of orders too (same rule as ARC.18).
 [[tool.importlinter.contracts]]
 name = "The order amendment engine is pure: no Django, models or services (ARC.18, ORD.20)"
 type = "forbidden"
 source_modules = ["apps.orders.amendment_engine"]
+forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
+ignore_imports = ["apps.core.text -> django"]
+
+# SEO.6: the page cache rules are a pure module too (same rule as ARC.18).
+[[tool.importlinter.contracts]]
+name = "The page cache engine is pure: no Django, models or services (ARC.18, SEO.6)"
+type = "forbidden"
+source_modules = ["apps.seo.page_cache_engine"]
+forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
+ignore_imports = ["apps.core.text -> django"]
+
+# VEN.8: the ledger <-> provider reconciliation matcher is pure too (same rule as ARC.18).
+[[tool.importlinter.contracts]]
+name = "The reconciliation engine is pure: no Django, models or services (ARC.18, VEN.8)"
+type = "forbidden"
+source_modules = ["apps.ledger.reconciliation_engine"]
 forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
 ignore_imports = ["apps.core.text -> django"]
