@@ -1,5 +1,5 @@
 # I18N.26 ratchet baseline for the nightly MPMV_LANGUAGES=it,de integration run.
 # Format: the first non-comment line is failures + errors (junit "failures" + "errors").
 # This number must only go down: lower it in the PR that fixes tests, never raise it.
-# Read by tools/itde_ratchet.py. History: 554 on 2026-12-01 (527 failed + 27 errors). The -12 of I18N.26 2/n (themes, events, search) is measured by the next it,de nightly.
-503
+# Read by tools/itde_ratchet.py. History: 554 on 2026-12-01 (527 failed + 27 errors). The -14 of I18N.26 5/n (rate limits, consumer prices) is measured by the next nightly. The -12 of I18N.26 2/n (themes, events, search) is measured by the next it,de nightly.
+489
