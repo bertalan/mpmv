@@ -122,8 +122,10 @@ STAGE and LIVE run with a private tmpfs that no other user can reach.
 
 One global generation, not per-URL purging: a page's HTML depends on its parents (menus,
 breadcrumbs, translations), its site settings and its theme, and a wrong guess is a stale page.
-`page_cache.invalidate()` runs through `transaction.on_commit` (never at the signal: a page
-rendered between the signal and the commit would be stored under the new generation). It runs on:
+The purge runs through `page_cache.invalidate_on_commit()` (never at the signal: a page
+rendered between the signal and the commit would be stored under the new generation). If the purge
+fails after the commit, nobody can be told in the response: it is logged and raises the OPS alert
+`page_cache:purge_failed` (see [observability](observability.md)), so staff purge by hand. It runs on:
 
 - Wagtail `page_published`, `page_unpublished` and `post_page_move`;
 - save or delete of a live page, a `Site`, a `Locale`, every site or generic setting (theme,
