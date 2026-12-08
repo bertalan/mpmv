@@ -6,8 +6,8 @@
 
 ## Summary
 
-- Micro-tasks: **526** in **23** macro areas
-- Estimated hours (development + automated tests, AI-assisted development): **3910 h** (P1 2763 h · P2 923 h · P3 224 h)
+- Micro-tasks: **527** in **23** macro areas
+- Estimated hours (development + automated tests, AI-assisted development): **3913 h** (P1 2766 h · P2 923 h · P3 224 h)
 - P1 critical path (schedule lower bound with full parallelism): **197 h** — ARC.1 → ARC.3 → ARC.6 → VEN.1 → CAT.1 → ORD.1 → ORD.2 → ORD.4 → PAY.1 → PAY.2 → PAY.3 → PAY.4 → PAY.7 → ORD.20 → ORD.21 → ORD.22 → ORD.23
 
 ## By macro area
@@ -19,7 +19,7 @@
 | CAT | Product catalog | 30 | 162 | 86 | 3 | 251 |
 | VEN | Vendors, commissions, ledger | 43 | 301 | 42 | 0 | 343 |
 | TAX | Tax engine | 22 | 98 | 37 | 0 | 135 |
-| SHP | Shipping and quotes | 16 | 102 | 30 | 0 | 132 |
+| SHP | Shipping and quotes | 17 | 105 | 30 | 0 | 135 |
 | ORD | Cart, orders, returns | 42 | 262 | 84 | 5 | 351 |
 | PAY | Payments (Stripe Connect) | 8 | 50 | 4 | 16 | 70 |
 | PRM | Coupons and cart recovery | 16 | 0 | 143 | 10 | 153 |
@@ -37,7 +37,7 @@
 | SEC | Security | 13 | 82 | 0 | 0 | 82 |
 | OPS | Operations | 17 | 25 | 48 | 9 | 82 |
 | MIG | Migration and cutover | 23 | 157 | 29 | 0 | 186 |
-| **Total** | | **526** | **2763** | **923** | **224** | **3910** |
+| **Total** | | **527** | **2766** | **923** | **224** | **3913** |
 
 ## By phase
 
@@ -205,7 +205,7 @@
 | THM.35 | `ride` compact language dropdown (owner request 2026-11-21): one compact toggle in the header showing the current language instead of the row of buttons, built on the disclosure pattern (a `<button>` with `aria-expanded` that shows or hides a list, no `menu` role), with an optional decorative globe or language icon from the theme's SVG sprite (`aria-hidden`); the list holds every enabled language as a small standard flag plus its endonym (English, Deutsch, Italiano, Français, Español and so on), the endonym always visible and the flag decorative; one default country per language in code: `en` the United Kingdom (the content is British English), `de` Germany, `it` Italy, `fr` France, `es` Spain, and so on; flags are plain civil flags with no coat of arms, drawn as our own SVGs (the designs are public domain) and recorded in `LICENSES.toml`, each with a 1 px outline, no CDN and no emoji (emoji flags do not render on Windows); each item stays its own CSRF POST form to `switch_language` with the same hidden fields as the THM.3 base switcher, so where it leads follows spec 09 §9.2 (the I18N.11 rule), as changed by I18N.22; the labels are "English" and "Deutsch" with no country variant, and the language codes stay as configured (no `en-gb` or `de-at` locale); `ride` only, the `base` switcher markup unchanged | P1 | 4 | THM.21, THM.31, I18N.22 | The header shows one toggle whose accessible name is "Language: " plus the current endonym (for example "Language: English") and whose `aria-expanded` follows the list; Enter or Space on the toggle opens and closes the list, Tab moves between the items, Tab out of the list closes it, and Escape closes it and returns focus to the toggle (keyboard-only e2e); the icon, when present, is `aria-hidden` and adds nothing to the accessible name; every item shows its endonym as visible text with its `lang` attribute, and its flag is decorative (`aria-hidden`, empty `alt`); a render test maps `en` to the United Kingdom flag, `de` to Germany, `it` to Italy and `fr` to France, and no flag contains a coat of arms; each flag's 1 px outline is at least 3:1 against the band colours and the surface of each predefined palette (unit test); no request leaves the origin for a flag and no emoji flag appears; without JavaScript the list is a `<details>` disclosure or shown expanded and still switches language; the existing language-switch integration tests and e2e pass unchanged; the toggle and the list pass AA contrast under each predefined palette; THM.10 header baselines at 375 and 1280 px with the list closed and open |
 | THM.36 | Countdown script only on pages with a countdown block (owner decision 2026-11-22, base JavaScript budget): the base layouts load `countdown.js` only when the page body contains a launch countdown block (CMS.9), never on every page, so the `base` `js_budget_kb` stays at 40 | P1 | 2 | CMS.9 | Pages without a countdown block do not load `countdown.js` (integration test under `base` and `ride`); a page with one still loads it; the THM.5 theme gate passes with margin under the 40 KB `base` budget; the existing countdown e2e still passes |
 
-### F2 — Checkout: tax, shipping, orders, payments (63 tasks, 536 h)
+### F2 — Checkout: tax, shipping, orders, payments (64 tasks, 539 h)
 
 | ID | Micro-task | Pri | Hours | Depends on | Done when |
 |---|---|---|---:|---|---|
@@ -237,6 +237,7 @@
 | SHP.13 | Standard shipping template proposed by the platform (zones, country groups, weight bands, VAT treatment, special areas) that a vendor copies and customises; export and re-import as JSON/CSV validated by the same validators used in tests, dry-run preview (ChangeSet), audited; SHP.5 legacy import reuses the format | P1 | 10 | SHP.12 | Round trip export -> import is lossless; an invalid file is rejected with a per-row report and changes nothing |
 | SHP.14 | Special areas: islands, remote and extra-VAT territories as postcode/province lists seeded in the standard template (IT islands and minor islands, Baleari, Corsica, Greek islands, Azores/Madeira, UK Highlands and Islands, Venice lagoon, carrier remote-area lists importable; extra-VAT: Livigno, Campione d Italia, Canarias, Ceuta/Melilla, French DOM, Aland, Mount Athos, Heligoland, Busingen linked to the TAX.1 Territory); per-method treatment: surcharge (fixed, percent, per kg), extra delivery days, unavailable, quote only, blocked; default: indicative cost subject to quote (the buyer sees an estimate and requests a quote for the exact price) | P1 | 12 | SHP.12, SHP.13, TAX.11 | A Sardinia address shows an indicative cost with a request-quote action; a vendor override to a fixed surcharge applies |
 | SHP.16 | Per-vendor quote split (owner decision 2026-11-22): a checkout where some packages return `NeedsQuote` produces a paid order for the vendors with a rate and a separate SHP.9 quote request for the others, instead of turning the whole checkout into a quote; cart-wide coupons and free-shipping thresholds are recomputed on the paid part only, with a notice before payment that the products in the quote request do not benefit from them; two confirmations; the same mechanism serves VEN.41 business-only vendors; payments code, so flagged for human review | P1 | 6 | SHP.9, SHP.10, ORD.4 | Regression tests: a mixed checkout (one vendor with a rate, one `NeedsQuote`) creates one paid order and one quote request with the right lines and snapshots, and one PaymentIntent for the paid part only; a coupon and a free-shipping threshold are recomputed on the paid part, and the notice is shown in the cart and the summary before payment; a checkout where every package needs a quote still creates only a quote request; a checkout with no quote is unchanged; the two confirmation emails; ROUND_HALF_UP per line |
+| SHP.17 | Free-shipping threshold on the gross goods total before coupon (owner decision 2026-12-08): at checkout, in the cart and in the Google feed shipping entries (PRs #1223 and #1238 compare the net today), the vendor's "free from" amount is compared against the gross goods total of the package, VAT included, before any coupon or discount; a coupon never turns free shipping into paid shipping; the SHP.16 recomputation on the paid part keeps the same rule | P1 | 3 | SHP.3, SHP.16 | Regression case: goods gross 60.00, coupon -15.00, threshold 50.00 gives free shipping (shipping 0.00); goods gross 45.00 with threshold 50.00 stays paid; a net 49.18 (gross 60.00 at 22% VAT) with threshold 50.00 is free; goods gross exactly 50.00 with threshold 50.00 is free (`>=`); a mixed-rate package sums each line's gross at its own rate; a business buyer with net prices gets the same outcome as a consumer for the same goods; two vendor packages of 30.00 each with threshold 50.00 both stay paid (per package, not per cart); the Google feed shipping entry uses the same comparison; ROUND_HALF_UP per line |
 | ORD.1 | Cart, CartLine, guest/user session, merge on login | P1 | 8 | CAT.1 | Cart merge test |
 | ORD.2 | Order, VendorOrder, OrderLine with snapshots, numbering, FSM | P1 | 12 | ORD.1 | Illegal transitions impossible (test) |
 | ORD.3 | `build_checkout` (tax + shipping per vendor), preview and blocking messages | P1 | 12 | TAX.4, SHP.4 | Mixed 3-vendor cart correct |
