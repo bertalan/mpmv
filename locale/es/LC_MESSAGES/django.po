@@ -5598,6 +5598,12 @@ msgstr ""
 "Tareas del marketplace que afectan a todos los vendedores. El menú enumera las secciones que puede"
 " abrir."
 
+#: apps/manager/templates/manager/shop/order.html
+msgid "Masked: this order is kept for tax purposes only, so the buyer's personal data are hidden."
+msgstr ""
+"Ocultos: este pedido se conserva solo con fines fiscales, por eso los datos personales del "
+"comprador están ocultos."
+
 #: apps/catalog/product_pages.py
 msgid "Material"
 msgstr "Material"
@@ -7395,6 +7401,10 @@ msgstr "Pendiente de revisión"
 #: apps/manager/event_image_form.py
 msgid "Permission reference"
 msgstr "Referencia del permiso"
+
+#: apps/manager/templates/manager/shop/order.html
+msgid "Personal data"
+msgstr "Datos personales"
 
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt

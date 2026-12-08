@@ -5647,6 +5647,12 @@ msgstr ""
 "Activités de la place de marché concernant tous les vendeurs. Le menu liste les sections que vous "
 "pouvez ouvrir."
 
+#: apps/manager/templates/manager/shop/order.html
+msgid "Masked: this order is kept for tax purposes only, so the buyer's personal data are hidden."
+msgstr ""
+"Masquées : cette commande n'est conservée qu'à des fins fiscales, les données personnelles de "
+"l'acheteur sont donc cachées."
+
 #: apps/catalog/product_pages.py
 msgid "Material"
 msgstr "Matériau"
@@ -7452,6 +7458,10 @@ msgstr "En attente de vérification"
 #: apps/manager/event_image_form.py
 msgid "Permission reference"
 msgstr "Référence de l'autorisation"
+
+#: apps/manager/templates/manager/shop/order.html
+msgid "Personal data"
+msgstr "Données personnelles"
 
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt

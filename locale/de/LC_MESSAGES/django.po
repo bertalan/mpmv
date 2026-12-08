@@ -5652,6 +5652,12 @@ msgstr ""
 "Marktplatzaufgaben, die alle Verkäufer betreffen. Das Menü listet die Bereiche auf, die Sie öffnen"
 " dürfen."
 
+#: apps/manager/templates/manager/shop/order.html
+msgid "Masked: this order is kept for tax purposes only, so the buyer's personal data are hidden."
+msgstr ""
+"Maskiert: Diese Bestellung wird nur für steuerliche Zwecke aufbewahrt, daher sind die "
+"personenbezogenen Daten des Käufers verborgen."
+
 #: apps/catalog/product_pages.py
 msgid "Material"
 msgstr "Material"
@@ -7463,6 +7469,10 @@ msgstr "Prüfung ausstehend"
 #: apps/manager/event_image_form.py
 msgid "Permission reference"
 msgstr "Genehmigungsreferenz"
+
+#: apps/manager/templates/manager/shop/order.html
+msgid "Personal data"
+msgstr "Personenbezogene Daten"
 
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt

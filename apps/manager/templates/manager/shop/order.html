@@ -3,7 +3,7 @@
 {% comment %}
 One vendor order (ORD.6): what the vendor needs to ship (name, shipping address, lines), the
 tracking data once shipped, and the one action that is legal now. The buyer's e-mail and billing
-data are not shown. Every action is a POST with a CSRF token. No inline script or style.
+data are not shown; a `restricted_tax_only` order shows the name masked (ORD.14). Every action is a POST with a CSRF token. No inline script or style.
 {% endcomment %}
 {% block manager_content %}
   <h1>{% blocktranslate %}Order {{ number }}{% endblocktranslate %}</h1>
@@ -17,6 +17,9 @@ data are not shown. Every action is a POST with a CSRF token. No inline script o
     <dt>{% translate "Status" %}</dt><dd data-order-state>{{ sub.get_state_display }}</dd>
     <dt>{% translate "Placed" %}</dt><dd>{{ placed|date:"SHORT_DATETIME_FORMAT" }}</dd>
     <dt>{% translate "Customer" %}</dt><dd>{{ customer_name }}</dd>
+    {% if privacy_masked %}
+      <dt>{% translate "Personal data" %}</dt><dd data-privacy-masked>{% translate "Masked: this order is kept for tax purposes only, so the buyer's personal data are hidden." %}</dd>
+    {% endif %}
     {% if show_address %}
       <dt>{% translate "Ship to" %}</dt>
       <dd>{% for line in address %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% if country %}<br>{{ country }}{% endif %}</dd>
