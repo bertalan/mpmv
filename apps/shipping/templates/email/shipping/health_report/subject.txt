@@ -1,0 +1,1 @@
+{% load i18n %}{% if count %}{% blocktranslate count counter=count %}Shipping health check: {{ counter }} problem{% plural %}Shipping health check: {{ counter }} problems{% endblocktranslate %}{% else %}{% translate "Shipping health check: all clear" %}{% endif %}
