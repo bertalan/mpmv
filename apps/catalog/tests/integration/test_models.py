@@ -103,7 +103,7 @@ def test_an_empty_match_key_is_refused_by_the_database() -> None:
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("kind", "bundle"),
+        ("kind", "gift"),
         ("status", "deleted"),
         ("sales_mode", "auction"),
         ("fiscal_category", "zero"),

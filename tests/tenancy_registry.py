@@ -34,6 +34,8 @@ from apps.cart.models import CartLine
 from apps.cart.tests.factories import CartLineFactory
 from apps.catalog.models import (
     BrandBatch,
+    Bundle,
+    BundleComponent,
     PriceHistory,
     Product,
     ProductAttribute,
@@ -48,6 +50,8 @@ from apps.catalog.models import (
 )
 from apps.catalog.tests.factories import (
     BrandBatchFactory,
+    BundleComponentFactory,
+    BundleFactory,
     PriceHistoryFactory,
     ProductAttributeFactory,
     ProductFactory,
@@ -279,6 +283,9 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     ),
     BrandBatch: lambda vendor: BrandBatchFactory.create(vendor=vendor),
     SkuAlias: lambda vendor: renamed_product_alias(vendor),
+    # CAT.16: a bundle belongs to the vendor of its product; a component row to the bundle's.
+    Bundle: lambda vendor: BundleFactory.create(product__vendor=vendor),
+    BundleComponent: lambda vendor: BundleComponentFactory.create(bundle__product__vendor=vendor),
     ProductImage: lambda vendor: ProductImageFactory.create(
         product=ProductFactory.create(vendor=vendor)
     ),
@@ -1053,6 +1060,14 @@ ENDPOINTS: dict[str, Access] = {
     "manager:platform:amendment_settings": StaffOnly(
         "The amendment settings in force (ORD.20 part 3): platform configuration, no vendor "
         "data; the configuration role and the platform owner only."
+    ),
+    "manager:platform:config": StaffOnly(
+        "Configuration and tax (ARC.24): the operator settings and their versions, platform "
+        "configuration with no vendor data; the configuration role and the platform owner only."
+    ),
+    "manager:platform:config_identity": StaffOnly(
+        "The operator's identity and contact settings with a dry-run preview (ARC.24): the "
+        "configuration role only; the POST needs the operator_config session level."
     ),
     "manager:platform:trust_rules": StaffOnly(
         "The trust rules versions (TRU.1 part 2): platform configuration, no vendor data; the "
