@@ -3147,6 +3147,16 @@ msgstr "Giorni di preavviso"
 msgid "Days of notice before deletion"
 msgstr "Giorni di preavviso prima della cancellazione"
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "Dear %(customer_name)s,"
+msgstr "Gentile %(customer_name)s,"
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "Dear customer,"
+msgstr "Gentile cliente,"
+
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "Debits"
 msgstr "Addebiti"
@@ -6901,6 +6911,10 @@ msgstr "Ordine %(order_number)s: conferma di %(vendor_name)s"
 #: apps/orders/templates/email/orders/vendor_order_cancelled/subject.txt
 msgid "Order %(order_number)s: part of your order was cancelled"
 msgstr "Ordine %(order_number)s: una parte del tuo ordine è stata annullata"
+
+#: apps/orders/templates/email/orders/payment_incomplete/subject.txt
+msgid "Order %(order_number)s: payment not completed"
+msgstr "Ordine %(order_number)s: pagamento non completato"
 
 #: apps/orders/templates/email/orders/rest_cancelled/subject.txt
 msgid "Order %(order_number)s: the rest of your order was cancelled, full refund"
@@ -11022,6 +11036,15 @@ msgstr ""
 "L'elemento accanto a cui mettere questo. Lascialo vuoto per metterlo al livello più alto "
 "dell'elenco."
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid ""
+"The items are held for you until %(deadline)s. After that time the items are released and the "
+"order may be cancelled."
+msgstr ""
+"Gli articoli sono riservati per Lei fino a %(deadline)s. Dopo tale termine gli articoli vengono "
+"rilasciati e l’ordine può essere annullato."
+
 #: apps/ingest/models.py
 msgid ""
 "The kind of catalogue object this term stands for. Leave it empty when the term stands for a plain"
@@ -11869,6 +11892,15 @@ msgstr "la passkey non è stata accettata"
 #: apps/vendors/views.py
 msgid "The password or the authentication code is not correct."
 msgstr "La password o il codice di autenticazione non è corretto."
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid ""
+"The payment for order %(order_number)s was not completed, so nothing has been charged and the "
+"order is still waiting for payment."
+msgstr ""
+"Il pagamento dell’ordine %(order_number)s non è stato completato: non Le è stato addebitato nulla "
+"e l’ordine è ancora in attesa di pagamento."
 
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
 msgid "The payment form could not be loaded. Please reload this page in a moment."
@@ -13436,6 +13468,13 @@ msgstr ""
 "È un ordine aziendale, quindi l’indirizzo non si può spostare a %(place)s senza un nuovo controllo"
 " della partita IVA per quella destinazione, che le modifiche non gestiscono ancora."
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "This is a service message about an order you placed. It is not an advertisement."
+msgstr ""
+"Questo è un messaggio di servizio relativo a un ordine da Lei effettuato. Non è una comunicazione "
+"pubblicitaria."
+
 #: apps/orders/amendments.py
 msgid "This is a substantial change: it needs the customer's acceptance first."
 msgstr "Questa è una modifica sostanziale: serve prima l’accettazione del cliente."
@@ -14089,6 +14128,11 @@ msgid ""
 msgstr ""
 "Per rispettare il termine di recesso, è sufficiente che Lei invii la comunicazione relativa "
 "all'esercizio del diritto di recesso prima della scadenza del periodo di recesso."
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "To try the payment again, open your order here:"
+msgstr "Per riprovare il pagamento, apra il Suo ordine qui:"
 
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid ""

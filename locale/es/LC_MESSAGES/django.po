@@ -3149,6 +3149,16 @@ msgstr "Días de antelación"
 msgid "Days of notice before deletion"
 msgstr "Días de aviso antes de la eliminación"
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "Dear %(customer_name)s,"
+msgstr "Estimado/a %(customer_name)s:"
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "Dear customer,"
+msgstr "Estimado/a cliente:"
+
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "Debits"
 msgstr "Cargos"
@@ -6906,6 +6916,10 @@ msgstr "Pedido %(order_number)s: confirmación de %(vendor_name)s"
 #: apps/orders/templates/email/orders/vendor_order_cancelled/subject.txt
 msgid "Order %(order_number)s: part of your order was cancelled"
 msgstr "Pedido %(order_number)s: una parte de tu pedido se ha cancelado"
+
+#: apps/orders/templates/email/orders/payment_incomplete/subject.txt
+msgid "Order %(order_number)s: payment not completed"
+msgstr "Pedido %(order_number)s: pago no completado"
 
 #: apps/orders/templates/email/orders/rest_cancelled/subject.txt
 msgid "Order %(order_number)s: the rest of your order was cancelled, full refund"
@@ -11010,6 +11024,15 @@ msgstr ""
 "El elemento junto al que colocar este. Déjelo vacío para colocarlo en el nivel superior de la "
 "lista."
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid ""
+"The items are held for you until %(deadline)s. After that time the items are released and the "
+"order may be cancelled."
+msgstr ""
+"Los artículos están reservados para usted hasta el %(deadline)s. Transcurrido ese plazo, los "
+"artículos se liberan y el pedido puede cancelarse."
+
 #: apps/ingest/models.py
 msgid ""
 "The kind of catalogue object this term stands for. Leave it empty when the term stands for a plain"
@@ -11857,6 +11880,15 @@ msgstr "la clave de acceso (passkey) no ha sido aceptada"
 #: apps/vendors/views.py
 msgid "The password or the authentication code is not correct."
 msgstr "La contraseña o el código de autenticación no es correcto."
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid ""
+"The payment for order %(order_number)s was not completed, so nothing has been charged and the "
+"order is still waiting for payment."
+msgstr ""
+"El pago del pedido %(order_number)s no se ha completado: no se le ha cobrado nada y el pedido "
+"sigue pendiente de pago."
 
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
 msgid "The payment form could not be loaded. Please reload this page in a moment."
@@ -13434,6 +13466,11 @@ msgstr ""
 "Este es un pedido de empresa, por lo que la dirección no puede trasladarse a %(place)s sin una "
 "nueva comprobación del número de IVA para ese destino, que las modificaciones todavía no admiten."
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "This is a service message about an order you placed. It is not an advertisement."
+msgstr "Este es un mensaje de servicio sobre un pedido que usted realizó. No es publicidad."
+
 #: apps/orders/amendments.py
 msgid "This is a substantial change: it needs the customer's acceptance first."
 msgstr "Este es un cambio sustancial: necesita antes la aceptación del cliente."
@@ -14090,6 +14127,11 @@ msgid ""
 msgstr ""
 "Para cumplir el plazo de desistimiento, basta con que la comunicación relativa al ejercicio por su"
 " parte de este derecho sea enviada antes de que venza el plazo correspondiente."
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "To try the payment again, open your order here:"
+msgstr "Para volver a intentar el pago, abra su pedido aquí:"
 
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid ""

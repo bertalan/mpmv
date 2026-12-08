@@ -3187,6 +3187,16 @@ msgstr "Tage Vorlaufzeit"
 msgid "Days of notice before deletion"
 msgstr "Tage Vorankündigung vor der Löschung"
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "Dear %(customer_name)s,"
+msgstr "Guten Tag %(customer_name)s,"
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "Dear customer,"
+msgstr "Guten Tag,"
+
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "Debits"
 msgstr "Belastungen"
@@ -6967,6 +6977,10 @@ msgstr "Bestellung %(order_number)s: Bestätigung von %(vendor_name)s"
 #: apps/orders/templates/email/orders/vendor_order_cancelled/subject.txt
 msgid "Order %(order_number)s: part of your order was cancelled"
 msgstr "Bestellung %(order_number)s: Ein Teil deiner Bestellung wurde storniert"
+
+#: apps/orders/templates/email/orders/payment_incomplete/subject.txt
+msgid "Order %(order_number)s: payment not completed"
+msgstr "Bestellung %(order_number)s: Zahlung nicht abgeschlossen"
 
 #: apps/orders/templates/email/orders/rest_cancelled/subject.txt
 msgid "Order %(order_number)s: the rest of your order was cancelled, full refund"
@@ -11118,6 +11132,15 @@ msgstr ""
 "Das Element, neben dem dieses platziert werden soll. Lassen Sie das Feld leer, um dieses auf der "
 "obersten Ebene der Liste zu platzieren."
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid ""
+"The items are held for you until %(deadline)s. After that time the items are released and the "
+"order may be cancelled."
+msgstr ""
+"Die Artikel sind bis %(deadline)s für Sie reserviert. Danach werden die Artikel wieder "
+"freigegeben, und die Bestellung kann storniert werden."
+
 #: apps/ingest/models.py
 msgid ""
 "The kind of catalogue object this term stands for. Leave it empty when the term stands for a plain"
@@ -11984,6 +12007,15 @@ msgstr "der Passkey wurde nicht akzeptiert"
 #: apps/vendors/views.py
 msgid "The password or the authentication code is not correct."
 msgstr "Das Passwort oder der Authentifizierungscode ist nicht korrekt."
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid ""
+"The payment for order %(order_number)s was not completed, so nothing has been charged and the "
+"order is still waiting for payment."
+msgstr ""
+"Die Zahlung für Bestellung %(order_number)s wurde nicht abgeschlossen. Es wurde Ihnen nichts "
+"berechnet, und die Bestellung wartet weiterhin auf die Zahlung."
 
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
 msgid "The payment form could not be loaded. Please reload this page in a moment."
@@ -13575,6 +13607,13 @@ msgstr ""
 "Dies ist eine Geschäftsbestellung, daher kann die Adresse nicht nach %(place)s verlegt werden, "
 "ohne die USt-IdNr. für dieses Ziel erneut zu prüfen, was Änderungen noch nicht unterstützen."
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "This is a service message about an order you placed. It is not an advertisement."
+msgstr ""
+"Dies ist eine Servicemitteilung zu einer von Ihnen aufgegebenen Bestellung. Es handelt sich nicht "
+"um Werbung."
+
 #: apps/orders/amendments.py
 msgid "This is a substantial change: it needs the customer's acceptance first."
 msgstr "Dies ist eine wesentliche Änderung: Sie erfordert zuerst die Zustimmung des Kunden."
@@ -14257,6 +14296,11 @@ msgid ""
 msgstr ""
 "Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des "
 "Widerrufsrechts vor Ablauf der Widerrufsfrist absenden."
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "To try the payment again, open your order here:"
+msgstr "Um die Zahlung erneut zu versuchen, öffnen Sie Ihre Bestellung hier:"
 
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid ""
