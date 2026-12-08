@@ -580,6 +580,8 @@ OWNER_ONLY_WEB = frozenset(
         "manager:shop:document_results",
         "manager:shop:document_chosen",
         "manager:shop:link_choose",
+        "manager:shop:tax_regime",  # VEN.11 (`tax_regime`)
+        "manager:shop:tax_regime_withdraw",
     }
 )
 
