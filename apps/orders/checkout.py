@@ -392,6 +392,23 @@ def _package(
         decisions = [
             tax_engine.resolve_goods_tax(ctx, line.product.fiscal_category) for line in cart_lines
         ]
+        # The free-shipping threshold reads the CONSUMER gross, so a business buyer (reverse
+        # charge, net prices) meets it on the same goods as a consumer (SHP.17).
+        consumer_ctx = (
+            ctx
+            if not customer_vat
+            else tax_services.build_tax_context(
+                vendor,
+                destination_country=destination.country,
+                destination_postcode=destination.postcode or None,
+                customer_vat=None,
+                at=now,
+            )
+        )
+        consumer_decisions = [
+            tax_engine.resolve_goods_tax(consumer_ctx, line.product.fiscal_category)
+            for line in cart_lines
+        ]
     except (tax_engine.BlockingTaxError, InvalidCountry, LookupError) as error:
         return stop(
             engine.BLOCKED,
@@ -419,8 +436,12 @@ def _package(
                 weight_kg=_unit_weight(line.product, line.variant),
                 quantity=line.quantity,
                 net_goods=round_line(i.unit_price_net * i.quantity - i.discount_net),
+                # Before any coupon, each line at its own consumer rate (SHP.17).
+                gross_goods=tax_engine.gross_amount(
+                    round_line(i.unit_price_net * i.quantity), consumer.rate
+                ),
             )
-            for line, i in zip(cart_lines, inputs, strict=True)
+            for line, i, consumer in zip(cart_lines, inputs, consumer_decisions, strict=True)
         ),
     )
     outcome = quote_shipping(
