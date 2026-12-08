@@ -608,3 +608,50 @@ def test_a_country_skipped_by_the_shipping_export_is_logged_and_reported(
     # Its only country is skipped: no shipping entry, so the item is left out, never listed bare.
     assert report.left_out == {"no_shipping_method": 1}
     assert _items("en") == []
+
+
+# --- Variants and checkout's shipping rules (lane-a review of #1238) ---------------------------
+
+
+def test_a_variant_whose_price_reaches_the_threshold_ships_free_like_checkout(
+    vendor: Vendor,
+) -> None:
+    """Checkout compares the variant's own net price (its override, else the product's) with the
+    method's threshold: the 20.00 variant reaches 15.00 and ships at 0.00, the 10.00 one pays."""
+    _ships(vendor, free_shipping_threshold=D("15.00"))
+    _variable(vendor)
+    found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
+    assert found["MPN-s"].findtext("g:shipping/g:price", namespaces=NS) == "12.08 EUR"
+    assert found["MPN-l"].findtext("g:shipping/g:price", namespaces=NS) == "0.00 EUR"
+
+
+def test_a_variant_with_a_zero_weight_override_is_left_out_and_counted(vendor: Vendor) -> None:
+    """An override of 0 is a weight of 0 (checkout's `_unit_weight`): NO_WEIGHT, no quote."""
+    from apps.seo.feed import feed_report
+
+    _ships(vendor)
+    item = _variable(vendor)
+    item.variants.filter(sku__startswith="V-S").update(weight_kg_override=D("0"))
+    assert set(_ids_by_mpn()) == {"MPN-l"}
+    assert feed_report("en").left_out == {"no_weight": 1}
+
+
+def test_a_variant_override_beyond_the_last_band_is_left_out_and_counted(vendor: Vendor) -> None:
+    """40 kg against a 0-5 kg band and the QUOTE policy: checkout asks for a quote."""
+    from apps.seo.feed import feed_report
+
+    _ships(vendor)
+    item = _variable(vendor)
+    item.variants.filter(sku__startswith="V-L").update(weight_kg_override=D("40.000"))
+    assert set(_ids_by_mpn()) == {"MPN-s"}
+    assert feed_report("en").left_out == {"no_shipping_for_weight": 1}
+
+
+def test_the_legacy_id_passes_on_when_checkout_cannot_ship_the_first_variant(
+    vendor: Vendor,
+) -> None:
+    _ships(vendor)
+    item = _variable(vendor)
+    Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
+    item.variants.filter(sku__startswith="V-S").update(weight_kg_override=D("0"))
+    assert _ids_by_mpn() == {"MPN-l": "4412"}

@@ -866,6 +866,22 @@ def test_a_variant_weight_override_is_priced_at_the_override() -> None:
     )
 
 
+def test_a_variant_price_over_the_threshold_ships_free_like_checkout() -> None:
+    """The variant's own net price (override, else the product's) meets the threshold."""
+    vendor, method, (product,) = _banded_vendor("0.500")
+    method.free_shipping_threshold = D("100.00")
+    method.save()
+    product.kind = Product.Kind.VARIABLE
+    product.save()
+    rich = VariantFactory.create(product=product, price_net_override=D("150.00"), stock_qty=10)
+    plain = VariantFactory.create(product=product, stock_qty=10)  # the product's 50.00
+    result = merchant_shipping_gross([vendor])
+    free = _real_checkout(vendor, "IT", "00100", product=product, variant=rich)
+    paid = _real_checkout(vendor, "IT", "00100", product=product, variant=plain)
+    assert _feed_price(result, "0.500", price_net=D("150.00")) == free == D("0.00")
+    assert _feed_price(result, "0.500", price_net=D("50.00")) == paid == D("12.81")
+
+
 def test_a_product_without_weight_is_reported_and_gets_no_shipping() -> None:
     vendor, _m, (_light, bare) = _banded_vendor("0.500", "0.100")
     bare.weight_kg = None
