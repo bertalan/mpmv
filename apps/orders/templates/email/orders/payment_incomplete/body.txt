@@ -1,6 +1,6 @@
 {% load i18n %}{% if customer_name %}{% blocktranslate %}Dear {{ customer_name }},{% endblocktranslate %}{% else %}{% translate "Dear customer," %}{% endif %}
 
-{% blocktranslate %}The payment for order {{ order_number }} was not completed, so nothing has been charged and the order is still waiting for payment.{% endblocktranslate %}
+{% blocktranslate %}The payment for order {{ order_number }} was not completed and the order is still waiting for payment. If your bank shows a pending amount, it is a temporary hold that is released automatically.{% endblocktranslate %}
 
 {% blocktranslate %}The items are held for you until {{ deadline }}. After that time the items are released and the order may be cancelled.{% endblocktranslate %}
 

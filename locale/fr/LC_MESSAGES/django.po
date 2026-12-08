@@ -12042,11 +12042,13 @@ msgstr "Le mot de passe ou le code d'authentification n'est pas correct."
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid ""
-"The payment for order %(order_number)s was not completed, so nothing has been charged and the "
-"order is still waiting for payment."
+"The payment for order %(order_number)s was not completed and the order is still waiting for "
+"payment. If your bank shows a pending amount, it is a temporary hold that is released "
+"automatically."
 msgstr ""
-"Le paiement de la commande %(order_number)s n’a pas été finalisé : rien ne t’a été débité et la "
-"commande est toujours en attente de paiement."
+"Le paiement de la commande %(order_number)s n’a pas été finalisé et la commande est toujours en "
+"attente de paiement. Si ta banque affiche un montant en attente, il s’agit d’une retenue "
+"temporaire qui est levée automatiquement."
 
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
 msgid "The payment form could not be loaded. Please reload this page in a moment."

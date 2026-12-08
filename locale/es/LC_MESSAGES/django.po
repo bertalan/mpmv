@@ -11939,11 +11939,12 @@ msgstr "La contraseña o el código de autenticación no es correcto."
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
 #: apps/orders/templates/email/orders/payment_incomplete/body.txt
 msgid ""
-"The payment for order %(order_number)s was not completed, so nothing has been charged and the "
-"order is still waiting for payment."
+"The payment for order %(order_number)s was not completed and the order is still waiting for "
+"payment. If your bank shows a pending amount, it is a temporary hold that is released "
+"automatically."
 msgstr ""
-"El pago del pedido %(order_number)s no se ha completado: no se te ha cobrado nada y el pedido "
-"sigue pendiente de pago."
+"El pago del pedido %(order_number)s no se ha completado y el pedido sigue pendiente de pago. Si tu"
+" banco muestra un importe pendiente, es una retención temporal que se libera automáticamente."
 
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
 msgid "The payment form could not be loaded. Please reload this page in a moment."

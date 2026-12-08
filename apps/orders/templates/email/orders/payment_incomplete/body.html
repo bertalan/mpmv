@@ -2,7 +2,7 @@
 <html lang="{{ email_language }}">
 <body>
 <p>{% if customer_name %}{% blocktranslate %}Dear {{ customer_name }},{% endblocktranslate %}{% else %}{% translate "Dear customer," %}{% endif %}</p>
-<p>{% blocktranslate %}The payment for order {{ order_number }} was not completed, so nothing has been charged and the order is still waiting for payment.{% endblocktranslate %}</p>
+<p>{% blocktranslate %}The payment for order {{ order_number }} was not completed and the order is still waiting for payment. If your bank shows a pending amount, it is a temporary hold that is released automatically.{% endblocktranslate %}</p>
 <p>{% blocktranslate %}The items are held for you until {{ deadline }}. After that time the items are released and the order may be cancelled.{% endblocktranslate %}</p>
 <p>{% translate "To try the payment again, open your order here:" %} <a href="{{ retry_url }}">{{ retry_url }}</a></p>
 <p>{% translate "This is a service message about an order you placed. It is not an advertisement." %}</p>
