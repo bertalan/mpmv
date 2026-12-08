@@ -47,6 +47,7 @@ EVENT_FILES = (
             "event_page",
             "event_past",
             "_filters",
+            "_fitment_badge",
             "_links",
             "_results",
             "_summary",
@@ -69,9 +70,11 @@ SCOPES = (
     "apps/catalog/templates/email",  # brand rejected notice to the vendor (I18N.20 3c)
     "apps/core/templates/email",  # the operations alert to staff (I18N.20 3c)
     "apps/orders/customer_views.py",  # the customer area labels (ORD.7)
+    "apps/orders/simulator_views.py",  # the staff cart simulator form (SHP.7)
     "apps/compliance/forms.py",  # WithdrawalLookupForm (CMP.6): its help texts are translated
     "apps/compliance/views.py",  # withdrawal and notice errors, the form PDF 503 (I18N.20)
     "apps/compliance/templates/email",  # the compliance emails (I18N.20 3c)
+    "apps/shipping/templates/email",  # the shipping health report email (SHP.8)
     "apps/vendors/admin.py",  # help texts of the plan and commission rule forms (ARC.30)
     "apps/cms/models.py",  # HelpEntry (ARC.32): its help texts are translated
     "apps/vendors/models.py",
