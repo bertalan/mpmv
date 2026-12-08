@@ -3405,6 +3405,16 @@ msgstr "Jours de préavis"
 msgid "Days of notice before deletion"
 msgstr "Jours de préavis avant la suppression"
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "Dear %(customer_name)s,"
+msgstr "Salut %(customer_name)s,"
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "Dear customer,"
+msgstr "Salut,"
+
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "Debits"
 msgstr "Débits"
@@ -7450,6 +7460,10 @@ msgstr "Commande %(order_number)s : confirmation de %(vendor_name)s"
 #: apps/orders/templates/email/orders/vendor_order_cancelled/subject.txt
 msgid "Order %(order_number)s: part of your order was cancelled"
 msgstr "Commande %(order_number)s : une partie de ta commande a été annulée"
+
+#: apps/orders/templates/email/orders/payment_incomplete/subject.txt
+msgid "Order %(order_number)s: payment not completed"
+msgstr "Commande %(order_number)s : paiement non finalisé"
 
 #: apps/orders/templates/email/orders/rest_cancelled/subject.txt
 msgid "Order %(order_number)s: the rest of your order was cancelled, full refund"
@@ -11864,6 +11878,15 @@ msgstr ""
 "L'élément à côté duquel placer celui-ci. Laissez vide pour le placer au niveau le plus élevé de la"
 " liste."
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid ""
+"The items are held for you until %(deadline)s. After that time the items are released and the "
+"order may be cancelled."
+msgstr ""
+"Les articles sont réservés pour toi jusqu’au %(deadline)s. Passé ce délai, les articles sont "
+"libérés et la commande peut être annulée."
+
 #: apps/ingest/models.py
 msgid ""
 "The kind of catalogue object this term stands for. Leave it empty when the term stands for a plain"
@@ -12749,6 +12772,17 @@ msgstr "la clé d'accès n'a pas été acceptée"
 #: apps/vendors/views.py
 msgid "The password or the authentication code is not correct."
 msgstr "Le mot de passe ou le code d'authentification n'est pas correct."
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid ""
+"The payment for order %(order_number)s was not completed and the order is still waiting for "
+"payment. If your bank shows a pending amount, it is a temporary hold that is released "
+"automatically."
+msgstr ""
+"Le paiement de la commande %(order_number)s n’a pas été finalisé et la commande est toujours en "
+"attente de paiement. Si ta banque affiche un montant en attente, il s’agit d’une retenue "
+"temporaire qui est levée automatiquement."
 
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
 msgid "The payment form could not be loaded. Please reload this page in a moment."
@@ -14432,6 +14466,13 @@ msgstr ""
 "sans une nouvelle vérification du numéro de TVA pour cette destination, que les modifications ne "
 "prennent pas encore en charge."
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "This is a service message about an order you placed. It is not an advertisement."
+msgstr ""
+"Ceci est un message de service concernant une commande que tu as passée. Il ne s’agit pas d’une "
+"publicité."
+
 #: apps/orders/amendments.py
 msgid "This is a substantial change: it needs the customer's acceptance first."
 msgstr ""
@@ -15143,6 +15184,11 @@ msgstr ""
 "Pour que le délai de rétractation soit respecté, il suffit que vous transmettiez votre "
 "communication relative à l'exercice du droit de rétractation avant l'expiration du délai de "
 "rétractation."
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "To try the payment again, open your order here:"
+msgstr "Pour essayer à nouveau le paiement, ouvre ta commande ici :"
 
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid ""
