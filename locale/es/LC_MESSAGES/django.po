@@ -3800,6 +3800,10 @@ msgstr "Eventos"
 msgid "Events awaiting review"
 msgstr "Eventos pendientes de revisión"
 
+#: apps/events/templates/events/_filters.html
+msgid "Events for everyone, with no vehicle, are left out."
+msgstr "Los eventos para todos, sin vehículo, no se muestran."
+
 #: apps/events/templates/events/event_calendar.html
 msgid "Events in %(month)s"
 msgstr "Eventos de %(month)s"
@@ -6598,6 +6602,10 @@ msgid ""
 msgstr ""
 "Solo las marcas aprobadas tienen una página pública y pueden ser elegidas por cualquier vendedor. "
 "Para revisar una propuesta, use las acciones de aprobación, rechazo y fusión. Ejemplo: Aprobada."
+
+#: apps/events/templates/events/_filters.html
+msgid "Only events for my garage"
+msgstr "Solo eventos para mi garaje"
 
 #: apps/events/templates/events/_filters.html
 msgid "Only events in %(language)s"
