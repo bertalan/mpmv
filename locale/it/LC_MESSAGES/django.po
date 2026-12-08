@@ -2440,6 +2440,7 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Scegli una licenza"
 
+#: apps/accounts/templates/email/accounts/password_reset/body.html
 #: apps/accounts/templates/email/accounts/activation_link/body.html
 msgid "Choose a new password"
 msgstr "Scegli una nuova password"
@@ -4827,6 +4828,11 @@ msgid ""
 msgstr ""
 "Con la presente io/noi (*) notifico/notifichiamo (*) il mio/nostro (*) recesso dal contratto di "
 "vendita dei seguenti beni (*)"
+
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid "If it was not you, ignore this email: your password stays as it is."
+msgstr "Se non sei stato tu, ignora questa email: la tua password resta quella di prima."
 
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid ""
@@ -8559,6 +8565,10 @@ msgstr "Rivenditore: acquistiamo i prodotti per rivenderli"
 msgid "Reset only switches the active vehicle off. Your profiles are kept."
 msgstr "L'azzeramento disattiva soltanto il veicolo attivo. I tuoi profili restano."
 
+#: apps/accounts/templates/email/accounts/password_reset/subject.txt
+msgid "Reset your password"
+msgstr "Reimposta la tua password"
+
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
 msgid "Reset: show everything"
@@ -9583,6 +9593,13 @@ msgstr "Risolvi i punti qui sopra per continuare."
 #: themes/ride/templates/orders/_review_actions.html
 msgid "Solve the points above to place the order."
 msgstr "Risolvi i punti qui sopra per confermare l'ordine."
+
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid ""
+"Someone asked to reset the password of your account. If it was you, open the link below within "
+"%(expires_minutes)s minutes and choose a new one."
+msgstr "Qualcuno ha chiesto di reimpostare la password del tuo account. Se sei stato tu, apri il link qui sotto entro %(expires_minutes)s minuti e scegline una nuova."
 
 #: apps/vendors/templates/email/vendors/application_exists/body.html
 #: apps/vendors/templates/email/vendors/application_exists/body.txt

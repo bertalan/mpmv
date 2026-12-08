@@ -2468,6 +2468,7 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Lizenz auswählen"
 
+#: apps/accounts/templates/email/accounts/password_reset/body.html
 #: apps/accounts/templates/email/accounts/activation_link/body.html
 msgid "Choose a new password"
 msgstr "Neues Passwort wählen"
@@ -4880,6 +4881,11 @@ msgid ""
 msgstr ""
 "Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der "
 "folgenden Waren (*)"
+
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid "If it was not you, ignore this email: your password stays as it is."
+msgstr "Wenn du das nicht warst, ignoriere diese E-Mail: Dein Passwort bleibt, wie es ist."
 
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid ""
@@ -8639,6 +8645,10 @@ msgstr "Wiederverkäufer: Wir kaufen die Produkte zum Weiterverkauf"
 msgid "Reset only switches the active vehicle off. Your profiles are kept."
 msgstr "Das Zurücksetzen schaltet nur das aktive Fahrzeug ab. Deine Profile bleiben erhalten."
 
+#: apps/accounts/templates/email/accounts/password_reset/subject.txt
+msgid "Reset your password"
+msgstr "Setz dein Passwort zurück"
+
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
 msgid "Reset: show everything"
@@ -9671,6 +9681,13 @@ msgstr "Behebe die obigen Punkte, um fortzufahren."
 #: themes/ride/templates/orders/_review_actions.html
 msgid "Solve the points above to place the order."
 msgstr "Behebe die obigen Punkte, um die Bestellung aufzugeben."
+
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid ""
+"Someone asked to reset the password of your account. If it was you, open the link below within "
+"%(expires_minutes)s minutes and choose a new one."
+msgstr "Jemand hat darum gebeten, das Passwort deines Kontos zurückzusetzen. Wenn du das warst, öffne den Link unten innerhalb von %(expires_minutes)s Minuten und wähle ein neues."
 
 #: apps/vendors/templates/email/vendors/application_exists/body.html
 #: apps/vendors/templates/email/vendors/application_exists/body.txt

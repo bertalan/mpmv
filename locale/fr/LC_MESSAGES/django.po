@@ -2458,6 +2458,7 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Choisissez une licence"
 
+#: apps/accounts/templates/email/accounts/password_reset/body.html
 #: apps/accounts/templates/email/accounts/activation_link/body.html
 msgid "Choose a new password"
 msgstr "Choisir un nouveau mot de passe"
@@ -4875,6 +4876,11 @@ msgid ""
 msgstr ""
 "Je/Nous (*) vous notifie/notifions (*) par la présente ma/notre (*) rétractation du contrat "
 "portant sur la vente du bien (*) ci-dessous"
+
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid "If it was not you, ignore this email: your password stays as it is."
+msgstr "Si ce n'était pas toi, ignore cet e-mail : ton mot de passe reste inchangé."
 
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid ""
@@ -8628,6 +8634,10 @@ msgstr "Revendeur : nous achetons les produits pour les revendre"
 msgid "Reset only switches the active vehicle off. Your profiles are kept."
 msgstr "La réinitialisation désactive seulement le véhicule actif. Tes profils sont conservés."
 
+#: apps/accounts/templates/email/accounts/password_reset/subject.txt
+msgid "Reset your password"
+msgstr "Réinitialise ton mot de passe"
+
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
 msgid "Reset: show everything"
@@ -9658,6 +9668,13 @@ msgstr "Résolvez les points ci-dessus pour continuer."
 #: themes/ride/templates/orders/_review_actions.html
 msgid "Solve the points above to place the order."
 msgstr "Résolvez les points ci-dessus pour passer la commande."
+
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid ""
+"Someone asked to reset the password of your account. If it was you, open the link below within "
+"%(expires_minutes)s minutes and choose a new one."
+msgstr "Quelqu'un a demandé de réinitialiser le mot de passe de ton compte. Si c'était toi, ouvre le lien ci-dessous dans les %(expires_minutes)s minutes et choisis-en un nouveau."
 
 #: apps/vendors/templates/email/vendors/application_exists/body.html
 #: apps/vendors/templates/email/vendors/application_exists/body.txt
