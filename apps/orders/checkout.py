@@ -28,6 +28,7 @@ from apps.core.countries import InvalidCountry
 from apps.core.money import round_line
 from apps.core.services import flag_enabled
 from apps.shipping import engine as shipping_engine
+from apps.shipping import provinces
 from apps.shipping.services import closure_outlooks, quote_shipping
 from apps.tax import engine as tax_engine
 from apps.tax import prices as tax_prices
@@ -174,6 +175,7 @@ def build_checkout(
     commission_snapshots: Mapping[int, dict[str, Any]] | None = None,
     quotes_enabled: bool = True,
     prices: tax_prices.PriceCheck | None = None,
+    province_confirmed: bool = False,
     now: dt.datetime | None = None,
 ) -> CheckoutPreview:
     """Preview the checkout of `cart` for the delivery address (`line1`, `city`, `postcode`,
@@ -188,7 +190,10 @@ def build_checkout(
     shipping needs a quote (over the last weight band, special area, no weight, SHP.3) is
     `quote`, not priced, with a `needs_quote` message. Before the address, a line without a
     consumer price for the destination of `prices` (the view passes the visitor's, as the product
-    page uses; default `price_check()`) is a `no_price` block (#757). Reads only."""
+    page uses; default `price_check()`) is a `no_price` block (#757). A province the postcode
+    contradicts (ORD.42) is an `address_mismatch` block and nothing is priced; with
+    `province_confirmed` (the customer confirmed the address as written) every package goes the
+    quote way instead. Reads only."""
     now = now or timezone.now()
     billing = dict(billing_address) if billing_address else dict(shipping_address)
     delivery = dict(shipping_address)
@@ -209,6 +214,21 @@ def build_checkout(
             )
         except InvalidCountry:
             missing = ["country"]
+    mismatch = destination is not None and provinces.contradicts(
+        destination.country, destination.postcode, destination.state
+    )
+    if mismatch and not province_confirmed:
+        # ORD.42: the postcode says where the parcel goes; a province against it is corrected
+        # by the customer, never priced (neither as the province nor as the postcode).
+        destination = None
+        blocks.append(
+            _block(
+                engine.ADDRESS_MISMATCH,
+                "The province does not match the postcode: correct one of them.",
+                None,
+                fields=("state",),
+            )
+        )
     if missing:
         blocks.append(
             _block(
@@ -220,7 +240,7 @@ def build_checkout(
         )
 
     unpriced: set[int] = set()  # cart line ids without a consumer price, before the address
-    if destination is None and cart_packages:
+    if destination is None and cart_packages and not mismatch:  # a mismatch: one message only
         prices = prices or cart_services.price_check()  # the tax tables, read once per cart
         unpriced = {
             line.item.pk
@@ -253,6 +273,7 @@ def build_checkout(
             quotes_enabled=quotes_enabled,
             language=language,
             unpriced=unpriced,
+            confirmed_mismatch=mismatch and province_confirmed,
             now=now,
         )
         if not flag_enabled(flags.CHECKOUT, vendor=vendor):
@@ -340,6 +361,7 @@ def _package(
     choice: str | None,
     commission: dict[str, Any],
     quotes_enabled: bool,
+    confirmed_mismatch: bool = False,
     language: str,
     unpriced: set[int],
     now: dt.datetime,
@@ -428,6 +450,14 @@ def _package(
     )
     if isinstance(outcome, shipping_engine.Blocked):
         return stop(engine.BLOCKED, _block(engine.SHIPPING_BLOCKED, outcome.message, vid))
+    if confirmed_mismatch:
+        # ORD.42 escape hatch: the customer confirmed an address whose province the postcode
+        # contradicts (a town the table may not know). No automatic price, which could be the
+        # cheaper one: the seller quotes the shipping (SHP.9), or, without quotes, it is refused.
+        message = "The province does not match the postcode, so the vendor quotes the shipping."
+        if not quotes_enabled:
+            return stop(engine.BLOCKED, _block(engine.SHIPPING_BLOCKED, message, vid))
+        return stop(engine.QUOTE, _block(engine.NEEDS_QUOTE, message, vid))
     if isinstance(outcome, (shipping_engine.NeedsQuote, shipping_engine.IndicativeRates)):
         message = (
             outcome.message
