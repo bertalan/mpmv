@@ -5805,6 +5805,10 @@ msgstr "Mover hacia arriba"
 msgid "MPN"
 msgstr "MPN"
 
+#: apps/orders/ui/forms.py
+msgid "My address is correct as written"
+msgstr "Mi dirección es correcta tal como está"
+
 #: apps/fitment/templates/fitment/garage_account.html
 #: apps/fitment/templates/fitment/garage_choose.html apps/manager/site_map.py
 #: themes/base/templates/components/garage_menu.html
@@ -12359,6 +12363,19 @@ msgstr "No se pudo duplicar el perfil."
 msgid "The profile is deleted for good. This cannot be undone."
 msgstr "El perfil se elimina para siempre. No se puede deshacer."
 
+#: apps/orders/ui/present.py
+msgid "The province does not match the postcode of the delivery address. Correct one of them."
+msgstr ""
+"La provincia no coincide con el código postal de la dirección de entrega. Corrige uno de los dos."
+
+#: apps/orders/amendments.py
+msgid ""
+"The province of the new address does not match its postcode, so the address cannot be changed to "
+"it."
+msgstr ""
+"La provincia de la nueva dirección no coincide con su código postal, por lo que la dirección no se"
+" puede cambiar."
+
 #: apps/orders/ui/forms.py
 msgid "The province or state, where your country uses one. Optional."
 msgstr "La provincia o el estado, si tu país utiliza uno. Opcional."
@@ -13872,6 +13889,15 @@ msgstr ""
 msgid "This product is no longer available."
 msgstr "Este producto ya no está disponible."
 
+#: apps/orders/ui/forms.py
+msgid ""
+"This province does not match the postcode. Check both: the postcode decides the shipping. If your "
+"address is correct as written, tick the box below and the seller will quote the shipping."
+msgstr ""
+"Esta provincia no coincide con el código postal. Revisa ambos: el código postal decide el envío. "
+"Si tu dirección es correcta tal como está, marca la casilla de abajo y el vendedor te enviará un "
+"presupuesto del envío."
+
 #: apps/orders/ui/present.py
 msgid ""
 "This seller sells to businesses only. To buy these items, enter in your business details a VAT "
@@ -14147,6 +14173,14 @@ msgstr ""
 #: apps/compliance/forms.py
 msgid "Tick the box to confirm the statement. Without it the report cannot be sent."
 msgstr "Marque la casilla para confirmar la declaración. Sin ella no se puede enviar la denuncia."
+
+#: apps/orders/ui/forms.py
+msgid ""
+"Tick this only if we tell you that the province does not match the postcode and your address is "
+"right. The seller then confirms the shipping price before you pay."
+msgstr ""
+"Marca esta casilla solo si te indicamos que la provincia no coincide con el código postal y tu "
+"dirección es correcta. El vendedor confirma entonces el coste del envío antes de que pagues."
 
 #: apps/cms/models.py
 msgid ""

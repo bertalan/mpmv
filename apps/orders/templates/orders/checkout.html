@@ -19,6 +19,10 @@
     {% include "components/field.html" with field=form.city only %}
     {% include "components/field.html" with field=form.state only %}
     {% include "components/field.html" with field=form.country only %}
+    {% if form.mismatch_digest %}{# ORD.42: only after a mismatch, bound to that address #}
+    <input type="hidden" name="confirmed_for" value="{{ form.mismatch_digest }}">
+    {% include "components/field.html" with field=form.address_confirmed only %}
+    {% endif %}
     <h2>{% translate "Business purchase" %}</h2>
     {% include "components/field.html" with field=form.is_business only %}
     <div class="checkout-business">
