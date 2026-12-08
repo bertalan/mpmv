@@ -93,8 +93,10 @@ class RegimeRequestsView(_RegimeView):
                 form.add_error(name if name in form.fields else None, problems)
             return self.render_to_response(self.get_context_data(form=form))
         except engine.PendingRequestExists:
-            form.add_error(None, _("A request is already waiting for review. Withdraw it first."))
-            return self.render_to_response(self.get_context_data(form=form))
+            messages.error(
+                request, _("A request is already waiting for review. Withdraw it first.")
+            )
+            return HttpResponseRedirect(reverse(LIST_URL))
         except engine.RegimeChangeNotAllowed:
             raise Http404("Not allowed.") from None
         messages.success(request, _("The request is sent. Our staff will review it."))

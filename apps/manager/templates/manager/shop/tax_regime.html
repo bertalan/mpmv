@@ -10,6 +10,7 @@ A request changes nothing until staff approve it. No inline script or style.
   {% if pending %}
     <h2>{% translate "Request waiting for review" %}</h2>
     <p>{% blocktranslate with regime=pending.get_regime_display date=pending.effective_from|date:"DATE_FORMAT" %}You asked for {{ regime }} from {{ date }}.{% endblocktranslate %}
+      {% if pending.document_reference %}({{ pending.document_reference }}){% endif %}
       <a href="{{ withdraw_url }}">{% translate "Withdraw the request" %}</a></p>
   {% else %}
     <h2>{% translate "Ask for a change" %}</h2>

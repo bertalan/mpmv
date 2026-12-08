@@ -73,12 +73,13 @@ def test_the_owner_submits_a_request_which_waits_for_review(
 def test_a_second_request_while_one_is_pending_is_refused(
     client: Client, owner: User, declared: Vendor
 ) -> None:
-    TaxRegimeChangeRequestFactory.create(vendor=declared, requested_by=owner)
+    TaxRegimeChangeRequestFactory.create(
+        vendor=declared, requested_by=owner, requester_is_owner=False
+    )
     _login(client, owner, declared)
-    response = client.post(URL, _data())
-    assert response.status_code == 200
+    response = client.post(URL, _data(), follow=True)
     assert TaxRegimeChangeRequest.objects.filter(vendor=declared).count() == 1
-    assert b"already" in response.content
+    assert [m.level_tag for m in response.context["messages"]] == ["error"]
 
 
 def test_an_inconsistent_request_shows_the_error_and_stores_nothing(
@@ -94,7 +95,11 @@ def test_the_list_shows_the_history_with_its_status_and_the_review_reason(
     client: Client, owner: User, declared: Vendor
 ) -> None:
     TaxRegimeChangeRequestFactory.create(
-        vendor=declared, requested_by=owner, rejected=True, review_reason="Missing document."
+        vendor=declared,
+        requested_by=owner,
+        requester_is_owner=False,
+        rejected=True,
+        review_reason="Missing document.",
     )
     _login(client, owner, declared)
     page = client.get(URL).content.decode()
@@ -105,7 +110,9 @@ def test_the_list_shows_the_history_with_its_status_and_the_review_reason(
 def test_the_owner_withdraws_a_pending_request(
     client: Client, owner: User, declared: Vendor
 ) -> None:
-    request = TaxRegimeChangeRequestFactory.create(vendor=declared, requested_by=owner)
+    request = TaxRegimeChangeRequestFactory.create(
+        vendor=declared, requested_by=owner, requester_is_owner=False
+    )
     _login(client, owner, declared)
     assert client.get(_withdraw(request)).status_code == 200
     assert client.post(_withdraw(request)).status_code == 302
@@ -118,13 +125,13 @@ def test_a_reviewed_request_cannot_be_withdrawn(
     client: Client, owner: User, declared: Vendor
 ) -> None:
     request = TaxRegimeChangeRequestFactory.create(
-        vendor=declared, requested_by=owner, rejected=True
+        vendor=declared, requested_by=owner, requester_is_owner=False, rejected=True
     )
     _login(client, owner, declared)
     response = client.post(_withdraw(request), follow=True)
     request.refresh_from_db()
     assert request.status == engine.REJECTED
-    assert b"cannot be withdrawn" in response.content
+    assert [m.level_tag for m in response.context["messages"]] == ["error"]
 
 
 def test_another_shops_request_is_a_404(client: Client, owner: User, declared: Vendor) -> None:
