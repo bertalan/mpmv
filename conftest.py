@@ -456,14 +456,19 @@ def consumer_prices(db: None) -> "Iterator[None]":
 
 
 @pytest.fixture(autouse=True)
-def _no_footer_cache_leaks_between_tests() -> "Iterator[None]":
-    """The cached footer (CMS.17) is keyed by site id; a rolled-back site or footer row fires no
-    signal, so the next test would read the previous test's footer."""
-    from apps.cms.footer_cache import drop_footer_cache
+def _no_cache_leaks_between_tests() -> "Iterator[None]":
+    """Every test starts with an empty local cache and no generation memo (ARC.40). A rolled-back
+    row fires no signal, and a rolled-back generation (CMS.17 footer, ARC.32 help) comes back to
+    a number the previous test may have cached a payload under."""
+    from django.core.cache import cache
 
-    drop_footer_cache()
+    from apps.core import cache_generations
+
+    cache.clear()
+    cache_generations.forget()
     yield
-    drop_footer_cache()
+    cache.clear()
+    cache_generations.forget()
 
 
 @pytest.fixture(autouse=True)
