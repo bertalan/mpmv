@@ -4,8 +4,14 @@
 diff and writes nothing), refuses a confirmation without a recent second factor, and a change
 is a new version of the pair with the previous one closed, one AuditLog entry per row.
 Shipping destinations come from `apps.shipping.services` (shipping never imports seo).
+
+SEO.24: enabling a pair creates its Merchant API data source (after the pair is written; a
+failure is logged and `merchant_sync.sync_pair` retries it), disabling one deletes its items and
+data source after the commit (a failure is logged and retried by the next call) and needs
+`confirm_removal=True` when it holds items. The dry-run shows both, with the item count.
 """
 
+import logging
 from collections.abc import Iterable
 
 from django.core.exceptions import ValidationError
@@ -22,8 +28,12 @@ from apps.core.services import run_mutation
 from apps.shipping import services as shipping
 
 from . import feed_pair_engine as engine
+from . import merchant_sources
 from .feed_pair_engine import PairSpec, StepUpRequired
+from .merchant_client import MerchantClient, MerchantError, get_merchant_client
 from .models import FeedPair
+
+logger = logging.getLogger(__name__)
 
 FEED_PAIRS_CHANGED = "seo.feed_pairs.configured"
 MODEL = "seo.feedpair"
@@ -31,6 +41,7 @@ MODEL = "seo.feedpair"
 __all__ = [
     "FEED_PAIRS_CHANGED",
     "PairSpec",
+    "RemovalNotConfirmed",
     "StepUpRequired",
     "current_specs",
     "feed_pairs",
@@ -38,6 +49,19 @@ __all__ = [
     "proposed_pairs",
     "set_feed_pairs",
 ]
+
+
+class RemovalNotConfirmed(Exception):
+    """Disabling pairs that hold Merchant items needs the confirmation of the removal.
+    `counts` maps the pair key ("IT-it") to its item count (`None` when Google could not be
+    asked). A pair whose data source is empty needs no confirmation."""
+
+    def __init__(self, counts: dict[str, int | None]) -> None:
+        self.counts = counts
+        super().__init__(
+            _("Disabling these pairs deletes their items from Google: %(pairs)s.")
+            % {"pairs": ", ".join(sorted(counts))}
+        )
 
 
 def current_pairs() -> list[FeedPair]:
@@ -107,13 +131,16 @@ def set_feed_pairs(
     ctx: AuditContext,
     stepped_up: bool,
     dry_run: bool = False,
+    confirm_removal: bool = False,
+    client: MerchantClient | None = None,
 ) -> ChangeSet:
     """Make each pair of `wanted` as given: new pairs are added, a changed switch is a new
     version. Pairs not mentioned stay as they are.
 
     Refused with `ValidationError` for a non-EU country, a language the site does not serve, or
     a gated language turned on (nothing is written), and with `StepUpRequired` for a
-    confirmation (not a dry-run) without a recent second factor.
+    confirmation (not a dry-run) without a recent second factor, and with `RemovalNotConfirmed`
+    when a disabled pair holds Merchant items and `confirm_removal` is not set.
     """
     site, gated = _languages()
     specs = list({(s.country, s.language): s for s in wanted}.values())
@@ -133,6 +160,7 @@ def set_feed_pairs(
     changes = ChangeSet()
     closing: list[FeedPair] = []
     adding: list[PairSpec] = []
+    disabling: list[PairSpec] = []
     for spec in sorted(specs):
         row = open_rows.get((spec.country, spec.language))
         if row is None:
@@ -142,9 +170,25 @@ def set_feed_pairs(
             changes.update(MODEL, spec.key, {"valid_to": None}, {"valid_to": now})
             changes.create(MODEL, spec.key, _snapshot(spec), supersedes=_snapshot(old))
             closing.append(row)
+            if not spec.enabled:
+                disabling.append(spec)
         else:
             continue
         adding.append(spec)
+
+    enabling = [s for s in adding if s.enabled]
+    remote = client or get_merchant_client()  # building it makes no request
+    counts: dict[str, int | None] = {}
+    for spec in disabling:
+        if merchant_sources.data_source(spec.country, spec.language) is not None:
+            counts[spec.key] = merchant_sources.item_count(spec.country, spec.language, remote)
+    if dry_run:
+        for key, count in counts.items():
+            changes.delete(merchant_sources.MODEL, key, {"items": count})
+        for spec in enabling:
+            changes.create(merchant_sources.MODEL, spec.key, {"data_source": "to be created"})
+    elif any(n != 0 for n in counts.values()) and not confirm_removal:
+        raise RemovalNotConfirmed({k: n for k, n in counts.items() if n != 0})
 
     def apply() -> None:
         for row in closing:
@@ -158,4 +202,14 @@ def set_feed_pairs(
         )
 
     with transaction.atomic():
-        return run_mutation(changes, apply, ctx=ctx, action=FEED_PAIRS_CHANGED, dry_run=dry_run)
+        result = run_mutation(changes, apply, ctx=ctx, action=FEED_PAIRS_CHANGED, dry_run=dry_run)
+    if not dry_run:
+        # After the commit, one pair at a time: the pairs are disabled locally whatever Google
+        # answers, and a data source that could not be deleted is retried by the next call.
+        merchant_sources.purge_disabled(remote, ctx=ctx)
+        for spec in enabling:
+            try:
+                merchant_sources.ensure_data_source(spec.country, spec.language, remote, ctx=ctx)
+            except MerchantError:
+                logger.warning("Merchant data source not created for %s", spec.key)
+    return result
