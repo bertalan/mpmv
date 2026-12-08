@@ -135,8 +135,8 @@ from apps.ingest.tests.factories import (
     SourceVariationFactory,
     SupplierSourceFactory,
 )
-from apps.ledger.models import LedgerEntry, Refund
-from apps.ledger.tests.factories import LedgerEntryFactory, RefundFactory
+from apps.ledger.models import EntryExternalRef, LedgerEntry, Refund
+from apps.ledger.tests.factories import EntryExternalRefFactory, LedgerEntryFactory, RefundFactory
 from apps.orders.models import (
     OrderAmendment,
     OrderEvent,
@@ -196,6 +196,7 @@ from apps.vendors.models import (
     VendorClosure,
     VendorFeatureFlag,
     VendorMember,
+    VendorSlugHistory,
     VendorTranslation,
 )
 from apps.vendors.tests.factories import (
@@ -209,6 +210,7 @@ from apps.vendors.tests.factories import (
     VendorClosureFactory,
     VendorFeatureFlagFactory,
     VendorMemberFactory,
+    VendorSlugHistoryFactory,
     VendorTranslationFactory,
 )
 from tests.tenancy import (
@@ -258,6 +260,7 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     CrossVendorConsent: lambda vendor: CrossVendorConsentFactory.create(vendor=vendor),
     VendorClaim: lambda vendor: VendorClaimFactory.create(vendor=vendor),
     VendorClosure: lambda vendor: VendorClosureFactory.create(vendor=vendor),
+    VendorSlugHistory: lambda vendor: VendorSlugHistoryFactory.create(vendor=vendor),
     Product: lambda vendor: ProductFactory.create(vendor=vendor),
     ProductTranslation: lambda vendor: ProductTranslationFactory.create(
         product=ProductFactory.create(vendor=vendor)
@@ -370,6 +373,10 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     LedgerEntry: lambda vendor: LedgerEntryFactory.create(vendor=vendor),
     # PAY.4: a refund mark of one of the vendor's own orders.
     Refund: lambda vendor: RefundFactory.create(vendor=vendor),
+    # PAY.8: vendor-scoped through its ledger entry (`entry__vendor`)
+    EntryExternalRef: lambda vendor: EntryExternalRefFactory.create(
+        entry__vendor=vendor, entry__kind="transfer_reversal"
+    ),
     OrderLine: lambda vendor: OrderLineFactory.create(vendor_order__vendor=vendor),
     # ORD.20: v1 of one of the vendor's orders, and a draft amendment on such an order.
     VendorOrderVersion: lambda vendor: version_one(vendor),

@@ -809,12 +809,15 @@ FIELD_KEYS_ROTATED = "core.field_keys.rotated"
 
 def _key_label(raw: str) -> str:
     key_id = encryption.key_id_of_raw(raw)
-    return f"key {key_id}" if key_id else "cleartext"
+    if not key_id:
+        return "cleartext"
+    return f"key {key_id}" if crypto.is_row_bound(raw) else f"key {key_id}, column-bound"
 
 
 def rotate_field_keys(*, ctx: AuditContext, dry_run: bool = False) -> ChangeSet:
-    """Re-encrypt with the primary key every encrypted value that uses an older key or is
-    stored in clear (e.g. restored from an old dump). Rows are locked while they are rewritten.
+    """Re-encrypt with the primary key every encrypted value that uses an older key, is stored
+    in clear (e.g. restored from an old dump) or is column-bound (SEC.3 format, before SEC.16):
+    every value written is bound to its row. Rows are locked while they are rewritten.
 
     One change (and one audit entry) per object, naming only key ids: `{"iban": "key k1"}` to
     `{"iban": "key k2"}`, never values. Every value is decrypted first, also on dry-run, so a
@@ -828,15 +831,22 @@ def rotate_field_keys(*, ctx: AuditContext, dry_run: bool = False) -> ChangeSet:
         by_model[column.model].append(column)
 
     changeset = ChangeSet()
-    updates: list[tuple[type[Any], Any, dict[str, str]]] = []
+    updates: list[tuple[type[Any], Any, dict[str, encryption.Sealed]]] = []
     with transaction.atomic():
         for model, columns in by_model.items():
             contexts = {column.field.name: column.context for column in columns}
             for pk, key, stale in encryption.stale_rows(connection, model, columns):
-                plaintext = {
-                    name: keyring.decrypt(raw, context=contexts[name])
-                    if crypto.is_encrypted(raw)
-                    else raw
+                # `key` is the row's public id: the audit key and the row binding (SEC.16).
+                sealed = {
+                    name: encryption.Sealed(
+                        keyring.encrypt(
+                            keyring.decrypt(raw, context=contexts[name], row=key)
+                            if crypto.is_encrypted(raw)
+                            else raw,
+                            context=contexts[name],
+                            row=key,
+                        )
+                    )
                     for name, raw in stale.items()
                 }
                 changeset.update(
@@ -845,11 +855,11 @@ def rotate_field_keys(*, ctx: AuditContext, dry_run: bool = False) -> ChangeSet:
                     {name: _key_label(raw) for name, raw in stale.items()},
                     dict.fromkeys(stale, after_label),
                 )
-                updates.append((model, pk, plaintext))
+                updates.append((model, pk, sealed))
 
         def apply() -> None:
             for model, pk, values in updates:
-                # The fields encrypt with the primary key on the way in.
+                # Sealed above with the primary key and the row; the fields store them as is.
                 model._base_manager.filter(pk=pk).update(**values)
 
         return run_mutation(changeset, apply, ctx=ctx, action=FIELD_KEYS_ROTATED, dry_run=dry_run)
