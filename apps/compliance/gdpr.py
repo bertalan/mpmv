@@ -22,7 +22,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 from django_otp import devices_for_user
 
-from apps.accounts.models import ElevationGrant, User, UserSession
+from apps.accounts.models import ActivationRecipient, ElevationGrant, User, UserSession
 from apps.cart.models import Cart
 from apps.core.audit import AuditContext, record
 from apps.core.changeset import Change, ChangeSet
@@ -197,6 +197,15 @@ def export_customer_data(user: User, *, ctx: AuditContext) -> dict[str, Any]:
         "emails": emails,
         "devices": devices,
         "garage_profiles": garage_profiles.export_profiles(user),
+        "service_messages": [  # CORE.19: which service messages went to the account
+            {
+                "kind": row.kind,
+                "status": row.status,
+                "sent_at": _iso(row.sent_at),
+                "reminder_sent_at": _iso(row.reminder_sent_at),
+            }
+            for row in ActivationRecipient.objects.filter(user=user).order_by("id")
+        ],
         "audit_entries": audit_entries,
     }
     counts = {
@@ -208,6 +217,7 @@ def export_customer_data(user: User, *, ctx: AuditContext) -> dict[str, Any]:
             "emails",
             "devices",
             "garage_profiles",
+            "service_messages",
             "audit_entries",
         )
     }
@@ -332,6 +342,7 @@ def anonymise_customer(
             own.changes.extend(staff_drafts.expire_links_of_customer(locked, now=stamp).changes)
             Cart.objects.filter(user=locked).delete()
             ElevationGrant.objects.filter(user=locked).delete()
+            ActivationRecipient.objects.filter(user=locked).delete()  # CORE.19
             for device in list(devices_for_user(locked, confirmed=None)):
                 device.delete()
             complete = open_orders == 0
