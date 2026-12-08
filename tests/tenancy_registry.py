@@ -606,6 +606,10 @@ ENDPOINTS: dict[str, Access] = {
         "Temporary list of the site's pages for STAGE testing (OPS.12), staff only; a signed-in "
         "non-staff user gets 404."
     ),
+    "shipping_simulator": StaffOnly(
+        "Staff cart simulator (SHP.7): platform staff only, a signed-in non-staff user gets 404; "
+        "it previews a virtual cart and saves nothing."
+    ),
     "levels:options": NoVendorData(OWN_ACCOUNT),
     "levels:window": NoVendorData(OWN_ACCOUNT),
     "levels:once_options": NoVendorData(OWN_ACCOUNT),
