@@ -243,3 +243,61 @@ class Refund(models.Model):
 
     def __str__(self) -> str:
         return f"{self.channel} {self.refunded_gross} ({self.vendor_order_id})"
+
+
+class ReconciliationRun(models.Model):
+    """One nightly ledger <-> provider reconciliation (VEN.8, spec 04 flow 5): the window it
+    checked, its figures and its anomalies. Written once by `reconciliation.run_reconciliation`
+    and never edited. It reports only: staff correct the ledger with a new `adjustment` entry.
+    `ledger_net` and `provider_net` are the money sent to vendors minus the money taken back."""
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    provider = models.CharField(max_length=32)
+    window_start = models.DateTimeField()
+    window_end = models.DateTimeField()
+    matched = models.PositiveIntegerField()
+    pending = models.PositiveIntegerField()
+    ledger_net = MoneyField()
+    provider_net = MoneyField()
+
+    class Meta:
+        ordering = ["-window_end"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "window_end"], name="ledger_reconciliation_one_run_per_night"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(window_end__gt=models.F("window_start")),
+                name="ledger_reconciliation_window_not_empty",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.provider} {self.window_start:%Y-%m-%d} - {self.window_end:%Y-%m-%d}"
+
+    @property
+    def is_clean(self) -> bool:
+        return not self.anomalies.exists()
+
+
+class ReconciliationAnomaly(models.Model):
+    """One difference a run found (`reconciliation_engine.ANOMALY_KINDS`). `ledger_entries` holds
+    the public ids of the ledger entries involved; an amount is None on the side that has none."""
+
+    run = models.ForeignKey(ReconciliationRun, on_delete=models.PROTECT, related_name="anomalies")
+    kind = models.CharField(max_length=40)
+    ref = models.CharField(max_length=128, blank=True)
+    ledger_entries = models.JSONField(default=list, blank=True)
+    account_ref = models.CharField(max_length=128, blank=True)
+    provider_account_ref = models.CharField(max_length=128, blank=True)
+    ledger_amount = MoneyField(null=True, blank=True)
+    provider_amount = MoneyField(null=True, blank=True)
+    detail = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name_plural = "reconciliation anomalies"
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.ref}"
