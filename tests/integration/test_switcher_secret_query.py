@@ -13,6 +13,7 @@ from django.test import Client
 from pytest_django.fixtures import Settings
 
 from apps.cms.services import seed_site
+from tests.i18n import language_prefix, other_language
 
 pytestmark = pytest.mark.django_db
 
@@ -35,11 +36,12 @@ def site() -> None:
 
 @pytest.mark.parametrize("theme", ["base", "ride"])
 @pytest.mark.parametrize("query", QUERIES)
-@pytest.mark.parametrize("url", ["/", "/it/", "/account/login/"])
+@pytest.mark.parametrize("url", ["/", "{other}", "/account/login/"])
 def test_a_secret_in_the_query_string_is_not_echoed(
     client: Client, settings: Settings, theme: str, query: str, url: str
 ) -> None:
     settings.MPMV_THEME_DEFAULT = theme
+    url = url.format(other=f"{language_prefix(other_language())}/")
     key = secrets.token_urlsafe(32)
     response = client.get(url + query.format(key=key))
     assert response.status_code == 200
