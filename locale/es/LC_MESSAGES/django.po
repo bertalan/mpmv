@@ -2428,8 +2428,6 @@ msgid "Choose a licence"
 msgstr "Elija una licencia"
 
 #: apps/accounts/templates/email/accounts/password_reset/body.html
-msgid "Choose a new password"
-msgstr "Elige una contraseña nueva"
 #: apps/accounts/templates/email/accounts/activation_link/body.html
 msgid "Choose a new password"
 msgstr "Elige una nueva contraseña"
