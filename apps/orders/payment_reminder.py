@@ -22,6 +22,7 @@ from apps.core.services import email_language
 from . import payment_reminder_engine as rules
 from .models import Order, PrivacyStatus, StockReservation
 from .notifications import enqueue_email
+from .services import payment_order_ref
 from .tz import business_tz
 
 PAYMENT_INCOMPLETE = "orders.payment_incomplete"
@@ -44,7 +45,7 @@ class Run:
 
 def _candidate(order: Order) -> rules.Candidate:
     failed_at = (
-        AuditLog.objects.filter(action=PAYMENT_FAILED_ACTION, target_key=str(order.public_id))
+        AuditLog.objects.filter(action=PAYMENT_FAILED_ACTION, target_key=payment_order_ref(order))
         .order_by("-created_at")
         .values_list("created_at", flat=True)
         .first()
@@ -71,8 +72,9 @@ def retry_url(order: Order) -> str:
 
 def _deadline_text(deadline: dt.datetime, language: str) -> str:
     with translation.override(email_language(language)):
-        local = timezone.localtime(deadline, business_tz(deadline))
-        return str(formats.date_format(local, "DATETIME_FORMAT"))
+        tz = business_tz(deadline)
+        local = timezone.localtime(deadline, tz)
+        return f"{formats.date_format(local, 'DATETIME_FORMAT')} ({local.tzname()})"
 
 
 def _queue(order: Order, deadline: dt.datetime) -> None:

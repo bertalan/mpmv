@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.catalog.tests.factories import ProductFactory
 from apps.core import services as core_services
-from apps.core.models import OutboxEmail
+from apps.core.models import AuditLog, OutboxEmail
 from apps.orders import payment_reminder as reminder
 from apps.orders import services
 from apps.orders.models import Order, StockReservation
@@ -80,3 +80,21 @@ def test_message_renders_in_each_language_without_marketing(language: str) -> No
     assert order.number in rendered.subject
     assert "/account/orders/" in rendered.text_body
     assert "coupon" not in rendered.text_body.lower()
+
+
+def test_real_payment_failure_restarts_the_clock() -> None:
+    """The failure is audited by the real service path; the reminder must find that entry."""
+    order = waiting(age_minutes=50, hold_minutes=30)
+    failed_at = timezone.now() - dt.timedelta(minutes=5)
+    services.record_payment_failed(services.payment_order_ref(order), ctx=CTX)
+    AuditLog.objects.filter(action=reminder.PAYMENT_FAILED_ACTION).update(created_at=failed_at)
+    assert reminder._candidate(order).failed_at == failed_at
+    # Failed 5 minutes ago: inside the 15 minute minimum, so nothing yet, whatever the order's age.
+    assert reminder.send_due_reminders().sent == 0
+    later = failed_at + dt.timedelta(minutes=20)
+    assert reminder.send_due_reminders(now=later).sent == 1
+
+
+def test_deadline_text_names_the_business_time_zone() -> None:
+    text = reminder._deadline_text(timezone.now(), "en")
+    assert text.endswith(")")

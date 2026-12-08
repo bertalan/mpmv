@@ -1278,7 +1278,7 @@ def start_payment(order: Order, *, ctx: AuditContext, dry_run: bool = False) -> 
         return ""
     try:
         started = import_string(starter)(
-            order_ref=order.transfer_group or order.number,
+            order_ref=payment_order_ref(order),
             amount=order.grand_total,
             currency=CURRENCY,
             idempotency_key=f"order-{order.public_id}",
@@ -1455,6 +1455,12 @@ def _decrement_stock(order: Order, *, ctx: AuditContext) -> None:
         )
     StockReservation.objects.filter(order=order).delete()
     audit_changes(changeset, ctx=ctx, action="orders.stock_decremented")
+
+
+def payment_order_ref(order: Order) -> str:
+    """The reference the payment provider carries for `order`, and the audit target of its payment
+    problems (`orders.payment_failed`...). Writers and readers must both use this."""
+    return order.transfer_group or order.number
 
 
 def record_payment_failed(order_ref: str, *, ctx: AuditContext) -> None:
