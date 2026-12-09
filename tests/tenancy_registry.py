@@ -660,6 +660,20 @@ ENDPOINTS: dict[str, Access] = {
         "Secure action link (CORE.15): a Continue page for a signed token; shows no object.",
         kwargs={"token": "not-a-token"},
     ),
+    "account_recovery:reset": NoVendorData(
+        "Password reset request (CORE.33): asks for an email and shows the same neutral page "
+        "for every address; reads no vendor data."
+    ),
+    "account_recovery:reset_sent": NoVendorData("Static neutral reset page (CORE.33)."),
+    "account_recovery:reset_link": NoVendorData(
+        "Emailed reset link (CORE.33): shows only the generic 'link not valid' page or a "
+        "redirect; reads no vendor data.",
+        kwargs={"token": "not-a-token"},
+    ),
+    "account_recovery:reset_set": NoVendorData(
+        "Set-password page of the reset (CORE.33): without a link opened in the session it "
+        "shows only the generic 'link not valid' page; reads no vendor data."
+    ),
     "action_link:continue": NoVendorData(
         "Secure action link Continue POST (CORE.15): a token of another user or object is "
         "refused before anything is shown."
@@ -761,6 +775,7 @@ ENDPOINTS: dict[str, Access] = {
     ),
     "manager:shop:vendor": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     # CMP.5 part 4: the notice of termination and the data download show the selected vendor only.
+    "manager:shop:shop_slug": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     "manager:shop:sales_terms": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     "manager:shop:return_policy": VendorScopedList(
         make=manager_vendor, identify=vendor_display_name
@@ -1480,5 +1495,11 @@ API_OPERATIONS: dict[str, Access] = {
         login=active_closures_key,
         kwargs=closure_kwargs,
         sample={"vendor_id": NIL_UUID, "closure_id": NIL_UUID},
+    ),
+    # TAX.9
+    "POST /api/v1/tax/simulate": NoVendorData(
+        "Platform keys only: `tax:simulate` is not vendor-grantable, so a vendor key is refused "
+        "(403) before the body is read. Reads only; a platform key may simulate any vendor's "
+        "products, like the staff shipping simulator."
     ),
 }

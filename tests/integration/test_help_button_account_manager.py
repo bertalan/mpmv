@@ -163,6 +163,7 @@ def _manager_pages() -> dict[str, str]:
         "manager:shop:termination": "shop",
         "manager:shop:statements": "shop",
         "manager:shop:sales_terms": "shop",
+        "manager:shop:shop_slug": "shop",  # VEN.37
         "manager:shop:return_policy": "shop",
         "manager:shop:closures": "shop",  # VEN.20
         "manager:shop:closure_edit": "shop",

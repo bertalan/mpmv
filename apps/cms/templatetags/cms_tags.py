@@ -23,6 +23,7 @@ from apps.core.i18n import (
     translate_path,
 )
 from apps.core.image_licences import Credit
+from mpmv.log_redaction import has_secret_path
 
 from .. import engine, services
 from ..footer_cache import FOOTER_CACHE_SECONDS, footer_cache_key
@@ -177,6 +178,10 @@ def _stay(
     return stay
 
 
+def _homes(current: str) -> list[LanguageLink]:
+    return switcher_links({code: _home(code) for code in configured_languages()}, current, _home)
+
+
 @register.simple_tag(takes_context=True)
 def language_links(context: dict[str, Any]) -> list[LanguageLink]:
     """One entry per configured language: where the switcher takes the visitor.
@@ -188,13 +193,17 @@ def language_links(context: dict[str, Any]) -> list[LanguageLink]:
     the new prefix, where the primary-language fallback (I18N.21, catalog objects) shows it with
     its own notice, or, when nothing falls back (an event, an object with no primary-language
     text), the page the visitor is on, with the switch flashing the notice. A view with no object
-    (search, cart, account, 404) keeps its own path in the other language, no notice; a page
-    marked `language_switch_home` (secret URL) goes to the target home, no notice.
+    (search, cart, account) keeps its own path in the other language, no notice; a page marked
+    `language_switch_home` (secret URL), or an error page, whose layout sets
+    `language_switch_home` in the context (CORE.34), goes to the target home, no notice.
     """
     request: HttpRequest | None = context.get("request")
     current = translation.get_language()
+    if context.get("language_switch_home"):  # an error page: never its path or query
+        return _homes(current)
     query = request.META.get("QUERY_STRING", "") if request is not None else ""
-    suffix = f"?{query}" if query else ""
+    # A query naming a secret path (a relayed action link) is dropped, never echoed (CORE.34).
+    suffix = f"?{query}" if query and not has_secret_path(query) else ""
     urls: Mapping[str, str] | None = context.get("language_urls")
     if urls is not None:  # the catalog's objects always fall back to the primary language
         return switcher_links(urls, current, _home, _stay(urls, current, fallback=True))
@@ -219,9 +228,7 @@ def language_links(context: dict[str, Any]) -> list[LanguageLink]:
             ),
         )
     if request is None or switch_goes_home(request):
-        return switcher_links(
-            {code: _home(code) for code in configured_languages()}, current, _home
-        )
+        return _homes(current)
     return switcher_links(
         {code: translate_path(request.path_info, code) + suffix for code in configured_languages()},
         current,
@@ -234,7 +241,7 @@ def switch_next_url(context: dict[str, Any]) -> str:
     """The `next` of the account and Manager switchers: the page's own path, except for a
     secret-bearing URL (`language_switch_home`), which must not reach the HTML."""
     request: HttpRequest | None = context.get("request")
-    if request is None or switch_goes_home(request):
+    if request is None or context.get("language_switch_home") or switch_goes_home(request):
         return "/"
     return request.get_full_path()
 

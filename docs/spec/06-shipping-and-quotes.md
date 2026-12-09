@@ -303,7 +303,7 @@ the standard one. Copying it into a vendor is an import of its document (dry-run
 audit with source `template:<code>`): its zones become the vendor's own zones, which the vendor then
 customises without changing the template.
 
-### Quotes (single order)
+### Quotes (per-vendor split, SHP.16)
 
 If a package returns `NeedsQuote`, only the vendors whose packages need a quote go to a **quote request**
 (owner decision 2026-11-22, SHP.16; before it, the whole checkout became a quote request): the checkout
@@ -398,7 +398,9 @@ and `apps.shipping` from importing `apps.events` (VEN.20, EVT.1).
    service levels) to the same zone; at most one is the default (DB constraint).
 10. Carrier disabled → none of its rates.
 11. Country not covered: quotes enabled → `NeedsQuote`; disabled → `Blocked` with a message, never an empty checkout.
-12. Mixed covered + uncovered cart → single order under quote, the covered vendor's rate is kept.
+12. Mixed covered + uncovered cart, quotes enabled → a paid order for the covered vendor at its rate and a
+    separate quote request for the uncovered one (SHP.16). Quotes disabled → the uncovered vendor's package
+    is blocked and the customer may go on without it (ORD.43); the covered vendor is never held back.
 13. Local pickup does not intercept uncovered countries.
 14. All cases 22–35 of the quote flow listed in the analysis (token, revisions, expiry, fingerprint, rate limit).
 15. A vendor zone (e.g. a vendor's own island postcodes) beats the platform zone for that vendor's

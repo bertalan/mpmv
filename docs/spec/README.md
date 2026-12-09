@@ -52,7 +52,7 @@ It also reviews the August 2026 rebuild plan.
 | 19 | [Multi-currency](19-multi-currency.md) | Owner decision 2026-12-07: one money formatter and a money value now, EUR stays; vendor currencies, an indicative display currency, reference rates and charging in the vendor's currency designed as deferred rows (D-50 to D-56) |
 | 90 | [Backlog](90-backlog.md) | All micro-tasks by phase (generated) |
 | 91 | [Estimates and plan](91-estimates.md) | Hours, schedule, phases, external costs, measured agent velocity |
-| 92 | [Open decisions](92-open-decisions.md) | 21 decisions with proposals (D-11, D-12 and D-18 decided) |
+| 92 | [Open decisions](92-open-decisions.md) | Decisions with proposals and the owner's answers; on 2026-12-08 every row is decided (✅) except the multi-currency rows D-50 to D-56, which gate only deferred CUR rows |
 
 ## Summary
 

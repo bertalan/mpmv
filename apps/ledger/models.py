@@ -213,6 +213,12 @@ class Refund(models.Model):
     # still to write: a ledger-side repair that never calls the provider again.
     reversal_refs = models.JSONField(default=list, blank=True)
     reversal_record_pending = models.BooleanField(default=False)
+    # PAY.9: how many times staff re-armed a stale reversal the provider did not make; each
+    # re-arm gives the retry a new provider key (`refunds.reversal_key`), never the expired one.
+    reversal_rearms = models.PositiveSmallIntegerField(default=0)
+    # PAY.9: the latest provider call that may have reversed (`reversal_call_started_at` keeps
+    # the first): a staff resolution waits for it to settle (`refunds.CALL_SETTLE_MARGIN`).
+    reversal_last_call_at = models.DateTimeField(null=True, blank=True)
     # PAY.8: when staff were last alerted that the reversal is stale (once per alert window).
     reversal_stale_alerted_at = models.DateTimeField(null=True, blank=True)
     # The refund and its lines are recorded but the order states were not rolled forward (a

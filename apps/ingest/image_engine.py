@@ -100,3 +100,22 @@ def plan_import(
 
 def counts(actions: Sequence[str]) -> Counter[str]:
     return Counter(actions)
+
+
+def plan_retirement(
+    known: Sequence[KnownImage],
+    offered_refs: Collection[str],
+    offered_hashes: Collection[str] = (),
+) -> list[int]:
+    """Row ids of source-fed gallery images the source no longer offers, to detach on a full
+    import. A cover a person locked stays (the vendor chose it); hand uploads are never in
+    `known`. The offered references include the photos that failed to fetch: a failed fetch is
+    not a withdrawal. A row whose bytes are still offered under another reference stays: the
+    picture is still in the offer, so the product must not lose it (same bytes, new reference)."""
+    return [
+        item.row_id
+        for item in known
+        if item.source_ref not in offered_refs
+        and item.source_hash not in offered_hashes
+        and not (item.is_cover and item.cover_locked)
+    ]
