@@ -486,6 +486,12 @@ msgstr ""
 msgid "A closure that has ended stays here as history and cannot be changed."
 msgstr "Une fermeture terminée reste ici comme historique et ne peut pas être modifiée."
 
+#: apps/compliance/models.py
+msgid "A consignment counts as small when its Swiss import tax is this many francs or less."
+msgstr ""
+"Un envoi compte comme petit envoi lorsque son impôt suisse sur les importations ne dépasse pas ce "
+"montant en francs."
+
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
 #: apps/compliance/templates/email/compliance/termination_notice/body.html
@@ -7997,6 +8003,13 @@ msgstr "Pourcentage du prix catalogue"
 msgid "Percentage of the list price or a fixed amount. Leave empty for no discount."
 msgstr "Pourcentage du prix catalogue ou montant fixe. Laissez vide pour aucune remise."
 
+#: apps/compliance/models.py
+msgid ""
+"Percentages of the yearly limit at which the owner and staff get an email, for example 70 and 90."
+msgstr ""
+"Pourcentages de la limite annuelle auxquels le propriétaire et l'équipe reçoivent un e-mail, par "
+"exemple 70 et 90."
+
 #: apps/manager/event_image_form.py
 msgid "Permission reference"
 msgstr "Référence de l'autorisation"
@@ -10637,6 +10650,14 @@ msgstr "Suspicion d'infraction pénale (DSA article 18)"
 #: apps/manager/country_names.py
 msgid "Sweden"
 msgstr "Suède"
+
+#: apps/compliance/models.py
+msgid ""
+"Swiss francs for one euro, as published by the Swiss tax administration for the period, for "
+"example 0.94."
+msgstr ""
+"Francs suisses pour un euro, tels que publiés par l'Administration fédérale des contributions pour"
+" la période, par exemple 0,94."
 
 #: apps/manager/templates/manager/layout.html
 msgid "Switch"
@@ -13779,6 +13800,10 @@ msgstr ""
 #: apps/shipping/models.py
 msgid "The surcharge: an amount without VAT for a fixed or per-kg surcharge, or a percentage."
 msgstr "Le supplément : un montant hors TVA pour un supplément fixe ou au kg, ou un pourcentage."
+
+#: apps/compliance/models.py
+msgid "The Swiss import VAT percentage, for example 8.1 for 8.1%."
+msgstr "Le pourcentage de la TVA suisse à l'importation, par exemple 8.1 pour 8,1 %."
 
 #: apps/orders/amendment_engine.py
 msgid "The tax of the increase of line %(sku)s is not known."
@@ -17110,6 +17135,12 @@ msgstr "Écrit dans l'administration"
 #: apps/manager/stray_views.py
 msgid "Wrong payment reference"
 msgstr "Référence de paiement erronée"
+
+#: apps/compliance/models.py
+msgid "Yearly francs of small consignments from which the platform becomes the Swiss VAT supplier."
+msgstr ""
+"Montant annuel en francs de petits envois à partir duquel la plateforme devient le fournisseur au "
+"regard de la TVA suisse."
 
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
