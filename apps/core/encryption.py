@@ -27,6 +27,37 @@ from . import crypto
 KEYS_SETTING = "FIELD_ENCRYPTION_KEYS"
 KEYS_HELP = "Set MPMV_FIELD_ENCRYPTION_KEYS or MPMV_FIELD_ENCRYPTION_KEYS_FILE (SEC.3)."
 CLEARTEXT = ""  # the "key id" of a value stored in clear
+# SEC.16: the column that names the row a value is bound to. The immutable `public_id`, not the
+# bigint primary key: it exists before the first INSERT (a default), so a new row is encrypted
+# in the same INSERT, and the reports already name rows by it. `core.E305` requires it.
+ROW_FIELD = "public_id"
+_TOKEN_PATTERN = "^(" + "|".join(crypto.PREFIXES) + "):"  # a PostgreSQL regex
+
+
+@dataclass(frozen=True, slots=True)
+class Sealed:
+    """A stored token on its way in or out of the database, not yet bound to plaintext.
+
+    `from_db_value` cannot see the row, so a loaded value stays sealed until it is read from
+    the instance (`apps.core.fields.EncryptedAttribute`); `pre_save` seals a value with its row
+    for the write. Not a `str`, so it is never mistaken for the plaintext; `repr` shows the
+    format and key id only.
+    """
+
+    token: str
+
+    def __repr__(self) -> str:
+        return f"Sealed({':'.join(self.token.split(':', 2)[:2])})"
+
+    __str__ = __repr__
+
+
+def row_binding(instance: models.Model) -> str:
+    """The row id an encrypted value of `instance` is bound to (SEC.16)."""
+    value = getattr(instance, ROW_FIELD)
+    if value is None:  # never "None": every such row would share one binding
+        raise ValueError(f"{instance._meta.label_lower} has no {ROW_FIELD} to bind a value to")
+    return str(value)
 
 
 def configured_keyring() -> crypto.Keyring:
@@ -77,31 +108,40 @@ def _names(connection: BaseDatabaseWrapper, table: str, column: str) -> tuple[st
     return connection.ops.quote_name(table), connection.ops.quote_name(column)
 
 
-def key_usage(connection: BaseDatabaseWrapper, table: str, column: str) -> dict[str, list[Any]]:
-    """{key id: [row count, one sample token]} for the non-empty values of a column.
+def key_usage(connection: BaseDatabaseWrapper, column: EncryptedColumn) -> dict[str, list[Any]]:
+    """{key id: [row count, one sample token, the row id it is bound to]} for the non-empty
+    values of a column.
 
     Values in clear are counted under `CLEARTEXT`, with no sample (it would be the cleartext).
     """
-    quoted_table, quoted_column = _names(connection, table, column)
+    model = column.model
+    quoted_table, quoted_column = _names(connection, model._meta.db_table, column.column)
+    quoted_row = connection.ops.quote_name(_row_key_column(model))
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT CASE WHEN {quoted_column} LIKE %s THEN split_part({quoted_column}, ':', 2)"  # noqa: S608 (quoted model names, bound values)
+            f"SELECT CASE WHEN {quoted_column} ~ %s THEN split_part({quoted_column}, ':', 2)"  # noqa: S608 (quoted model names, bound values)
             f" ELSE '' END AS key_id, count(*),"
-            f" min(CASE WHEN {quoted_column} LIKE %s THEN {quoted_column} END)"
-            f" FROM {quoted_table} WHERE {quoted_column} <> '' GROUP BY 1 ORDER BY 1",
-            [f"{crypto.PREFIX}:%", f"{crypto.PREFIX}:%"],
+            f" min(CASE WHEN {quoted_column} ~ %s THEN {quoted_column} || ' ' || {quoted_row}::text"
+            f" END) FROM {quoted_table} WHERE {quoted_column} <> '' GROUP BY 1 ORDER BY 1",
+            [_TOKEN_PATTERN, _TOKEN_PATTERN],
         )
-        return {key_id: [count, sample] for key_id, count, sample in cursor.fetchall()}
+        usage: dict[str, list[Any]] = {}
+        for key_id, count, sample in cursor.fetchall():
+            token, row = sample.split(" ", 1) if sample else (None, None)
+            usage[key_id] = [count, token, row]
+        return usage
 
 
 def stale_rows(
     connection: BaseDatabaseWrapper, model: type[models.Model], columns: list[EncryptedColumn]
 ) -> list[tuple[Any, str, dict[str, str]]]:
-    """Rows with a value in clear or under an older key, locked: [(pk, audit key, {field: raw})].
+    """Rows with a value to rewrite, locked: [(pk, row id, {field: raw})]. A value is rewritten
+    when it is in clear, under an older key or column-bound (SEC.3 format, before SEC.16).
 
-    The audit key is the public id when the model has one, else the primary key.
+    The row id is the `public_id`: the audit key and the row binding (SEC.16).
     """
-    primary = configured_keyring().primary_id
+    keyring = configured_keyring()
+    primary = keyring.primary_id
     table = model._meta.db_table
     pk_column = str(model._meta.pk.column) if model._meta.pk else "id"
     selected = [pk_column, _row_key_column(model)]
@@ -111,7 +151,7 @@ def stale_rows(
         f"({name} <> '' AND ({name} NOT LIKE %s OR split_part({name}, ':', 2) <> %s))"
         for name in (connection.ops.quote_name(column.column) for column in columns)
     )
-    params = [f"{crypto.PREFIX}:%", primary] * len(columns)
+    params = [f"{crypto.BOUND_PREFIX}:%", primary] * len(columns)
     with connection.cursor() as cursor:
         cursor.execute(
             f"SELECT {quoted} FROM {connection.ops.quote_name(table)}"  # noqa: S608 (quoted model names, bound values)
@@ -124,7 +164,7 @@ def stale_rows(
         stale = {
             column.field.name: value
             for column, value in zip(columns, values, strict=True)
-            if value and key_id_of_raw(value) != primary
+            if value and keyring.needs_rotation(value)
         }
         rows.append((pk, str(key), stale))
     return rows
@@ -184,7 +224,7 @@ def _verify_value(report: ColumnReport, key: str, value: str, keyring: crypto.Ke
         report.unknown_key.setdefault(key_id, []).append(key)
     else:
         try:
-            keyring.decrypt(value, context=report.context)
+            keyring.decrypt(value, context=report.context, row=key)
         except crypto.DecryptionError:
             report.undecryptable.append(key)
             return

@@ -46,6 +46,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q, QuerySet, Sum
@@ -101,6 +102,11 @@ REFUND_FEE_EXCLUDED = "ledger.refund_fee_excluded"
 REFUND_REVERSAL_PENDING = "ledger.refund_reversal_pending"
 REFUND_REVERSAL_DONE = "ledger.refund_reversal_done"
 REFUND_STATES_PENDING = "ledger.refund_states_pending"
+REFUND_REVERSAL_RETRY_FAILED = "ledger.refund_reversal_retry_failed"
+REFUND_REVERSAL_LINK_REFUSED = "ledger.refund_reversal_link_refused"
+REFUND_REVERSAL_STALE = "ledger.refund_reversal_stale"
+REFUND_REVERSAL_CONFIRMED = "ledger.refund_reversal_confirmed"
+REFUND_REVERSAL_REFS_DIFFER = "ledger.refund_reversal_refs_differ"
 ZERO = Decimal("0.00")
 MOVED = (RefundChannel.THROUGH_PLATFORM, RefundChannel.PLATFORM_INITIATED)
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_.-]{8,64}")
@@ -413,8 +419,15 @@ def _refund_money(
     with transaction.atomic():
         sub = _lock(vendor_order)
         _check_paid(sub)
-        if _replay(sub, key, channel, selection):
-            _finish_pending(key)
+        replayed = _replay(sub, key, channel, selection)
+    if replayed:
+        # outside the lock's transaction: a retried reversal commits each step on its own (PAY.8)
+        _finish_pending(key)
+        return RefundChangeSet()
+    with transaction.atomic():
+        sub = _lock(vendor_order)
+        _check_paid(sub)
+        if _replay(sub, key, channel, selection):  # carried out since the check just above
             return RefundChangeSet()
         if sub.state in {"cancelled", "refunded"}:
             raise RefundRefused(f"the vendor order is {sub.state}: nothing is left to refund")
@@ -590,6 +603,8 @@ def _send(
     refund.provider_refund_ref = answer.refund_ref
     refund.transfer_reversed = reversal_amount
     refund.reversal_pending = pending
+    # PAY.8: the failed first reversal rode on this call: it opens the provider key's window
+    refund.reversal_call_started_at = (now or timezone.now()) if pending else None
     refund.submission_pending = False
     refund.provider_status = answer.status[:24]
     refund.succeeded_at = (now or timezone.now()) if answer.status == SUCCEEDED else None
@@ -1126,36 +1141,67 @@ def _transfer_ref(sub: VendorOrder) -> str:
     return entry.external_ref if entry is not None else ""
 
 
-def _finish_pending(key: str) -> bool:
-    """Finish what the refund with this key left pending after the provider refund: the
-    transfer reversal, then the order states. The provider refund is never called again. Locks
-    Order, then VendorOrder, then the Refund row (the refund path's one lock order). True when
-    nothing is left pending."""
-    found = (
-        Refund.objects.filter(idempotency_key=key)
-        .filter(Q(reversal_pending=True) | Q(states_pending=True))
-        .values_list("vendor_order_id", flat=True)
-        .first()
-    )
-    if found is None:
-        return True
-    _lock(VendorOrder.objects.select_related("order").get(pk=found))
-    refund = (
+PENDING_WORK = Q(reversal_pending=True) | Q(reversal_record_pending=True) | Q(states_pending=True)
+
+
+def _locked_refund(key: str) -> Refund:
+    """Lock Order, then VendorOrder, then the Refund row (the refund path's one lock order)."""
+    sub_id = Refund.objects.filter(idempotency_key=key).values_list("vendor_order_id", flat=True)
+    _lock(VendorOrder.objects.select_related("order").get(pk=sub_id.get()))
+    return (
         Refund.objects.select_for_update(of=("self",))
         .select_related("vendor", "vendor_order__order")
         .get(idempotency_key=key)
     )
+
+
+def _finish_pending(key: str, *, now: dt.datetime | None = None) -> bool:
+    """Finish what the refund with this key left pending after the provider refund: the
+    transfer reversal, its ledger record, then the order states. The provider refund is never
+    called again. Each step is its own short transaction, so call it outside any transaction:
+    the fact that the provider reversed must be committed before anything else can fail. True
+    when nothing is left pending."""
+    if not Refund.objects.filter(idempotency_key=key).filter(PENDING_WORK).exists():
+        return True
     ctx = AuditContext(actor_label="system:refund-reversal", source=AuditLog.Source.SYSTEM)
-    reversed_ok = not refund.reversal_pending or _finish_pending_reversal(refund, ctx)
-    states_ok = not refund.states_pending or _apply_states(refund, ctx)
+    reversed_ok = _retry_reversal(key, ctx, now=now) and _record_reversal(key, ctx)
+    with transaction.atomic():
+        refund = _locked_refund(key)
+        states_ok = not refund.states_pending or _apply_states(refund, ctx)
     return reversed_ok and states_ok
 
 
-def _finish_pending_reversal(refund: Refund, ctx: AuditContext) -> bool:
+def _retry_reversal(key: str, ctx: AuditContext, *, now: dt.datetime | None = None) -> bool:
     """Retry only the transfer reversal of this refund, under the same provider key
     `<key>:reverse:<transfer>`, so a reversal that reached the provider but whose answer was lost
-    is replayed, never made twice. True when done."""
-    key = refund.idempotency_key
+    is replayed, never made twice. True when the provider has reversed (now or before).
+
+    1. A short transaction marks the call in flight (`reversal_call_started_at`, kept from the
+       first call that may have reversed) and commits it before the provider is called. Past
+       `RETRY_WINDOW` from that first call the provider's key may have expired, so a new call
+       could reverse a second time: the refund goes to staff (audited once, alerted) instead.
+    2. The provider call, outside any transaction.
+    3. A short transaction commits the provider's answer (`reversal_pending` cleared, the
+       references, `reversal_record_pending`) before anything else is written. If the process
+       dies before it, the next run replays under the same key inside the window."""
+    moment = now or timezone.now()
+    stale = False
+    alert: Alert | None = None
+    with transaction.atomic(durable=True):
+        refund = _locked_refund(key)
+        if not refund.reversal_pending:
+            return True
+        started = refund.reversal_call_started_at
+        if started is not None and moment - started > RETRY_WINDOW:
+            stale = True
+            alert = _flag_stale_reversal(refund, ctx, now=moment)
+        elif started is None:
+            refund.reversal_call_started_at = moment
+            refund.save(update_fields=["reversal_call_started_at"])
+    if stale:
+        if alert is not None:  # after the commit: a failing alert never undoes the audit
+            raise_alert(alert, now=moment)
+        return False
     sub = refund.vendor_order
     transfer = _transfer_ref(sub)
     try:
@@ -1168,33 +1214,241 @@ def _finish_pending_reversal(refund: Refund, ctx: AuditContext) -> bool:
             else (),
         )
     except (ProviderError, registry.UnknownProvider, RefundRefused):
-        _flag_pending_reversal(refund, ctx)
+        with transaction.atomic():
+            _flag_pending_reversal(refund, ctx)  # the marker stays: the call may have reversed
         return False
+    with transaction.atomic(durable=True):
+        refund = _locked_refund(key)
+        alert = _commit_confirmed_reversal(refund, list(refs), ctx)
+    if alert is not None:  # after the commit: a failing alert never undoes the audit
+        raise_alert(alert)
+    return True
+
+
+def _commit_confirmed_reversal(refund: Refund, refs: list[str], ctx: AuditContext) -> Alert | None:
+    """Step 3, on the locked refund: keep the provider's confirmed reversal, audited as
+    `ledger.refund_reversal_confirmed` in the same transaction, so the confirmation is recorded
+    before the ledger record (step 4) is written. When a concurrent run (a request replay beside
+    the sweep) committed first, the same references are a no-op; different ones are kept as they
+    were, audited as `ledger.refund_reversal_refs_differ` and alerted: never dropped silently.
+    Returns the alert to raise once the transaction has committed."""
+    if not refund.reversal_pending:
+        if [str(ref) for ref in refund.reversal_refs] != refs:
+            differ = ChangeSet()
+            differ.create(
+                REFUND_MODEL,
+                str(refund.public_id),
+                {
+                    VENDOR_FIELD: str(refund.vendor.public_id),
+                    "committed_refs": list(refund.reversal_refs),
+                    "answer_refs": refs,
+                },
+            )
+            audit_changes(differ, ctx=ctx, action=REFUND_REVERSAL_REFS_DIFFER)
+            return Alert(
+                f"refund-reversal-refs:{refund.public_id}",
+                "The provider answered a transfer reversal with other references than the "
+                "ones already recorded; staff must check the provider",
+                {"refund": str(refund.public_id), "order": refund.vendor_order.order.number},
+            )
+        return None
     refund.reversal_pending = False
-    refund.save(update_fields=["reversal_pending"])
-    done = ChangeSet()
-    done.create(
+    refund.reversal_call_started_at = None
+    refund.reversal_refs = refs
+    refund.reversal_record_pending = True
+    refund.save(
+        update_fields=[
+            "reversal_pending",
+            "reversal_call_started_at",
+            "reversal_refs",
+            "reversal_record_pending",
+        ]
+    )
+    confirmed = ChangeSet()
+    confirmed.create(
         REFUND_MODEL,
         str(refund.public_id),
-        {VENDOR_FIELD: str(refund.vendor.public_id), "reversal_refs": list(refs)},
+        {VENDOR_FIELD: str(refund.vendor.public_id), "reversal_refs": refs},
     )
-    audit_changes(done, ctx=ctx, action=REFUND_REVERSAL_DONE)
+    audit_changes(confirmed, ctx=ctx, action=REFUND_REVERSAL_CONFIRMED)
+    return None
+
+
+def _record_reversal(key: str, ctx: AuditContext) -> bool:
+    """The ledger record of a reversal the provider confirmed: the reference link and the
+    `ledger.refund_reversal_done` audit entry, in one transaction. It never calls the provider:
+    if it fails, the sweep audits and alerts it and writes the record again on its next run."""
+    with transaction.atomic():
+        refund = _locked_refund(key)
+        if not refund.reversal_record_pending:
+            return True
+        refs = [str(ref) for ref in refund.reversal_refs]
+        _link_reversal_ref(refund, refs, ctx)
+        refund.reversal_record_pending = False
+        refund.save(update_fields=["reversal_record_pending"])
+        done = ChangeSet()
+        done.create(
+            REFUND_MODEL,
+            str(refund.public_id),
+            {VENDOR_FIELD: str(refund.vendor.public_id), "reversal_refs": refs},
+        )
+        audit_changes(done, ctx=ctx, action=REFUND_REVERSAL_DONE)
     return True
+
+
+def _flag_stale_reversal(
+    refund: Refund, ctx: AuditContext, *, now: dt.datetime | None = None
+) -> Alert | None:
+    """A reversal still pending past the provider's key window: never called again. Audited
+    once, alerted once per alert repeat window (`OPS_ALERT_REPEAT_HOURS`, as the other ops
+    alerts; `reversal_stale_alerted_at`), not on every sweep; staff check the provider. Returns
+    the alert for the caller to raise once its transaction has committed (None in the window)."""
+    started = refund.reversal_call_started_at
+    if not AuditLog.objects.filter(
+        action=REFUND_REVERSAL_STALE, target_model=REFUND_MODEL, target_key=str(refund.public_id)
+    ).exists():
+        stale = ChangeSet()
+        stale.create(
+            REFUND_MODEL,
+            str(refund.public_id),
+            {
+                VENDOR_FIELD: str(refund.vendor.public_id),
+                "reversal_call_started_at": started,
+                "transfer_reversed": refund.transfer_reversed,
+            },
+        )
+        audit_changes(stale, ctx=ctx, action=REFUND_REVERSAL_STALE)
+    moment = now or timezone.now()
+    last = refund.reversal_stale_alerted_at
+    if last is not None and moment - last < _alert_window():
+        return None
+    refund.reversal_stale_alerted_at = moment
+    refund.save(update_fields=["reversal_stale_alerted_at"])
+    return Alert(
+        f"refund-reversal-stale:{refund.public_id}",
+        "A transfer reversal is still pending past the provider's key window; it is not "
+        "retried: check the provider before anything else",
+        {"refund": str(refund.public_id), "order": refund.vendor_order.order.number},
+    )
+
+
+def _alert_window() -> dt.timedelta:
+    return dt.timedelta(hours=int(getattr(settings, "OPS_ALERT_REPEAT_HOURS", 6)))
+
+
+def _line_key(refund: Refund, kind: str) -> str:
+    return f"refund:{refund.public_id}:{kind}"
+
+
+def _link_reversal_ref(refund: Refund, refs: Sequence[str], ctx: AuditContext) -> None:
+    """PAY.8: the reversal line was posted without a reference when the first reversal failed;
+    tie it to the reference the retry got (the first, as `_write_lines` stores it). The line is
+    append-only, so it is linked, never edited.
+
+    The provider has already reversed by now, so a link the ledger refuses (a reference linked
+    elsewhere, one too long) must not undo the cleared flag: that would make the sweep call the
+    provider again, past its key window, and risk a second reversal. The refusal rolls back only
+    the link, is audited and alerted for staff, and the refund is done."""
+    line = LedgerEntry.objects.filter(
+        idempotency_key=_line_key(refund, engine.TRANSFER_REVERSAL)
+    ).first()
+    if not refs or line is None or line.external_ref:
+        return
+    try:
+        with transaction.atomic():
+            services.link_external_ref(line, refs[0], ctx=ctx)
+    except (engine.IdempotencyConflict, engine.InvalidEntry) as error:
+        refused = ChangeSet()
+        refused.create(
+            REFUND_MODEL,
+            str(refund.public_id),
+            {
+                VENDOR_FIELD: str(refund.vendor.public_id),
+                "entry": str(line.public_id),
+                "reversal_refs": list(refs),
+                "error": type(error).__name__,
+            },
+        )
+        audit_changes(refused, ctx=ctx, action=REFUND_REVERSAL_LINK_REFUSED)
+        raise_alert(
+            Alert(
+                f"refund-reversal-link:{refund.public_id}",
+                "A transfer reversal succeeded but the ledger refused its provider reference; "
+                "staff must check the link (the provider is not called again)",
+                {
+                    "refund": str(refund.public_id),
+                    "order": refund.vendor_order.order.number,
+                    "error": type(error).__name__,
+                },
+            )
+        )
 
 
 def retry_pending_reversals() -> int:
     """The sweep: finish each refund left pending after the provider refund (its transfer
-    reversal, its order states); returns how many cleared."""
-    keys = list(
-        Refund.objects.filter(Q(reversal_pending=True) | Q(states_pending=True)).values_list(
-            "idempotency_key", flat=True
-        )
-    )
+    reversal, the ledger record of a confirmed reversal, its order states); returns how many
+    cleared. Each refund is on its own: an unexpected error on one rolls back the step it was
+    in, is logged, audited and alerted, and the sweep goes on with the next. A reversal the
+    provider confirmed stays committed whatever fails after it, so the next run only repairs
+    the ledger record and never calls the provider again."""
+    keys = list(Refund.objects.filter(PENDING_WORK).values_list("idempotency_key", flat=True))
     cleared = 0
     for key in keys:
-        with transaction.atomic():
+        try:
             cleared += _finish_pending(key)
+        except Exception as error:
+            _flag_retry_failed(key, error)
     return cleared
+
+
+def _flag_retry_failed(key: str, error: Exception, *, now: dt.datetime | None = None) -> None:
+    """Audit and alert a refund the sweep could not finish. Only the error's type is kept: its
+    message may quote provider data. The same error on the same refund is audited once per
+    alert repeat window, not on every run of the sweep. A failing alert is logged, never raised:
+    the sweep goes on with the next refund."""
+    refund = (
+        Refund.objects.select_related("vendor", "vendor_order__order")
+        .filter(idempotency_key=key)
+        .first()
+    )
+    if refund is None:
+        logger.error("pending refund retry failed (%s); the refund is gone", type(error).__name__)
+        return
+    logger.error("pending refund %s retry failed (%s)", refund.public_id, type(error).__name__)
+    window = _alert_window()
+    already = AuditLog.objects.filter(
+        action=REFUND_REVERSAL_RETRY_FAILED,
+        target_model=REFUND_MODEL,
+        target_key=str(refund.public_id),
+        after__error=type(error).__name__,
+        created_at__gte=(now or timezone.now()) - window,
+    ).exists()
+    if not already:
+        ctx = AuditContext(actor_label="system:refund-reversal", source=AuditLog.Source.SYSTEM)
+        flagged = ChangeSet()
+        flagged.create(
+            REFUND_MODEL,
+            str(refund.public_id),
+            {VENDOR_FIELD: str(refund.vendor.public_id), "error": type(error).__name__},
+        )
+        audit_changes(flagged, ctx=ctx, action=REFUND_REVERSAL_RETRY_FAILED)
+    try:
+        raise_alert(
+            Alert(
+                f"refund-retry-failed:{refund.public_id}",
+                "The sweep could not finish a pending refund; it stays pending and is retried",
+                {
+                    "refund": str(refund.public_id),
+                    "order": refund.vendor_order.order.number,
+                    "error": type(error).__name__,
+                },
+            )
+        )
+    except Exception as alert_error:  # the alert channel is down: never stop the sweep here
+        # the type only: the message may quote provider data
+        logger.error(
+            "alert for pending refund %s failed (%s)", refund.public_id, type(alert_error).__name__
+        )
 
 
 @dataclass(frozen=True)
@@ -1324,7 +1578,7 @@ def _write_lines(
             sub.vendor,
             kind=kind,
             amount=amount,
-            idempotency_key=f"refund:{refund.public_id}:{kind}",
+            idempotency_key=_line_key(refund, kind),
             ctx=ctx,
             vendor_order=sub,
             source_ref=sub.order.number,

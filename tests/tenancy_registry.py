@@ -34,6 +34,8 @@ from apps.cart.models import CartLine
 from apps.cart.tests.factories import CartLineFactory
 from apps.catalog.models import (
     BrandBatch,
+    Bundle,
+    BundleComponent,
     PriceHistory,
     Product,
     ProductAttribute,
@@ -48,6 +50,8 @@ from apps.catalog.models import (
 )
 from apps.catalog.tests.factories import (
     BrandBatchFactory,
+    BundleComponentFactory,
+    BundleFactory,
     PriceHistoryFactory,
     ProductAttributeFactory,
     ProductFactory,
@@ -87,16 +91,22 @@ from apps.compliance.tests.factories import (
 )
 from apps.core.models import TranslationStatus
 from apps.core.tests.factories import utc
-from apps.events.models import EventPage, VendorEventPolicy
-from apps.events.tests.factories import EventPageFactory, VendorEventPolicyFactory
+from apps.events.models import EventFitment, EventPage, VendorEventPolicy
+from apps.events.tests.factories import (
+    EventFitmentFactory,
+    EventPageFactory,
+    VendorEventPolicyFactory,
+)
 from apps.fitment.models import FitmentNodeProposal, ProductFitment, ProductFitmentState
 from apps.fitment.tests.factories import (
     FitmentCategoryFactory,
+    FitmentNodeFactory,
     FitmentNodeProposalFactory,
     ProductFitmentFactory,
     ProductFitmentStateFactory,
 )
 from apps.ingest.models import (
+    EnrichmentVersion,
     ImportRun,
     ItemChange,
     MappingTable,
@@ -111,6 +121,7 @@ from apps.ingest.models import (
     SupplierSource,
 )
 from apps.ingest.tests.factories import (
+    EnrichmentVersionFactory,
     ImportRunFactory,
     ItemChangeFactory,
     MappingTableFactory,
@@ -124,8 +135,8 @@ from apps.ingest.tests.factories import (
     SourceVariationFactory,
     SupplierSourceFactory,
 )
-from apps.ledger.models import LedgerEntry, Refund
-from apps.ledger.tests.factories import LedgerEntryFactory, RefundFactory
+from apps.ledger.models import EntryExternalRef, LedgerEntry, Refund
+from apps.ledger.tests.factories import EntryExternalRefFactory, LedgerEntryFactory, RefundFactory
 from apps.orders.models import (
     OrderAmendment,
     OrderEvent,
@@ -185,6 +196,7 @@ from apps.vendors.models import (
     VendorClosure,
     VendorFeatureFlag,
     VendorMember,
+    VendorSlugHistory,
     VendorTranslation,
 )
 from apps.vendors.tests.factories import (
@@ -198,6 +210,7 @@ from apps.vendors.tests.factories import (
     VendorClosureFactory,
     VendorFeatureFlagFactory,
     VendorMemberFactory,
+    VendorSlugHistoryFactory,
     VendorTranslationFactory,
 )
 from tests.tenancy import (
@@ -247,6 +260,7 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     CrossVendorConsent: lambda vendor: CrossVendorConsentFactory.create(vendor=vendor),
     VendorClaim: lambda vendor: VendorClaimFactory.create(vendor=vendor),
     VendorClosure: lambda vendor: VendorClosureFactory.create(vendor=vendor),
+    VendorSlugHistory: lambda vendor: VendorSlugHistoryFactory.create(vendor=vendor),
     Product: lambda vendor: ProductFactory.create(vendor=vendor),
     ProductTranslation: lambda vendor: ProductTranslationFactory.create(
         product=ProductFactory.create(vendor=vendor)
@@ -274,6 +288,9 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     ),
     BrandBatch: lambda vendor: BrandBatchFactory.create(vendor=vendor),
     SkuAlias: lambda vendor: renamed_product_alias(vendor),
+    # CAT.16: a bundle belongs to the vendor of its product; a component row to the bundle's.
+    Bundle: lambda vendor: BundleFactory.create(product__vendor=vendor),
+    BundleComponent: lambda vendor: BundleComponentFactory.create(bundle__product__vendor=vendor),
     ProductImage: lambda vendor: ProductImageFactory.create(
         product=ProductFactory.create(vendor=vendor)
     ),
@@ -294,6 +311,9 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     SourceItem: lambda vendor: SourceItemFactory.create(source__vendor=vendor),
     SourceObservation: lambda vendor: SourceObservationFactory.create(item__source__vendor=vendor),
     ProductDraft: lambda vendor: ProductDraftFactory.create(item__source__vendor=vendor),
+    EnrichmentVersion: lambda vendor: EnrichmentVersionFactory.create(
+        draft__item__source__vendor=vendor
+    ),
     SourceState: lambda vendor: SourceStateFactory.create(item__source__vendor=vendor),
     SourceStateVersion: lambda vendor: SourceStateVersionFactory.create(
         item__source__vendor=vendor
@@ -353,6 +373,10 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     LedgerEntry: lambda vendor: LedgerEntryFactory.create(vendor=vendor),
     # PAY.4: a refund mark of one of the vendor's own orders.
     Refund: lambda vendor: RefundFactory.create(vendor=vendor),
+    # PAY.8: vendor-scoped through its ledger entry (`entry__vendor`)
+    EntryExternalRef: lambda vendor: EntryExternalRefFactory.create(
+        entry__vendor=vendor, entry__kind="transfer_reversal"
+    ),
     OrderLine: lambda vendor: OrderLineFactory.create(vendor_order__vendor=vendor),
     # ORD.20: v1 of one of the vendor's orders, and a draft amendment on such an order.
     VendorOrderVersion: lambda vendor: version_one(vendor),
@@ -367,6 +391,9 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     ConnectedAccount: lambda vendor: ConnectedAccountFactory.create(vendor=vendor),
     # EVT.1: a draft event page under the primary language's events index.
     EventPage: lambda vendor: EventPageFactory.create(vendor=vendor),
+    EventFitment: lambda vendor: EventFitmentFactory.create(
+        page=EventPageFactory.create(vendor=vendor), node=FitmentNodeFactory.create()
+    ),
     VendorEventPolicy: lambda vendor: VendorEventPolicyFactory.create(vendor=vendor),
     # CMS.4: a vendor's story page under the primary language's home.
     VendorLandingPage: lambda vendor: VendorLandingPageFactory.create(vendor=vendor),
@@ -598,6 +625,10 @@ ENDPOINTS: dict[str, Access] = {
         "Temporary list of the site's pages for STAGE testing (OPS.12), staff only; a signed-in "
         "non-staff user gets 404."
     ),
+    "shipping_simulator": StaffOnly(
+        "Staff cart simulator (SHP.7): platform staff only, a signed-in non-staff user gets 404; "
+        "it previews a virtual cart and saves nothing."
+    ),
     "levels:options": NoVendorData(OWN_ACCOUNT),
     "levels:window": NoVendorData(OWN_ACCOUNT),
     "levels:once_options": NoVendorData(OWN_ACCOUNT),
@@ -628,6 +659,20 @@ ENDPOINTS: dict[str, Access] = {
     "action_link:open": NoVendorData(
         "Secure action link (CORE.15): a Continue page for a signed token; shows no object.",
         kwargs={"token": "not-a-token"},
+    ),
+    "account_recovery:reset": NoVendorData(
+        "Password reset request (CORE.33): asks for an email and shows the same neutral page "
+        "for every address; reads no vendor data."
+    ),
+    "account_recovery:reset_sent": NoVendorData("Static neutral reset page (CORE.33)."),
+    "account_recovery:reset_link": NoVendorData(
+        "Emailed reset link (CORE.33): shows only the generic 'link not valid' page or a "
+        "redirect; reads no vendor data.",
+        kwargs={"token": "not-a-token"},
+    ),
+    "account_recovery:reset_set": NoVendorData(
+        "Set-password page of the reset (CORE.33): without a link opened in the session it "
+        "shows only the generic 'link not valid' page; reads no vendor data."
     ),
     "action_link:continue": NoVendorData(
         "Secure action link Continue POST (CORE.15): a token of another user or object is "
@@ -997,6 +1042,15 @@ ENDPOINTS: dict[str, Access] = {
         "Finance answers 403, other roles and a vendor member 404 (test_stray_payments). The "
         "alerts span shops by design and show references and amounts only."
     ),
+    "manager:platform:ingest_sources": StaffOnly(
+        "Supplier sources (ING.13): staff only, across vendors by design."
+    ),
+    "manager:platform:ingest_source": StaffOnly(
+        "Checklist of one supplier source (ING.13): staff only.", kwargs={"public_id": NIL_UUID}
+    ),
+    "manager:platform:ingest_source_new": StaffOnly(
+        "New source from a sample (ING.13): Catalogue writes, Support and the owner get 403."
+    ),
     # VEN.20 slice 3b: Support and the platform owner manage any shop's closures.
     "manager:platform:shop_closures": StaffOnly(
         "Shop picker (VEN.20): Support and the platform owner; a vendor member gets the platform "
@@ -1041,6 +1095,14 @@ ENDPOINTS: dict[str, Access] = {
     "manager:platform:amendment_settings": StaffOnly(
         "The amendment settings in force (ORD.20 part 3): platform configuration, no vendor "
         "data; the configuration role and the platform owner only."
+    ),
+    "manager:platform:config": StaffOnly(
+        "Configuration and tax (ARC.24): the operator settings and their versions, platform "
+        "configuration with no vendor data; the configuration role and the platform owner only."
+    ),
+    "manager:platform:config_identity": StaffOnly(
+        "The operator's identity and contact settings with a dry-run preview (ARC.24): the "
+        "configuration role only; the POST needs the operator_config session level."
     ),
     "manager:platform:trust_rules": StaffOnly(
         "The trust rules versions (TRU.1 part 2): platform configuration, no vendor data; the "

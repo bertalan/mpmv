@@ -991,3 +991,34 @@ def test_a_marker_without_a_vendor_is_not_pending() -> None:
     pending = VendorApplicationFactory.create()
     assert services._pending_application(str(orphan.user.public_id)) is None
     assert services._pending_application(str(pending.user.public_id)) is not None
+
+
+# --- A stored non-EU country is never offered or accepted for a vendor (D-59, CMP.18)
+
+
+def test_the_form_neither_lists_nor_accepts_a_stored_non_eu_country() -> None:
+    from apps.core.models import PlatformOperator
+    from apps.core.tests.factories import PlatformOperatorFactory
+    from apps.vendors.forms import ApplicationForm
+
+    operator = PlatformOperatorFactory.create(
+        valid_from=timezone.now() - dt.timedelta(days=30), open_ended=True
+    )
+    PlatformOperator.objects.filter(pk=operator.pk).update(
+        allowed_vendor_countries=["IT", "FR", "GB"]
+    )
+    bound = ApplicationForm(form(country="GB"))
+    offered = {code for code, _name in bound.fields["country"].choices}  # type: ignore[attr-defined]
+    assert offered == {"", "IT", "FR"}
+    assert not bound.is_valid()
+    assert "country" in bound.errors
+    assert ApplicationForm(form(country="FR")).is_valid()
+    with pytest.raises(ValidationError):
+        services.apply_to_sell(
+            full_name="Ada",
+            email="gb-applicant@example.com",
+            business_name="Ada Workshop",
+            country="GB",
+            language=primary_language(),
+            ctx=SYSTEM,
+        )

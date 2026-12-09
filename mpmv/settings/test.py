@@ -52,12 +52,17 @@ DATABASES["default"]["TEST"] = {"NAME": os.environ.get("MPMV_TEST_DB_NAME", "tes
 # EVT.12: no test reaches a geocoding provider. Adapters built without an explicit transport get
 # one that refuses; tests use FakeGeocoder or a recording transport.
 GEOCODING_TRANSPORT = "apps.core.geocoding.adapters.refuse_network"
+INGEST_ENRICHER = "fake"  # no test reaches an AI provider
 MAP_TILE_UPSTREAM = "apps.core.maps.adapters.RefuseNetworkUpstream"
 GEOCODING_LOCATIONIQ_KEY = ""
 GEOCODING_OPENCAGE_KEY = ""
 
 # Uploaded images and their renditions (I18N.3) go to a directory of this test process only.
 MEDIA_ROOT = Path(tempfile.mkdtemp(prefix="mpmv-test-media-"))
+
+# SEO.6: the page cache of this test process only, off unless a test turns it on.
+CACHES["pagecache"]["LOCATION"] = tempfile.mkdtemp(prefix="mpmv-test-pagecache-")  # noqa: F405
+PAGE_CACHE_ENABLED = False
 
 # Transactional email (ARC.16): the in-memory backend, and the templates of the outbox tests.
 EMAIL_SENDER = "apps.core.mail.MemoryEmailSender"
