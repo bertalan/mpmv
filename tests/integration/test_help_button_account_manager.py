@@ -28,8 +28,10 @@ from apps.catalog.tests.factories import ProductFactory
 from apps.cms import engine
 from apps.cms.tests.factories import HelpEntryFactory
 from apps.compliance.tests.factories import NoticeFactory, TerminationNoticeFactory
+from apps.core.tests.factories import PlatformOperatorFactory
 from apps.events.tests.factories import EventPageFactory, primary_index
 from apps.fitment.tests.factories import FitmentNodeFactory
+from apps.ingest.tests.factories import SupplierSourceFactory
 from apps.manager.checks import manager_routes
 from apps.orders.tests.factories import (
     StaffDraftFactory,
@@ -181,6 +183,9 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:order": "platform",
         "manager:platform:order_drafts": "platform",  # ORD.32
         "manager:platform:stray_payments": "platform",  # PAY.4
+        "manager:platform:ingest_sources": "platform",  # ING.13
+        "manager:platform:ingest_source": "platform",
+        "manager:platform:ingest_source_new": "platform",
         "manager:platform:shop_closures": "platform",  # VEN.20
         "manager:platform:shop_closures_vendor": "platform",
         "manager:platform:shop_closure_edit": "platform",
@@ -190,6 +195,8 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:trust_rules": "platform",  # TRU.1 part 2
         "manager:platform:trust_rule": "platform",
         "manager:platform:trust_rule_new": "platform",
+        "manager:platform:config": "platform",  # ARC.24
+        "manager:platform:config_identity": "platform",
     }
 
 
@@ -231,10 +238,15 @@ def _open(name: str) -> tuple[Client, str]:
             kwargs = {"public_id": FitmentNodeFactory.create().public_id}
         if name == "manager:platform:catalog_product":
             kwargs = {"public_id": ProductFactory.create().public_id}
+        if name == "manager:platform:config_identity":  # the configuration role edits it
+            user = UserFactory.create(platform_role="config")
+            PlatformOperatorFactory.create(open_ended=True)
         if name == "manager:platform:trust_rule":
             kwargs = {"version": TrustRulesFactory.create().version}  # type: ignore[dict-item]
         if name == "manager:platform:order":
             kwargs = {"public_id": paid_vendor_order().public_id}
+        if name == "manager:platform:ingest_source":
+            kwargs = {"public_id": SupplierSourceFactory.create().public_id}
         if name.startswith("manager:platform:shop_closure"):
             closure = VendorClosureFactory.create()
             kwargs = {"vendor_id": closure.vendor.public_id}

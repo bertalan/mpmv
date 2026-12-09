@@ -74,3 +74,9 @@ def default_allowed_vendor_countries() -> list[str]:
     """Where vendors may be established until a platform owner changes it: the EU-27 (D-21,
     CMP.13). The default of `PlatformOperator.allowed_vendor_countries`."""
     return sorted(EU_MEMBER_STATES)
+
+
+def non_eu_countries(codes: Iterable[str]) -> list[str]:
+    """The codes that are not an EU member state, sorted (CMP.18: vendors are established in
+    the EU only). Codes are taken as stored, after no alias mapping: a stray value stays visible."""
+    return sorted({str(code) for code in codes} - EU_MEMBER_STATES)
