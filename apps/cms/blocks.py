@@ -1477,6 +1477,34 @@ class ContentSnippetBlock(blocks.StructBlock):  # type: ignore[misc]
         return context
 
 
+class CommissionTermsBlock(blocks.StaticBlock):  # type: ignore[misc]
+    """The operator's default commission terms, read live (CMS.19, VEN.2): the percentage, the
+    base it applies to and the payment fee, as the default `CommissionRule` in force now says.
+    No default rule in force shows the marked placeholder, never an invented figure. Decimal
+    only; the numbers follow the visitor's language. The page is not cached server-side, so a
+    new rule shows at once (SEO.6 must put the rule in its key when it lands). A rule with a base
+    this block cannot word shows the placeholder. `promo_label` is staff text: the known
+    "Launch promo" is translated, any other label is shown as written."""
+
+    class Meta:
+        icon = "form"
+        label = _("Commission terms")
+        admin_text = _(
+            "Shows the platform's current default commission and payment fee. It follows "
+            "the commission rules: nothing to fill in."
+        )
+        template = "cms/blocks/commission_terms.html"
+
+    def get_context(self, value: Any, parent_context: dict[str, Any] | None = None) -> Any:
+        from . import services
+
+        context = super().get_context(value, parent_context=parent_context)
+        context["terms"] = services.default_commission_terms(
+            memo=(parent_context or {}).get("request")
+        )
+        return context
+
+
 # --- Product grid (CMS.10)
 
 

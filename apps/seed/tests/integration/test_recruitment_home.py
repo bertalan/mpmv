@@ -5,13 +5,17 @@ Languages come from `configured_languages()`: the module also runs with `MPMV_LA
 where the English text is the primary home's placeholder copy (ARC.38).
 """
 
+import datetime as dt
 import re
+from decimal import Decimal
 
 import pytest
 from django.apps import apps
 from django.core.cache import cache
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import number_format
 from wagtail.models import Locale, Site
 
 from apps.cms.models import HomePage, StandardPage
@@ -19,16 +23,27 @@ from apps.core.changeset import ChangeSet
 from apps.core.i18n import primary_language
 from apps.seed import data
 from apps.seed.services import TEST_CONTEXT, seed
+from apps.vendors.models import CommissionRule
 from tests.i18n import language_prefix, other_language
 
 pytestmark = pytest.mark.django_db
+
+FEES_BLOCK = re.compile(r'<(dl|p) class="block block-commission-terms">.*?</\1>', re.DOTALL)
+
+
+def fees_block(client: Client) -> str:
+    """The rendered `commission_terms` block of the home, found by its CSS class (any language)."""
+    match = FEES_BLOCK.search(client.get("/").content.decode())
+    assert match, "no commission_terms block on the home"
+    return match.group(0)
+
 
 HREFLANG = re.compile(r'hreflang="([^"]+)"')
 SECTIONS = (
     data.LANDING_HERO[0],
     "Why sell here",
     "How it works",
-    "Example fee, set by the operator",
+    "Fees",
     data.LANDING_QUOTES_HEADING,
     "Vendor A",
     data.LANDING_FAQ_HEADING,
@@ -67,7 +82,7 @@ def test_another_language_shows_the_english_landing_without_its_hreflang(
 
 def test_the_seed_builds_the_landing_from_existing_blocks(demo_seed: ChangeSet) -> None:
     kinds = [block.block_type for block in source_home().body]
-    assert kinds == ["hero", *["paragraph"] * 4, "strip", "faq", "cta", "cta"]
+    assert kinds == ["hero", *["paragraph"] * 4, "commission_terms", "strip", "faq", "cta", "cta"]
 
 
 def test_the_home_shows_every_section_and_links_to_apply_and_the_shop(
@@ -100,13 +115,53 @@ def test_the_home_prints_every_faq_question_every_testimonial_and_three_steps(
     assert steps.count("<li>") == 3
 
 
-def test_the_fees_section_is_the_marked_placeholder_with_no_invented_figure(
+def test_the_fees_section_shows_the_seeded_default_rule_not_the_placeholder(
     demo_seed: ChangeSet, client: Client
 ) -> None:
-    """No source of real terms is rendered yet: the section says the figures are the operator's
-    and contains no percentage or amount."""
-    fees = client.get("/").content.decode().split("<h2>Fees</h2>", 1)[1].split("</p>", 1)[0]
-    assert "Example fee, set by the operator" in fees
+    """The seed home uses the live `commission_terms` block (CMS.19): the demo default rule's
+    figures come from the rule, none from the seed copy."""
+    fees = fees_block(client)
+    assert "block-commission-terms" in fees
+    assert "Example fee, set by the operator" not in fees
+    assert not re.search(r"\d", data.LANDING_FEES.replace("<h2>", "").replace("</h2>", ""))
+
+
+def test_a_rule_change_between_two_requests_shows_on_the_seeded_home(
+    demo_seed: ChangeSet, client: Client
+) -> None:
+    """No memo leaks across requests: the second visit shows the rule that replaced the first."""
+
+    def fees() -> str:
+        return fees_block(client)
+
+    old = CommissionRule.objects.get(vendor__isnull=True, plan__isnull=True, valid_to__isnull=True)
+    before = fees()
+    now = timezone.now()
+    CommissionRule.objects.filter(pk=old.pk).update(valid_to=now)
+    CommissionRule.objects.create(
+        percent=Decimal("17.00"),
+        base=old.base,
+        fee_percent=old.fee_percent,
+        fee_fixed=old.fee_fixed,
+        fee_base=old.fee_base,
+        version=old.version + 1,
+        valid_from=now,
+        valid_to=None,
+    )
+    after = fees()
+    assert after != before
+    assert f">{number_format(Decimal('17'), decimal_pos=0, use_l10n=True)}% " in after
+
+
+def test_the_fees_section_is_the_placeholder_once_no_default_rule_is_in_force(
+    demo_seed: ChangeSet, client: Client
+) -> None:
+    """A rule is never deleted, only closed: closing it leaves no invented figure."""
+    CommissionRule.objects.filter(vendor__isnull=True, plan__isnull=True).update(
+        valid_to=timezone.now() - dt.timedelta(seconds=1)
+    )
+    fees = fees_block(client)
+    assert "block-commission-terms" in fees
     assert not re.search(r"\d", fees)
 
 
