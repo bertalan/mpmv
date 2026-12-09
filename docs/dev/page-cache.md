@@ -145,9 +145,34 @@ stays stale until its 300 s lifetime ends.
 Signals are connected per content model, never without a `sender`: a sender-less `post_delete`
 receiver makes Django load every row before a delete and changes unrelated SQL.
 
-Things that change a page without one of these calls **rely on the lifetime** (300 s): snippets,
-menus and the footer, products and categories shown in a block, images replaced in place,
-translations edited without publishing.
+**A shown price is never stale** (lane-a decision, 2026-11-28; full-cache drop for now, the hit rate
+is measured on the STAGE soak). `apps.core.public_cache.purge_on_change(model, reason)` connects a
+per-model `post_save` and `post_delete` that calls `purge_public_pages` (after the commit). It is
+wired in each app's `ready()` so the direction stays catalog, tax, vendors, core to the registry,
+never to `seo`: `Product` and `Variant` (price, sale, name, stock), `TaxRate` and
+`VendorTaxProfile`, `Vendor` (`save_vendor`, `delete_vendor`, `set_business_only` and the profile)
+and `VendorFeatureFlag`, and the Wagtail image (`MediaImage`) and document models. There is no
+separate offer model: an offer is a sale price on a product (a variant has no sale fields, only a price override).
+
+Also hooked: the product, variant, image and vendor texts, `PriceHistory`, `ProductImage`, `Brand`
+and `VendorClosure`. A bulk write (queryset `.update()`) sends no signal: 2c purges after each.
+
+**Clock boundaries:** a sale (`sale_from`, `sale_to`), a tax version (`valid_from`, `valid_to`
+of `TaxRate` and `VendorTaxProfile`, which change the gross price) and the platform operator
+record (its country decides the anonymous price) take effect with no write. Each
+app registers a provider with `apps.core.public_cache.register_boundary` (catalog:
+`next_sale_boundary`; tax: `versioned_boundary(TaxRate, VendorTaxProfile)`; core: the operator, through
+`versioned_boundary(PlatformOperator)`; each from its `ready()`), so `seo`
+imports neither. On a miss the middleware reads the earliest future boundary as of the render
+start and caps the stored lifetime to it (`page_cache_engine.cap_to_boundary`). A page rendered
+across a boundary is not stored, and any error from a provider (logged) means the page is
+not stored, never a 500; the lifetime is rounded down and a page with under a second left is not
+stored. Cost: 4 aggregates on each miss (sales 1, tax 2, operator 1), no memo (a memo would serve a stale
+boundary). If `next_sale_boundary` shows up in the slow-query log, add a partial index on
+`sale_from`/`sale_to` `WHERE sale_price_net IS NOT NULL`.
+
+Things that change a page without one of these calls **rely on the lifetime** (300 s): categories
+edited without publishing.
 
 ## Not here yet
 
