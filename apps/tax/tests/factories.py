@@ -126,8 +126,9 @@ class TaxRegimeChangeRequestFactory(DjangoModelFactory[TaxRegimeChangeRequest]):
 
     `create()` makes `requested_by` an owner of the vendor (pass `requester_is_owner=False` to
     skip it); `build()` writes nothing, so tests that build a request pass an owner. Traits:
-    `approved` (with the profile version it created) and `rejected` (with a reason). Tests of
-    the workflow go through `apps.tax.services` with `.build()`.
+    `approved` (with the profile version it created), `rejected` (with a reason) and
+    `withdrawn` (by its requester, VEN.11). Tests of the workflow go through `apps.tax.services`
+    with `.build()`.
     """
 
     class Meta:
@@ -154,6 +155,11 @@ class TaxRegimeChangeRequestFactory(DjangoModelFactory[TaxRegimeChangeRequest]):
             reviewed_by=factory.SubFactory(UserFactory, staff=True),
             reviewed_at=factory.LazyFunction(timezone.now),
             review_reason="The OSS registration document is missing.",
+        )
+        withdrawn = factory.Trait(
+            status=engine.WITHDRAWN,
+            withdrawn_by=factory.SelfAttribute("requested_by"),
+            withdrawn_at=factory.LazyFunction(timezone.now),
         )
 
     vendor = factory.SubFactory(VendorFactory, fiscal_regime="RF01")

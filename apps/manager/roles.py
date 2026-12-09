@@ -66,6 +66,7 @@ CATALOG: Final = "catalog"
 FINANCE: Final = "finance"
 SUPPORT: Final = "support"
 OWNER: Final = "owner"
+SITE_EDITOR: Final = "site_editor"  # CORE.21
 SUPERUSER: Final = "superuser"  # not a group: break-glass columns of the matrix only
 
 ROLES: Final[tuple[Role, ...]] = (
@@ -100,6 +101,14 @@ ROLES: Final[tuple[Role, ...]] = (
         "Platform: support",
         "Support",
         ("manager.platform_support", VIEW_ALL_VENDORS_PERMISSION, ELEVATE_PERMISSION),
+    ),
+    # CORE.21: edits the home page and generic content pages in the Wagtail admin, nothing else.
+    # Only the admin access permission: the page grant is on the page tree (`site_editor.py`).
+    Role(
+        SITE_EDITOR,
+        "Platform: site editor",
+        "Site editor",
+        (EDITORS_ADMIN_PERMISSION,),
     ),
     Role(
         OWNER,
@@ -160,6 +169,7 @@ MATRIX: Final[Mapping[str, Mapping[str, Access]]] = {
     # Configuration: 404, the Manager convention).
     "platform.order_drafts": {SUPPORT: A, OWNER: A},
     # PAY.4: the open stray-payment alerts; Support or the owner closes one, Finance reads.
+    "platform.ingest_sources": {CATALOG: E, SUPPORT: R, OWNER: R},  # ING.13
     "platform.stray_payments": {FINANCE: R, SUPPORT: A, OWNER: A},
     "platform.user_sessions": {SUPPORT: A, OWNER: A},  # CORE.24: end one user's sessions
     "platform.sessions_panic": {OWNER: E},  # CORE.24: the "End every session" panic button
@@ -170,6 +180,9 @@ MATRIX: Final[Mapping[str, Mapping[str, Access]]] = {
     "platform.finance": {FINANCE: E, OWNER: R},
     "platform.tax_reports": {FINANCE: E, OWNER: R},
     "platform.staff_roles": {OWNER: E},
+    # CORE.21: the home page and the generic content pages, in the Wagtail admin (`site_editor.py`).
+    # No other role holds it by this row: the editor roles of the CMS (CORE.8) cover the rest.
+    "platform.site_pages": {SITE_EDITOR: E},
 }
 
 SECTION_LABELS: Final[Mapping[str, str]] = {
@@ -195,6 +208,7 @@ SECTION_LABELS: Final[Mapping[str, str]] = {
     "platform.orders_customers": "Platform: orders and customers",
     "platform.support_actions": "Platform: support actions (unlock, resend link)",
     "platform.order_drafts": "Platform: carts prepared from a past order, one-time link (ORD.32)",
+    "platform.ingest_sources": "Platform: supplier sources and the new-vendor wizard (ING.13)",
     "platform.stray_payments": "Platform: stray-payment alerts, close one by hand (PAY.4)",
     "platform.user_sessions": "Platform: a user's sessions, end them (CORE.24)",
     "platform.sessions_panic": "Platform: end every session, the panic button (CORE.24)",
@@ -205,6 +219,9 @@ SECTION_LABELS: Final[Mapping[str, str]] = {
     "platform.finance": "Platform: finance (payouts, balances, refunds, reconciliation)",
     "platform.tax_reports": "Platform: tax and DAC7 reports",
     "platform.staff_roles": "Platform: staff and roles",
+    "platform.site_pages": (
+        "Platform: home page and generic content pages in the Wagtail admin (CORE.21)"
+    ),
 }
 
 # The only rows the technical superuser opens without holding a role.

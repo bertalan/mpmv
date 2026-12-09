@@ -18,6 +18,7 @@ from .config_views import SECTION as CONFIG_SECTION
 from .event_views import SECTION as EVENTS_SECTION
 from .fitment_shop_views import SECTION as SHOP_FITMENT_SECTION
 from .fitment_views import CATEGORIES_SECTION, NODES_SECTION, SCHEME_SECTION
+from .ingest_views import SECTION as INGEST_SECTION
 from .money_views import SECTION as MONEY_SECTION
 from .navigation import Registry, Section, anyone, platform_role, vendor_action
 from .notice_views import SECTION as NOTICES_SECTION
@@ -26,6 +27,7 @@ from .product_views import SECTION as PRODUCTS_SECTION
 from .return_policy_views import SECTION as RETURN_POLICY_SECTION
 from .sales_terms_views import SECTION as SALES_TERMS_SECTION
 from .session_views import PANIC_SECTION, USER_SESSIONS_SECTION
+from .slug_views import SECTION as SHOP_SLUG_SECTION
 from .spaces import Space
 from .staff_draft_views import SECTION as ORDER_DRAFTS_SECTION
 from .statement_views import SECTION as STATEMENTS_SECTION
@@ -65,6 +67,15 @@ BUILT_IN = (
         _("Sales terms"),
         "manager:shop:sales_terms",
         order=22,
+        allowed=vendor_action("profile"),
+    ),
+    # The shop address (VEN.37): owners only, like the profile.
+    Section(
+        SHOP_SLUG_SECTION,
+        Space.SHOP,
+        _("Shop address"),
+        "manager:shop:shop_slug",
+        order=21,
         allowed=vendor_action("profile"),
     ),
     # The seller's return policy (VEN.40): owners only, like the sales terms.
@@ -302,6 +313,15 @@ BUILT_IN = (
         "manager:platform:user_sessions",
         order=70,
         allowed=platform_role(USER_SESSIONS_SECTION),
+    ),
+    # ING.13: supplier sources and the new-vendor wizard (Catalogue writes, Support and owner read).
+    Section(
+        INGEST_SECTION,
+        Space.PLATFORM,
+        _("Supplier sources"),
+        "manager:platform:ingest_sources",
+        order=53,
+        allowed=platform_role(INGEST_SECTION),
     ),
     # PAY.4: the open stray-payment alerts (Support and the owner close; Finance reads).
     Section(

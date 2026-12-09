@@ -47,9 +47,10 @@ from apps.accounts.services import (
     spend_email_bound_link,
     totp_key_time_step,
 )
+from apps.core import session_policy, vendor_session_policy
 from apps.core.audit import AuditContext, record
 from apps.core.changeset import Change, ChangeSet
-from apps.core.fields import read_upload
+from apps.core.fields import read_upload, sealed
 from apps.core.flags import TtlCache
 from apps.core.models import (
     AuditLog,
@@ -58,8 +59,10 @@ from apps.core.models import (
     PlatformOperator,
     resolve_translation,
 )
+from apps.core.public_cache import purge_public_pages
 from apps.core.services import (
     NoPlatformOperator,
+    OverlappingPlatformOperators,
     allowed_vendor_countries,
     audit_changes,
     business_tz,
@@ -95,7 +98,10 @@ from .models import (
     VendorFeatureFlag,
     VendorMember,
     VendorPlan,
+    VendorSessionPolicy,
+    VendorSlugHistory,
     VendorTranslation,
+    reserved_slugs,
 )
 from .vies import VatNumberValidator
 
@@ -105,6 +111,7 @@ STATUS_CHANGED = "vendor.status_changed"
 CREATED = "vendor.created"
 UPDATED = "vendor.updated"
 DELETED = "vendor.deleted"
+SLUG_CHANGED = "vendor.slug_changed"
 MODEL_LABEL = "vendors.vendor"
 
 # Everything staff can see about a vendor's identity, tax position and contacts (SEC.4), the
@@ -415,11 +422,70 @@ def change_status(
         run_mutation(changes, apply, ctx=ctx, action=STATUS_CHANGED, dry_run=dry_run)
         if not dry_run:
             bump_sitemap_version()  # I18N.16: the vendor's products enter or leave the sitemaps
+            purge_public_pages("vendor status")  # the storefront and its pages appear or go
         if target == engine.CLOSED:
             _run_closure_hooks(current, changes, ctx=ctx, dry_run=dry_run)
 
     if not dry_run:
         vendor.status = target
+    return changes
+
+
+# --- Editable slug (VEN.37)
+
+
+def vendor_by_old_slug(slug: str) -> Vendor | None:
+    """The vendor that now owns the shop address `slug` once had; None when `slug` was never
+    a vendor's, or its vendor is gone."""
+    row = VendorSlugHistory.objects.select_related("vendor").filter(slug=slug).first()
+    return row.vendor if row is not None else None
+
+
+def change_vendor_slug(
+    vendor: Vendor, new_slug: str, *, ctx: AuditContext, dry_run: bool = False
+) -> ChangeSet:
+    """Give `vendor` the slug `new_slug`; its old slug goes to the history and answers a 301.
+
+    Raises `ValidationError` (also on dry-run) for a malformed or reserved slug, a slug of
+    another vendor, or any old slug (the vendor's own included: a history row is never deleted
+    and an old slug is never reused).
+    The step-up (fresh second factor) is the caller's gate, not checked here. A change to the
+    slug the vendor has is a no-op.
+    """
+    with transaction.atomic():
+        current = Vendor.objects.select_for_update().only("slug", "public_id").get(pk=vendor.pk)
+        changes = ChangeSet()
+        if new_slug == current.slug:
+            return changes
+        taken = {
+            *Vendor.objects.exclude(pk=current.pk)
+            .filter(slug=new_slug)
+            .values_list("slug", flat=True),
+            # Every old slug stays reserved for good, the vendor's own included (Q-23).
+            *VendorSlugHistory.objects.filter(slug=new_slug).values_list("slug", flat=True),
+        }
+        error = engine.slug_error(new_slug, taken, reserved_slugs())
+        if error is not None:
+            raise ValidationError({"slug": error})
+        changes.update(
+            MODEL_LABEL,
+            str(current.public_id),
+            before={"slug": current.slug},
+            after={"slug": new_slug},
+        )
+
+        def apply() -> None:
+            current.slug = new_slug  # `Vendor.save` writes the old slug to the history
+            current.save(update_fields=["slug", "updated_at"])
+
+        try:
+            run_mutation(changes, apply, ctx=ctx, action=SLUG_CHANGED, dry_run=dry_run)
+        except IntegrityError:  # two renames to the same free slug at once: the loser is refused
+            raise ValidationError({"slug": engine.TAKEN_MESSAGE}) from None
+        if not dry_run:
+            bump_sitemap_version()  # the shop and its products move to the new URLs
+    if not dry_run:
+        vendor.slug = new_slug
     return changes
 
 
@@ -770,7 +836,7 @@ def check_vat_number(
         Vendor.objects.filter(pk=vendor.pk).update(
             vies_status=status,
             vies_checked_at=checked_at,
-            tax_code=tin.tax_code,
+            tax_code=sealed(vendor, "tax_code", tin.tax_code),  # bound to this row (SEC.16)
             tin_country=tin.tin_country,
             updated_at=checked_at,
         )
@@ -2524,6 +2590,7 @@ def save_storefront_profile(
         except IntegrityError as error:  # two first saves of one language at once
             raise ValidationError("The profile was changed at the same time: try again.") from error
         audit_changes(changes, ctx=ctx, action=PROFILE_CHANGED)
+        purge_public_pages("vendor storefront profile")
         _audit_stale_translations(vendor, language, siblings, ctx=ctx)
         _notify_profile_changed(vendor, language, changed)
     return changes
@@ -2737,6 +2804,7 @@ def set_vendor_logo(
                 logo=image, logo_alt=alt, updated_at=timezone.now()
             )
             audit_changes(changes, ctx=ctx, action=LOGO_CHANGED)
+            purge_public_pages("vendor logo")
             # The previous file stays until the review window closes or staff confirm the change,
             # so a revert can put it back (owner decision Q1; `purge_retained_logos`).
             _notify_profile_changed(vendor, "all languages", ["logo"])
@@ -2783,6 +2851,7 @@ def remove_vendor_logo(
             logo=None, logo_alt="", updated_at=timezone.now()
         )
         audit_changes(changes, ctx=ctx, action=LOGO_CHANGED)
+        purge_public_pages("vendor logo")
         # The image file stays, like a replaced one (see `set_vendor_logo`).
     vendor.logo, vendor.logo_alt = None, ""
     return changes
@@ -3702,6 +3771,7 @@ def revert_profile_change(
         row.full_clean()
         row.save()
         audit_changes(changes, ctx=ctx, action=PROFILE_REVERTED)
+        purge_public_pages("vendor storefront profile reverted")
         # As an edit of the source text: reviewed and published translations go back to review.
         _audit_stale_translations(vendor, language, siblings, ctx=ctx)
         _notify_profile_reverted(vendor, language, fields, reason)
@@ -4120,6 +4190,7 @@ def _saving(closure: VendorClosure) -> Callable[[], None]:
     def write() -> None:
         closure.save()
         drop_closure_cache(closure.vendor_id)
+        purge_public_pages("vendor closure")  # the storefront shows the closure (SEO.6)
 
     return write
 
@@ -4128,6 +4199,7 @@ def _deleting(closure: VendorClosure) -> Callable[[], None]:
     def write() -> None:
         closure.delete()
         drop_closure_cache(closure.vendor_id)
+        purge_public_pages("vendor closure")
 
     return write
 
@@ -4229,3 +4301,81 @@ def delete_closure(
         return run_mutation(
             changes, _deleting(stored), ctx=ctx, action=CLOSURE_REMOVED, dry_run=dry_run
         )
+
+
+# --- The vendor session policy (CORE.26)
+
+SESSION_POLICY_MODEL = "vendors.vendorsessionpolicy"
+SESSION_POLICY_CHANGED = "vendor.session_policy_changed"
+
+
+def _platform_session_policy() -> session_policy.SessionPolicy:
+    """The platform policy as `accounts.levels` reads it: the D-32 defaults before an operator
+    exists; an unparsable policy or overlapping operator versions raise `ValueError`."""
+    try:
+        return session_policy.parse_policy(current_operator().session_policy)
+    except NoPlatformOperator:
+        return session_policy.DEFAULT_POLICY
+    except OverlappingPlatformOperators as exc:
+        raise ValueError(str(exc)) from None
+
+
+def vendor_policy_override(vendor: Vendor) -> dict[str, Any]:
+    """The vendor's stored tightening, `{}` when it has none (it follows the platform)."""
+    row = VendorSessionPolicy.objects.filter(vendor=vendor).first()
+    return {} if row is None else dict(row.policy)
+
+
+def effective_session_policy(vendor: Vendor) -> session_policy.SessionPolicy:
+    """The session policy for `vendor`'s shop-space actions: the stricter of the live platform
+    policy and the vendor's tightening, so a later platform change reaches a vendor that has no
+    override and never loosens one that has. A stored override that no longer parses is ignored
+    (the platform policy stands, which is never looser); an unreadable platform policy fails
+    closed."""
+    try:
+        platform = _platform_session_policy()
+    except ValueError:
+        platform = session_policy.FAIL_CLOSED_POLICY
+    try:
+        override = vendor_session_policy.parse_override(vendor_policy_override(vendor))
+    except vendor_session_policy.PolicyRefused:
+        return platform
+    return vendor_session_policy.effective(platform, override)
+
+
+def set_vendor_session_policy(
+    vendor: Vendor, raw: object, *, ctx: AuditContext, dry_run: bool = False
+) -> ChangeSet:
+    """Replace `vendor`'s session policy override with `raw` (audited with a before/after diff).
+
+    Tighten only: a longer timer, an action moved below the platform policy and any relaxation of
+    the floor list (payout details, the owner-role grant, MFA disable, ...) raise `ValidationError`
+    and change nothing. Entries equal to the platform policy are dropped. The step-up (a passkey
+    once or an open window, plus a per-action passkey by the owner) is the caller's gate.
+    """
+    try:
+        platform = _platform_session_policy()
+    except ValueError:
+        raise ValidationError(
+            "The platform session policy is not readable, so no vendor policy can be saved."
+        ) from None
+    try:
+        override = vendor_session_policy.parse_override(raw)
+        vendor_session_policy.check_tightens(platform, override)
+    except vendor_session_policy.PolicyRefused as exc:
+        raise ValidationError(str(exc)) from None
+    after = vendor_session_policy.normalise(platform, override)
+    before = vendor_policy_override(vendor)
+    changes = ChangeSet()
+    key = str(vendor.public_id)
+    changes.update(
+        SESSION_POLICY_MODEL,
+        key,
+        {"policy": before, "vendor": vendor.slug},
+        {"policy": after, "vendor": vendor.slug},
+    )
+
+    def apply() -> None:
+        VendorSessionPolicy.objects.update_or_create(vendor=vendor, defaults={"policy": after})
+
+    return run_mutation(changes, apply, ctx=ctx, action=SESSION_POLICY_CHANGED, dry_run=dry_run)

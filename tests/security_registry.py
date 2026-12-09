@@ -115,6 +115,21 @@ PUBLIC: dict[str, str] = {
     ),
     "action_link:open": "Secure action link (CORE.15): the signed token is the credential.",
     "action_link:continue": "Secure action link (CORE.15): the signed token is the credential.",
+    "account_recovery:reset": (
+        "Password reset request (CORE.33): public by design; the POST is CSRF-checked, behind "
+        "Turnstile and a per-IP wait, and answers every address alike."
+    ),
+    "account_recovery:reset_sent": (
+        "Static neutral 'if an account exists' page of the reset (CORE.33)."
+    ),
+    "account_recovery:reset_link": (
+        "Emailed reset link (CORE.33): the signed token is the credential; a GET changes "
+        "nothing and moves the token into the session behind a token-free redirect."
+    ),
+    "account_recovery:reset_set": (
+        "Set-password page of the reset (CORE.33): answers only for a link opened in this "
+        "session; the POST is CSRF-checked and rate limited per IP, and never signs in."
+    ),
     "staff_draft_link": (
         "Link of a cart prepared by support (ORD.32): the one-time random token is the "
         "credential; a GET shows a Continue page and changes nothing."
@@ -373,6 +388,15 @@ IDOR_REVIEWED: dict[str, str] = {
         "The session is looked up among the signed-in user's own (CORE.24); another user's "
         "session answers 404 and stays (`test_a_user_cannot_end_another_users_session`)."
     ),
+    "account_recovery:reset_link": (
+        "The signed token is bound to one user and the password stamp (CORE.33); a token of "
+        "another user or a staff account is refused with the same page "
+        "(apps/accounts/tests/integration/test_password_reset_views.py)."
+    ),
+    "account_recovery:reset_set": (
+        "Acts only on the link opened in this session (CORE.33); without one it shows the same "
+        "'link not valid' page (`test_every_refusal_is_the_same_page_and_free_of_the_token`)."
+    ),
     "action_link:open": (
         "The signed token is bound to one user and one object (CORE.15); a token of another "
         "user or object is refused (apps/accounts/tests/integration/test_action_links.py)."
@@ -387,6 +411,23 @@ IDOR_REVIEWED: dict[str, str] = {
         "their body. Platform "
         "space only (CORE.18 row platform.stray_payments), and the service refuses anyone but "
         "Support or the platform owner; stray payments span shops by design (PAY.4)."
+    ),
+    "manager:platform:ingest_sources": (
+        "Platform space only (CORE.18 row platform.ingest_sources); lists sources of every vendor "
+        "by design (ING.13)."
+    ),
+    "manager:platform:ingest_source": (
+        "Platform space only (CORE.18 row platform.ingest_sources); the checklist of a source of "
+        "any vendor, shown to staff by design (ING.13)."
+    ),
+    "manager:platform:ingest_source_mapping": (
+        "Platform space only; maps the columns of a sample of any vendor's source, staff by "
+        "design (ING.13). A POST needs the write cell, the CORE.25 gate and the CSRF token."
+    ),
+    "manager:platform:ingest_source_new": (
+        "Platform space only; a POST needs the write cell of the row (Support and the owner get "
+        "403), the CORE.25 gate and the CSRF token; the sample is parsed in memory, never stored "
+        "(ING.13)."
     ),
     "manager:platform:order_draft": (
         "Platform space, Support and the platform owner only (CORE.18 row platform.order_drafts); "

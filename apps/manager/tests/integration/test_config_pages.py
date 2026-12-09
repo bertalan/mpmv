@@ -284,3 +284,19 @@ def test_the_preview_names_the_zone_and_builds_its_sentence_without_a_double_per
         "the group description lives on the form page, not between the warning and the diff"
     )
     assert "Who runs the platform and how people" in client.get(reverse(IDENTITY)).text
+
+
+def test_a_stored_non_eu_vendor_country_is_warned_about(current: PlatformOperator) -> None:
+    """CMP.18: legacy or hand-edited data stays visible, with a warning naming the countries."""
+    client = login("config")
+    assert "data-config-stray-countries" not in client.get(reverse(OVERVIEW)).text
+    PlatformOperator.objects.filter(pk=current.pk).update(
+        allowed_vendor_countries=["IT", "GB", "US"]
+    )
+    body = client.get(reverse(OVERVIEW)).text
+    assert "data-config-stray-countries" in body
+    warning = body.split("data-config-stray-countries")[1].split("</div>")[0]
+    assert "GB" in warning
+    assert "US" in warning
+    assert "Ital" not in warning
+    assert "not accepted" in warning

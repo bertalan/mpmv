@@ -87,7 +87,10 @@ ACCESS_ROLES = ("catalog", "owner")  # lane-a, #86: the roles that edit or read 
 
 def test_the_roles_of_the_help_section_hold_the_editors_admin_access() -> None:
     for key in roles.ROLE_KEYS:
-        assert (ADMIN_ACCESS in roles.role(key).permissions) is (key in ACCESS_ROLES), key
+        # CORE.21: the site editor holds the access too, for pages; it has no help-text right
+        assert (ADMIN_ACCESS in roles.role(key).permissions) is (
+            key in (*ACCESS_ROLES, "site_editor")
+        ), key
 
 
 def test_the_data_migration_adds_the_access_to_an_existing_database() -> None:
@@ -120,7 +123,10 @@ def test_a_role_with_the_help_section_reaches_the_editors_admin_help(key: str) -
     assert client.get("/admin/snippets/cms/helpentry/").status_code == 200
 
 
-@pytest.mark.parametrize("key", [k for k in roles.ROLE_KEYS if k not in ACCESS_ROLES])
+NO_ADMIN_ROLES = [k for k in roles.ROLE_KEYS if k not in (*ACCESS_ROLES, "site_editor")]
+
+
+@pytest.mark.parametrize("key", NO_ADMIN_ROLES)
 def test_the_other_roles_do_not_reach_the_editors_admin(key: str) -> None:
     client = Client()
     verified_login(client, _with_role(key))
@@ -146,14 +152,19 @@ def _file_row() -> HelpEntry:
     from apps.cms import help_sync
 
     help_sync.sync_help()
-    return HelpEntry.objects.get(kind="general", locale__language_code="en", source="file")
+    return HelpEntry.objects.get(
+        kind="general", locale__language_code=primary_language(), source="file"
+    )
 
 
 def _staff_row() -> HelpEntry:
     from wagtail.models import Locale
 
     return HelpEntry.objects.create(
-        locale=Locale.objects.get(language_code="en"), kind="route", key="x:y", title="Mine"
+        locale=Locale.objects.get(language_code=primary_language()),
+        kind="route",
+        key="x:y",
+        title="Mine",
     )
 
 
