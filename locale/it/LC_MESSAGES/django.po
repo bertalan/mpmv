@@ -237,6 +237,10 @@ msgstr[1] "%(n)s righe lette."
 msgid "%(name)s is deleted."
 msgstr "%(name)s è stato eliminato."
 
+#: apps/ingest/onboarding.py
+msgid "%(name)s is not a field a column can map to."
+msgstr "%(name)s non è un campo a cui una colonna può essere associata."
+
 #: apps/fitment/garage_views.py apps/fitment/views.py
 msgid "%(name)s is now your active vehicle."
 msgstr "%(name)s è ora il tuo veicolo attivo."
@@ -485,6 +489,9 @@ msgid "A consignment counts as small when its Swiss import tax is this many fran
 msgstr ""
 "Una spedizione conta come piccola quando la sua imposta svizzera all'importazione è pari o "
 "inferiore a questo importo in franchi."
+#: apps/ingest/onboarding.py
+msgid "A column name cannot be empty."
+msgstr "Il nome di una colonna non può essere vuoto."
 
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
@@ -1256,6 +1263,10 @@ msgstr "Misura adottata"
 msgid "Actions"
 msgstr "Azioni"
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Activate the source"
+msgstr "Attiva la fonte"
+
 #: apps/fitment/templates/fitment/garage_account.html apps/manager/fitment_forms.py
 #: apps/manager/templates/manager/platform/ingest_sources.html
 #: themes/ride/templates/fitment/garage_account.html
@@ -1986,6 +1997,10 @@ msgstr "Torna al carrello"
 #: apps/manager/templates/manager/amendment_passkey.html
 msgid "Back to the change"
 msgstr "Torna alla modifica"
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Back to the checklist"
+msgstr "Torna alla lista di controllo"
 
 #: apps/manager/templates/manager/shop/closure_form.html
 msgid "Back to the closures"
@@ -2989,9 +3004,17 @@ msgstr "Colore"
 msgid "colour picker"
 msgstr "selettore di colore"
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Column"
+msgstr "Colonna"
+
 #: apps/manager/templates/manager/platform/ingest_source_new.html
 msgid "Columns found:"
 msgstr "Colonne trovate:"
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Columns of the sample"
+msgstr "Colonne del campione"
 
 #: apps/manager/ingest_views.py
 msgid "Comma"
@@ -4349,6 +4372,7 @@ msgstr "Elaborazioni di immagini non riuscite"
 msgid "Featured products"
 msgstr "Prodotti in evidenza"
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
 #: apps/manager/templates/manager/platform/profile_changes.html
 msgid "Field"
 msgstr "Campo"
@@ -5409,6 +5433,10 @@ msgstr ""
 "abbia espressamente convenuto altrimenti; in ogni caso, non dovrà sostenere alcun costo quale "
 "conseguenza di tale rimborso."
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Ignore this column"
+msgstr "Ignora questa colonna"
+
 #: apps/compliance/templates/email/compliance/termination_notice/body.html
 #: apps/compliance/templates/email/compliance/termination_notice/body.txt
 msgid "illegal content"
@@ -6184,6 +6212,10 @@ msgstr "Mappa degli eventi in elenco"
 #: apps/compliance/subprocessors.py
 msgid "Map tile provider"
 msgstr "Fornitore delle tessere della mappa"
+#: apps/manager/templates/manager/platform/ingest_source.html
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Map the columns"
+msgstr "Associa le colonne"
 
 #: apps/events/templates/events/_event_map.html
 msgid "Map: %(name)s"
@@ -6609,6 +6641,12 @@ msgstr "Nessuna modifica"
 #: apps/manager/templates/manager/shop/closures.html
 msgid "No closure is planned."
 msgstr "Non è prevista alcuna chiusura."
+
+#: apps/manager/ingest_views.py
+msgid "No column was received. The sample is not kept: choose the file again to list its columns."
+msgstr ""
+"Non è stata ricevuta alcuna colonna. Il campione non viene conservato: scelga di nuovo il file per"
+" elencarne le colonne."
 
 #: apps/manager/event_block_forms.py
 msgid "No event"
@@ -8946,6 +8984,10 @@ msgstr "Scopri di più e scegli"
 msgid "Read only on this page for now."
 msgstr "Per ora in sola lettura su questa pagina."
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Read the columns"
+msgstr "Leggi le colonne"
+
 #: apps/cms/templates/cms/legal_page_version.html themes/ride/templates/cms/legal_page_version.html
 msgid "Read the current version"
 msgstr "Leggi la versione attuale"
@@ -8957,6 +8999,10 @@ msgstr "Leggi la politica di reso"
 #: apps/compliance/templates/compliance/includes/destination_notice.html
 msgid "Read the safety warnings in:"
 msgstr "Leggi le avvertenze di sicurezza in:"
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Read the sample again"
+msgstr "Rileggi il campione"
 
 #: apps/events/templates/email/events/event_hidden/body.html
 #: apps/events/templates/email/events/event_hidden/body.txt
@@ -9690,6 +9736,10 @@ msgstr "Salvare la chiusura"
 #: apps/manager/templates/manager/shop/event_form.html
 msgid "Save the event first: then you can add text, pictures and other blocks to its page."
 msgstr "Salvi prima l'evento: poi potrà aggiungere testo, immagini e altri blocchi alla sua pagina."
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Save the mapping"
+msgstr "Salva l'associazione"
 
 #: apps/manager/templates/manager/platform/fitment_node.html
 msgid "Save the name"
@@ -11367,6 +11417,10 @@ msgid "The check could not be reached. Save is off until it works again."
 msgstr ""
 "Il controllo non è raggiungibile. Il salvataggio resta disattivato finché non funziona di nuovo."
 
+#: apps/ingest/onboarding.py
+msgid "The checklist is not met: %(missing)s."
+msgstr "La lista di controllo non è soddisfatta: %(missing)s."
+
 #: apps/vendors/models.py
 msgid ""
 "The city of the court that decides disputes with business buyers. Empty means the court of your "
@@ -11939,6 +11993,10 @@ msgstr "Il minimo di giorni per la consegna. È solo una stima. Non ancora mostr
 #: apps/ingest/models.py
 msgid "The fields this change sets, as true flags."
 msgstr "I campi che questa modifica imposta, come flag veri."
+
+#: apps/manager/ingest_views.py
+msgid "The file has no columns."
+msgstr "Il file non ha colonne."
 
 #: apps/manager/ingest_views.py
 msgid "The file is larger than the allowed size."
@@ -12581,6 +12639,19 @@ msgstr "L'indirizzo postale del produttore, con via, città e paese."
 #: apps/events/templates/events/admin/map_picker_panel.html
 msgid "The map shows the typed point."
 msgstr "La mappa mostra il punto digitato."
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "The mapping belongs to the vendor: it applies to all of this vendor's sources."
+msgstr "L'associazione appartiene al venditore: vale per tutte le fonti di questo venditore."
+
+#: apps/manager/ingest_views.py
+msgid ""
+"The mapping is saved. The sample is not kept: choose the file again on this page and read it to "
+"confirm the mapping."
+msgstr ""
+"L'associazione è salvata. Il campione non viene conservato: scelga di nuovo il file in questa "
+"pagina e lo legga per confermare l'associazione."
 
 #: apps/compliance/models.py
 msgid ""
@@ -13628,6 +13699,22 @@ msgstr "Il resoconto dell'esecuzione, in testo semplice."
 msgid "The sales terms of %(vendor)s. Buyers read them before they pay."
 msgstr "Le condizioni di vendita di %(vendor)s. Gli acquirenti le leggono prima di pagare."
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "The sample is not kept. Choose the file again each time you read it."
+msgstr "Il campione non viene conservato. Scelga di nuovo il file ogni volta che lo legge."
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "The sample is not kept. Choose the file again to list its columns."
+msgstr "Il campione non viene conservato. Scelga di nuovo il file per elencarne le colonne."
+
+#: apps/manager/ingest_views.py
+msgid "The sample is not kept. Choose the file again."
+msgstr "Il campione non viene conservato. Scelga di nuovo il file."
+
+#: apps/manager/ingest_views.py
+msgid "The sample was read again with the current mapping."
+msgstr "Il campione è stato riletto con l'associazione attuale."
+
 #: apps/manager/fitment_views.py
 msgid "The scheme is updated."
 msgstr "Lo schema è stato aggiornato."
@@ -13931,6 +14018,10 @@ msgstr ""
 #: apps/ingest/onboarding.py
 msgid "The source is active"
 msgstr "La fonte è attiva"
+
+#: apps/manager/ingest_views.py
+msgid "The source is active. Runs stay dry until writing is enabled."
+msgstr "La fonte è attiva. Le esecuzioni restano di prova finché la scrittura non è abilitata."
 
 #: apps/manager/ingest_views.py
 msgid "The source is created. It stays inactive until the checklist is met."
@@ -15627,6 +15718,10 @@ msgstr[1] "Troppi tentativi. Riprovi tra %(minutes)s minuti."
 #: apps/manager/stray_views.py apps/orders/customer_views.py apps/vendors/views.py
 msgid "Too many attempts. Please try again later."
 msgstr "Troppi tentativi. Riprova più tardi."
+
+#: apps/ingest/onboarding.py
+msgid "Too many columns."
+msgstr "Troppe colonne."
 
 #: apps/manager/termination_views.py
 msgid "Too many downloads. Try again later."
