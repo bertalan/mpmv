@@ -187,6 +187,7 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:ingest_sources": "platform",  # ING.13
         "manager:platform:ingest_source": "platform",
         "manager:platform:ingest_source_new": "platform",
+        "manager:platform:ingest_source_mapping": "platform",
         "manager:platform:shop_closures": "platform",  # VEN.20
         "manager:platform:shop_closures_vendor": "platform",
         "manager:platform:shop_closure_edit": "platform",
@@ -246,7 +247,7 @@ def _open(name: str) -> tuple[Client, str]:
             kwargs = {"version": TrustRulesFactory.create().version}  # type: ignore[dict-item]
         if name == "manager:platform:order":
             kwargs = {"public_id": paid_vendor_order().public_id}
-        if name == "manager:platform:ingest_source":
+        if name in ("manager:platform:ingest_source", "manager:platform:ingest_source_mapping"):
             kwargs = {"public_id": SupplierSourceFactory.create().public_id}
         if name.startswith("manager:platform:shop_closure"):
             closure = VendorClosureFactory.create()
