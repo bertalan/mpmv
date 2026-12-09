@@ -480,6 +480,12 @@ msgstr ""
 msgid "A closure that has ended stays here as history and cannot be changed."
 msgstr "Una chiusura terminata resta qui come storico e non può essere modificata."
 
+#: apps/compliance/models.py
+msgid "A consignment counts as small when its Swiss import tax is this many francs or less."
+msgstr ""
+"Una spedizione conta come piccola quando la sua imposta svizzera all'importazione è pari o "
+"inferiore a questo importo in franchi."
+
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
 #: apps/compliance/templates/email/compliance/termination_notice/body.html
@@ -7924,6 +7930,11 @@ msgstr "In attesa"
 msgid "Pending review"
 msgstr "In attesa di revisione"
 
+#: apps/compliance/models.py
+msgid ""
+"Percentages of the yearly limit at which the owner and staff get an email, for example 70 and 90."
+msgstr ""
+"Percentuali del limite annuo a cui il titolare e lo staff ricevono un'email, per esempio 70 e 90."
 #: apps/catalog/bundles.py
 msgid "Percentage of the list price"
 msgstr "Percentuale del prezzo di listino"
@@ -10555,6 +10566,13 @@ msgstr "Email dell'assistenza"
 msgid "Suspected criminal offence (DSA article 18)"
 msgstr "Sospetto reato (DSA articolo 18)"
 
+#: apps/compliance/models.py
+msgid ""
+"Swiss francs for one euro, as published by the Swiss tax administration for the period, for "
+"example 0.94."
+msgstr ""
+"Franchi svizzeri per un euro, come pubblicati dall'amministrazione fiscale svizzera per il "
+"periodo, per esempio 0,94."
 #: apps/manager/country_names.py
 msgid "Sweden"
 msgstr "Svezia"
@@ -13670,6 +13688,10 @@ msgstr "Il termine del fornitore, come lo scrive il fornitore. Maiuscole e minus
 msgid "The surcharge: an amount without VAT for a fixed or per-kg surcharge, or a percentage."
 msgstr ""
 "Il supplemento: un importo IVA esclusa per un supplemento fisso o al kg, oppure una percentuale."
+
+#: apps/compliance/models.py
+msgid "The Swiss import VAT percentage, for example 8.1 for 8.1%."
+msgstr "La percentuale dell'IVA svizzera all'importazione, per esempio 8.1 per 8,1%."
 
 #: apps/orders/amendment_engine.py
 msgid "The tax of the increase of line %(sku)s is not known."
@@ -16957,6 +16979,12 @@ msgstr "Scritto nell'area di amministrazione"
 #: apps/manager/stray_views.py
 msgid "Wrong payment reference"
 msgstr "Riferimento del pagamento errato"
+
+#: apps/compliance/models.py
+msgid "Yearly francs of small consignments from which the platform becomes the Swiss VAT supplier."
+msgstr ""
+"Importo annuo in franchi di piccole spedizioni oltre il quale la piattaforma diventa il fornitore "
+"ai fini dell'IVA svizzera."
 
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
