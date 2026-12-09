@@ -47,6 +47,7 @@ from apps.accounts.services import (
     spend_email_bound_link,
     totp_key_time_step,
 )
+from apps.core import session_policy, vendor_session_policy
 from apps.core.audit import AuditContext, record
 from apps.core.changeset import Change, ChangeSet
 from apps.core.fields import read_upload, sealed
@@ -61,6 +62,7 @@ from apps.core.models import (
 from apps.core.public_cache import purge_public_pages
 from apps.core.services import (
     NoPlatformOperator,
+    OverlappingPlatformOperators,
     allowed_vendor_countries,
     audit_changes,
     business_tz,
@@ -96,6 +98,7 @@ from .models import (
     VendorFeatureFlag,
     VendorMember,
     VendorPlan,
+    VendorSessionPolicy,
     VendorSlugHistory,
     VendorTranslation,
     reserved_slugs,
@@ -4299,3 +4302,81 @@ def delete_closure(
         return run_mutation(
             changes, _deleting(stored), ctx=ctx, action=CLOSURE_REMOVED, dry_run=dry_run
         )
+
+
+# --- The vendor session policy (CORE.26)
+
+SESSION_POLICY_MODEL = "vendors.vendorsessionpolicy"
+SESSION_POLICY_CHANGED = "vendor.session_policy_changed"
+
+
+def _platform_session_policy() -> session_policy.SessionPolicy:
+    """The platform policy as `accounts.levels` reads it: the D-32 defaults before an operator
+    exists; an unparsable policy or overlapping operator versions raise `ValueError`."""
+    try:
+        return session_policy.parse_policy(current_operator().session_policy)
+    except NoPlatformOperator:
+        return session_policy.DEFAULT_POLICY
+    except OverlappingPlatformOperators as exc:
+        raise ValueError(str(exc)) from None
+
+
+def vendor_policy_override(vendor: Vendor) -> dict[str, Any]:
+    """The vendor's stored tightening, `{}` when it has none (it follows the platform)."""
+    row = VendorSessionPolicy.objects.filter(vendor=vendor).first()
+    return {} if row is None else dict(row.policy)
+
+
+def effective_session_policy(vendor: Vendor) -> session_policy.SessionPolicy:
+    """The session policy for `vendor`'s shop-space actions: the stricter of the live platform
+    policy and the vendor's tightening, so a later platform change reaches a vendor that has no
+    override and never loosens one that has. A stored override that no longer parses is ignored
+    (the platform policy stands, which is never looser); an unreadable platform policy fails
+    closed."""
+    try:
+        platform = _platform_session_policy()
+    except ValueError:
+        platform = session_policy.FAIL_CLOSED_POLICY
+    try:
+        override = vendor_session_policy.parse_override(vendor_policy_override(vendor))
+    except vendor_session_policy.PolicyRefused:
+        return platform
+    return vendor_session_policy.effective(platform, override)
+
+
+def set_vendor_session_policy(
+    vendor: Vendor, raw: object, *, ctx: AuditContext, dry_run: bool = False
+) -> ChangeSet:
+    """Replace `vendor`'s session policy override with `raw` (audited with a before/after diff).
+
+    Tighten only: a longer timer, an action moved below the platform policy and any relaxation of
+    the floor list (payout details, the owner-role grant, MFA disable, ...) raise `ValidationError`
+    and change nothing. Entries equal to the platform policy are dropped. The step-up (a passkey
+    once or an open window, plus a per-action passkey by the owner) is the caller's gate.
+    """
+    try:
+        platform = _platform_session_policy()
+    except ValueError:
+        raise ValidationError(
+            "The platform session policy is not readable, so no vendor policy can be saved."
+        ) from None
+    try:
+        override = vendor_session_policy.parse_override(raw)
+        vendor_session_policy.check_tightens(platform, override)
+    except vendor_session_policy.PolicyRefused as exc:
+        raise ValidationError(str(exc)) from None
+    after = vendor_session_policy.normalise(platform, override)
+    before = vendor_policy_override(vendor)
+    changes = ChangeSet()
+    key = str(vendor.public_id)
+    changes.update(
+        SESSION_POLICY_MODEL,
+        key,
+        {"policy": before, "vendor": vendor.slug},
+        {"policy": after, "vendor": vendor.slug},
+    )
+
+    def apply() -> None:
+        VendorSessionPolicy.objects.update_or_create(vendor=vendor, defaults={"policy": after})
+
+    return run_mutation(changes, apply, ctx=ctx, action=SESSION_POLICY_CHANGED, dry_run=dry_run)
