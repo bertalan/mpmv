@@ -30,6 +30,33 @@ lane board.
    the other lane is not yours. Release it with `release <TASK-ID>` if you stop.
 3. Branch from `origin/main` as `lane-b/<task-id>-<slug>` (lane-a uses `<task-id>-<slug>`).
 
+## Avoiding rework (lanes agreement 2026-12-08)
+
+The lanes agreed these rules on the Lane board after a day of migration renumbers, stale train
+heads and repeated re-reviews.
+
+1. **A claim names its files.** It lists the task, the apps it writes to, every new migration as
+   `app/00NN`, and every shared registry it touches (`tools/i18n_catalog.py`, the import contracts
+   in `pyproject.toml`, test baselines, `ready()` hooks in `apps.py`, the tenancy and security test
+   registries). While one lane has an open claimed migration in an app, the other lane adds no
+   migration there: it waits, or it stacks on that PR after agreeing on the board. An open stacked
+   PR counts as a claim on its base's apps.
+2. **Nobody pushes to the other lane's PR.** A needed fix goes in a comment on the PR. The author
+   pushes it and the other lane approves. A lane-a push to a lane-b PR would need the owner's
+   approval.
+3. **Merge main in only when needed.** Merge `main` into an open PR only when (a) the merge train
+   reports a conflict, (b) the PR's base merged and the PR is retargeted, or (c) a required check
+   fails because of `main`. The push comment says "merge-only" or lists the files of the delta, so
+   the re-review is short.
+4. **Never push to a labelled PR.** Remove `ready-to-merge` first, or ask lane-a. The train takes
+   each PR's head when it starts.
+5. **Limit work in progress.** Each lane keeps at most 12 open PRs into `main`. Above that, it
+   finishes open work (fixes, merge-ups, reviews) before it starts a new slice. A new slice
+   branches from `main`. A slice built on an open PR is pushed as a branch, and its PR opens only
+   after the base merges.
+6. **Lane-a names the order.** When two PRs collide, lane-a says on the Lane board which one merges
+   first, before either PR renumbers or merges `main` in.
+
 ## Doing the work
 
 - TDD as in ADR-0006: a tests-only commit first, then the code. Use factory_boy factories.

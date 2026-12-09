@@ -75,7 +75,16 @@ def brand_listing(request: HttpRequest, segment: str, slug: str) -> HttpResponse
 @require_safe
 def vendor_listing(request: HttpRequest, segment: str, slug: str) -> HttpResponseBase:
     language = _language()
-    return _listing(request, services.vendor_anchor(slug, language), language)
+    anchor = services.vendor_anchor(slug, language)
+    if anchor is None:
+        renamed = vendors_services.vendor_by_old_slug(slug)  # VEN.37: an old slug, one 301
+        if renamed is not None and renamed.status == renamed.Status.ACTIVE:
+            location = slugs.vendor_path(
+                language, renamed.slug, default_language=settings.LANGUAGE_CODE
+            )
+            query = request.META.get("QUERY_STRING", "")
+            return HttpResponsePermanentRedirect(f"{location}?{query}" if query else location)
+    return _listing(request, anchor, language)
 
 
 def _path_language(anchor: services.ListingAnchor, path: str, language: str) -> str | None:

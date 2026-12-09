@@ -16,6 +16,7 @@ from apps.payments.stripe_client import (
     StripeError,
     StripeIntent,
     StripeRefund,
+    StripeReversal,
     StripeTransfer,
 )
 
@@ -28,6 +29,7 @@ class FakeStripeClient:
         self.intents: dict[str, StripeIntent] = {}
         self.transfers: dict[str, StripeTransfer] = {}
         self.reversals: list[tuple[str, int]] = []
+        self.reversal_records: list[tuple[str, StripeReversal]] = []  # (transfer, reversal)
         self.transfer_calls: list[dict[str, object]] = []
         self.calls: list[str] = []
         self.fail_reversals = 0  # the next N transfer reversals fail (a Stripe outage)
@@ -173,7 +175,12 @@ class FakeStripeClient:
         return refund
 
     def create_transfer_reversal(
-        self, *, transfer_id: str, amount_minor: int, idempotency_key: str
+        self,
+        *,
+        transfer_id: str,
+        amount_minor: int,
+        idempotency_key: str,
+        metadata: Mapping[str, str] | None = None,
     ) -> str:
         self.calls.append("create_transfer_reversal")
         if self.fail_reversals > 0:
@@ -190,11 +197,21 @@ class FakeStripeClient:
             raise StripeError("Reversal amount is greater than the transfer's remaining amount")
         self.reversals.append((transfer_id, amount_minor))
         reversal = f"trr_{secrets.token_hex(6)}"
+        currency = self.transfers[transfer_id].currency
+        refund = (metadata or {}).get("refund", "")
+        made = StripeReversal(reversal, amount_minor, currency, datetime.now(UTC), refund)
+        self.reversal_records.append((transfer_id, made))
         self._replies[f"rv:{idempotency_key}"] = reversal
         if self.lose_reversal_answers > 0:  # Stripe reversed it, the answer never came back
             self.lose_reversal_answers -= 1
             raise StripeError("Connection reset while reading the answer")
         return reversal
+
+    def list_transfer_reversals(self, transfer_id: str) -> Sequence[StripeReversal]:
+        self.calls.append("list_transfer_reversals")
+        if transfer_id not in self.transfers:
+            raise StripeError("No such transfer")
+        return [made for tid, made in self.reversal_records if tid == transfer_id]
 
     # -- Connect onboarding (VEN.6)
 

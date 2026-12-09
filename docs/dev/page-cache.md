@@ -69,17 +69,19 @@ would skip the restriction check), and a streaming response.
 ## Key
 
 `cache_key` hashes: generation, scheme, host (lower case, no port: `ALLOWED_HOSTS` ignores it), path (the language prefix), the
-active language, and whether indexing is forced off. The generation token is in every key;
-`page_cache.invalidate()` writes a new one, which empties the cache for every process at once.
+active language, and whether indexing is forced off. The generation number is in every key and
+lives in PostgreSQL (`core.cache_generations`, ARC.40): `page_cache.invalidate()` bumps it in the
+caller's transaction, which empties the cache of every process on every host (another host within
+`cache_generations.MEMO_SECONDS`, 5 s). From an `on_commit` callback use
+`invalidate_on_commit()`: a failed purge there raises the `page_cache:purge_failed` alert.
 The middleware builds the key **before** it renders, so a change that commits during a render
 leaves that page under the old, unreachable generation. The default lifetime is 300 s
 (`PAGE_CACHE_SECONDS`), shortened by the view's `max-age` and by a running launch countdown
 (`data-target`), so a page never outlives a launch.
 
 The per-site SEO noindex switch is not in the key: the outer middleware applies it on every
-response, hit or miss. `FileBasedCache` culls every fourth file by name when full, which can hit the
-generation file; that acts as a full purge (a cold burst, never a stale page), and old-generation
-files are only removed by culling.
+response, hit or miss. `FileBasedCache` culls every fourth file by name when full;
+old-generation files are only removed by culling or expiry.
 
 ## Headers
 
@@ -90,9 +92,9 @@ Stored and served pages send `Cache-Control: public, max-age=0, must-revalidate`
 
 A Django `FileBasedCache` (alias `pagecache`) in `<tmp>/mpmv-page-cache` (the image root is read-only, `/tmp` is a tmpfs), outside `MEDIA_ROOT` and
 `STATIC_ROOT`. It pickles entries: never expose the directory and never share it with an untrusted
-writer. The web and the task worker must share this directory (one volume in both containers: part of
-3/3), or a purge issued by the worker (scheduled publish, event tasks) never reaches the web
-workers. **Do not set `MPMV_PAGE_CACHE=1` on STAGE before 3/3**: until then it costs a lookup per
+writer. A purge reaches every process through the PostgreSQL generation, so the web and the task
+worker do not need to share the directory for correctness; sharing it (one volume, part of 3/3) only
+saves duplicate renders. **Do not set `MPMV_PAGE_CACHE=1` on STAGE before 3/3**: until then it costs a lookup per
 anonymous page and stores nothing. A cache that cannot be read or written is a miss, never an error. Bounded by
 `MAX_ENTRIES` 500 and 256 KiB per entry (about 128 MiB at most).
 
@@ -104,8 +106,8 @@ deploy note: do one or the other).
 Safety: the directory must be owned by the app user and closed to group and others (0o700; the cache
 creates it that way). Otherwise every call is a miss and nothing is stored, because the files are
 unpickled and a pre-created directory in a shared `/tmp` would run code. `seo.W003` reports a
-missing, unwritable, non-directory or non-private path. A failed purge (cache write fails on a full
-tmpfs) falls back to deleting the generation key, then to `clear()`, so old pages are never served.
+missing, unwritable, non-directory or non-private path. A full or unwritable cache directory cannot
+block a purge: the generation is written to PostgreSQL, not to the cache.
 
 The check runs on every call (one `os.stat`). A missing directory is a miss for reads; only `set` and
 `add` create it (0o700) and verify it before writing. Residual: a few microseconds remain between the

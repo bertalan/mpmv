@@ -18,6 +18,7 @@ EXPECTED = {
     },
     "finance": {"manager.platform_finance", "vendors.view_all_vendors", "core.elevate"},
     "support": {"manager.platform_support", "vendors.view_all_vendors", "core.elevate"},
+    "site_editor": {"wagtailadmin.access_admin"},
     "owner": {
         "core.platform_owner",
         "vendors.view_all_vendors",
@@ -121,3 +122,17 @@ def test_the_catalog_services_know_every_platform_role_permission() -> None:
         "manager.platform_catalog",
         roles.PLATFORM_OWNER_PERMISSION,
     }
+
+
+def test_the_site_editor_has_one_matrix_row_and_no_other_cell_core21() -> None:
+    rows = {s for s, cells in roles.MATRIX.items() if roles.SITE_EDITOR in cells}
+    assert rows == {"platform.site_pages"}
+    assert roles.MATRIX["platform.site_pages"] == {roles.SITE_EDITOR: roles.Access.EDIT}
+    assert roles.allows("platform.site_pages", [roles.SITE_EDITOR], write=True)
+    for key in (*roles.ROLE_KEYS, roles.SUPERUSER):
+        assert roles.allows("platform.site_pages", [key]) is (key == roles.SITE_EDITOR)
+
+
+def test_the_site_editor_is_compatible_with_every_role_core21() -> None:
+    for key in roles.ROLE_KEYS:
+        assert roles.incompatible([roles.SITE_EDITOR, key]) == []
