@@ -23,6 +23,7 @@ from .events import router as events_router
 from .imports import router as import_router
 from .mutations import track_calls
 from .openapi import ApiV1Schema
+from .tax import router as tax_router
 
 TITLE = "MPMV API"
 VERSION = "1"
@@ -73,3 +74,4 @@ api.add_router("/catalog", catalog_router)
 api.add_router("/events", events_router)
 api.add_router("/vendors", closures_router)
 api.add_router("/import", import_router)
+api.add_router("/tax", tax_router)

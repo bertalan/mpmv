@@ -40,6 +40,9 @@ BLOCK_MESSAGES = {
     ),
     engine.EMPTY_CART: gettext_lazy("Your cart is empty."),
     engine.ADDRESS_MISSING: gettext_lazy("Enter the delivery address to see shipping and VAT."),
+    engine.ADDRESS_MISMATCH: gettext_lazy(
+        "The province does not match the postcode of the delivery address. Correct one of them."
+    ),
     engine.NOT_FOR_SALE: gettext_lazy("This item cannot be bought right now."),
     engine.ON_REQUEST: gettext_lazy(
         "This item is sold on request only. Ask the vendor for a quote."

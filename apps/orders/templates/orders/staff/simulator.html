@@ -1,0 +1,62 @@
+{% extends "layouts/base.html" %}{% load i18n seo_robots %}
+{% block title %}{% translate "Shipping and cart simulator" %} · {{ site_name }}{% endblock %}
+{% block description %}{% robots_meta "noindex, nofollow" %}{% endblock %}
+{% block content %}
+<article class="simulator">
+  <h1>{% translate "Shipping and cart simulator" %}</h1>
+  <p>{% translate "Runs a virtual cart through the checkout: the same shipping quote and VAT as a real order. Nothing is saved." %}</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% for field in form %}{% include "components/field.html" with field=field only %}{% endfor %}
+    <button type="submit" class="button">{% translate "Simulate" %}</button>
+  </form>
+  {% if preview %}
+    <section aria-labelledby="simulator-result">
+      <h2 id="simulator-result">{% translate "Result" %}</h2>
+      {% for message in cart_messages %}<p role="alert" data-cart-message>{{ message }}</p>{% endfor %}
+      {% for package in packages %}
+        <section class="package" data-state="{{ package.state }}">
+          <h3>{{ package.vendor }} <small>({{ package.state_label }})</small></h3>
+          {% for code, message in package.messages %}<p role="alert" data-block="{{ code }}">{{ message }}</p>{% endfor %}
+          <div class="table-scroll" role="region" aria-labelledby="package-{{ forloop.counter }}-caption" tabindex="0">
+            <table class="table">
+              <caption id="package-{{ forloop.counter }}-caption">{% blocktranslate with vendor=package.vendor %}Lines of {{ vendor }}{% endblocktranslate %}</caption>
+              <thead><tr>
+                <th scope="col">{% translate "Product" %}</th>
+                <th scope="col" class="numeric">{% translate "Quantity" %}</th>
+                <th scope="col" class="numeric">{% translate "Unit price net" %}</th>
+                <th scope="col" class="numeric">{% translate "VAT rate" %}</th>
+              </tr></thead>
+              <tbody>
+                {% for line in package.lines %}<tr data-line>
+                  <th scope="row">{{ line.title }}</th>
+                  <td class="numeric">{{ line.quantity }}</td>
+                  <td class="numeric">{{ line.unit_price }}</td>
+                  <td class="numeric">{{ line.rate }}</td>
+                </tr>{% endfor %}
+              </tbody>
+              {% if package.options or package.totals %}
+              <tfoot>
+                {% for option in package.options %}<tr data-shipping-option{% if option.selected %} data-selected="true"{% endif %}>
+                  <th scope="row" colspan="3">{% translate "Shipping option" %}: {{ option.label }}{% if option.min_days is not None %} ({{ option.min_days }}-{{ option.max_days }} {% translate "days" %}){% endif %}</th>
+                  <td class="numeric">{{ option.price }}</td>
+                </tr>{% endfor %}
+                {% if package.totals %}
+                <tr><th scope="row" colspan="3">{% translate "Goods (net)" %}</th><td class="numeric">{{ package.totals.goods_net }}</td></tr>
+                <tr><th scope="row" colspan="3">{% translate "Shipping (net)" %}</th><td class="numeric">{{ package.totals.shipping_net }}</td></tr>
+                <tr><th scope="row" colspan="3">{% translate "VAT" %}</th><td class="numeric">{{ package.totals.tax_total }}</td></tr>
+                <tr><th scope="row" colspan="3">{% translate "Total" %}</th><td class="numeric">{{ package.totals.grand_total }}</td></tr>
+                {% endif %}
+              </tfoot>
+              {% endif %}
+            </table>
+          </div>
+        </section>
+      {% endfor %}
+      {% if grand_total %}
+        <p><strong>{% translate "Total of the ready packages" %}: {{ grand_total }}</strong></p>
+      {% endif %}
+    </section>
+  {% endif %}
+</article>
+{% endblock %}
