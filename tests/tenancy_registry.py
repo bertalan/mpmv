@@ -1495,4 +1495,10 @@ API_OPERATIONS: dict[str, Access] = {
         kwargs=closure_kwargs,
         sample={"vendor_id": NIL_UUID, "closure_id": NIL_UUID},
     ),
+    # TAX.9
+    "POST /api/v1/tax/simulate": NoVendorData(
+        "Platform keys only: `tax:simulate` is not vendor-grantable, so a vendor key is refused "
+        "(403) before the body is read. Reads only; a platform key may simulate any vendor's "
+        "products, like the staff shipping simulator."
+    ),
 }
