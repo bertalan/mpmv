@@ -39,6 +39,7 @@ from apps.core.changeset import ChangeSet
 from apps.core.i18n import primary_language
 from apps.core.models import MediaImage, TranslationStatus
 from apps.core.money import CURRENCY
+from apps.core.public_cache import purge_public_pages
 from apps.core.services import (
     audit_changes,
     business_tz,
@@ -1644,6 +1645,7 @@ def sync_product_slug(
         ProductTranslation.objects.filter(pk=current.pk).update(
             slug=new_slug, updated_at=timezone.now()
         )
+        purge_public_pages("product text")  # a bulk update sends no signal (SEO.6 2b)
         if old_slug:
             record(
                 ctx,
