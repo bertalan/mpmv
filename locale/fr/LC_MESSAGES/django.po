@@ -2651,11 +2651,11 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Choisissez une licence"
 
-#: apps/accounts/templates/accounts/password/reset_set.html
 #: apps/events/services.py
 msgid "Choose a moderation mode."
 msgstr "Choisissez un mode de modération."
 
+#: apps/accounts/templates/accounts/password/reset_set.html
 #: apps/accounts/templates/email/accounts/activation_link/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 msgid "Choose a new password"
@@ -2793,6 +2793,10 @@ msgstr "Choisissez comment l'événement se répète. Les champs ci-dessous dép
 msgid "Choose how you will confirm it is you after your password."
 msgstr "Choisissez comment confirmer votre identité après votre mot de passe."
 
+#: apps/events/services.py
+msgid "Choose images from your own image library."
+msgstr "Choisissez des images dans votre propre médiathèque."
+
 #: apps/manager/ingest_views.py
 msgid "Choose it when the prices use a separator that is easy to misread."
 msgstr "Choisissez-le lorsque les prix utilisent un séparateur facile à mal lire."
@@ -2800,9 +2804,6 @@ msgstr "Choisissez-le lorsque les prix utilisent un séparateur facile à mal li
 #: apps/ingest/onboarding.py
 msgid "Choose one of the listed adapters."
 msgstr "Choisissez l'un des adaptateurs proposés."
-#: apps/events/services.py
-msgid "Choose images from your own image library."
-msgstr "Choisissez des images dans votre propre médiathèque."
 
 #: apps/compliance/privacy_views.py
 msgid "Choose one of the listed reasons."
@@ -15681,9 +15682,7 @@ msgstr[0] "Trop de tentatives. Veuillez réessayer dans %(minutes)s minute."
 msgstr[1] "Trop de tentatives. Veuillez réessayer dans %(minutes)s minutes."
 
 #: apps/accounts/action_link_views.py apps/accounts/decorators.py
-#: apps/accounts/password_reset_views.py apps/manager/stray_views.py apps/orders/customer_views.py
-#: apps/vendors/views.py
-#: apps/accounts/action_link_views.py apps/accounts/decorators.py apps/compliance/privacy_views.py
+#: apps/accounts/password_reset_views.py apps/compliance/privacy_views.py
 #: apps/manager/stray_views.py apps/orders/customer_views.py apps/vendors/views.py
 msgid "Too many attempts. Please try again later."
 msgstr "Trop de tentatives. Veuillez réessayer plus tard."
