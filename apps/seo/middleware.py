@@ -1,6 +1,7 @@
 """SEO middleware: forced noindex (SEO.8) and the anonymous page cache (SEO.6)."""
 
 import datetime as dt
+import logging
 from collections.abc import Callable
 
 from django.conf import settings
@@ -10,9 +11,16 @@ from django.middleware.csp import get_nonce
 from django.utils.cache import patch_vary_headers
 
 from apps.core.indexing import NOINDEX, PRIVATE_PATHS, is_noindex
+from apps.core.public_cache import next_boundary
 
 from . import page_cache
 from . import page_cache_engine as engine
+
+logger = logging.getLogger(__name__)
+
+
+def _now() -> dt.datetime:
+    return dt.datetime.now(dt.UTC)
 
 
 class ForceNoindexMiddleware:
@@ -67,6 +75,7 @@ class PageCacheMiddleware:
             return response
         request._page_cache_candidate = True  # type: ignore[attr-defined]
         key = page_cache.try_key(request)  # before the render: see `page_cache.try_key`
+        started = _now()  # boundaries are read as of the start: see `_store`
         if key is None:
             return self.get_response(request)
         stored = page_cache.lookup(request, key=key)
@@ -76,7 +85,7 @@ class PageCacheMiddleware:
             return response
         response = self.get_response(request)
         response["X-Page-Cache"] = "MISS"
-        if self._is_cms_page(request) and self._store(request, response, key):
+        if self._is_cms_page(request) and self._store(request, response, key, started):
             self._mark_shared(response, "MISS")
         return response
 
@@ -97,7 +106,9 @@ class PageCacheMiddleware:
         return match is not None and match.url_name in names
 
     @staticmethod
-    def _store(request: HttpRequest, response: HttpResponseBase, key: str) -> bool:
+    def _store(
+        request: HttpRequest, response: HttpResponseBase, key: str, started: dt.datetime
+    ) -> bool:
         if response.streaming:
             return False
         if not getattr(request, "_page_cache_unrestricted", False):
@@ -129,9 +140,21 @@ class PageCacheMiddleware:
         )
         if reason:
             return False
-        seconds = engine.lifetime(
-            settings.PAGE_CACHE_SECONDS, cache_control, bytes(content), dt.datetime.now(dt.UTC)
-        )
+        now = _now()  # one clock reading for the lifetime and the cap
+        # A sale or a rate version starts and ends with no write: the page expires at the next
+        # boundary (SEO.6 2b). Read as of the render start, so a boundary that passed while the
+        # page rendered is seen, and a page rendered across it is not stored.
+        try:
+            boundary = next_boundary(started)
+            if boundary is not None and boundary <= now:
+                return False
+            seconds = engine.lifetime(
+                settings.PAGE_CACHE_SECONDS, cache_control, bytes(content), now
+            )
+            seconds = engine.cap_to_boundary(seconds, boundary, now)
+        except Exception:  # a provider bug or a database error: fail closed, never a 500
+            logger.warning("page cache: boundary check failed, page not stored", exc_info=True)
+            return False  # cannot tell when a price flips: do not keep this page
         if seconds <= 0:
             return False
         page_cache.store(request, response, timeout=seconds, key=key)

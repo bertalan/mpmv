@@ -93,6 +93,7 @@ PLATFORM_PAGES: Final[Pages] = (
     (gettext_noop("Order drafts"), "manager:platform:order_drafts"),
     (gettext_noop("Supplier sources"), "manager:platform:ingest_sources"),
     (gettext_noop("Stray payments"), "manager:platform:stray_payments"),
+    (gettext_noop("Swiss small consignments"), "manager:platform:swiss_counter"),
     (gettext_noop("Shop closures"), "manager:platform:shop_closures"),
     (gettext_noop("Configuration and tax"), "manager:platform:config"),
     (gettext_noop("Order change settings"), "manager:platform:amendment_settings"),

@@ -163,6 +163,17 @@ class CmsConfig(AppConfig):
         page_unpublished.connect(
             footer_cache.drop_footer_cache, dispatch_uid="cms.footer_cache_unpublished"
         )
+        # ARC.40 (lane-b review): a deleted page (Wagtail's own pre-delete unpublish already
+        # covers a live one) or a moved page (a new URL) changes the links too.
+        from wagtail.models import Page
+        from wagtail.signals import post_page_move
+
+        post_delete.connect(
+            footer_cache.drop_footer_cache, sender=Page, dispatch_uid="cms.footer_cache_page_delete"
+        )
+        post_page_move.connect(
+            footer_cache.drop_footer_cache, dispatch_uid="cms.footer_cache_page_move"
+        )
         # Pages and fragments that show a reusable snippet (CMS.14) are dropped when its live
         # text changes: a publish, an unpublish or a delete, never a draft.
         from wagtail.signals import published, unpublished

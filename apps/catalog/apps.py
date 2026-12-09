@@ -57,11 +57,36 @@ class CatalogConfig(AppConfig):
 
     def ready(self) -> None:
         from apps.core import media_ai_origin
+        from apps.core.public_cache import purge_on_change, register_boundary
         from apps.vendors.services import consumer_phone_publish_messages
 
         from . import media, signals  # noqa: F401  (signals connects the CAT.14 upsell guard)
         from .bundle_services import bundle_publication_messages
+        from .models import (
+            PriceHistory,
+            Product,
+            ProductImage,
+            ProductImageTranslation,
+            ProductTranslation,
+            Variant,
+            VariantTranslation,
+        )
         from .publishing import register_publication_check
+        from .services import next_sale_boundary
+        from .taxonomy import Brand
+
+        # SEO.6 2b: a shown price (and the name, stock, sale) must never be stale.
+        purge_on_change(Product, "product")
+        purge_on_change(Variant, "variant")
+        # Rows a product page shows next to the price: texts, the price record, the gallery, brand.
+        purge_on_change(ProductTranslation, "product text")
+        purge_on_change(VariantTranslation, "variant text")
+        purge_on_change(PriceHistory, "price history")
+        purge_on_change(ProductImage, "product image")
+        purge_on_change(ProductImageTranslation, "product image text")
+        purge_on_change(Brand, "brand")
+        # A sale starts and ends with no write: the page cache expires a page at that moment.
+        register_boundary(next_sale_boundary)
 
         # CMP.41 follow-up (owner decision 2026-11-19): a seller to consumers needs a phone
         # before its products go live. The rule is the vendors app's; the catalog registers it.

@@ -798,3 +798,23 @@ class SwissCounterConfig(Versioned):
 
     def __str__(self) -> str:
         return f"Swiss counter data from {self.valid_from:%Y-%m-%d}"
+
+
+class SwissCounterAlert(BaseModel):
+    """CMP.15: an alert level of the Swiss counter reached in a year; written once, by the
+    nightly job, so each level alerts the owner and staff once per year."""
+
+    year = models.PositiveSmallIntegerField()
+    level = models.PositiveSmallIntegerField()
+    total_chf = models.DecimalField(max_digits=12, decimal_places=2)
+    threshold_chf = models.DecimalField(max_digits=12, decimal_places=2)
+    sent_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-year", "level"]
+        constraints = [
+            models.UniqueConstraint(fields=["year", "level"], name="compliance_swiss_alert_once")
+        ]
+
+    def __str__(self) -> str:
+        return f"Swiss counter {self.year}: {self.level}%"

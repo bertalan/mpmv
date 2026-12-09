@@ -47,6 +47,7 @@ E edit, R read only, A audited support action, I impersonation within the policy
 | Platform: carts prepared from a past order, one-time link (ORD.32) |  |  |  | A |  | A |  |
 | Platform: supplier sources and the new-vendor wizard (ING.13) |  | E |  | R |  | R |  |
 | Platform: stray-payment alerts, close one by hand (PAY.4) |  |  | R | A |  | A |  |
+| Platform: Swiss small-consignment counter, read only (CMP.15) | R |  | R |  |  | R |  |
 | Platform: a user's sessions, end them (CORE.24) |  |  |  | A |  | A |  |
 | Platform: end every session, the panic button (CORE.24) |  |  |  |  |  | E |  |
 | Platform: account activation and service messages (CORE.19) |  |  |  | A |  | E |  |
