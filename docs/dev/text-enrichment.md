@@ -16,6 +16,8 @@ through it. `apps/ingest/enrich_engine.py` holds the pure schema and policy chec
   and the draft goes to `needs_review`. An accepted answer is stored in `draft.enriched[lang]`
   with `origin: machine` and is not published here (CMP.8, ING.14).
 - A provider error changes nothing.
+- `dry_run=True` still calls the provider (the preview is its answer) but writes nothing: no
+  archive row, no review item, no audit entry. With `gemini` a dry run is a paid request.
 - The policy blocks HTML, links, over-long fields, generic environmental claims (ECGT) and
   unverified fitment claims. Add words to `TextPolicy.banned_terms` per vendor if needed.
 
