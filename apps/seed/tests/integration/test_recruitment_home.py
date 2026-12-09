@@ -163,7 +163,7 @@ def test_the_fees_section_is_the_placeholder_once_no_default_rule_is_in_force(
     )
     fees = fees_block(client)
     assert "block-commission-terms" in fees
-    assert not re.search(r"\d", fees)
+    assert not re.search(r"\d", re.sub(r"<[^>]*>", "", fees))
 
 
 def test_the_seeded_home_is_canonical_to_itself(indexed: None, client: Client) -> None:
