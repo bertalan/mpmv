@@ -3338,6 +3338,7 @@ msgstr "Accrediti"
 #: apps/manager/country_names.py
 msgid "Croatia"
 msgstr "Croazia"
+
 #: apps/manager/templates/manager/shop/shop_slug.html
 msgid "Current address"
 msgstr "Indirizzo attuale"
@@ -6507,13 +6508,14 @@ msgstr "Nuova quantità di %(title)s (ora %(quantity)s)"
 msgid "New recovery codes"
 msgstr "Nuovi codici di recupero"
 
+#: apps/manager/forms.py
+msgid "New shop address"
+msgstr "Nuovo indirizzo del negozio"
+
 #: apps/manager/templates/manager/platform/ingest_source_new.html
 #: apps/manager/templates/manager/platform/ingest_sources.html
 msgid "New source from a sample"
 msgstr "Nuova fonte da un campione"
-#: apps/manager/forms.py
-msgid "New shop address"
-msgstr "Nuovo indirizzo del negozio"
 
 #: apps/orders/templates/orders/customer_order.html themes/ride/templates/orders/customer_order.html
 msgid "New total %(total)s."
