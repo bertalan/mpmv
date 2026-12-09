@@ -29,6 +29,7 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 from apps.accounts.models import User
 from apps.accounts.tests.factories import TOTPDeviceFactory, UserFactory
 from apps.accounts.tests.mfa import password_login, totp_token, verified_login
+from apps.api.engine import VENDOR_GRANTABLE_SCOPES
 from apps.api.tests.factories import ApiClientFactory
 from apps.api.v1.api import api
 from apps.catalog.models import Product, ProductStatus
@@ -73,6 +74,15 @@ VENDOR_SCOPED_BODIES = {
     # test_a_vendor_key_cannot_create_for_another_vendor (404, nothing created).
     ("post", "/api/v1/catalog/products"),
 }
+# Operations a vendor key can never call: every scope they require is outside
+# VENDOR_GRANTABLE_SCOPES (CORE.14), so only a platform key, which acts for no vendor, may name a
+# vendor in the body. The sweep below proves the scopes are platform-only.
+PLATFORM_ONLY_BODIES = {
+    # TAX.9: `shipping[].vendor` names the package a shipping net belongs to; the simulation
+    # reads only. Covered by apps/api/tests/integration/test_v1_tax_simulate.py::
+    # test_without_a_key_or_the_scope_or_with_a_vendor_key_it_is_refused (vendor key: 403).
+    ("post", "/api/v1/tax/simulate"),
+}
 
 
 def _schema_properties(schema: dict[str, Any], components: dict[str, Any]) -> set[str]:
@@ -101,6 +111,16 @@ def _schema_properties(schema: dict[str, Any], components: dict[str, Any]) -> se
     return names
 
 
+def _required_scopes() -> dict[tuple[str, str], set[str]]:
+    """The API key scopes each operation requires (OpenAPI `security`)."""
+    scopes: dict[tuple[str, str], set[str]] = {}
+    for path, operations in api.get_openapi_schema()["paths"].items():
+        for method, operation in operations.items():
+            requirements = operation.get("security") or []
+            scopes[(method, path)] = {s for req in requirements for v in req.values() for s in v}
+    return scopes
+
+
 def _request_bodies() -> dict[tuple[str, str], set[str]]:
     schema = api.get_openapi_schema()
     components = schema.get("components", {}).get("schemas", {})
@@ -119,7 +139,13 @@ def test_no_api_request_body_accepts_a_privileged_field() -> None:
     offending = {op: sorted(names & PRIVILEGED_FIELDS) for op, names in bodies.items()}
     assert {op: names for op, names in offending.items() if names} == {}
     with_vendor = {op for op, names in bodies.items() if "vendor" in names}
-    assert with_vendor <= VENDOR_SCOPED_BODIES, with_vendor - VENDOR_SCOPED_BODIES
+    allowed = VENDOR_SCOPED_BODIES | PLATFORM_ONLY_BODIES
+    assert with_vendor <= allowed, with_vendor - allowed
+    scopes = _required_scopes()
+    vendor_callable = {
+        op for op in PLATFORM_ONLY_BODIES if not scopes[op] or scopes[op] & VENDOR_GRANTABLE_SCOPES
+    }
+    assert not vendor_callable, f"a vendor key can call {sorted(vendor_callable)}"
 
 
 def test_extra_fields_in_an_api_payload_are_ignored(client: Client) -> None:
