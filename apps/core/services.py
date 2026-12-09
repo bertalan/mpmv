@@ -33,7 +33,13 @@ from django.utils.module_loading import import_string
 from . import crypto, encryption, flags, mail
 from .audit import VENDOR_MODEL, AuditContext, record, user_context
 from .changeset import ChangeSet, to_jsonable
-from .countries import InvalidCountry, default_allowed_vendor_countries, normalize_countries
+from .countries import (
+    EU_MEMBER_STATES,
+    InvalidCountry,
+    default_allowed_vendor_countries,
+    non_eu_countries,
+    normalize_countries,
+)
 from .models import (
     PLATFORM_OWNER_CODENAME,
     VENDOR_OVERRIDES,
@@ -411,13 +417,15 @@ def holds_permission(user: AbstractBaseUser | AnonymousUser, *labels: str) -> bo
 def allowed_vendor_countries(at: dt.datetime | None = None) -> frozenset[str]:
     """The countries where a vendor may be established at `at` (default: now).
 
-    Before any operator is configured, the default (the EU-27) applies.
+    Before any operator is configured, the default (the EU-27) applies. Only EU member states
+    are returned (D-59, CMP.18): a non-EU code left in the stored set stays visible to the
+    platform owner (config page, system check) but is never offered or accepted for a vendor.
     """
     try:
         countries = current_operator(at).allowed_vendor_countries
     except NoPlatformOperator:
         countries = default_allowed_vendor_countries()
-    return frozenset(countries)
+    return frozenset(countries) & EU_MEMBER_STATES
 
 
 def vendors_outside(countries: frozenset[str]) -> list[dict[str, str]]:
@@ -447,9 +455,9 @@ def set_allowed_vendor_countries(
     Only a platform owner may (`PlatformOwnerRequired`, also on dry-run). The new version starts
     at `valid_from` (default: now) with the other settings of the latest one; the audit entry of
     the new row holds the set before and after and the `reason`. The result also lists the
-    active vendors outside the new set. Raises `ValidationError` for an unknown country, an empty
-    set or a missing reason, and `NoPlatformOperator` when no operator is configured yet. The
-    same set again changes nothing.
+    active vendors outside the new set. Raises `ValidationError` for an unknown or non-EU
+    country, an empty set or a missing reason, and `NoPlatformOperator` when no operator is
+    configured yet. The same set again changes nothing.
     """
     if not is_platform_owner(actor):
         raise PlatformOwnerRequired(
@@ -464,6 +472,14 @@ def set_allowed_vendor_countries(
         raise ValidationError({"allowed_vendor_countries": str(exc)}) from exc
     if not allowed:
         raise ValidationError({"allowed_vendor_countries": "Allow at least one country."})
+    outside = non_eu_countries(allowed)
+    if outside:  # CMP.18 (owner 2026-12-07): vendors are established in the EU only
+        raise ValidationError(
+            {
+                "allowed_vendor_countries": "Vendors may be established in EU countries only; "
+                f"not accepted: {', '.join(outside)}."
+            }
+        )
     latest = latest_operator()
     if latest is None:
         raise NoPlatformOperator("Configure the platform operator first.")

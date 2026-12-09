@@ -60,6 +60,7 @@ class CoreConfig(AppConfig):
             check_privacy_pepper,
             check_public_forms,
             check_trusted_proxy_for_deploy,
+            check_vendor_countries_are_eu,
             translation_models,
         )
         from .language_checks import (
@@ -77,6 +78,7 @@ class CoreConfig(AppConfig):
         checks.register(check_admin_network_for_deploy, checks.Tags.security, deploy=True)
         checks.register(check_field_encryption_keys, checks.Tags.security)
         checks.register(check_encrypted_data, checks.Tags.database)
+        checks.register(check_vendor_countries_are_eu, checks.Tags.database)
         checks.register(check_feature_flag_settings)
         from .site_checks import check_site_hostname
 

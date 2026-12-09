@@ -12270,6 +12270,14 @@ msgstr ""
 "Die Links des Menüs, in der angezeigten Reihenfolge. Fügen Sie eine Seite dieser Website oder "
 "einen Link zu einer anderen Website hinzu. Wenn Sie keine hinzufügen, bleibt das Menü leer."
 
+#: apps/manager/templates/manager/platform/config.html
+msgid ""
+"The list of countries where a vendor may be based holds countries outside the EU: "
+"%(stray_countries)s. They are not accepted. A platform owner should remove them."
+msgstr ""
+"Die Liste der Länder, in denen ein Verkäufer ansässig sein darf, enthält Länder außerhalb der EU: "
+"%(stray_countries)s. Sie werden nicht akzeptiert. Der Plattformbetreiber sollte sie entfernen."
+
 #: apps/catalog/bundles.py
 msgid "The list price must be above 0.00."
 msgstr "Der Listenpreis muss über 0,00 liegen."

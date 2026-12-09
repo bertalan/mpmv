@@ -19,6 +19,8 @@
 - Site flags (ARC.29): `check --deploy` refuses `MPMV_DEMO_MODE` and `MPMV_FORCE_NOINDEX` where
   live data is held (core.E801).
 - Image formats (THM.12): a warning when Pillow cannot encode AVIF (core.W501).
+- Vendor establishment countries (CMP.18): a warning when the stored list holds a non-EU code
+  (core.W922); nothing is dropped silently.
 - Business time zone (ARC.27): `MPMV_BUSINESS_TIME_ZONE` is a known IANA name (core.E931).
 """
 
@@ -38,10 +40,11 @@ from django.db import DatabaseError, connections, models, transaction
 from django.http import HttpRequest
 
 from . import encryption, flags
+from .countries import non_eu_countries
 from .crypto import DecryptionError
 from .http import trusted_proxy_networks
 from .migration_safety import migrations_pending
-from .models import TranslationModel, known_time_zones
+from .models import PlatformOperator, TranslationModel, known_time_zones
 
 # Workflow fields of the base model: never translated texts.
 BASE_FIELDS = frozenset(f.name for f in TranslationModel._meta.get_fields())
@@ -455,6 +458,42 @@ def check_encrypted_data(
             except DatabaseError:
                 continue  # not migrated yet
             messages += _column_messages(column, usage, keyring)
+    return messages
+
+
+def check_vendor_countries_are_eu(
+    app_configs: Iterable[AppConfig] | None,
+    databases: Iterable[str] | None = None,
+    **kwargs: Any,
+) -> list[checks.CheckMessage]:
+    """core.W922: the stored vendor establishment list holds a code that is not an EU member
+    state (legacy data, a raw database edit). Runs only when a database is checked; a table
+    not migrated yet is skipped."""
+    if not databases:
+        return []
+    messages: list[checks.CheckMessage] = []
+    for alias in databases:
+        if migrations_pending("core", database=alias):
+            continue
+        try:
+            with transaction.atomic(using=alias):
+                rows = list(
+                    PlatformOperator.objects.using(alias).values_list(
+                        "allowed_vendor_countries", flat=True
+                    )
+                )
+        except DatabaseError:
+            continue
+        outside = sorted({code for row in rows for code in non_eu_countries(row)})
+        if outside:
+            messages.append(
+                checks.Warning(
+                    "The allowed vendor countries hold non-EU codes: "
+                    f"{', '.join(outside)}. They are not accepted.",
+                    hint="A platform owner should remove them with the vendor countries setting.",
+                    id="core.W922",
+                )
+            )
     return messages
 
 
