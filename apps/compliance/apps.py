@@ -21,6 +21,7 @@ class ComplianceConfig(AppConfig):
         "transparencysubmission",
         "terminationnotice",
         "withdrawalstatement",  # CMP.6: written once, only by the audited withdrawal service
+        "swisscounterconfig",  # CMP.15: rates and alert levels, only through the audited service
     )
 
     def ready(self) -> None:

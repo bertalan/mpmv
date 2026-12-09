@@ -27,6 +27,7 @@ from .product_views import SECTION as PRODUCTS_SECTION
 from .return_policy_views import SECTION as RETURN_POLICY_SECTION
 from .sales_terms_views import SECTION as SALES_TERMS_SECTION
 from .session_views import PANIC_SECTION, USER_SESSIONS_SECTION
+from .slug_views import SECTION as SHOP_SLUG_SECTION
 from .spaces import Space
 from .staff_draft_views import SECTION as ORDER_DRAFTS_SECTION
 from .statement_views import SECTION as STATEMENTS_SECTION
@@ -66,6 +67,15 @@ BUILT_IN = (
         _("Sales terms"),
         "manager:shop:sales_terms",
         order=22,
+        allowed=vendor_action("profile"),
+    ),
+    # The shop address (VEN.37): owners only, like the profile.
+    Section(
+        SHOP_SLUG_SECTION,
+        Space.SHOP,
+        _("Shop address"),
+        "manager:shop:shop_slug",
+        order=21,
         allowed=vendor_action("profile"),
     ),
     # The seller's return policy (VEN.40): owners only, like the sales terms.

@@ -48,6 +48,7 @@ from apps.core.services import (
 )
 from apps.orders import amendments as orders_amendments
 from apps.orders import engine as orders_engine
+from apps.orders import privacy_engine
 from apps.orders import versions as orders_versions
 from apps.orders.models import VendorOrder, VendorOrderState
 from apps.orders.services import (
@@ -364,8 +365,10 @@ def address_lines(address: Any) -> list[str]:
 class VendorOrderDetailView(ManagerView):
     """One sub-order with what the vendor needs to ship it, and the actions it may take now.
 
-    Privacy: fields are picked one by one; the buyer's e-mail and billing data never reach the
-    template (VendorOrder docstring).
+    Privacy: fields are picked one by one and no model instance enters the context; the buyer's
+    e-mail and billing data never reach the template (VendorOrder docstring). A
+    `restricted_tax_only` order shows the name masked and no address (ORD.14, D-30), and no raw
+    value reaches the template context either.
     """
 
     section = "shop.orders"
@@ -410,19 +413,29 @@ class VendorOrderDetailView(ManagerView):
                 for line in sub.lines.all()
             ]
         )
+        masked = privacy_engine.masks(order.privacy_status)
+        # Minimisation (D-30): the address is for shipping, so not after delivery nor once the
+        # order is restricted or anonymised.
+        show_address = (
+            sub.state in {"pending", "accepted", "shipped"} and order.privacy_status == "active"
+        )
+        # Privacy (ORD.14): no model instance goes into the context, only picked values, so a
+        # template, a debug page or an error report cannot reach the order's raw personal fields.
         context.update(
-            sub=sub,
+            state_label=sub.get_state_display(),
+            tracking_number=sub.tracking_number,
+            carrier=sub.carrier,
             version_number=version.number if version is not None else None,
             can_amend=version is not None and sub.state in {"pending", "accepted"},
             amend_url=reverse("manager:shop:order_amend", args=[sub.public_id]),
             number=order.number,
             placed=order.created_at,
-            customer_name=order.customer_name,
-            # Minimisation (D-30): the address is for shipping, so not after delivery nor once
-            # the order is restricted or anonymised.
-            show_address=sub.state in {"pending", "accepted", "shipped"}
-            and order.privacy_status == "active",
-            address=address_lines(address),
+            customer_name=privacy_engine.mask_name(order.customer_name)
+            if masked
+            else order.customer_name,
+            privacy_masked=masked,
+            show_address=show_address,
+            address=address_lines(address) if show_address else [],
             country="" if version is not None else order.shipping_country,
             lines=lines,
             can_accept=sub.state == "pending",

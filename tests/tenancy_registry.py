@@ -775,6 +775,7 @@ ENDPOINTS: dict[str, Access] = {
     ),
     "manager:shop:vendor": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     # CMP.5 part 4: the notice of termination and the data download show the selected vendor only.
+    "manager:shop:shop_slug": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     "manager:shop:sales_terms": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     "manager:shop:return_policy": VendorScopedList(
         make=manager_vendor, identify=vendor_display_name
@@ -1494,5 +1495,11 @@ API_OPERATIONS: dict[str, Access] = {
         login=active_closures_key,
         kwargs=closure_kwargs,
         sample={"vendor_id": NIL_UUID, "closure_id": NIL_UUID},
+    ),
+    # TAX.9
+    "POST /api/v1/tax/simulate": NoVendorData(
+        "Platform keys only: `tax:simulate` is not vendor-grantable, so a vendor key is refused "
+        "(403) before the body is read. Reads only; a platform key may simulate any vendor's "
+        "products, like the staff shipping simulator."
     ),
 }
