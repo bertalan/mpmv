@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("vendors", "0040_vendor_closure"),
+        ("vendors", "0041_vendor_slug_history"),
     ]
 
     operations = [
