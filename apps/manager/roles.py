@@ -171,6 +171,8 @@ MATRIX: Final[Mapping[str, Mapping[str, Access]]] = {
     # PAY.4: the open stray-payment alerts; Support or the owner closes one, Finance reads.
     "platform.ingest_sources": {CATALOG: E, SUPPORT: R, OWNER: R},  # ING.13
     "platform.stray_payments": {FINANCE: R, SUPPORT: A, OWNER: A},
+    # CMP.15: the Swiss small-consignment counter, read-only (tax and money roles, the owner).
+    "platform.swiss_counter": {CONFIG: R, FINANCE: R, OWNER: R},
     "platform.user_sessions": {SUPPORT: A, OWNER: A},  # CORE.24: end one user's sessions
     "platform.sessions_panic": {OWNER: E},  # CORE.24: the "End every session" panic button
     "platform.activation": {SUPPORT: A, OWNER: E},
@@ -210,6 +212,7 @@ SECTION_LABELS: Final[Mapping[str, str]] = {
     "platform.order_drafts": "Platform: carts prepared from a past order, one-time link (ORD.32)",
     "platform.ingest_sources": "Platform: supplier sources and the new-vendor wizard (ING.13)",
     "platform.stray_payments": "Platform: stray-payment alerts, close one by hand (PAY.4)",
+    "platform.swiss_counter": "Platform: Swiss small-consignment counter, read only (CMP.15)",
     "platform.user_sessions": "Platform: a user's sessions, end them (CORE.24)",
     "platform.sessions_panic": "Platform: end every session, the panic button (CORE.24)",
     "platform.activation": "Platform: account activation and service messages (CORE.19)",

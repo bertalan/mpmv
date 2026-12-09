@@ -412,6 +412,11 @@ IDOR_REVIEWED: dict[str, str] = {
         "space only (CORE.18 row platform.stray_payments), and the service refuses anyone but "
         "Support or the platform owner; stray payments span shops by design (PAY.4)."
     ),
+    "manager:platform:swiss_counter": (
+        "No identifier in the URL and no form: a read-only page of yearly totals (CMP.15). "
+        "Platform space only (CORE.18 row platform.swiss_counter); it shows no order or "
+        "customer data."
+    ),
     "manager:platform:ingest_sources": (
         "Platform space only (CORE.18 row platform.ingest_sources); lists sources of every vendor "
         "by design (ING.13)."

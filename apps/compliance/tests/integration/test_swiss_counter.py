@@ -71,6 +71,7 @@ def test_seed_orders_above_and_below_the_chf_5_limit_count_correctly() -> None:
     sell("65.66", paid=paid)  # CHF 61.72, tax 5.00: counted
     sell("65.80", paid=paid)  # tax 5.01: not small
     sell("50.00", paid=paid, country="IT")  # not Swiss
+    sell("50.00", paid=paid, country="DE")  # not Swiss
     sell("50.00", paid=paid, tax_status="b2b")  # not a consumer
     sell("50.00", paid=paid, state="cancelled")
     sell("50.00", paid=None)  # never paid
@@ -80,6 +81,18 @@ def test_seed_orders_above_and_below_the_chf_5_limit_count_correctly() -> None:
     assert counter.total_chf == D("108.72")
     assert (counter.consignments, counter.small_consignments) == (3, 2)
     assert counter.threshold_chf == D("100000.00")
+
+
+def test_a_liechtenstein_consignment_counts_as_swiss_territory() -> None:
+    configure()
+    paid = dt.datetime(2026, 3, 1, 10, tzinfo=dt.UTC)
+    sell("50.00", paid=paid, country="LI")  # CHF 47.00, same VAT territory as Switzerland
+    sell("50.00", paid=paid, country="AT")  # not counted
+
+    counter = services.swiss_counter(2026)
+
+    assert counter.total_chf == D("47.00")
+    assert (counter.consignments, counter.small_consignments) == (1, 1)
 
 
 def test_the_counter_restarts_on_1_january_in_the_business_zone() -> None:
