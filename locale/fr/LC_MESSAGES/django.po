@@ -12248,9 +12248,6 @@ msgstr ""
 "Les liens du menu, dans l'ordre d'affichage. Ajoutez une page de ce site ou un lien vers un autre "
 "site web. Si vous n'en ajoutez pas, le menu reste vide."
 
-#: apps/catalog/bundles.py
-msgid "The list price must be above 0.00."
-msgstr "Le prix catalogue doit être supérieur à 0,00."
 #: apps/manager/templates/manager/platform/config.html
 msgid ""
 "The list of countries where a vendor may be based holds countries outside the EU: "
@@ -12258,6 +12255,10 @@ msgid ""
 msgstr ""
 "La liste des pays où un vendeur peut être établi contient des pays hors de l'UE : "
 "%(stray_countries)s. Ils ne sont pas acceptés. Le propriétaire de la plateforme doit les retirer."
+
+#: apps/catalog/bundles.py
+msgid "The list price must be above 0.00."
+msgstr "Le prix catalogue doit être supérieur à 0,00."
 
 #: apps/catalog/models.py
 msgid "The longest side of the packed product in centimetres, for example 30. Optional."
