@@ -622,6 +622,10 @@ class Vendor(BaseModel):
         ),
     )
 
+    # ARC.40: part of the cache keys that show the closure notice (VEN.20), bumped in the
+    # closure change's own transaction (`closure_cache`). Not a form field.
+    closure_generation = models.PositiveBigIntegerField(default=0, editable=False)
+
     _stored_slug: str | None = None  # slug as loaded: a change keeps the old one (VEN.37)
     _stored_vat_number: str | None = None  # VAT number as loaded, to reset the VIES status
 
@@ -750,6 +754,16 @@ class Vendor(BaseModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.normalize()
+        if (
+            self.pk is not None
+            and not self._state.adding
+            and kwargs.get("update_fields") is None
+            and not kwargs.get("force_insert")
+        ):
+            # ARC.40: a full save of an existing vendor writes every loaded field but the closure
+            # generation, which only `closure_cache` bumps: an instance loaded before a closure
+            # change would write the old number back.
+            kwargs["update_fields"] = self._full_save_fields()
         update_fields = kwargs.get("update_fields")
         self._guard_slug(update_fields)
         vat_saved = update_fields is None or "vat_number" in update_fields
@@ -768,6 +782,20 @@ class Vendor(BaseModel):
             self._stored_slug = self.slug
         if vat_saved:
             self._stored_vat_number = self.vat_number
+
+    def _full_save_fields(self) -> list[str]:
+        deferred = self.get_deferred_fields()
+        return [
+            field.name
+            for field in self._meta.concrete_fields
+            if not field.primary_key
+            and field.attname not in deferred
+            and field.name not in UNSAVED_BY_FULL_SAVE
+        ]
+
+
+# Written only by their own `update()` (ARC.40), never by `Vendor.save()` without update_fields.
+UNSAVED_BY_FULL_SAVE = frozenset({"closure_generation"})
 
 
 def reserved_slugs() -> frozenset[str]:
