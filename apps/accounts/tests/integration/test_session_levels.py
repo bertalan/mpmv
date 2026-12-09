@@ -640,7 +640,9 @@ WIRED = {
 NOT_BUILT = {"tax_in_clear", "backup", "impersonation"}
 # Actions that are not web views: `manage.py bootstrap_platform_owner` runs with shell access on
 # the server, outside any browser session, so session levels cannot apply to it.
-NO_SESSION = {"bootstrap_platform_owner"}
+# PAY.9: `manage.py resolve_stale_reversal` too (the shell is its step-up, recorded as
+# `server_shell`); its Manager screen, a later slice, will move it to WIRED.
+NO_SESSION = {"bootstrap_platform_owner", "stale_reversal_resolve"}
 # Actions whose grant the service itself spends, bound to the object's digest, not the request's
 # (ORD.20: an amendment's address change or refund, a staff refund or package cancellation; the
 # Manager's prompt mints the grant, `apps.orders.amendments` spends it).
