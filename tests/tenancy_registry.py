@@ -196,6 +196,7 @@ from apps.vendors.models import (
     VendorClosure,
     VendorFeatureFlag,
     VendorMember,
+    VendorSessionPolicy,
     VendorSlugHistory,
     VendorTranslation,
 )
@@ -210,6 +211,7 @@ from apps.vendors.tests.factories import (
     VendorClosureFactory,
     VendorFeatureFlagFactory,
     VendorMemberFactory,
+    VendorSessionPolicyFactory,
     VendorSlugHistoryFactory,
     VendorTranslationFactory,
 )
@@ -260,6 +262,8 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     CrossVendorConsent: lambda vendor: CrossVendorConsentFactory.create(vendor=vendor),
     VendorClaim: lambda vendor: VendorClaimFactory.create(vendor=vendor),
     VendorClosure: lambda vendor: VendorClosureFactory.create(vendor=vendor),
+    # CORE.26: the vendor's tightening of the session policy.
+    VendorSessionPolicy: lambda vendor: VendorSessionPolicyFactory.create(vendor=vendor),
     VendorSlugHistory: lambda vendor: VendorSlugHistoryFactory.create(vendor=vendor),
     Product: lambda vendor: ProductFactory.create(vendor=vendor),
     ProductTranslation: lambda vendor: ProductTranslationFactory.create(
