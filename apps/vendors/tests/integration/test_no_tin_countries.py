@@ -439,15 +439,12 @@ def test_an_ended_row_cannot_be_ended_again_from_the_admin(client: Client, mfa_l
     assert client.post(end, {"post": "yes", "reason": REASON}).status_code in (403, 404)
 
 
-def test_business_today_at_an_instant_uses_the_zone_valid_then(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_business_today_at_an_instant_uses_the_zone_valid_then() -> None:
     """ARC.27: `business_today(at)` reads the operator version valid at `at`, not today's."""
     from apps.core import services as core_services
     from apps.core.models import PlatformOperator
     from apps.core.tests.factories import PlatformOperatorFactory, utc
 
-    monkeypatch.setattr(core_services, "_ZONE_GUARDS", [])  # past the Rome-only guards (ORD.41)
     PlatformOperatorFactory.create(open_ended=True, valid_from=utc(2020))
     latest = core_services.current_operator()
     new = PlatformOperator(

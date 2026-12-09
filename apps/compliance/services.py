@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlsplit, urlunsplit
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
@@ -46,7 +47,7 @@ from apps.core.changeset import ChangeSet
 from apps.core.countries import OFFICIAL_LANGUAGES, InvalidCountry, normalize_country
 from apps.core.flags import TtlCache
 from apps.core.i18n import configured_languages
-from apps.core.models import AuditLog
+from apps.core.models import PLATFORM_OWNER_CODENAME, AuditLog
 from apps.core.privacy import keyed_hash, normalise_email, suppression_digest
 from apps.core.services import (
     NoPlatformOperator,
@@ -60,7 +61,7 @@ from apps.core.services import (
     run_mutation,
     save_audited,
 )
-from apps.core.validity import next_start_error, pick_valid
+from apps.core.validity import NoValidRow, next_start_error, pick_valid
 from apps.events.models import EventPage
 from apps.events.services import hide_event
 from apps.orders.models import CustomerTaxStatus, VendorOrder, VendorOrderState
@@ -82,6 +83,7 @@ from .models import (
     SafetyCase,
     StatementOfReasons,
     SuppressedEmail,
+    SwissCounterAlert,
     SwissCounterConfig,
     TerminationNotice,
     TransparencySubmission,
@@ -2451,7 +2453,9 @@ def _swiss_rates(row: SwissCounterConfig) -> engine.SwissRates:
     return engine.SwissRates(row.eur_chf_rate, row.import_vat_rate, row.tax_limit_chf)
 
 
-def swiss_counter(year: int | None = None) -> engine.SwissCounter:
+def swiss_counter(
+    year: int | None = None, *, now: dt.datetime | None = None
+) -> engine.SwissCounter:
     """The counter of a calendar year in the business time zone (default: the current one).
 
     Counts each vendor consignment paid in the year by a consumer with a Swiss delivery address,
@@ -2459,8 +2463,8 @@ def swiss_counter(year: int | None = None) -> engine.SwissCounter:
     threshold is the one valid now (or at the end of a past year). Raises `NoValidRow` when a
     consignment was paid before any counter data, so the counter never under-reports silently.
     """
-    now = timezone.now()
-    zone = business_tz()
+    now = now or timezone.now()
+    zone = business_tz(now)
     year = year or engine.swiss_counter_year(now, zone)
     start, end = engine.swiss_year_bounds(year, zone)
     configs = list(
@@ -2470,7 +2474,7 @@ def swiss_counter(year: int | None = None) -> engine.SwissCounter:
     )
     sales = (
         VendorOrder.objects.filter(
-            order__shipping_country=engine.SWISS_COUNTRY,
+            order__shipping_country__in=engine.SWISS_COUNTRIES,
             order__customer_tax_status=CustomerTaxStatus.B2C,
             order__paid_at__gte=start,
             order__paid_at__lt=end,
@@ -2488,3 +2492,110 @@ def swiss_counter(year: int | None = None) -> engine.SwissCounter:
     threshold_at = min(now, end - dt.timedelta(microseconds=1))
     threshold = swiss_counter_config(threshold_at).threshold_chf
     return engine.swiss_tally(year, assessed, threshold_chf=threshold)
+
+
+SWISS_ALERT_MODEL = "compliance.swisscounteralert"
+SWISS_ALERT_SENT = "compliance.swiss_counter_alert.sent"
+SWISS_ALERT_TEMPLATE: Final = "compliance.swiss_counter_alert"
+
+
+def swiss_alert_recipients(at: dt.datetime | None = None) -> list[tuple[str, str]]:
+    """(address, language) of each active platform owner and of the staff alert address, once
+    each (case-insensitive), the owners first in their own language."""
+    owners = (
+        get_user_model()
+        .objects.filter(is_active=True)
+        .filter(
+            Q(user_permissions__codename=PLATFORM_OWNER_CODENAME)
+            | Q(groups__permissions__codename=PLATFORM_OWNER_CODENAME)
+        )
+        .distinct()
+        .order_by("pk")
+    )
+    recipients = [(user.email, email_language(user.preferred_language)) for user in owners]
+    recipients.append((staff_alert_address(at), settings.LANGUAGE_CODE))
+    seen: set[str] = set()
+    unique = []
+    for address, language in recipients:
+        if address and address.lower() not in seen:
+            seen.add(address.lower())
+            unique.append((address, language))
+    return unique
+
+
+def send_swiss_counter_alerts(
+    *, now: dt.datetime | None = None, ctx: AuditContext = SYSTEM_CTX, dry_run: bool = False
+) -> ChangeSet:
+    """Record each alert level the current year's counter has reached and not yet alerted, and
+    email the owners and the staff alert address once per run (the highest new level). Idempotent:
+    a level is recorded once per year (unique row), so a rerun sends nothing. Without counter data
+    the job logs an error and changes nothing."""
+    moment = now or timezone.now()
+    changes = ChangeSet()
+    try:
+        counter = swiss_counter(now=moment)
+        levels = swiss_counter_config(moment).alert_levels
+    except NoValidRow as exc:
+        logger.error("Swiss small-consignment counter not computed: %s", exc)
+        return changes
+    with transaction.atomic():
+        sent = SwissCounterAlert.objects.select_for_update().filter(year=counter.year)
+        due = engine.swiss_alerts_due(
+            counter.total_chf, counter.threshold_chf, levels, [a.level for a in sent]
+        )
+        for level in due:
+            alert = SwissCounterAlert(
+                year=counter.year,
+                level=level,
+                total_chf=counter.total_chf,
+                threshold_chf=counter.threshold_chf,
+                sent_at=moment,
+            )
+            changes.create(
+                SWISS_ALERT_MODEL,
+                f"{counter.year}:{level}",
+                {"year": counter.year, "level": level, "total_chf": counter.total_chf},
+            )
+            if not dry_run:
+                alert.save()
+        if dry_run or not due:
+            return changes
+        audit_changes(changes, ctx=ctx, action=SWISS_ALERT_SENT)
+        _email_swiss_alert(counter, max(due), moment)
+    return changes
+
+
+def swiss_alert_email_context(counter: engine.SwissCounter, level: int) -> dict[str, Any]:
+    return {
+        "year": counter.year,
+        "level": level,
+        "total_chf": str(counter.total_chf),
+        "threshold_chf": str(counter.threshold_chf),
+        "share_percent": str(counter.share_percent),
+        "small_consignments": counter.small_consignments,
+    }
+
+
+def _email_swiss_alert(counter: engine.SwissCounter, level: int, moment: dt.datetime) -> None:
+    recipients = swiss_alert_recipients(moment)
+    logger.log(
+        logging.WARNING if recipients else logging.ERROR,
+        "Swiss small-consignment counter %s reached %s%% of the threshold (CHF %s of %s); "
+        "%d recipient(s)",
+        counter.year,
+        level,
+        counter.total_chf,
+        counter.threshold_chf,
+        len(recipients),
+    )
+    for address, language in recipients:
+        enqueue_email(
+            recipient=address,
+            template_key=SWISS_ALERT_TEMPLATE,
+            language=language,
+            context=swiss_alert_email_context(counter, level),
+            idempotency_key=(
+                f"compliance:swiss_counter:{counter.year}:{level}:"
+                f"{keyed_hash(address.lower(), purpose='swiss-alert')}"
+            ),
+        )
