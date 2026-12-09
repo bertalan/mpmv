@@ -2489,6 +2489,10 @@ msgstr "Modifier la commande %(number)s"
 msgid "Change password"
 msgstr "Changer le mot de passe"
 
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Change the address"
+msgstr "Changer l'adresse"
+
 #: apps/orders/amendment_engine.py
 msgid ""
 "Change the address and the carrier in two separate amendments: the address first, then the carrier"
@@ -3360,6 +3364,9 @@ msgstr "Crédits"
 #: apps/manager/country_names.py
 msgid "Croatia"
 msgstr "Croatie"
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Current address"
+msgstr "Adresse actuelle"
 
 #: apps/manager/templates/manager/shop/closures.html
 msgid "Current and upcoming closures"
@@ -6508,6 +6515,10 @@ msgstr "jamais utilisée"
 msgid "New"
 msgstr "Nouveau"
 
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "New address"
+msgstr "Nouvelle adresse"
+
 #: apps/manager/event_views.py apps/manager/templates/manager/shop/events.html
 msgid "New event"
 msgstr "Nouvel événement"
@@ -6554,6 +6565,9 @@ msgstr "Nouveaux codes de récupération"
 #: apps/manager/templates/manager/platform/ingest_sources.html
 msgid "New source from a sample"
 msgstr "Nouvelle source à partir d'un échantillon"
+#: apps/manager/forms.py
+msgid "New shop address"
+msgstr "Nouvelle adresse de la boutique"
 
 #: apps/orders/templates/orders/customer_order.html themes/ride/templates/orders/customer_order.html
 msgid "New total %(total)s."
@@ -7171,6 +7185,10 @@ msgstr "URL officielle"
 #: apps/catalog/templates/catalog/includes/brand_profile.html
 msgid "Official website"
 msgstr "Site officiel"
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Old address"
+msgstr "Ancienne adresse"
 
 #: apps/accounts/templates/accounts/mfa/setup.html themes/ride/templates/accounts/mfa/setup.html
 msgid "on"
@@ -8594,6 +8612,7 @@ msgstr "Paniers préparés"
 #: apps/manager/templates/manager/platform/trust_rule_new.html
 #: apps/manager/templates/manager/shop/fitment_bulk.html
 #: apps/manager/templates/manager/shop/fitment_product.html
+#: apps/manager/templates/manager/shop/shop_slug.html
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Preview"
 msgstr "Aperçu"
@@ -10201,6 +10220,11 @@ msgstr "Livraison : %(shipping)s EUR"
 msgid "Shop"
 msgstr "Boutique"
 
+#: apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Shop address"
+msgstr "Adresse de la boutique"
+
 #: apps/cms/templates/cms/includes/term_landing_before.html
 msgid "Shop by category"
 msgstr "Acheter par catégorie"
@@ -11040,6 +11064,10 @@ msgstr "Ce compte n'avait aucune session à terminer."
 msgid "That date is too early: the notice is at least 30 days unless an exception applies."
 msgstr "Cette date est trop proche : le préavis est d'au moins 30 jours, sauf exception."
 
+#: apps/manager/slug_views.py
+msgid "That is already the address of your shop."
+msgstr "C'est déjà l'adresse de votre boutique."
+
 #: apps/compliance/views.py
 msgid "That part does not belong to this order."
 msgstr "Cette partie n'appartient pas à cette commande."
@@ -11094,6 +11122,19 @@ msgstr ""
 #: apps/ingest/models.py
 msgid "The address of the item in the supplier's feed. It identifies the item in that feed."
 msgstr "L'adresse de l'article dans le flux du fournisseur. Elle identifie l'article dans ce flux."
+
+#: apps/manager/slug_views.py
+msgid "The address of your shop is changed."
+msgstr "L'adresse de votre boutique a été modifiée."
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid ""
+"The address of your shop page. Change it with care: links and bookmarks to the old address are "
+"forwarded to the new one, but the old address can never be used again."
+msgstr ""
+"L'adresse de la page de votre boutique. Modifiez-la avec prudence : les liens et favoris vers "
+"l'ancienne adresse sont redirigés vers la nouvelle, mais l'ancienne adresse ne pourra plus jamais "
+"être utilisée."
 
 #: apps/ingest/models.py
 msgid "The address that answered."
@@ -12395,6 +12436,16 @@ msgstr ""
 "La dernière partie de l'adresse web dans cette langue, par exemple 'sacs-ete'. Obligatoire : "
 "utilisez des lettres minuscules, des chiffres et des traits d'union simples. Elle doit être "
 "différente des autres au même niveau."
+
+#: apps/manager/forms.py
+msgid ""
+"The last part of your shop's web address: lowercase letters, digits and hyphens. The old address "
+"keeps working and forwards visitors to the new one, but you cannot go back to an address you have "
+"used before. Required."
+msgstr ""
+"La dernière partie de l'adresse web de votre boutique : lettres minuscules, chiffres et tirets. "
+"L'ancienne adresse continue de fonctionner et redirige les visiteurs vers la nouvelle, mais vous "
+"ne pouvez pas revenir à une adresse déjà utilisée. Obligatoire."
 
 #: apps/events/models.py
 msgid "The last time a change that matters to calendars was published. The platform fills it in."
@@ -13842,6 +13893,14 @@ msgid ""
 msgstr ""
 "Le nom de boutique que vos acheteurs voient, par exemple 'Rossi Ceramics'. Obligatoire : la "
 "boutique ne peut pas être affichée sans nom."
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid ""
+"The shop page and its products move to the new address. The old address forwards to it "
+"permanently."
+msgstr ""
+"La page de la boutique et ses produits passent à la nouvelle adresse. L'ancienne adresse redirige "
+"définitivement vers elle."
 
 #: apps/events/models.py
 msgid ""
@@ -16793,6 +16852,10 @@ msgid ""
 msgstr ""
 "Ce que reçoivent les visiteurs : 301 les envoie vers une nouvelle adresse, 410 leur indique que la"
 " page a définitivement disparu. Un 410 n'a pas de cible."
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "What will change"
+msgstr "Ce qui va changer"
 
 #: apps/orders/templates/orders/customer_order.html themes/ride/templates/orders/customer_order.html
 msgid "What you bought from %(name)s"

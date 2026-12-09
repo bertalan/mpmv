@@ -775,6 +775,7 @@ ENDPOINTS: dict[str, Access] = {
     ),
     "manager:shop:vendor": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     # CMP.5 part 4: the notice of termination and the data download show the selected vendor only.
+    "manager:shop:shop_slug": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     "manager:shop:sales_terms": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     "manager:shop:return_policy": VendorScopedList(
         make=manager_vendor, identify=vendor_display_name
