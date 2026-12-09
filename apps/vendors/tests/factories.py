@@ -43,6 +43,7 @@ from apps.vendors.models import (
     VendorMember,
     VendorPlan,
     VendorSessionPolicy,
+    VendorSlugHistory,
     VendorTranslation,
 )
 
@@ -436,6 +437,18 @@ class VendorSessionPolicyFactory(DjangoModelFactory[VendorSessionPolicy]):
 
     vendor = factory.SubFactory(VendorFactory)
     policy = factory.LazyFunction(lambda: {"idle_minutes": 5, "actions": {"export": "critical"}})
+
+
+class VendorSlugHistoryFactory(DjangoModelFactory[VendorSlugHistory]):
+    """An old slug of `vendor` (VEN.37). Production code writes them with
+    `services.change_vendor_slug`."""
+
+    class Meta:
+        model = VendorSlugHistory
+
+    vendor = factory.SubFactory(VendorFactory)
+    vendor_key = factory.SelfAttribute("vendor.public_id")
+    slug = factory.Sequence(lambda n: f"old-shop-{n}")
 
 
 class VendorClaimFactory(DjangoModelFactory[VendorClaim]):
