@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('tax', '0010_field_help_texts'),
+        ('tax', '0011_vatvalidation_country_xi'),
         ('vendors', '0040_vendor_closure'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

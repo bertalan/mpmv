@@ -22,7 +22,9 @@ import datetime as dt
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Final
+from zoneinfo import ZoneInfo
 
 from apps.core.countries import (
     EU_MEMBER_STATES,
@@ -744,3 +746,116 @@ def precontractual_info(
         ),
         guarantee=GuaranteeInfo(legal_guarantee_months, notice_is_draft=True),
     )
+
+
+# --- CMP.15: the Swiss small-consignment counter (article 20a of the Swiss VAT act, D-21)
+#
+# A consignment to a Swiss consumer is "small" when its Swiss import tax is CHF 5 or less. From
+# CHF 100,000 a year of such consignments a platform becomes the deemed supplier. The counter
+# adds up the CHF value of the small consignments per calendar year of the business time zone;
+# rates, the CHF 5 limit, the threshold and the alert levels are data (`SwissCounterConfig`).
+
+SWISS_COUNTRY: Final = "CH"
+CHF_CENT: Final = Decimal("0.01")
+SMALL_CONSIGNMENT_TAX_LIMIT_CHF: Final = Decimal("5.00")
+DEEMED_SUPPLIER_THRESHOLD_CHF: Final = Decimal("100000.00")
+DEFAULT_ALERT_LEVELS: Final = (70, 90)
+
+
+@dataclass(frozen=True)
+class SwissRates:
+    """The data valid when a consignment was sold: CHF per EUR (the Swiss tax administration's
+    published rate), the Swiss import VAT percentage and the small-consignment tax limit."""
+
+    eur_chf: Decimal
+    import_vat_percent: Decimal
+    tax_limit_chf: Decimal = SMALL_CONSIGNMENT_TAX_LIMIT_CHF
+
+
+@dataclass(frozen=True)
+class SwissConsignment:
+    value_chf: Decimal
+    import_tax_chf: Decimal
+    small: bool
+
+
+@dataclass(frozen=True)
+class SwissCounter:
+    year: int
+    total_chf: Decimal
+    threshold_chf: Decimal
+    consignments: int
+    small_consignments: int
+
+    @property
+    def share_percent(self) -> Decimal:
+        """The total as a percentage of the threshold, to the hundredth."""
+        return (self.total_chf * 100 / self.threshold_chf).quantize(CHF_CENT, ROUND_HALF_UP)
+
+
+def to_chf(amount_eur: Decimal, eur_chf: Decimal) -> Decimal:
+    return (amount_eur * eur_chf).quantize(CHF_CENT, ROUND_HALF_UP)
+
+
+def assess_swiss_consignment(value_eur: Decimal, rates: SwissRates) -> SwissConsignment:
+    """The consignment's value in CHF, its import tax and whether it is a small consignment.
+
+    The value is what the consumer pays for the consignment, goods and transport (the Swiss
+    import VAT base); one import VAT rate applies to the whole consignment."""
+    value_chf = to_chf(value_eur, rates.eur_chf)
+    tax = (value_chf * rates.import_vat_percent / 100).quantize(CHF_CENT, ROUND_HALF_UP)
+    return SwissConsignment(value_chf, tax, tax <= rates.tax_limit_chf)
+
+
+def swiss_counter_year(moment: dt.datetime, zone: ZoneInfo) -> int:
+    """The counter year of a sale: it restarts on 1 January in the business time zone."""
+    return moment.astimezone(zone).year
+
+
+def swiss_year_bounds(year: int, zone: ZoneInfo) -> tuple[dt.datetime, dt.datetime]:
+    """`[start, end)` of a counter year: local midnights of 1 January, as UTC moments."""
+    return (
+        dt.datetime(year, 1, 1, tzinfo=zone).astimezone(dt.UTC),
+        dt.datetime(year + 1, 1, 1, tzinfo=zone).astimezone(dt.UTC),
+    )
+
+
+def swiss_tally(
+    year: int, consignments: Iterable[SwissConsignment], *, threshold_chf: Decimal
+) -> SwissCounter:
+    rows = list(consignments)
+    small = [row for row in rows if row.small]
+    return SwissCounter(
+        year=year,
+        total_chf=sum((row.value_chf for row in small), Decimal("0.00")),
+        threshold_chf=threshold_chf,
+        consignments=len(rows),
+        small_consignments=len(small),
+    )
+
+
+def swiss_levels_reached(
+    total_chf: Decimal, threshold_chf: Decimal, levels: Iterable[int]
+) -> tuple[int, ...]:
+    """The alert levels (percentages of the threshold) the total has reached, lowest first."""
+    return tuple(sorted(lvl for lvl in set(levels) if total_chf * 100 >= threshold_chf * lvl))
+
+
+def swiss_alerts_due(
+    total_chf: Decimal, threshold_chf: Decimal, levels: Iterable[int], sent: Iterable[int]
+) -> tuple[int, ...]:
+    """Levels reached that have not been alerted yet this year: one alert per level and year."""
+    already = set(sent)
+    reached = swiss_levels_reached(total_chf, threshold_chf, levels)
+    return tuple(lvl for lvl in reached if lvl not in already)
+
+
+def swiss_alert_level_problem(levels: Sequence[int]) -> str | None:
+    """Why a set of alert levels is refused; None when it is fine."""
+    if not levels:
+        return "Give at least one alert level."
+    if any(not 1 <= lvl <= 100 for lvl in levels):
+        return "Each alert level is a percentage between 1 and 100."
+    if len(set(levels)) != len(levels):
+        return "An alert level is given twice."
+    return None

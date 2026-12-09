@@ -24,12 +24,13 @@ def queue_for(order: Order) -> OutboxEmail:
     row = OutboxEmail.objects.filter(order_ref=order.public_id).first()
     assert row is not None
     reason = "the shop called Mario Rossi"
-    OutboxEmail.objects.filter(pk=row.pk).update(
-        context=json.dumps({"reason": reason, "ship_to": "2 Via Test", "lines": ["Cup"]}),
-        subject="Order for Mario Rossi",
-        text_body="Ship to 2 Via Test: Cup\n",
-        html_body="<p>buyer@example.com</p>",
-    )
+    # Saved on the instance: encrypted values are bound to their row (SEC.16), so a
+    # QuerySet.update() of them is refused.
+    row.context = json.dumps({"reason": reason, "ship_to": "2 Via Test", "lines": ["Cup"]})
+    row.subject = "Order for Mario Rossi"
+    row.text_body = "Ship to 2 Via Test: Cup\n"
+    row.html_body = "<p>buyer@example.com</p>"
+    row.save(update_fields=["context", "subject", "text_body", "html_body"])
     return OutboxEmail.objects.get(pk=row.pk)
 
 

@@ -24,6 +24,7 @@ import re
 import uuid
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlsplit, urlunsplit
 
@@ -59,9 +60,10 @@ from apps.core.services import (
     run_mutation,
     save_audited,
 )
+from apps.core.validity import next_start_error, pick_valid
 from apps.events.models import EventPage
 from apps.events.services import hide_event
-from apps.orders.models import VendorOrder
+from apps.orders.models import CustomerTaxStatus, VendorOrder, VendorOrderState
 from apps.vendors.engine import CLOSED as _CLOSED
 from apps.vendors.engine import SUSPENDED as _SUSPENDED
 from apps.vendors.engine import InvalidTransition
@@ -80,6 +82,7 @@ from .models import (
     SafetyCase,
     StatementOfReasons,
     SuppressedEmail,
+    SwissCounterConfig,
     TerminationNotice,
     TransparencySubmission,
     VendorGpsrDefaults,
@@ -2339,3 +2342,149 @@ def suppress_email(
         SuppressedEmail.objects.get_or_create(digest=digest, defaults={"reason": reason})
 
     return run_mutation(changeset, apply, ctx=ctx, action=ACTION_SUPPRESSION_ADDED, dry_run=dry_run)
+
+
+# --- CMP.15: the Swiss small-consignment counter (article 20a of the Swiss VAT act, D-21)
+
+SWISS_CONFIG_MODEL = "compliance.swisscounterconfig"
+SWISS_CONFIG_CHANGED = "compliance.swiss_counter_config.changed"
+SWISS_CONFIG_FIELDS = (
+    "eur_chf_rate",
+    "import_vat_rate",
+    "tax_limit_chf",
+    "threshold_chf",
+    "alert_levels",
+    "valid_from",
+    "valid_to",
+)
+_SWISS_COPIED = tuple(f for f in SWISS_CONFIG_FIELDS if f not in {"valid_from", "valid_to"})
+# A consignment cancelled or refunded in full was never a supply.
+_SWISS_NOT_COUNTED = (VendorOrderState.CANCELLED, VendorOrderState.REFUNDED)
+_SWISS_WHAT = "Swiss counter configuration"
+
+
+def swiss_config_snapshot(row: SwissCounterConfig) -> dict[str, Any]:
+    return {name: getattr(row, name) for name in SWISS_CONFIG_FIELDS}
+
+
+def swiss_counter_config(at: dt.datetime | None = None) -> SwissCounterConfig:
+    """The counter data valid at `at` (default: now); `NoValidRow` when none is."""
+    moment = at or timezone.now()
+    rows = SwissCounterConfig.objects.filter(valid_from__lte=moment)
+    return pick_valid(
+        rows.filter(Q(valid_to__isnull=True) | Q(valid_to__gt=moment)), moment, what=_SWISS_WHAT
+    )
+
+
+def configure_swiss_counter(
+    *,
+    reason: str,
+    ctx: AuditContext,
+    eur_chf_rate: Decimal | None = None,
+    import_vat_rate: Decimal | None = None,
+    tax_limit_chf: Decimal | None = None,
+    threshold_chf: Decimal | None = None,
+    alert_levels: Sequence[int] | None = None,
+    valid_from: dt.datetime | None = None,
+    dry_run: bool = False,
+) -> ChangeSet:
+    """Add a version of the counter data from `valid_from` (default: now), closing the latest.
+
+    A value left out is copied from the latest version (the CHF limit, the threshold and the
+    levels fall back to the spec defaults on the first one). The audit entry holds the version
+    before and after and the `reason`. Raises `ValidationError` for a missing reason or rate,
+    bad levels, or a start not after the latest version's."""
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError({"reason": "Say why the Swiss counter data change."})
+    latest = SwissCounterConfig.objects.order_by("-valid_from").first()
+    values: dict[str, Any] = (
+        {name: getattr(latest, name) for name in _SWISS_COPIED} if latest is not None else {}
+    )
+    given = {
+        "eur_chf_rate": eur_chf_rate,
+        "import_vat_rate": import_vat_rate,
+        "tax_limit_chf": tax_limit_chf,
+        "threshold_chf": threshold_chf,
+        "alert_levels": None if alert_levels is None else list(alert_levels),
+    }
+    values.update({name: value for name, value in given.items() if value is not None})
+    for name in ("eur_chf_rate", "import_vat_rate"):
+        if values.get(name) is None:
+            raise ValidationError({name: "Give a value for the first version."})
+    new = SwissCounterConfig(**values, valid_from=valid_from or timezone.now())
+    problem = engine.swiss_alert_level_problem(new.alert_levels)
+    if problem:
+        raise ValidationError({"alert_levels": problem})
+    new.full_clean(validate_constraints=False)
+    start_error = next_start_error(new.valid_from, latest)
+    if start_error:
+        raise ValidationError({"valid_from": start_error})
+    new.alert_levels = sorted(new.alert_levels)
+
+    changeset = ChangeSet()
+    closing = latest if latest is not None and latest.valid_to is None else None
+    if closing is not None:
+        changeset.update(
+            SWISS_CONFIG_MODEL,
+            str(closing.public_id),
+            {"valid_to": None},
+            {"valid_to": new.valid_from},
+        )
+    changeset.create(
+        SWISS_CONFIG_MODEL,
+        str(new.public_id),
+        swiss_config_snapshot(new) | {"reason": reason},
+        supersedes=swiss_config_snapshot(latest) if latest is not None else None,
+    )
+
+    def apply() -> None:
+        if closing is not None:
+            closing.valid_to = new.valid_from
+            closing.save(update_fields=["valid_to", "updated_at"])
+        new.save()
+
+    return run_mutation(changeset, apply, ctx=ctx, action=SWISS_CONFIG_CHANGED, dry_run=dry_run)
+
+
+def _swiss_rates(row: SwissCounterConfig) -> engine.SwissRates:
+    return engine.SwissRates(row.eur_chf_rate, row.import_vat_rate, row.tax_limit_chf)
+
+
+def swiss_counter(year: int | None = None) -> engine.SwissCounter:
+    """The counter of a calendar year in the business time zone (default: the current one).
+
+    Counts each vendor consignment paid in the year by a consumer with a Swiss delivery address,
+    unless cancelled or refunded in full, converted at the rates valid when it was paid. The
+    threshold is the one valid now (or at the end of a past year). Raises `NoValidRow` when a
+    consignment was paid before any counter data, so the counter never under-reports silently.
+    """
+    now = timezone.now()
+    zone = business_tz()
+    year = year or engine.swiss_counter_year(now, zone)
+    start, end = engine.swiss_year_bounds(year, zone)
+    configs = list(
+        SwissCounterConfig.objects.filter(valid_from__lt=end).filter(
+            Q(valid_to__isnull=True) | Q(valid_to__gt=start)
+        )
+    )
+    sales = (
+        VendorOrder.objects.filter(
+            order__shipping_country=engine.SWISS_COUNTRY,
+            order__customer_tax_status=CustomerTaxStatus.B2C,
+            order__paid_at__gte=start,
+            order__paid_at__lt=end,
+        )
+        .exclude(state__in=_SWISS_NOT_COUNTED)
+        .values_list("gross_total", "order__paid_at")
+    )
+    assessed = [
+        engine.assess_swiss_consignment(
+            gross, _swiss_rates(pick_valid(configs, paid_at, what=_SWISS_WHAT))
+        )
+        for gross, paid_at in sales
+        if paid_at is not None  # always set: the query asks for a payment in the year
+    ]
+    threshold_at = min(now, end - dt.timedelta(microseconds=1))
+    threshold = swiss_counter_config(threshold_at).threshold_chf
+    return engine.swiss_tally(year, assessed, threshold_chf=threshold)
