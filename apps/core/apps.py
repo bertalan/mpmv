@@ -43,6 +43,7 @@ class CoreConfig(AppConfig):
 
     def ready(self) -> None:
         from django.conf import settings
+        from wagtail.documents import get_document_model
 
         from .checks import (
             check_admin_network_for_deploy,
@@ -61,6 +62,7 @@ class CoreConfig(AppConfig):
             check_privacy_pepper,
             check_public_forms,
             check_trusted_proxy_for_deploy,
+            check_vendor_countries_are_eu,
             translation_models,
         )
         from .language_checks import (
@@ -68,6 +70,15 @@ class CoreConfig(AppConfig):
             check_language_settings,
             check_language_state,
         )
+        from .models import MediaImage, PlatformOperator
+        from .public_cache import purge_on_change, register_boundary, versioned_boundary
+
+        # SEO.6 2b: a replaced image or document changes the pages that show it.
+        purge_on_change(MediaImage, "image")
+        purge_on_change(get_document_model(), "document")
+        # The operator's country decides the anonymous price; its validity starts and ends with
+        # no write, so its dates cap the page lifetime.
+        register_boundary(versioned_boundary(PlatformOperator))
 
         checks.register(translation_models)
         checks.register(check_audit_policy, checks.Tags.security)
@@ -78,6 +89,7 @@ class CoreConfig(AppConfig):
         checks.register(check_admin_network_for_deploy, checks.Tags.security, deploy=True)
         checks.register(check_field_encryption_keys, checks.Tags.security)
         checks.register(check_encrypted_data, checks.Tags.database)
+        checks.register(check_vendor_countries_are_eu, checks.Tags.database)
         checks.register(check_feature_flag_settings)
         from .site_checks import check_site_hostname
 

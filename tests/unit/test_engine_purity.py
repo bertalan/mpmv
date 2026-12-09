@@ -9,6 +9,7 @@ These tests run `lint-imports` with that contract on a throwaway project, so the
 contract itself rejects a violating engine. `make check` runs it on the real code.
 """
 
+import fnmatch
 import subprocess
 import sys
 import tomllib
@@ -120,3 +121,27 @@ def test_lint_imports_fails_when_an_engine_touches_the_database(
 def test_lint_imports_passes_a_pure_engine(tmp_path: Path, engine_source: str) -> None:
     result = lint_imports(tmp_path, write_project(tmp_path, engine_source))
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_every_engine_module_is_in_an_import_contract() -> None:
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    listed: set[str] = set()
+    for contract in config["tool"]["importlinter"]["contracts"]:
+        if "django" in contract.get("forbidden_modules", []):  # purity contracts only
+            listed.update(contract.get("source_modules", []))
+    modules = sorted(
+        ".".join(path.relative_to(ROOT).with_suffix("").parts)
+        for pattern in ("apps/*/engine.py", "apps/*/*_engine.py")
+        for path in ROOT.glob(pattern)
+    )
+    assert modules, "no engine module found: the glob is broken"
+    missing = [
+        module
+        for module in modules
+        if module not in listed
+        and not any(fnmatch.fnmatchcase(module, pattern) for pattern in listed)
+    ]
+    assert not missing, (
+        f"engine modules outside every purity (no-Django) import contract: {missing}; "
+        "list them in the topic-engine contract in pyproject.toml (ARC.18)"
+    )
