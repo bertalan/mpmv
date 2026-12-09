@@ -3339,6 +3339,7 @@ msgstr "Abonos"
 #: apps/manager/country_names.py
 msgid "Croatia"
 msgstr "Croacia"
+
 #: apps/manager/templates/manager/shop/shop_slug.html
 msgid "Current address"
 msgstr "Dirección actual"
@@ -6508,13 +6509,14 @@ msgstr "Nueva cantidad de %(title)s (ahora %(quantity)s)"
 msgid "New recovery codes"
 msgstr "Nuevos códigos de recuperación"
 
+#: apps/manager/forms.py
+msgid "New shop address"
+msgstr "Nueva dirección de la tienda"
+
 #: apps/manager/templates/manager/platform/ingest_source_new.html
 #: apps/manager/templates/manager/platform/ingest_sources.html
 msgid "New source from a sample"
 msgstr "Nueva fuente a partir de una muestra"
-#: apps/manager/forms.py
-msgid "New shop address"
-msgstr "Nueva dirección de la tienda"
 
 #: apps/orders/templates/orders/customer_order.html themes/ride/templates/orders/customer_order.html
 msgid "New total %(total)s."
