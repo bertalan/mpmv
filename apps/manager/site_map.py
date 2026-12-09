@@ -62,6 +62,7 @@ SHOP_PAGES: Final[Pages] = (
     (gettext_noop("Transactions"), "manager:shop:money_transactions"),
     (gettext_noop("Payouts"), "manager:shop:money_payouts"),
     (gettext_noop("Statement"), "manager:shop:money_statement"),
+    (gettext_noop("Shop address"), "manager:shop:shop_slug"),
     (gettext_noop("Sales terms"), "manager:shop:sales_terms"),
     (gettext_noop("Return policy"), "manager:shop:return_policy"),
     (gettext_noop("Holidays and closures"), "manager:shop:closures"),
