@@ -6025,6 +6025,10 @@ msgstr ""
 "Tareas del marketplace que afectan a todos los vendedores. El menú enumera las secciones que puede"
 " abrir."
 
+#: apps/manager/templates/manager/shop/order.html
+msgid "Masked: the buyer's personal data are hidden on this order."
+msgstr "Ocultos: los datos personales del comprador están ocultos en este pedido."
+
 #: apps/catalog/product_pages.py
 msgid "Material"
 msgstr "Material"
@@ -7953,6 +7957,10 @@ msgstr ""
 #: apps/manager/event_image_form.py
 msgid "Permission reference"
 msgstr "Referencia del permiso"
+
+#: apps/manager/templates/manager/shop/order.html
+msgid "Personal data"
+msgstr "Datos personales"
 
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
@@ -16071,6 +16079,10 @@ msgstr "Días de la semana"
 #: apps/catalog/product_pages.py
 msgid "Weight"
 msgstr "Peso"
+
+#: apps/ingest/models.py
+msgid "What a job has finished so far, so a retry resumes where it stopped."
+msgstr "Lo que un trabajo ya ha terminado, para que un reintento continúe donde se detuvo."
 
 #: apps/cms/models.py
 msgid ""
