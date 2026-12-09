@@ -8,6 +8,7 @@ wrapped in translate tags. Every entry must still match a template that would ot
 FOLLOW_UP = "I18N.5 2/3 follow-up: staff-only admin page, text not wrapped yet"
 
 ALLOWED: dict[str, str] = {
+    "apps/ingest/templates/admin/ingest/daily_report.html": FOLLOW_UP,
     "apps/api/templates/admin/api/apiclient/rate_limit.html": FOLLOW_UP,
     "apps/tax/templates/admin/tax/taxregimechangerequest/review.html": FOLLOW_UP,
     "apps/orders/templates/email/orders/_non_fiscal.txt": (
