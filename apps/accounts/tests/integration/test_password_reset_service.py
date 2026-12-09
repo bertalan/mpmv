@@ -75,15 +75,19 @@ def request_link(email: str, ip: str = IP) -> None:
 
 def issued_link(user: User) -> str:
     """The token of a fresh reset link, as the mail carries it."""
+    before = {m.pk for m in sent_mails()}
     request_link(user.email)
-    url = sent_mails()[-1].context_data["action_url"]
+    mail = sent_mails()[-1]
+    assert mail.pk not in before  # the newest mail, never an older (revoked) link
+    url = mail.context_data["action_url"]
     match = re.fullmatch(r"https?://[^/]+/account/password/reset/([^/]+)/", url)
     assert match
     return match.group(1)
 
 
 def sent_mails() -> list[OutboxEmail]:
-    return list(OutboxEmail.objects.filter(template_key=reset.RESET_EMAIL_TEMPLATE))
+    # OutboxEmail has no default ordering: without order_by, "[-1]" could pick an older mail
+    return list(OutboxEmail.objects.filter(template_key=reset.RESET_EMAIL_TEMPLATE).order_by("pk"))
 
 
 def new_password() -> str:
@@ -218,6 +222,8 @@ def test_captcha_requirement_follows_the_setting() -> None:
         assert reset.captcha_required() is True
 
 
+# four links for one address: above the default per-address hourly limit of three
+@override_settings(PASSWORD_RESET_EMAIL_LIMIT=10)
 def test_refused_links_are_audited_against_the_account(customer: User) -> None:
     expired = issued_link(customer)
     later = time.time() + reset.reset_lifetime_seconds() + 5
