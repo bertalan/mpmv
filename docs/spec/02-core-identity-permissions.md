@@ -394,7 +394,7 @@ The recurring legacy routes are consolidated into a small set of REST resources:
 | `/taxonomy/{categories,taxonomies,terms,brands}` | CRUD with translations and SEO copy | legacy category, tag, translation and assignment routes |
 | `/taxonomy/assign-by-content` | keyword-based assignment with dry-run | legacy content-based tagging route |
 | `/shipping/config`, `/shipping/simulate` | validated read/write, simulation | legacy shipping configuration, carrier zone and test routes |
-| `/tax/rates`, `/tax/simulate` | rates with validity, cart simulation | legacy VAT rate sync and cart tax simulation routes |
+| `/tax/rates`, `/tax/simulate` | rates with validity, cart simulation (`POST /tax/simulate`: scope `tax:simulate`, platform keys only, read-only; TAX.9, [05](05-tax.md)) | legacy VAT rate sync and cart tax simulation routes |
 | `/vendors/{id}` | profile, policies, logo (per language) | legacy vendor profile routes |
 | `/reviews` | supplier review import | legacy review import route |
 | `/content/posts` | blog drafts | legacy blog post routes |
