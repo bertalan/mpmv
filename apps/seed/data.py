@@ -1378,7 +1378,7 @@ LANDING_STEPS: Final = (
 )
 # No fee is invented: the terms come from the default commission rule through the
 # `commission_terms` block, which shows its own marked placeholder when no rule is in force.
-LANDING_FEES: Final = "<h2>Fees</h2>"
+LANDING_FEES_HEADING: Final = "Fees"
 LANDING_QUOTES_HEADING: Final = "What our sellers say"
 LANDING_QUOTES: Final = (
     # (quote, author, role): invented sellers named by the demo vendors' pseudonyms

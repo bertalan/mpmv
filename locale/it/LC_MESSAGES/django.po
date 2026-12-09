@@ -7578,6 +7578,10 @@ msgstr "Testo facoltativo che sostituisce la riga di credito generata. Esempio: 
 msgid "Optional, charged at checkout."
 msgstr "Facoltativo, addebitato alla cassa."
 
+#: apps/cms/blocks.py
+msgid "Optional, shown above the terms."
+msgstr "Facoltativo, mostrato sopra le condizioni."
+
 #: apps/manager/forms.py
 msgid ""
 "Optional. The name of the courier, for example the one on the parcel. The customer gets it in the "

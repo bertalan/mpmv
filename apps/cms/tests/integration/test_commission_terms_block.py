@@ -33,7 +33,7 @@ def _open_rule(**kwargs: object) -> CommissionRule:
 
 def _html() -> str:
     block = CommissionTermsBlock()
-    return str(block.render(block.to_python(None), context={}))
+    return str(block.render(block.to_python({}), context={}))
 
 
 def test_the_default_rule_renders_its_percentages_and_fixed_part() -> None:
@@ -147,21 +147,21 @@ def test_two_blocks_on_one_page_share_one_query(django_assert_num_queries: Any) 
     block = CommissionTermsBlock()
     with django_assert_num_queries(1):
         for _i in range(2):
-            block.render(block.to_python(None), context={"request": request})
+            block.render(block.to_python({}), context={"request": request})
 
 
 def test_the_memo_never_leaks_from_one_request_to_the_next() -> None:
     """The memo lives on the request object: a rule change between two requests is seen."""
     old = _open_rule(percent=Decimal("20.00"))
     block = CommissionTermsBlock()
-    first = str(block.render(block.to_python(None), context={"request": SimpleNamespace()}))
+    first = str(block.render(block.to_python({}), context={"request": SimpleNamespace()}))
     assert f">{_percent('20')}% " in first
     now = timezone.now()
     CommissionRule.objects.filter(pk=old.pk).update(valid_to=now)
     CommissionRuleFactory.create(
         percent=Decimal("15.00"), version=old.version + 1, valid_from=now, valid_to=None
     )
-    second = str(block.render(block.to_python(None), context={"request": SimpleNamespace()}))
+    second = str(block.render(block.to_python({}), context={"request": SimpleNamespace()}))
     assert f">{_percent('15')}% " in second
     assert f">{_percent('20')}% " not in second
 
@@ -244,3 +244,22 @@ def test_the_block_texts_are_translated_in_every_language(language: str) -> None
 def gettext_in(language: str, msgid: str) -> str:
     with translation.override(language):
         return gettext(msgid)
+
+
+def test_the_heading_and_the_terms_render_in_the_same_block() -> None:
+    """The heading is part of the block: one wrapper holds the h2 and the dl, in that order."""
+    _open_rule()
+    block = CommissionTermsBlock()
+    html = str(block.render(block.to_python({"heading": "Fees"}), context={}))
+    assert html.count('class="block block-commission-terms"') == 1
+    assert html.index("<h2>Fees</h2>") < html.index("<dl")
+    assert html.index("</dl>") < html.index("</div>")
+
+
+def test_the_heading_also_leads_the_placeholder_and_is_optional() -> None:
+    block = CommissionTermsBlock()
+    with_heading = str(block.render(block.to_python({"heading": "Fees"}), context={}))
+    assert with_heading.index("<h2>Fees</h2>") < with_heading.index(
+        "Example fee, set by the operator"
+    )
+    assert "<h2>" not in _html()

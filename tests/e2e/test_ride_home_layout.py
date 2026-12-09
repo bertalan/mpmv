@@ -51,8 +51,7 @@ def _demo_landing_with_tiles(_ride_home: None) -> None:  # noqa: F811
             },
         ),
         ("paragraph", data.LANDING_STEPS),
-        ("paragraph", data.LANDING_FEES),
-        ("commission_terms", None),
+        ("commission_terms", {"heading": data.LANDING_FEES_HEADING}),
         (
             "strip",
             {

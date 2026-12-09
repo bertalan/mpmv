@@ -28,7 +28,7 @@ from tests.i18n import language_prefix, other_language
 
 pytestmark = pytest.mark.django_db
 
-FEES_BLOCK = re.compile(r'<(dl|p) class="block block-commission-terms">.*?</\1>', re.DOTALL)
+FEES_BLOCK = re.compile(r'<div class="block block-commission-terms">.*?</div>', re.DOTALL)
 
 
 def fees_block(client: Client) -> str:
@@ -82,7 +82,7 @@ def test_another_language_shows_the_english_landing_without_its_hreflang(
 
 def test_the_seed_builds_the_landing_from_existing_blocks(demo_seed: ChangeSet) -> None:
     kinds = [block.block_type for block in source_home().body]
-    assert kinds == ["hero", *["paragraph"] * 4, "commission_terms", "strip", "faq", "cta", "cta"]
+    assert kinds == ["hero", *["paragraph"] * 3, "commission_terms", "strip", "faq", "cta", "cta"]
 
 
 def test_the_home_shows_every_section_and_links_to_apply_and_the_shop(
@@ -123,7 +123,8 @@ def test_the_fees_section_shows_the_seeded_default_rule_not_the_placeholder(
     fees = fees_block(client)
     assert "block-commission-terms" in fees
     assert "Example fee, set by the operator" not in fees
-    assert not re.search(r"\d", data.LANDING_FEES.replace("<h2>", "").replace("</h2>", ""))
+    assert not re.search(r"\d", data.LANDING_FEES_HEADING)
+    assert "<h2>" in fees, "the heading sits inside the same block as the terms"
 
 
 def test_a_rule_change_between_two_requests_shows_on_the_seeded_home(

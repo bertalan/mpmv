@@ -1477,21 +1477,29 @@ class ContentSnippetBlock(blocks.StructBlock):  # type: ignore[misc]
         return context
 
 
-class CommissionTermsBlock(blocks.StaticBlock):  # type: ignore[misc]
+class CommissionTermsBlock(blocks.StructBlock):  # type: ignore[misc]
     """The operator's default commission terms, read live (CMS.19, VEN.2): the percentage, the
     base it applies to and the payment fee, as the default `CommissionRule` in force now says.
     No default rule in force shows the marked placeholder, never an invented figure. Decimal
     only; the numbers follow the visitor's language. The page is not cached server-side, so a
     new rule shows at once (SEO.6 must put the rule in its key when it lands). A rule with a base
     this block cannot word shows the placeholder. `promo_label` is staff text: the known
-    "Launch promo" is translated, any other label is shown as written."""
+    "Launch promo" is translated, any other label is shown as written. The optional heading is
+    shown as an h2 inside the same block, so it never lands in another section."""
+
+    heading = blocks.CharBlock(
+        required=False,
+        max_length=120,
+        label=_("Heading"),
+        help_text=_("Optional, shown above the terms."),
+    )
 
     class Meta:
         icon = "form"
         label = _("Commission terms")
-        admin_text = _(
+        help_text = _(
             "Shows the platform's current default commission and payment fee. It follows "
-            "the commission rules: nothing to fill in."
+            "the commission rules: only the heading is yours to write."
         )
         template = "cms/blocks/commission_terms.html"
 

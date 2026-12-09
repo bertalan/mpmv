@@ -7585,6 +7585,10 @@ msgstr "Texto opcional que sustituye a la línea de crédito generada. Ejemplo: 
 msgid "Optional, charged at checkout."
 msgstr "Opcional, se cobra al finalizar la compra."
 
+#: apps/cms/blocks.py
+msgid "Optional, shown above the terms."
+msgstr "Opcional, se muestra encima de las condiciones."
+
 #: apps/manager/forms.py
 msgid ""
 "Optional. The name of the courier, for example the one on the parcel. The customer gets it in the "
