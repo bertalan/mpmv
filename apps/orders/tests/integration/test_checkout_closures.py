@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import formats, translation
 
 from apps.cart.tests.factories import CartFactory
+from apps.core.i18n import primary_language
 from apps.core.models import OutboxEmail
 from apps.orders import checkout, notifications, services
 from apps.orders.models import Order
@@ -43,10 +44,19 @@ def _long(day: dt.date, language: str = "en") -> str:
         return str(formats.date_format(day, "DATE_FORMAT"))
 
 
-def _packages(html: str) -> dict[str, str]:
-    """The page from each package section to the next, by the vendor it is sold by."""
+def _packages(html: str, *names: str) -> dict[str, str]:
+    """The page from each package section to the next, by the vendor it is sold by.
+
+    The heading text is translated ("Sold by ..."), so a section is matched on the vendor name in
+    its heading, not on the English words.
+    """
     sections = html.split('<section class="package"')[1:]
-    return {re.search(r"Sold by ([^<]+)<", s).group(1): s for s in sections}  # type: ignore[union-attr]
+    found = {}
+    for section in sections:
+        heading = re.search(r"<h2[^>]*>([^<]+)</h2>", section)
+        assert heading
+        found.update({name: section for name in names if name in heading.group(1)})
+    return found
 
 
 def _two_vendor_checkout(client: Client) -> tuple[Vendor, Vendor, VendorClosure, dt.date]:
@@ -70,16 +80,19 @@ def _two_vendor_checkout(client: Client) -> tuple[Vendor, Vendor, VendorClosure,
 def test_only_the_closed_package_is_shifted_and_the_order_is_still_placed(client: Client) -> None:
     closed, open_, _, today = _two_vendor_checkout(client)
     dispatch = today + dt.timedelta(days=6)
-    packages = _packages(client.get(reverse("orders:review")).content.decode())
+    page = primary_language()  # the page is rendered in the primary language
+    packages = _packages(
+        client.get(reverse("orders:review")).content.decode(), "Alpha Shop", "Beta Shop"
+    )
 
     alpha, beta = packages["Alpha Shop"], packages["Beta Shop"]
     assert "closure-notice__text" in alpha
-    assert _long(dispatch) in alpha
+    assert _long(dispatch, page) in alpha
     # The delivery estimate counts from the dispatch date (`delivery_window`, 2 to 4 days).
-    assert _long(dispatch + dt.timedelta(days=2)) in alpha
-    assert _long(dispatch + dt.timedelta(days=4)) in alpha
+    assert _long(dispatch + dt.timedelta(days=2), page) in alpha
+    assert _long(dispatch + dt.timedelta(days=4), page) in alpha
     assert "closure-notice" not in beta
-    assert _long(dispatch) not in beta
+    assert _long(dispatch, page) not in beta
 
     # No extra confirmation step: the order is placed as usual.
     response = post_review(client, {"accept_terms": "on"})

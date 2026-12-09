@@ -1,6 +1,6 @@
 """ARC.18 guard: every mutating service accepts `dry_run` (spec 01 §1.3, "Dry-run").
 
-A public function of an `apps/<app>/services.py` module is *mutating* when it writes through the
+A public function of a service module is *mutating* when it writes through the
 ORM: it calls `save`, `delete`, `create`, `bulk_create`, `bulk_update`, `get_or_create`,
 `update_or_create` (or their async forms), or `update` on a queryset, directly or through a
 function of the same module. Such a service must take `dry_run`, or take the caller's
@@ -132,6 +132,10 @@ DRY_RUN_EXCEPTIONS: Final[dict[str, tuple[str, str]]] = {
         THROTTLE,
         "counts one request against a fixed-window rate limit",
     ),
+    "apps.core.language_services.sync_language_state": (
+        MIGRATION_HOOK,
+        "post-migrate handler that records the configured languages (I18N.15)",
+    ),
     "apps.tax.services.record_vat_validation": (
         TELEMETRY,
         "append-only record of a VIES answer",
@@ -215,9 +219,25 @@ def mutating_services(source: str) -> list[str]:
     ]
 
 
+# Service modules that are not called `services.py` or `*_services.py` but say in their docstring
+# that they are the service behind a feature (ARC.18). Add a module here when it holds a mutating
+# service; the scan then applies the same rule to it.
+EXTRA_SERVICE_MODULES: Final = (
+    "apps.accounts.password_reset",
+    "apps.catalog.media",
+    "apps.fitment.garage_profiles",
+    "apps.ingest.images",
+)
+
+
 def service_files() -> Iterator[tuple[str, Path]]:
-    for path in sorted((ROOT / "apps").glob("*/services.py")):
-        yield f"apps.{path.parent.name}.services", path
+    """`apps/<app>/services.py`, `apps/<app>/*_services.py`, the `services/` packages and the
+    modules of EXTRA_SERVICE_MODULES. Other helper modules are left to review: only a module that
+    calls itself a service layer is held to the dry-run rule."""
+    paths = [*(ROOT / "apps").glob("*/services.py"), *(ROOT / "apps").glob("*/*_services.py")]
+    paths += [ROOT / (module.replace(".", "/") + ".py") for module in EXTRA_SERVICE_MODULES]
+    for path in sorted(paths):
+        yield f"apps.{path.parent.name}.{path.stem}", path
     for path in sorted((ROOT / "apps").glob("*/services/*.py")):
         yield f"apps.{path.parent.parent.name}.services.{path.stem}", path
 
@@ -266,6 +286,10 @@ def test_scan_covers_the_service_modules() -> None:
     modules = [module for module, _ in service_files()]
     assert "apps.core.services" in modules
     assert "apps.catalog.services" in modules
+    assert "apps.ingest.images" in modules  # a service module not called `services.py`
+    assert "apps.accounts.password_reset" in modules
+    assert "apps.core.language_services" in modules  # `*_services.py`
+    assert "apps.vendors.terms_services" in modules
 
 
 def test_every_mutating_service_accepts_dry_run_or_is_an_accepted_exception() -> None:

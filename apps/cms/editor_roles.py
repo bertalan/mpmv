@@ -61,11 +61,16 @@ def _seed_group(role: roles.EditorRole, *, using: str) -> Group:
     return group
 
 
-def _grant(group: Group, role: roles.EditorRole, page_ids: list[int], *, using: str) -> None:
+def _grants(role: roles.EditorRole) -> dict[str, tuple[str, ...]]:
+    """The page permissions of a role per page model: its main grants and the narrower extras."""
+    grants = {label: role.page_permissions for label in role.page_models}
+    grants.update(dict(role.extra_page_grants))
+    return grants
+
+
+def _grant(group: Group, codenames: tuple[str, ...], page_ids: list[int], *, using: str) -> None:
     permissions = [
-        p
-        for p in (_permission(f"wagtailcore.{c}", using=using) for c in role.page_permissions)
-        if p
+        p for p in (_permission(f"wagtailcore.{c}", using=using) for c in codenames) if p
     ]
     existing = set(
         GroupPagePermission.objects.using(using)
@@ -86,16 +91,17 @@ def grant_role_on_page(role_name: str, page: Page, *, using: str = DEFAULT_DB_AL
     """Give an existing role its page permissions on `page` (idempotent). A role whose group
     is missing is left to the seed: nothing is created here."""
     role = _role(role_name)
+    codenames = _grants(role).get(page._meta.label)
     group = Group.objects.using(using).filter(name=role.name).first()
-    if group is not None:
-        _grant(group, role, [page.pk], using=using)
+    if group is not None and codenames is not None:
+        _grant(group, codenames, [page.pk], using=using)
 
 
 def grant_for_new_page(page: Page, *, using: str = DEFAULT_DB_ALIAS) -> None:
     """Cover a page created after the seed: every role bound to its model gets its grants."""
     label = page._meta.label
     for role in roles.ROLES:
-        if label in role.page_models:
+        if label in _grants(role):
             grant_role_on_page(role.name, page, using=using)
 
 
@@ -115,11 +121,10 @@ def sync_editor_roles(using: str = DEFAULT_DB_ALIAS) -> None:
         if role.name in seeded:
             continue
         group = _seed_group(role, using=using)
-        page_ids: list[int] = []
-        for label in role.page_models:
+        for label, codenames in _grants(role).items():
             model: Any = apps.get_model(label)
             if model._meta.db_table in tables:
-                page_ids += list(model._base_manager.using(using).values_list("pk", flat=True))
-        if page_ids:
-            _grant(group, role, page_ids, using=using)
+                page_ids = list(model._base_manager.using(using).values_list("pk", flat=True))
+                if page_ids:
+                    _grant(group, codenames, page_ids, using=using)
         EditorRoleSeed.objects.using(using).create(role=role.name)
