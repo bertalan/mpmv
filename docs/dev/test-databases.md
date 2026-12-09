@@ -22,6 +22,9 @@ MPMV_TEST_DB_NAME=test_mpmv_<branch> make test   # a missing database is cloned 
 - After a new or changed migration the template is stale and ignored. Run
   `make test-db-template` again (it rebuilds only when the fingerprint differs; concurrent builds
   wait for each other).
+- An `apps/<app>/apps.py` or `apps/<app>/signals.py` that connects a `post_migrate` receiver must
+  be listed in `SEEDING_SOURCES`: `tests/unit/test_db_template.py::test_seeding_sources_exist_and_cover_every_post_migrate_receiver`
+  fails otherwise, in CI too, even though CI never uses the template.
 - Safety: only names `test_` plus letters, digits, `_` or `-` are accepted; no other database is touched.
 - CI never uses it: the hook is off unless `MPMV_TEST_DB_TEMPLATE=1`, and also off whenever `CI`
   is set.
