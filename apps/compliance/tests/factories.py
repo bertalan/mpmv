@@ -5,6 +5,7 @@ Names, addresses and contacts are synthetic (example.* domains), never real manu
 
 import datetime as dt
 import uuid
+from decimal import Decimal
 
 import factory
 from django.utils import timezone
@@ -22,6 +23,7 @@ from apps.compliance.models import (
     SafetyCase,
     StatementOfReasons,
     SuppressedEmail,
+    SwissCounterConfig,
     TerminationNotice,
     TransparencySubmission,
     VendorGpsrDefaults,
@@ -195,3 +197,14 @@ class WithdrawalStatementFactory(DjangoModelFactory[WithdrawalStatement]):
     order = factory.SelfAttribute("vendor_order.order")
     submitted_at = factory.LazyFunction(timezone.now)
     language = factory.LazyFunction(primary_language)
+
+
+class SwissCounterConfigFactory(DjangoModelFactory[SwissCounterConfig]):
+    """Swiss counter data (CMP.15), open-ended. Tests that change it use the audited service."""
+
+    class Meta:
+        model = SwissCounterConfig
+
+    eur_chf_rate = Decimal("0.94")
+    import_vat_rate = Decimal("8.1")
+    valid_from = factory.LazyFunction(lambda: dt.datetime(2020, 1, 1, tzinfo=dt.UTC))

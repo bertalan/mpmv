@@ -26,6 +26,7 @@ from django.utils.translation import gettext_lazy
 from apps.accounts.decorators import requires_level_method
 from apps.core import services
 from apps.core.audit import audit_context
+from apps.core.countries import non_eu_countries
 from apps.core.models import PlatformOperator
 
 from .config_forms import IDENTITY_FIELDS, LABELS, IdentityContactForm
@@ -166,7 +167,10 @@ class ConfigOverviewView(BusinessZoneView):
                 groups.append(
                     {"heading": heading, "rows": rows, "url": url, "note": note, "action": action}
                 )
+        stray = non_eu_countries(operator.allowed_vendor_countries) if operator else []
         context.update(
+            # CMP.18: stored non-EU codes are shown, never dropped silently
+            stray_countries=", ".join(country_label(code) for code in stray),
             operator=operator,
             in_force=in_force,
             overlapping={version.pk for version in overlapping},

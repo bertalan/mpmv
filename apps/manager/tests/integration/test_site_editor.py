@@ -166,7 +166,8 @@ def test_no_other_role_gets_the_site_pages_row(key: str) -> None:
 def test_a_superuser_and_a_cms_editor_are_not_narrowed() -> None:
     assert not is_narrowed(UserFactory.create(superuser=True))
     editor = _with_role(roles.SITE_EDITOR)
-    other = Group.objects.get_or_create(name="Page editors")[0]
+    # A group of its own: main's "Page editors" group carries page grants since cms 0030.
+    other = Group.objects.create(name="Site editor test group")
     editor.groups.add(other)
     assert is_narrowed(User.objects.get(pk=editor.pk)), "a group without a page grant adds none"
     GroupPagePermission.objects.create(
