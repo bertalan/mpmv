@@ -16,7 +16,7 @@ from typing import Any
 from django.core.cache import caches
 from django.core.cache.backends.base import DEFAULT_TIMEOUT, BaseCache
 from django.core.cache.backends.filebased import FileBasedCache
-from django.db import DatabaseError, transaction
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.http.response import HttpResponseBase
 
@@ -160,7 +160,7 @@ def invalidate_on_commit() -> None:
 def _purge_or_alert() -> None:
     try:
         invalidate()
-    except DatabaseError as exc:
+    except Exception as exc:  # an on_commit callback must never raise: any failure alerts
         logger.exception("page cache purge failed after commit")
         try:
             raise_alert(

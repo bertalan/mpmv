@@ -173,12 +173,15 @@ def profile_review_notes(regime: str, exempt_reason: str, *, fiscal_regime: str)
     return {}
 
 
-# --- Regime change workflow (TAX.2): a vendor owner requests, staff approve or reject
+# --- Regime change workflow (TAX.2): a vendor owner requests, staff approve or reject; until
+# the review the vendor owner may withdraw the request (VEN.11)
 
 PENDING: Final = "pending"
 APPROVED: Final = "approved"
 REJECTED: Final = "rejected"
-REQUEST_STATUSES: Final = (PENDING, APPROVED, REJECTED)
+WITHDRAWN: Final = "withdrawn"
+REQUEST_STATUSES: Final = (PENDING, APPROVED, REJECTED, WITHDRAWN)
+REVIEWED_STATUSES: Final = (APPROVED, REJECTED)
 
 
 class RegimeChangeError(Exception):
@@ -194,7 +197,7 @@ class PendingRequestExists(RegimeChangeError):
 
 
 class RequestNotPending(RegimeChangeError):
-    """The request was already approved or rejected."""
+    """The request was already approved, rejected or withdrawn."""
 
 
 class FiscalRegimeChangeNotDue(RegimeChangeError):
@@ -205,6 +208,12 @@ def check_reviewable(status: str) -> None:
     """Only a pending request can be approved or rejected; reviews are final."""
     if status != PENDING:
         raise RequestNotPending(f"the request is {status}, not pending: reviews are final")
+
+
+def check_withdrawable(status: str) -> None:
+    """Only a pending request can be withdrawn (VEN.11): a review or a withdrawal is final."""
+    if status != PENDING:
+        raise RequestNotPending(f"the request is {status}, not pending: it cannot be withdrawn")
 
 
 def resulting_fiscal_regime(
@@ -554,11 +563,11 @@ VAT_RESULTS: Final = (VAT_VALID, VAT_INVALID, VAT_UNAVAILABLE)
 # state's service down, too slow, an answer about another number, a prefix that is not the
 # country's) leaves the number not verified and VAT is charged.
 
-# D-02: Northern Ireland (code XI) is not an ISO country. Its VAT numbers are not checked in VIES
-# yet: `VatValidation` cannot store an `XI` row (TAX.19), so the check is "not in VIES" and fails
-# closed.
+# D-02: Northern Ireland (code XI) is not an ISO country, but VIES checks its VAT numbers under
+# the prefix XI (TAX.19). XI names a VAT number's country only: an address in Northern Ireland
+# stays GB with a BT postcode, and `normalize_country` keeps refusing XI.
 NORTHERN_IRELAND_CODE: Final = "XI"
-VIES_COUNTRIES: Final = EU_MEMBER_STATES
+VIES_COUNTRIES: Final = EU_MEMBER_STATES | {NORTHERN_IRELAND_CODE}
 # Countries whose national number may itself start with two letters (the French key), so two
 # leading letters other than the prefix are not a sign of another country's number there.
 NUMBER_MAY_START_WITH_LETTERS: Final = frozenset({"FR"})
@@ -644,6 +653,13 @@ def _not_checkable(reason: str, country: str) -> NotCheckable:
     return NotCheckable(reason, vat_check_message(reason, country=country))
 
 
+def vies_country(country: str) -> str:
+    """The country of a VIES check: `XI` for Northern Ireland, else the ISO code (EL -> GR).
+    Raises `InvalidCountry` for anything else."""
+    code = country.strip().upper()
+    return NORTHERN_IRELAND_CODE if code == NORTHERN_IRELAND_CODE else normalize_country(code)
+
+
 def vies_query(country: str, vat_number: str) -> ViesQuery:
     """The VIES question for a VAT number given with its country (spec 05 T2).
 
@@ -652,7 +668,7 @@ def vies_query(country: str, vat_number: str) -> ViesQuery:
     number VIES would refuse as malformed.
     """
     try:
-        iso = normalize_country(country)
+        iso = vies_country(country)
     except InvalidCountry:
         raise _not_checkable(VAT_REASON_NOT_IN_VIES, country.strip().upper()) from None
     if iso not in VIES_COUNTRIES:

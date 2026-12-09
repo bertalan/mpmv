@@ -3,7 +3,8 @@
 {% comment %}
 One vendor order (ORD.6): what the vendor needs to ship (name, shipping address, lines), the
 tracking data once shipped, and the one action that is legal now. The buyer's e-mail and billing
-data are not shown. Every action is a POST with a CSRF token. No inline script or style.
+data are not shown; a `restricted_tax_only` order (or any state that is not active or
+anonymised) shows the name masked (ORD.14). The view passes picked values only, never a model. Every action is a POST with a CSRF token. No inline script or style.
 {% endcomment %}
 {% block manager_content %}
   <h1>{% blocktranslate %}Order {{ number }}{% endblocktranslate %}</h1>
@@ -14,16 +15,19 @@ data are not shown. Every action is a POST with a CSRF token. No inline script o
     {% if invoice_issued_at %}{% include "components/alert.html" with level="warning" title=_("Your invoice is already issued") message=invoice_text only %}{% else %}{% include "components/alert.html" with level="info" message=invoice_text only %}{% endif %}
   {% endif %}
   <dl class="manager-facts">
-    <dt>{% translate "Status" %}</dt><dd data-order-state>{{ sub.get_state_display }}</dd>
+    <dt>{% translate "Status" %}</dt><dd data-order-state>{{ state_label }}</dd>
     <dt>{% translate "Placed" %}</dt><dd>{{ placed|date:"SHORT_DATETIME_FORMAT" }}</dd>
     <dt>{% translate "Customer" %}</dt><dd>{{ customer_name }}</dd>
+    {% if privacy_masked %}
+      <dt>{% translate "Personal data" %}</dt><dd data-privacy-masked>{% translate "Masked: the buyer's personal data are hidden on this order." %}</dd>
+    {% endif %}
     {% if show_address %}
       <dt>{% translate "Ship to" %}</dt>
       <dd>{% for line in address %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% if country %}<br>{{ country }}{% endif %}</dd>
     {% endif %}
-    {% if sub.tracking_number %}
-      <dt>{% translate "Tracking number" %}</dt><dd>{{ sub.tracking_number }}</dd>
-      {% if sub.carrier %}<dt>{% translate "Carrier" %}</dt><dd>{{ sub.carrier }}</dd>{% endif %}
+    {% if tracking_number %}
+      <dt>{% translate "Tracking number" %}</dt><dd>{{ tracking_number }}</dd>
+      {% if carrier %}<dt>{% translate "Carrier" %}</dt><dd>{{ carrier }}</dd>{% endif %}
     {% endif %}
   </dl>
   <h2>{% translate "Items" %}</h2>

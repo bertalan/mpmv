@@ -163,6 +163,7 @@ def _manager_pages() -> dict[str, str]:
         "manager:shop:termination": "shop",
         "manager:shop:statements": "shop",
         "manager:shop:sales_terms": "shop",
+        "manager:shop:shop_slug": "shop",  # VEN.37
         "manager:shop:return_policy": "shop",
         "manager:shop:closures": "shop",  # VEN.20
         "manager:shop:closure_edit": "shop",
@@ -183,9 +184,11 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:order": "platform",
         "manager:platform:order_drafts": "platform",  # ORD.32
         "manager:platform:stray_payments": "platform",  # PAY.4
+        "manager:platform:swiss_counter": "platform",  # CMP.15
         "manager:platform:ingest_sources": "platform",  # ING.13
         "manager:platform:ingest_source": "platform",
         "manager:platform:ingest_source_new": "platform",
+        "manager:platform:ingest_source_mapping": "platform",
         "manager:platform:shop_closures": "platform",  # VEN.20
         "manager:platform:shop_closures_vendor": "platform",
         "manager:platform:shop_closure_edit": "platform",
@@ -245,7 +248,7 @@ def _open(name: str) -> tuple[Client, str]:
             kwargs = {"version": TrustRulesFactory.create().version}  # type: ignore[dict-item]
         if name == "manager:platform:order":
             kwargs = {"public_id": paid_vendor_order().public_id}
-        if name == "manager:platform:ingest_source":
+        if name in ("manager:platform:ingest_source", "manager:platform:ingest_source_mapping"):
             kwargs = {"public_id": SupplierSourceFactory.create().public_id}
         if name.startswith("manager:platform:shop_closure"):
             closure = VendorClosureFactory.create()

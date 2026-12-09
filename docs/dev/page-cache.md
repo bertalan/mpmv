@@ -4,9 +4,9 @@ Public CMS pages can be served to anonymous visitors from a cache, so a hit rend
 cache is **off by default** (`MPMV_PAGE_CACHE=1` turns it on, after a STAGE soak). Signed-in
 visitors never touch it. This page is the SEO.6 decision record and the contract for templates.
 
-SEO.6 ships in slices: 1/3 the rules, the store and the middleware (this one); 2/3 the purges
-(publish, unpublish, move, locale, view restrictions, vendor storefronts and events); 3/3 the GET
-language links in the switcher, the production volume and the switch-on. Until 3/3 every real page
+SEO.6 ships in slices: 1/3 the rules, the store and the middleware; 2/3 the purges (publish,
+unpublish, move, locale, view restrictions, vendor storefronts and events); 3/3 the language
+switcher without a form (held, see below), the production volume and the switch-on. Until 3/3 every real page
 carries a CSRF token from the switcher form, so the rules below store nothing: that is the safe
 direction, and the test `test_a_real_page_with_a_form_token_is_served_and_never_stored` pins it.
 
@@ -69,17 +69,19 @@ would skip the restriction check), and a streaming response.
 ## Key
 
 `cache_key` hashes: generation, scheme, host (lower case, no port: `ALLOWED_HOSTS` ignores it), path (the language prefix), the
-active language, and whether indexing is forced off. The generation token is in every key;
-`page_cache.invalidate()` writes a new one, which empties the cache for every process at once.
+active language, and whether indexing is forced off. The generation number is in every key and
+lives in PostgreSQL (`core.cache_generations`, ARC.40): `page_cache.invalidate()` bumps it in the
+caller's transaction, which empties the cache of every process on every host (another host within
+`cache_generations.MEMO_SECONDS`, 5 s). From an `on_commit` callback use
+`invalidate_on_commit()`: a failed purge there raises the `page_cache:purge_failed` alert.
 The middleware builds the key **before** it renders, so a change that commits during a render
 leaves that page under the old, unreachable generation. The default lifetime is 300 s
 (`PAGE_CACHE_SECONDS`), shortened by the view's `max-age` and by a running launch countdown
 (`data-target`), so a page never outlives a launch.
 
 The per-site SEO noindex switch is not in the key: the outer middleware applies it on every
-response, hit or miss. `FileBasedCache` culls every fourth file by name when full, which can hit the
-generation file; that acts as a full purge (a cold burst, never a stale page), and old-generation
-files are only removed by culling.
+response, hit or miss. `FileBasedCache` culls every fourth file by name when full;
+old-generation files are only removed by culling or expiry.
 
 ## Headers
 
@@ -90,9 +92,9 @@ Stored and served pages send `Cache-Control: public, max-age=0, must-revalidate`
 
 A Django `FileBasedCache` (alias `pagecache`) in `<tmp>/mpmv-page-cache` (the image root is read-only, `/tmp` is a tmpfs), outside `MEDIA_ROOT` and
 `STATIC_ROOT`. It pickles entries: never expose the directory and never share it with an untrusted
-writer. The web and the task worker must share this directory (one volume in both containers: part of
-3/3), or a purge issued by the worker (scheduled publish, event tasks) never reaches the web
-workers. **Do not set `MPMV_PAGE_CACHE=1` on STAGE before 3/3**: until then it costs a lookup per
+writer. A purge reaches every process through the PostgreSQL generation, so the web and the task
+worker do not need to share the directory for correctness; sharing it (one volume, part of 3/3) only
+saves duplicate renders. **Do not set `MPMV_PAGE_CACHE=1` on STAGE before 3/3**: until then it costs a lookup per
 anonymous page and stores nothing. A cache that cannot be read or written is a miss, never an error. Bounded by
 `MAX_ENTRIES` 500 and 256 KiB per entry (about 128 MiB at most).
 
@@ -104,8 +106,8 @@ deploy note: do one or the other).
 Safety: the directory must be owned by the app user and closed to group and others (0o700; the cache
 creates it that way). Otherwise every call is a miss and nothing is stored, because the files are
 unpickled and a pre-created directory in a shared `/tmp` would run code. `seo.W003` reports a
-missing, unwritable, non-directory or non-private path. A failed purge (cache write fails on a full
-tmpfs) falls back to deleting the generation key, then to `clear()`, so old pages are never served.
+missing, unwritable, non-directory or non-private path. A full or unwritable cache directory cannot
+block a purge: the generation is written to PostgreSQL, not to the cache.
 
 The check runs on every call (one `os.stat`). A missing directory is a miss for reads; only `set` and
 `add` create it (0o700) and verify it before writing. Residual: a few microseconds remain between the
@@ -118,13 +120,72 @@ STAGE and LIVE run with a private tmpfs that no other user can reach.
 | `PAGE_CACHE_SECONDS` | `MPMV_PAGE_CACHE_SECONDS` | 300 |
 | `CACHES["pagecache"]["LOCATION"]` | `MPMV_PAGE_CACHE_DIR` | `<tmp>/mpmv-page-cache` |
 
+## Purges
+
+One global generation, not per-URL purging: a page's HTML depends on its parents (menus,
+breadcrumbs, translations), its site settings and its theme, and a wrong guess is a stale page.
+The purge runs through `page_cache.invalidate_on_commit()` (never at the signal: a page
+rendered between the signal and the commit would be stored under the new generation). If the purge
+fails after the commit, nobody can be told in the response: it is logged and raises the OPS alert
+`page_cache:purge_failed` (see [observability](observability.md)), so staff purge by hand. It runs on:
+
+- Wagtail `page_published`, `page_unpublished` and `post_page_move`;
+- save or delete of a live page, a `Site`, a `Locale`, every site or generic setting (theme,
+  events, the SEO panel), and a `PageViewRestriction` or `CollectionViewRestriction`;
+- `apps.core.public_cache.purge_public_pages(reason)`, called by the **vendors** services (closure
+  add, update and delete; storefront profile save, revert and logo; vendor status change) and the **events**
+  services (publish, cancel, hide, restore). `vendors` and `events` do not import `seo`: the SEO app
+  registers its listener in `AppConfig.ready`. A dry run purges nothing (the commit never happens).
+
+An editor's autosave (`save_revision` on a live page, which writes only revision bookkeeping
+fields) does not purge: publishing does. A change of the platform operator (a new row) purges too,
+because its legal and tax text shows in the footer. The vendor and event purges also cover storefront
+and catalog routes that are not in `PAGE_CACHE_URL_NAMES` yet: forward looking, they only matter now
+for storefront content embedded in Wagtail pages. A listener that fails is logged and the page
+stays stale until its 300 s lifetime ends.
+
+Signals are connected per content model, never without a `sender`: a sender-less `post_delete`
+receiver makes Django load every row before a delete and changes unrelated SQL.
+
+**A shown price is never stale** (lane-a decision, 2026-11-28; full-cache drop for now, the hit rate
+is measured on the STAGE soak). `apps.core.public_cache.purge_on_change(model, reason)` connects a
+per-model `post_save` and `post_delete` that calls `purge_public_pages` (after the commit). It is
+wired in each app's `ready()` so the direction stays catalog, tax, vendors, core to the registry,
+never to `seo`: `Product` and `Variant` (price, sale, name, stock), `TaxRate` and
+`VendorTaxProfile`, `Vendor` (`save_vendor`, `delete_vendor`, `set_business_only` and the profile)
+and `VendorFeatureFlag`, and the Wagtail image (`MediaImage`) and document models. There is no
+separate offer model: an offer is a sale price on a product (a variant has no sale fields, only a price override).
+
+Also hooked: the product, variant, image and vendor texts, `PriceHistory`, `ProductImage`, `Brand`
+and `VendorClosure`. A bulk write (queryset `.update()`) sends no signal: 2c purges after each.
+
+**Clock boundaries:** a sale (`sale_from`, `sale_to`), a tax version (`valid_from`, `valid_to`
+of `TaxRate` and `VendorTaxProfile`, which change the gross price) and the platform operator
+record (its country decides the anonymous price) take effect with no write. Each
+app registers a provider with `apps.core.public_cache.register_boundary` (catalog:
+`next_sale_boundary`; tax: `versioned_boundary(TaxRate, VendorTaxProfile)`; core: the operator, through
+`versioned_boundary(PlatformOperator)`; each from its `ready()`), so `seo`
+imports neither. On a miss the middleware reads the earliest future boundary as of the render
+start and caps the stored lifetime to it (`page_cache_engine.cap_to_boundary`). A page rendered
+across a boundary is not stored, and any error from a provider (logged) means the page is
+not stored, never a 500; the lifetime is rounded down and a page with under a second left is not
+stored. Cost: 4 aggregates on each miss (sales 1, tax 2, operator 1), no memo (a memo would serve a stale
+boundary). If `next_sale_boundary` shows up in the slow-query log, add a partial index on
+`sale_from`/`sale_to` `WHERE sale_price_net IS NOT NULL`.
+
+Things that change a page without one of these calls **rely on the lifetime** (300 s): categories
+edited without publishing.
+
 ## Not here yet
 
-Purges (slice 2). The LCP target (< 2.5 s on a product page) is measured on STAGE after switch-on:
-a follow-up note, not part of the code slices.
+The language switcher without a form (3/3, held for I18N.22 and a lane-a decision) and the
+production volume. The LCP target (< 2.5 s on a product page) is measured on STAGE after
+switch-on: a follow-up note, not part of the code slices.
 
 ## Tests
 
 `apps/seo/tests/unit/test_page_cache_engine.py` (pure rules) and
 `apps/seo/tests/integration/test_page_cache.py` (middleware: nonce, CSRF, cookie and session never
-stored, bypass cases, countdown, restriction mark, key taken before the render).
+stored, bypass cases, countdown, restriction mark, key taken before the render),
+`apps/seo/tests/integration/test_page_cache_purge.py` (every purge trigger, on commit only, vendors
+closures) and `apps/core/tests/integration/test_public_cache_purge.py` (the registry).

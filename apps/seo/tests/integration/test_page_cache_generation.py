@@ -108,6 +108,32 @@ def test_a_purge_that_fails_after_commit_raises_an_ops_alert(
     assert email.context_data["key"] == "page_cache:purge_failed"
 
 
+def test_a_purge_that_fails_with_any_error_still_raises_the_alert_and_never_escapes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, django_capture_on_commit_callbacks: Any
+) -> None:
+    from apps.core.models import OutboxEmail
+    from apps.core.tests.factories import PlatformOperatorFactory
+
+    PlatformOperatorFactory.create(
+        open_ended=True,
+        valid_from=dt.datetime(2020, 1, 1, tzinfo=dt.UTC),
+        support_email="help@platform.example",
+    )
+
+    def broken(name: str) -> None:
+        raise RuntimeError("cache backend exploded")
+
+    monkeypatch.setattr(cache_generations, "bump", broken)
+    with (
+        host(tmp_path / "a"),
+        django_capture_on_commit_callbacks(execute=True) as callbacks,
+        transaction.atomic(),
+    ):
+        page_cache.invalidate_on_commit()
+    assert len(callbacks) == 1  # the callback ran and did not raise
+    assert OutboxEmail.objects.get().context_data["key"] == "page_cache:purge_failed"
+
+
 def test_a_purge_after_commit_that_works_raises_no_alert(
     tmp_path: Path, django_capture_on_commit_callbacks: Any
 ) -> None:
