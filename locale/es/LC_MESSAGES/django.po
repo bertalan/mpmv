@@ -2629,11 +2629,11 @@ msgstr ""
 msgid "Choose a licence"
 msgstr "Elija una licencia"
 
-#: apps/accounts/templates/accounts/password/reset_set.html
 #: apps/events/services.py
 msgid "Choose a moderation mode."
 msgstr "Elija un modo de moderación."
 
+#: apps/accounts/templates/accounts/password/reset_set.html
 #: apps/accounts/templates/email/accounts/activation_link/body.html
 #: apps/accounts/templates/email/accounts/password_reset/body.html
 msgid "Choose a new password"
@@ -2771,6 +2771,10 @@ msgstr "Elija cómo se repite el evento. Los campos de abajo dependen de la elec
 msgid "Choose how you will confirm it is you after your password."
 msgstr "Elija cómo confirmará su identidad después de la contraseña."
 
+#: apps/events/services.py
+msgid "Choose images from your own image library."
+msgstr "Elija imágenes de su propia biblioteca de imágenes."
+
 #: apps/manager/ingest_views.py
 msgid "Choose it when the prices use a separator that is easy to misread."
 msgstr "Elíjalo cuando los precios usen un separador fácil de malinterpretar."
@@ -2778,9 +2782,6 @@ msgstr "Elíjalo cuando los precios usen un separador fácil de malinterpretar."
 #: apps/ingest/onboarding.py
 msgid "Choose one of the listed adapters."
 msgstr "Elija uno de los adaptadores de la lista."
-#: apps/events/services.py
-msgid "Choose images from your own image library."
-msgstr "Elija imágenes de su propia biblioteca de imágenes."
 
 #: apps/compliance/privacy_views.py
 msgid "Choose one of the listed reasons."
@@ -15547,9 +15548,7 @@ msgstr[0] "Demasiados intentos. Vuelva a intentarlo en %(minutes)s minuto."
 msgstr[1] "Demasiados intentos. Vuelva a intentarlo en %(minutes)s minutos."
 
 #: apps/accounts/action_link_views.py apps/accounts/decorators.py
-#: apps/accounts/password_reset_views.py apps/manager/stray_views.py apps/orders/customer_views.py
-#: apps/vendors/views.py
-#: apps/accounts/action_link_views.py apps/accounts/decorators.py apps/compliance/privacy_views.py
+#: apps/accounts/password_reset_views.py apps/compliance/privacy_views.py
 #: apps/manager/stray_views.py apps/orders/customer_views.py apps/vendors/views.py
 msgid "Too many attempts. Please try again later."
 msgstr "Demasiados intentos. Inténtelo de nuevo más tarde."
