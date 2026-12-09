@@ -993,7 +993,7 @@ def test_a_marker_without_a_vendor_is_not_pending() -> None:
     assert services._pending_application(str(pending.user.public_id)) is not None
 
 
-# --- A stored non-EU country is never offered or accepted for a vendor (D-59, CMP.18)
+# --- A stored non-EU country is never offered or accepted for a vendor (D-60, CMP.18)
 
 
 def test_the_form_neither_lists_nor_accepts_a_stored_non_eu_country() -> None:
