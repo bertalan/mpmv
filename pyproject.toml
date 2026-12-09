@@ -398,6 +398,14 @@ source_modules = ["apps.seo.page_cache_engine"]
 forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
 ignore_imports = ["apps.core.text -> django"]
 
+# ORD.14: the order privacy masking rules are a pure module of orders too (same rule as ARC.18).
+[[tool.importlinter.contracts]]
+name = "The order privacy masking engine is pure: no Django, models or services (ARC.18, ORD.14)"
+type = "forbidden"
+source_modules = ["apps.orders.privacy_engine"]
+forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
+ignore_imports = ["apps.core.text -> django"]
+
 # VEN.8: the ledger <-> provider reconciliation matcher is pure too (same rule as ARC.18).
 [[tool.importlinter.contracts]]
 name = "The reconciliation engine is pure: no Django, models or services (ARC.18, VEN.8)"

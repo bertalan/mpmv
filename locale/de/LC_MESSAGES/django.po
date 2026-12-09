@@ -6080,6 +6080,10 @@ msgstr ""
 "Marktplatzaufgaben, die alle Verkäufer betreffen. Das Menü listet die Bereiche auf, die Sie öffnen"
 " dürfen."
 
+#: apps/manager/templates/manager/shop/order.html
+msgid "Masked: the buyer's personal data are hidden on this order."
+msgstr "Maskiert: Die personenbezogenen Daten des Käufers sind bei dieser Bestellung verborgen."
+
 #: apps/catalog/product_pages.py
 msgid "Material"
 msgstr "Material"
@@ -8021,6 +8025,10 @@ msgstr ""
 #: apps/manager/event_image_form.py
 msgid "Permission reference"
 msgstr "Genehmigungsreferenz"
+
+#: apps/manager/templates/manager/shop/order.html
+msgid "Personal data"
+msgstr "Personenbezogene Daten"
 
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
