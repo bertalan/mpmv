@@ -4185,7 +4185,8 @@ def closure_messages() -> dict[str, str]:
 
 
 def _saving(closure: VendorClosure) -> Callable[[], None]:
-    """The write of `run_mutation`: save, then drop the vendor's cached notices (on commit)."""
+    """The write of `run_mutation`: save, then drop the vendor's cached notices (ARC.40: in the
+    same transaction)."""
 
     def write() -> None:
         closure.save()
