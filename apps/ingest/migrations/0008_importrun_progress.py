@@ -2,7 +2,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    dependencies = [("ingest", "0006_review_one_open_per_product_kind")]
+    dependencies = [("ingest", "0007_enrichment_version")]
 
     operations = [
         migrations.AddField(

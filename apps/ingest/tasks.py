@@ -1,5 +1,6 @@
 """Background jobs of the ingest app (ADR-0004, docs/dev/background-jobs.md)."""
 
+import datetime as dt
 import logging
 from typing import Any
 
@@ -9,9 +10,10 @@ from apps.core.alerts import raise_alert
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog, ImageLicence
 from apps.core.opschecks import Alert
+from apps.core.services import business_tz
 from apps.core.tasks import NO_RETRY, PermanentJobError, locked, periodic, retry_policy, task
 
-from . import engine, image_job, services, sync
+from . import engine, image_job, reports, services, sync
 from .models import ImportRun, SupplierSource
 
 logger = logging.getLogger(__name__)
@@ -164,6 +166,26 @@ def _fail_for_good(run: ImportRun, error: Exception, ctx: AuditContext) -> None:
         exc=error,
         dedup=str(run.pk),
     )
+
+
+@periodic("10 0 * * *")
+@locked()
+@task("ingest.daily_report", retry=NO_RETRY)
+def daily_report(timestamp: int) -> None:  # `timestamp` is the scheduled time
+    """Every night: email staff the report of the previous business day, whole (ING.10).
+
+    It runs just after business midnight (Rome time, which follows the daylight saving changes)
+    and covers the day that just ended from its first to its last minute, a 23 or 25 hour day on
+    a time change. Never raises; a second run for the same day sends nothing."""
+    local = dt.datetime.fromtimestamp(timestamp, tz=business_tz())
+    day = local.date() - dt.timedelta(days=1)
+    ctx = AuditContext(actor_label="system:ingest-daily-report", source=AuditLog.Source.TASK)
+    try:
+        sent = reports.send_daily_report(day, ctx=ctx)
+    except Exception:
+        logger.exception("ingest.daily_report for %s failed", day)
+        return
+    logger.info("ingest.daily_report for %s: sent=%s", day, sent)
 
 
 @periodic("*/15 * * * *")

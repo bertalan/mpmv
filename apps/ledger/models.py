@@ -4,6 +4,7 @@ import uuid
 from typing import Any, ClassVar
 
 from django.db import models
+from django.utils import timezone
 
 from apps.core.fields import MoneyField
 from apps.core.models import PlatformOperator
@@ -96,6 +97,58 @@ class LedgerEntry(models.Model):
         raise PermissionError("LedgerEntry is append-only")
 
 
+class EntryExternalRef(models.Model):
+    """The provider reference of a `transfer_reversal` entry learned after it was posted (PAY.8).
+
+    A refund whose first transfer reversal failed posts the reversal line without a reference;
+    the retry that succeeds later cannot edit that line (append-only), so it writes this link in
+    its own transaction. Read the reference through `services.effective_external_ref`, never
+    from the audit log. Append-only like the ledger: the database refuses UPDATE and DELETE and
+    accepts a link only to a reversal entry without its own reference (migration 0008); `save`
+    and `delete` refuse changes too. Written by `services.link_external_ref` and the backfill
+    (migration 0009) only.
+    """
+
+    class Origin(models.TextChoices):
+        RETRY = "retry", "Written by the successful retry"
+        BACKFILL = "backfill", "Backfilled from the audit trail"
+
+    vendor_scope: ClassVar[str] = "entry__vendor"
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    entry = models.OneToOneField(
+        LedgerEntry, on_delete=models.PROTECT, related_name="late_external_ref"
+    )
+    external_ref = models.CharField(max_length=128)
+    origin = models.CharField(max_length=16, choices=Origin.choices, default=Origin.RETRY)
+    recorded_at = models.DateTimeField(default=timezone.now)
+
+    objects = VendorScopedManager()
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(external_ref=""), name="ledger_entry_external_ref_not_empty"
+            ),
+            # One provider reversal answers one refund's one reversal line, so a reference
+            # links at most one entry; a second use is a conflict, never a second link.
+            models.UniqueConstraint(
+                fields=["external_ref"], name="ledger_entry_external_ref_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.external_ref} ({self.entry_id})"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            raise PermissionError("EntryExternalRef is append-only")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        raise PermissionError("EntryExternalRef is append-only")
+
+
 class RefundChannel(models.TextChoices):
     THROUGH_PLATFORM = "through_platform", "Seller refund through the platform"
     OUTSIDE_PLATFORM = "outside_platform", "Seller refund outside the platform (mark only)"
@@ -150,6 +203,18 @@ class Refund(models.Model):
     # The provider refunded the buyer but taking the vendor's share back failed: the sweep retries
     # the reversal under the same key until it clears (changed after the insert, like the next).
     reversal_pending = models.BooleanField(default=False)
+    # PAY.8: when a call that may have reversed under this refund's provider key was first made
+    # and not yet confirmed (the failed first attempt, or a retry committed as "in flight" before
+    # the provider call). The provider keeps a key about 24 hours: past `RETRY_WINDOW` the sweep
+    # never calls again, it alerts staff, so a lost answer can never become a second reversal.
+    reversal_call_started_at = models.DateTimeField(null=True, blank=True)
+    # PAY.8: the provider confirmed the retried reversal (its references are kept here, committed
+    # right after the call) but its ledger record (the done audit entry, the reference link) is
+    # still to write: a ledger-side repair that never calls the provider again.
+    reversal_refs = models.JSONField(default=list, blank=True)
+    reversal_record_pending = models.BooleanField(default=False)
+    # PAY.8: when staff were last alerted that the reversal is stale (once per alert window).
+    reversal_stale_alerted_at = models.DateTimeField(null=True, blank=True)
     # The refund and its lines are recorded but the order states were not rolled forward (a
     # deadlock, a refused transition): the sweep or a replay applies them.
     states_pending = models.BooleanField(default=False)
