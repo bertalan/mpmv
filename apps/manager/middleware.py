@@ -90,6 +90,13 @@ class ManagerGateMiddleware:
         view_kwargs: dict[str, Any],
     ) -> HttpResponseBase | None:
         path = request.path_info
+        if path.startswith("/admin/snippets/choose/"):
+            # Wagtail's chooser views check no permission, so the site editor (CORE.21) is
+            # refused the snippet choosers here: snippets, help entries included, are not hers.
+            from .site_editor import is_narrowed
+
+            user = request.user
+            return forbidden(request) if user.is_authenticated and is_narrowed(user) else None
         if not path.startswith(MANAGER_PREFIX):
             return None
         space = space_of(path)
