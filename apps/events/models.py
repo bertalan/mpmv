@@ -235,12 +235,18 @@ class EventIndexPage(RoutablePageMixin, Page):  # type: ignore[misc]  # Wagtail 
     def vendor_feed_view(self, request: HttpRequest, vendor: str) -> Any:
         from apps.events import feeds
 
+        moved = feeds.moved_vendor_redirect(self, request, vendor, "feed.rss")  # VEN.37
+        if moved is not None:
+            return moved
         return feeds.index_rss_response(self, request, feeds.Scope(vendor=vendor))
 
     @path("vendor/<slug:vendor>/calendar.ics/")  # type: ignore[untyped-decorator]
     def vendor_ics_view(self, request: HttpRequest, vendor: str) -> Any:
         from apps.events import feeds
 
+        moved = feeds.moved_vendor_redirect(self, request, vendor, "calendar.ics")  # VEN.37
+        if moved is not None:
+            return moved
         return feeds.index_ics_response(self, request, feeds.Scope(vendor=vendor))
 
     @path("type/<slug:kind>/feed.rss/")  # type: ignore[untyped-decorator]

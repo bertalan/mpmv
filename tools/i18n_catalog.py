@@ -514,6 +514,8 @@ SENSITIVE_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "apps/manager/sales_terms_views.py",
             "apps/manager/templates/manager/shop/return_policy.html",
             "apps/manager/return_policy_views.py",
+            "apps/manager/templates/manager/shop/shop_slug.html",
+            "apps/manager/slug_views.py",
         ),
     ),
     ("price notes and tax", ("apps/tax/",)),

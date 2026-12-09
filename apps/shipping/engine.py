@@ -651,11 +651,14 @@ _MESSAGES: Final = {
 
 @dataclass(frozen=True)
 class PackageLine:
-    """A line of a package: unit weight in kg, quantity and the line's net goods value."""
+    """A line of a package: unit weight in kg, quantity, the line's net goods value and its
+    consumer gross (VAT included, before any coupon), the base of the free-shipping threshold
+    (SHP.17)."""
 
     weight_kg: Decimal
     quantity: int
     net_goods: Decimal
+    gross_goods: Decimal
 
 
 @dataclass(frozen=True)
@@ -673,8 +676,15 @@ class VendorPackage:
 
     @property
     def goods_net(self) -> Decimal:
-        """Net goods value, the base of the free-shipping threshold."""
+        """Net goods value, VAT excluded."""
         total = sum((line.net_goods for line in self.lines), ZERO_AMOUNT)
+        return total.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+    @property
+    def goods_gross(self) -> Decimal:
+        """Consumer gross goods value (each line at its own rate, summed per line), before any
+        coupon: the base of the free-shipping threshold (spec rule 6, SHP.17)."""
+        total = sum((line.gross_goods for line in self.lines), ZERO_AMOUNT)
         return total.quantize(_CENT, rounding=ROUND_HALF_UP)
 
 
@@ -823,6 +833,14 @@ def _band_for(method: MethodSnap, weight: Decimal, default_policy: str) -> BandS
     return NO_BAND
 
 
+def free_shipping_applies(threshold: Decimal | None, goods_gross: Decimal) -> bool:
+    """Whether a method's free-shipping threshold is met (SHP.17): the package's consumer gross
+    goods total, VAT included and before any coupon, is equal to or above the threshold. The one
+    comparison every caller (quote, cart, checkout, feed) shares; a method without a threshold
+    is never free."""
+    return threshold is not None and goods_gross >= threshold
+
+
 def _price_method(
     method: MethodSnap, package: VendorPackage, dest: Destination, cfg: ShippingConfigSnap
 ) -> _Priced:
@@ -841,7 +859,7 @@ def _price_method(
             return _Priced(blocked=OVER_MAX_WEIGHT)
         return _Priced(quote=OVER_MAX_WEIGHT if band == QUOTE else NO_BAND)
     threshold = method.free_shipping_threshold
-    free = threshold is not None and package.goods_net >= threshold
+    free = free_shipping_applies(threshold, package.goods_gross)
     base = ZERO_AMOUNT if free else band.price
     min_days, max_days = method.min_delivery_days, method.max_delivery_days
     indicative = False

@@ -239,6 +239,10 @@ msgstr[1] "%(n)s lignes lues."
 msgid "%(name)s is deleted."
 msgstr "%(name)s a été supprimé."
 
+#: apps/ingest/onboarding.py
+msgid "%(name)s is not a field a column can map to."
+msgstr "%(name)s n'est pas un champ auquel une colonne peut être associée."
+
 #: apps/fitment/garage_views.py apps/fitment/views.py
 msgid "%(name)s is now your active vehicle."
 msgstr "%(name)s est maintenant ton véhicule actif."
@@ -485,6 +489,10 @@ msgstr ""
 #: apps/manager/templates/manager/shop/closures.html
 msgid "A closure that has ended stays here as history and cannot be changed."
 msgstr "Une fermeture terminée reste ici comme historique et ne peut pas être modifiée."
+
+#: apps/ingest/onboarding.py
+msgid "A column name cannot be empty."
+msgstr "Le nom d'une colonne ne peut pas être vide."
 
 #: apps/compliance/models.py
 msgid "A consignment counts as small when its Swiss import tax is this many francs or less."
@@ -1261,6 +1269,10 @@ msgstr "Mesure prise"
 msgid "Actions"
 msgstr "Actions"
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Activate the source"
+msgstr "Activer la source"
+
 #: apps/fitment/templates/fitment/garage_account.html apps/manager/fitment_forms.py
 #: apps/manager/templates/manager/platform/ingest_sources.html
 #: themes/ride/templates/fitment/garage_account.html
@@ -2002,6 +2014,10 @@ msgstr "Retour au panier"
 msgid "Back to the change"
 msgstr "Retour à la modification"
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Back to the checklist"
+msgstr "Retour à la liste de contrôle"
+
 #: apps/manager/templates/manager/shop/closure_form.html
 msgid "Back to the closures"
 msgstr "Retour aux fermetures"
@@ -2488,6 +2504,10 @@ msgstr "Modifier la commande %(number)s"
 #: themes/ride/templates/accounts/password/change.html
 msgid "Change password"
 msgstr "Changer le mot de passe"
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Change the address"
+msgstr "Changer l'adresse"
 
 #: apps/orders/amendment_engine.py
 msgid ""
@@ -3007,9 +3027,17 @@ msgstr "Couleur"
 msgid "colour picker"
 msgstr "sélecteur de couleur"
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Column"
+msgstr "Colonne"
+
 #: apps/manager/templates/manager/platform/ingest_source_new.html
 msgid "Columns found:"
 msgstr "Colonnes trouvées :"
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Columns of the sample"
+msgstr "Colonnes de l'échantillon"
 
 #: apps/manager/ingest_views.py
 msgid "Comma"
@@ -3360,6 +3388,10 @@ msgstr "Crédits"
 #: apps/manager/country_names.py
 msgid "Croatia"
 msgstr "Croatie"
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Current address"
+msgstr "Adresse actuelle"
 
 #: apps/manager/templates/manager/shop/closures.html
 msgid "Current and upcoming closures"
@@ -4382,6 +4414,7 @@ msgstr "Traitements d’images en échec"
 msgid "Featured products"
 msgstr "Produits à la une"
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
 #: apps/manager/templates/manager/platform/profile_changes.html
 msgid "Field"
 msgstr "Champ"
@@ -5453,6 +5486,10 @@ msgstr ""
 "expressément d'un moyen différent ; en tout état de cause, ce remboursement n'occasionnera pas de "
 "frais pour vous."
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Ignore this column"
+msgstr "Ignorer cette colonne"
+
 #: apps/compliance/templates/email/compliance/termination_notice/body.html
 #: apps/compliance/templates/email/compliance/termination_notice/body.txt
 msgid "illegal content"
@@ -5528,11 +5565,12 @@ msgstr "En magasin"
 
 #: apps/shipping/models.py
 msgid ""
-"In the rate calculation, shipping is free when the goods in the package are worth at least this "
-"amount, without VAT. Leave it empty for no free shipping."
+"In the rate calculation, shipping is free when the goods in a vendor's package are worth at least "
+"this amount, VAT included and before any coupon. Leave it empty for no free shipping."
 msgstr ""
-"Dans le calcul des tarifs, l'expédition est gratuite lorsque les marchandises du colis valent au "
-"moins ce montant, hors TVA. Laissez vide pour ne pas proposer d'expédition gratuite."
+"Dans le calcul des tarifs, la livraison est gratuite lorsque les marchandises du colis d'un "
+"vendeur valent au moins ce montant, TVA incluse et avant tout coupon. Laissez le champ vide si "
+"vous ne souhaitez pas de livraison gratuite."
 
 #: apps/manager/forms.py
 msgid "In the store"
@@ -6226,6 +6264,11 @@ msgstr "Images de carte affichées sur les pages d'événements"
 msgid "Map of the listed events"
 msgstr "Carte des événements listés"
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Map the columns"
+msgstr "Associer les colonnes"
+
 #: apps/compliance/subprocessors.py
 msgid "Map tile provider"
 msgstr "Fournisseur de tuiles de carte"
@@ -6508,6 +6551,10 @@ msgstr "jamais utilisée"
 msgid "New"
 msgstr "Nouveau"
 
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "New address"
+msgstr "Nouvelle adresse"
+
 #: apps/manager/event_views.py apps/manager/templates/manager/shop/events.html
 msgid "New event"
 msgstr "Nouvel événement"
@@ -6549,6 +6596,10 @@ msgstr "Nouvelle quantité de %(title)s (actuellement %(quantity)s)"
 #: themes/ride/templates/accounts/mfa/recovery_codes_new.html
 msgid "New recovery codes"
 msgstr "Nouveaux codes de récupération"
+
+#: apps/manager/forms.py
+msgid "New shop address"
+msgstr "Nouvelle adresse de la boutique"
 
 #: apps/manager/templates/manager/platform/ingest_source_new.html
 #: apps/manager/templates/manager/platform/ingest_sources.html
@@ -6646,6 +6697,12 @@ msgstr "Aucune modification"
 #: apps/manager/templates/manager/shop/closures.html
 msgid "No closure is planned."
 msgstr "Aucune fermeture n'est prévue."
+
+#: apps/manager/ingest_views.py
+msgid "No column was received. The sample is not kept: choose the file again to list its columns."
+msgstr ""
+"Aucune colonne n'a été reçue. L'échantillon n'est pas conservé : choisissez à nouveau le fichier "
+"pour en lister les colonnes."
 
 #: apps/manager/event_block_forms.py
 msgid "No event"
@@ -7171,6 +7228,10 @@ msgstr "URL officielle"
 #: apps/catalog/templates/catalog/includes/brand_profile.html
 msgid "Official website"
 msgstr "Site officiel"
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Old address"
+msgstr "Ancienne adresse"
 
 #: apps/accounts/templates/accounts/mfa/setup.html themes/ride/templates/accounts/mfa/setup.html
 msgid "on"
@@ -8594,6 +8655,7 @@ msgstr "Paniers préparés"
 #: apps/manager/templates/manager/platform/trust_rule_new.html
 #: apps/manager/templates/manager/shop/fitment_bulk.html
 #: apps/manager/templates/manager/shop/fitment_product.html
+#: apps/manager/templates/manager/shop/shop_slug.html
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Preview"
 msgstr "Aperçu"
@@ -8995,6 +9057,10 @@ msgstr "En savoir plus et choisir"
 msgid "Read only on this page for now."
 msgstr "En lecture seule sur cette page pour l'instant."
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Read the columns"
+msgstr "Lire les colonnes"
+
 #: apps/cms/templates/cms/legal_page_version.html themes/ride/templates/cms/legal_page_version.html
 msgid "Read the current version"
 msgstr "Lis la version actuelle"
@@ -9006,6 +9072,10 @@ msgstr "Lire la politique de retour"
 #: apps/compliance/templates/compliance/includes/destination_notice.html
 msgid "Read the safety warnings in:"
 msgstr "Lis les avertissements de sécurité en :"
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Read the sample again"
+msgstr "Relire l'échantillon"
 
 #: apps/events/templates/email/events/event_hidden/body.html
 #: apps/events/templates/email/events/event_hidden/body.txt
@@ -9746,6 +9816,10 @@ msgstr ""
 "Enregistrez d'abord l'événement : vous pourrez ensuite ajouter du texte, des images et d'autres "
 "blocs à sa page."
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Save the mapping"
+msgstr "Enregistrer l'association"
+
 #: apps/manager/templates/manager/platform/fitment_node.html
 msgid "Save the name"
 msgstr "Enregistrer le nom"
@@ -10200,6 +10274,11 @@ msgstr "Livraison : %(shipping)s EUR"
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Shop"
 msgstr "Boutique"
+
+#: apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Shop address"
+msgstr "Adresse de la boutique"
 
 #: apps/cms/templates/cms/includes/term_landing_before.html
 msgid "Shop by category"
@@ -11040,6 +11119,10 @@ msgstr "Ce compte n'avait aucune session à terminer."
 msgid "That date is too early: the notice is at least 30 days unless an exception applies."
 msgstr "Cette date est trop proche : le préavis est d'au moins 30 jours, sauf exception."
 
+#: apps/manager/slug_views.py
+msgid "That is already the address of your shop."
+msgstr "C'est déjà l'adresse de votre boutique."
+
 #: apps/compliance/views.py
 msgid "That part does not belong to this order."
 msgstr "Cette partie n'appartient pas à cette commande."
@@ -11094,6 +11177,19 @@ msgstr ""
 #: apps/ingest/models.py
 msgid "The address of the item in the supplier's feed. It identifies the item in that feed."
 msgstr "L'adresse de l'article dans le flux du fournisseur. Elle identifie l'article dans ce flux."
+
+#: apps/manager/slug_views.py
+msgid "The address of your shop is changed."
+msgstr "L'adresse de votre boutique a été modifiée."
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid ""
+"The address of your shop page. Change it with care: links and bookmarks to the old address are "
+"forwarded to the new one, but the old address can never be used again."
+msgstr ""
+"L'adresse de la page de votre boutique. Modifiez-la avec prudence : les liens et favoris vers "
+"l'ancienne adresse sont redirigés vers la nouvelle, mais l'ancienne adresse ne pourra plus jamais "
+"être utilisée."
 
 #: apps/ingest/models.py
 msgid "The address that answered."
@@ -11405,6 +11501,10 @@ msgstr "La modification a été annulée et les titulaires ont été informés."
 #: apps/themes/admin_views.py
 msgid "The check could not be reached. Save is off until it works again."
 msgstr "La vérification est injoignable. L’enregistrement reste désactivé jusqu’à son retour."
+
+#: apps/ingest/onboarding.py
+msgid "The checklist is not met: %(missing)s."
+msgstr "La liste de contrôle n'est pas satisfaite : %(missing)s."
 
 #: apps/vendors/models.py
 msgid ""
@@ -11982,6 +12082,10 @@ msgid "The fields this change sets, as true flags."
 msgstr "Les champs que cette modification définit, sous forme d'indicateurs vrais."
 
 #: apps/manager/ingest_views.py
+msgid "The file has no columns."
+msgstr "Le fichier n'a pas de colonnes."
+
+#: apps/manager/ingest_views.py
 msgid "The file is larger than the allowed size."
 msgstr "Le fichier dépasse la taille autorisée."
 
@@ -12396,6 +12500,16 @@ msgstr ""
 "utilisez des lettres minuscules, des chiffres et des traits d'union simples. Elle doit être "
 "différente des autres au même niveau."
 
+#: apps/manager/forms.py
+msgid ""
+"The last part of your shop's web address: lowercase letters, digits and hyphens. The old address "
+"keeps working and forwards visitors to the new one, but you cannot go back to an address you have "
+"used before. Required."
+msgstr ""
+"La dernière partie de l'adresse web de votre boutique : lettres minuscules, chiffres et tirets. "
+"L'ancienne adresse continue de fonctionner et redirige les visiteurs vers la nouvelle, mais vous "
+"ne pouvez pas revenir à une adresse déjà utilisée. Obligatoire."
+
 #: apps/events/models.py
 msgid "The last time a change that matters to calendars was published. The platform fills it in."
 msgstr ""
@@ -12617,6 +12731,19 @@ msgstr "L'adresse postale du fabricant, avec rue, ville et pays."
 #: apps/events/templates/events/admin/map_picker_panel.html
 msgid "The map shows the typed point."
 msgstr "La carte affiche le point saisi."
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "The mapping belongs to the vendor: it applies to all of this vendor's sources."
+msgstr "L'association appartient au vendeur : elle s'applique à toutes les sources de ce vendeur."
+
+#: apps/manager/ingest_views.py
+msgid ""
+"The mapping is saved. The sample is not kept: choose the file again on this page and read it to "
+"confirm the mapping."
+msgstr ""
+"L'association est enregistrée. L'échantillon n'est pas conservé : choisissez à nouveau le fichier "
+"sur cette page et lisez-le pour confirmer l'association."
 
 #: apps/compliance/models.py
 msgid ""
@@ -13679,6 +13806,23 @@ msgstr "Le rapport de l'exécution, en texte brut."
 msgid "The sales terms of %(vendor)s. Buyers read them before they pay."
 msgstr "Les conditions de vente de %(vendor)s. Les acheteurs les lisent avant de payer."
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "The sample is not kept. Choose the file again each time you read it."
+msgstr "L'échantillon n'est pas conservé. Choisissez à nouveau le fichier à chaque lecture."
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "The sample is not kept. Choose the file again to list its columns."
+msgstr ""
+"L'échantillon n'est pas conservé. Choisissez à nouveau le fichier pour en lister les colonnes."
+
+#: apps/manager/ingest_views.py
+msgid "The sample is not kept. Choose the file again."
+msgstr "L'échantillon n'est pas conservé. Choisissez à nouveau le fichier."
+
+#: apps/manager/ingest_views.py
+msgid "The sample was read again with the current mapping."
+msgstr "L'échantillon a été relu avec l'association actuelle."
+
 #: apps/manager/fitment_views.py
 msgid "The scheme is updated."
 msgstr "Le schéma est mis à jour."
@@ -13843,6 +13987,14 @@ msgstr ""
 "Le nom de boutique que vos acheteurs voient, par exemple 'Rossi Ceramics'. Obligatoire : la "
 "boutique ne peut pas être affichée sans nom."
 
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid ""
+"The shop page and its products move to the new address. The old address forwards to it "
+"permanently."
+msgstr ""
+"La page de la boutique et ses produits passent à la nouvelle adresse. L'ancienne adresse redirige "
+"définitivement vers elle."
+
 #: apps/events/models.py
 msgid ""
 "The shop that organises the event. Leave it empty for an event of the platform itself, which only "
@@ -13977,6 +14129,10 @@ msgstr ""
 #: apps/ingest/onboarding.py
 msgid "The source is active"
 msgstr "La source est active"
+
+#: apps/manager/ingest_views.py
+msgid "The source is active. Runs stay dry until writing is enabled."
+msgstr "La source est active. Les exécutions restent à blanc tant que l'écriture n'est pas activée."
 
 #: apps/manager/ingest_views.py
 msgid "The source is created. It stays inactive until the checklist is met."
@@ -14408,6 +14564,10 @@ msgid "The vendor this consent belongs to."
 msgstr "Le vendeur auquel appartient ce consentement."
 
 #: apps/vendors/models.py
+msgid "The vendor this session policy belongs to."
+msgstr "Le vendeur auquel appartient cette politique de session."
+
+#: apps/vendors/models.py
 msgid "The vendor this setting applies to."
 msgstr "Le vendeur auquel s'applique ce paramètre."
 
@@ -14434,6 +14594,15 @@ msgstr "Le vendeur auquel appartient ce flux de fournisseur."
 #: apps/cms/models.py
 msgid "The vendor's newest products shown after the story; 0 shows none."
 msgstr "Les produits les plus récents du vendeur affichés après l'histoire ; 0 n'en affiche aucun."
+
+#: apps/vendors/models.py
+msgid ""
+"The vendor's tightening of the platform session policy: shorter passkey-window timers and actions "
+"moved to a stricter group. Empty means the platform policy."
+msgstr ""
+"Le durcissement par le vendeur de la politique de session de la plateforme : minuteries plus "
+"courtes pour la fenêtre de clé d'accès et actions déplacées dans un groupe plus strict. Vide "
+"signifie la politique de la plateforme."
 
 #: apps/accounts/decorators.py apps/compliance/views.py apps/orders/ui/views.py
 msgid "The verification failed. Please reload the page and try again."
@@ -15687,6 +15856,10 @@ msgstr[1] "Trop de tentatives. Veuillez réessayer dans %(minutes)s minutes."
 msgid "Too many attempts. Please try again later."
 msgstr "Trop de tentatives. Veuillez réessayer plus tard."
 
+#: apps/ingest/onboarding.py
+msgid "Too many columns."
+msgstr "Trop de colonnes."
+
 #: apps/manager/termination_views.py
 msgid "Too many downloads. Try again later."
 msgstr "Trop de téléchargements. Réessayez plus tard."
@@ -16793,6 +16966,10 @@ msgid ""
 msgstr ""
 "Ce que reçoivent les visiteurs : 301 les envoie vers une nouvelle adresse, 410 leur indique que la"
 " page a définitivement disparu. Un 410 n'a pas de cible."
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "What will change"
+msgstr "Ce qui va changer"
 
 #: apps/orders/templates/orders/customer_order.html themes/ride/templates/orders/customer_order.html
 msgid "What you bought from %(name)s"

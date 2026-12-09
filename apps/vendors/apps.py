@@ -20,6 +20,7 @@ class VendorsConfig(AppConfig):
         "crossvendorconsent",
         "vendorplan",
         "commissionrule",
+        "vendorsessionpolicy",
         "salestermsversion",
         "salestermsinforce",
         "returnpolicyversion",
