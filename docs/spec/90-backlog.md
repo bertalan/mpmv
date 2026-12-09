@@ -6,8 +6,8 @@
 
 ## Summary
 
-- Micro-tasks: **533** in **23** macro areas
-- Estimated hours (development + automated tests, AI-assisted development): **3945 h** (P1 2769 h · P2 952 h · P3 224 h)
+- Micro-tasks: **534** in **23** macro areas
+- Estimated hours (development + automated tests, AI-assisted development): **3947 h** (P1 2769 h · P2 952 h · P3 226 h)
 - P1 critical path (schedule lower bound with full parallelism): **197 h** — ARC.1 → ARC.3 → ARC.6 → VEN.1 → CAT.1 → ORD.1 → ORD.2 → ORD.4 → PAY.1 → PAY.2 → PAY.3 → PAY.4 → PAY.7 → ORD.20 → ORD.21 → ORD.22 → ORD.23
 
 ## By macro area
@@ -24,7 +24,7 @@
 | PAY | Payments (Stripe Connect) | 8 | 50 | 4 | 16 | 70 |
 | PRM | Coupons and cart recovery | 17 | 0 | 147 | 10 | 157 |
 | CUR | Multi-currency (preparation now, vendor currencies deferred) | 21 | 14 | 10 | 123 | 147 |
-| ING | Supplier import and pipelines | 15 | 92 | 45 | 0 | 137 |
+| ING | Supplier import and pipelines | 16 | 92 | 45 | 2 | 139 |
 | I18N | Multilingual | 26 | 123 | 17 | 0 | 140 |
 | CMS | Wagtail content | 18 | 67 | 29 | 0 | 96 |
 | EVT | Events, feeds and maps | 19 | 111 | 23 | 0 | 134 |
@@ -37,7 +37,7 @@
 | SEC | Security | 13 | 82 | 0 | 0 | 82 |
 | OPS | Operations | 17 | 25 | 48 | 9 | 82 |
 | MIG | Migration and cutover | 23 | 157 | 29 | 0 | 186 |
-| **Total** | | **533** | **2769** | **952** | **224** | **3945** |
+| **Total** | | **534** | **2769** | **952** | **226** | **3947** |
 
 ## By phase
 
@@ -577,7 +577,7 @@
 | MIG.19 | Coupons are not migrated (D-17; coupons as a feature belong to D-39, issue #243 and the promotions spec 18, still under review): the extractor reports the coupon posts that exist, and the historical coupon lines of migrated orders are kept as read-only order lines | P2 | 1 | MIG.4 | A migrated order with a coupon line shows it unchanged and read-only; the run report lists the unmigrated coupons; no coupon is created in the new system by the migration (the listing of still-valid coupons for the pre-cutover expiry announcement is a MIG.9 step) |
 | MIG.21 | Store reviews and product enquiries export (owner decision 2026-11-11, relayed by lane-a, #86): store reviews and enquiries (marketplace tables) are not migrated into MPMV; the extractor exports each vendor's own to a file for that vendor | P2 | 2 | MIG.1, MIG.16 | Each vendor gets a file with only its own store reviews and enquiries; none is created in the new system; another vendor's data never appears in a file |
 
-### F7 — Later evolution (P3) (32 tasks, 224 h)
+### F7 — Later evolution (P3) (33 tasks, 226 h)
 
 | ID | Micro-task | Pri | Hours | Depends on | Done when |
 |---|---|---|---:|---|---|
@@ -605,6 +605,7 @@
 | CUR.19 | Deferred, blocked by D-50 (stay on EUR, owner 2026-12-07). End-to-end acceptance: a HUF vendor sells to buyers in DE and IT (§19.8; blocked by D-51): seed a HUF and a EUR vendor, browse with indicative figures, mixed cart per D-51, pay in test mode, refund one line, check emails, ledger and statements | P3 | 5 | CUR.12, CUR.18 | Playwright run with screenshots of each step; integration assertions on the order, ledger and provider objects; the run is in the release checklist |
 | CUR.20 | Deferred, blocked by D-50 (stay on EUR, owner 2026-12-07). Buyer display-currency switch (§19.6; blocked by D-52): a visitor picks one of the enabled display currencies, kept in a first-party cookie with no tracking purpose; feeds, structured data and emails unaffected | P3 | 6 | CUR.10 | Switching to USD changes the indicative figures and the note; the choice survives navigation; the consent banner treats the cookie as technical (checked with SEO.5) |
 | CUR.21 | Deferred, blocked by D-50 (stay on EUR, owner 2026-12-07). Promotions in several currencies (§19.5 and spec 18; blocked by D-51, D-56): vendor fixed-amount coupons in the vendor currency, platform fixed coupons and the minimum payable total per currency, coupon display through the formatter | P3 | 6 | CUR.15, PRM.2 | A vendor coupon of 1 000 Ft applies only to that vendor's HUF package; a platform fixed coupon without a value for HUF does not apply to a HUF package; the minimum payable total is checked in the package currency |
+| ING.16 | Images run: a `retired` count on the run (a counter column or the run's audit payload) instead of only the free-text log, once the ING.5 migration stack has merged | P3 | 2 | ING.6 | The retired count of a full import is readable from the run without parsing the log |
 | TRU.10 | Vendor updates: vendor-authored `BlogPostPage` through a Manager form, limited blocks, `Author` linked to a vendor, first-3-posts pre-approval then post-moderation | P3 | 10 | CMS.3, CMS.12, TRU.4, CORE.9 | A vendor member writes a post that goes to moderation; raw HTML and embeds are refused; the vendor's storefront lists the approved posts |
 | TRU.11 | Community index page: editor-curated, shows latest verified reviews (levels per §16.6), vendor updates, articles and events, with no engagement ranking | P3 | 6 | TRU.7, TRU.10, EVT.1 | The page lists items by date only; a withdrawn nickname never appears |
 | FIT.16 | Standard reference data import (D-38, optional): `FitmentSource`, `FitmentCatalogueProvider` interface, a file provider, diff preview, licence stored, no automatic deletion of nodes in use, `external_ref` and `sameAs` | P3 | 14 | FIT.1, FIT.4 | A sample reference file loads with a diff preview; nodes in use are never deleted; the licence is stored with the source |

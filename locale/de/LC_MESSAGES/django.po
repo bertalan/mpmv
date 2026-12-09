@@ -16262,6 +16262,12 @@ msgstr "Wochentage"
 msgid "Weight"
 msgstr "Gewicht"
 
+#: apps/ingest/models.py
+msgid "What a job has finished so far, so a retry resumes where it stopped."
+msgstr ""
+"Was ein Job bisher abgeschlossen hat, damit ein neuer Versuch dort weitermacht, wo er aufgehört "
+"hat."
+
 #: apps/cms/models.py
 msgid ""
 "What a person can do here and what to do first, in short plain sentences. Without text the dialog "
