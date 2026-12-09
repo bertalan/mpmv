@@ -29,7 +29,8 @@ REVERT_PROFILE_PERMISSION: Final = "vendors.revert_storefront_profile"  # CORE.9
 # Wagtail's access to the editors' admin: the roles that edit or read the help texts (ARC.32,
 # lane-a on #86) hold it, so the Help item and the "Help texts" snippet are reachable.
 EDITORS_ADMIN_PERMISSION: Final = "wagtailadmin.access_admin"
-# Opens a passkey window (CORE.25). Owner decision 2026-11-12 (D-32): owner, support and finance.
+# Opens a passkey window (CORE.25). Owner decisions (D-32): 2026-11-12 owner, support and finance;
+# 2026-12-01 also the Configuration and tax role.
 ELEVATE_PERMISSION: Final = "core.elevate"
 REVIEW_NOTICES_PERMISSION: Final = "compliance.review_notices"  # CMP.5, Catalogue and moderation
 
@@ -72,7 +73,9 @@ ROLES: Final[tuple[Role, ...]] = (
         CONFIG,
         "Platform: configuration and tax",
         "Configuration and tax",
-        ("manager.platform_config",),
+        # `core.elevate`: owner decision 2026-12-01 (D-32). Only this role edits the configuration
+        # pages whose confirmation is a step-up (`operator_config`), so it must be able to pass it.
+        ("manager.platform_config", ELEVATE_PERMISSION),
     ),
     Role(
         CATALOG,
@@ -157,6 +160,7 @@ MATRIX: Final[Mapping[str, Mapping[str, Access]]] = {
     # Configuration: 404, the Manager convention).
     "platform.order_drafts": {SUPPORT: A, OWNER: A},
     # PAY.4: the open stray-payment alerts; Support or the owner closes one, Finance reads.
+    "platform.ingest_sources": {CATALOG: E, SUPPORT: R, OWNER: R},  # ING.13
     "platform.stray_payments": {FINANCE: R, SUPPORT: A, OWNER: A},
     # CMP.15: the Swiss small-consignment counter, read-only (tax and money roles, the owner).
     "platform.swiss_counter": {CONFIG: R, FINANCE: R, OWNER: R},
@@ -194,6 +198,7 @@ SECTION_LABELS: Final[Mapping[str, str]] = {
     "platform.orders_customers": "Platform: orders and customers",
     "platform.support_actions": "Platform: support actions (unlock, resend link)",
     "platform.order_drafts": "Platform: carts prepared from a past order, one-time link (ORD.32)",
+    "platform.ingest_sources": "Platform: supplier sources and the new-vendor wizard (ING.13)",
     "platform.stray_payments": "Platform: stray-payment alerts, close one by hand (PAY.4)",
     "platform.swiss_counter": "Platform: Swiss small-consignment counter, read only (CMP.15)",
     "platform.user_sessions": "Platform: a user's sessions, end them (CORE.24)",

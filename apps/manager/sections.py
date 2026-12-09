@@ -12,12 +12,13 @@ from django.utils.translation import gettext_lazy as _
 from apps.vendors.services import can_review_profiles
 
 from .amendment_views import PLATFORM_SECTION as ORDER_CHANGES_SECTION
-from .amendment_views import SETTINGS_SECTION as AMENDMENT_SETTINGS_SECTION
 from .closure_staff_views import SECTION as STAFF_CLOSURES_SECTION
 from .closure_views import SECTION as CLOSURES_SECTION
+from .config_views import SECTION as CONFIG_SECTION
 from .event_views import SECTION as EVENTS_SECTION
 from .fitment_shop_views import SECTION as SHOP_FITMENT_SECTION
 from .fitment_views import CATEGORIES_SECTION, NODES_SECTION, SCHEME_SECTION
+from .ingest_views import SECTION as INGEST_SECTION
 from .money_views import SECTION as MONEY_SECTION
 from .navigation import Registry, Section, anyone, platform_role, vendor_action
 from .notice_views import SECTION as NOTICES_SECTION
@@ -268,14 +269,15 @@ BUILT_IN = (
         order=51,
         allowed=platform_role(ORDER_DRAFTS_SECTION),
     ),
-    # ORD.20 part 3: the three amendment settings in force (configuration role and the owner).
+    # ARC.24: Configuration and tax, the operator settings by group and their versions; the
+    # order change settings (ORD.20 part 3) are linked from it (configuration role and the owner).
     Section(
-        AMENDMENT_SETTINGS_SECTION,
+        CONFIG_SECTION,
         Space.PLATFORM,
-        _("Order change settings"),
-        "manager:platform:amendment_settings",
+        _("Configuration and tax"),
+        "manager:platform:config",
         order=85,
-        allowed=platform_role(AMENDMENT_SETTINGS_SECTION),
+        allowed=platform_role(CONFIG_SECTION),
     ),
     # TRU.1 part 2: the trust rules versions (configuration role and the owner).
     Section(
@@ -302,6 +304,15 @@ BUILT_IN = (
         "manager:platform:user_sessions",
         order=70,
         allowed=platform_role(USER_SESSIONS_SECTION),
+    ),
+    # ING.13: supplier sources and the new-vendor wizard (Catalogue writes, Support and owner read).
+    Section(
+        INGEST_SECTION,
+        Space.PLATFORM,
+        _("Supplier sources"),
+        "manager:platform:ingest_sources",
+        order=53,
+        allowed=platform_role(INGEST_SECTION),
     ),
     # PAY.4: the open stray-payment alerts (Support and the owner close; Finance reads).
     Section(

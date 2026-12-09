@@ -8,7 +8,7 @@ Every change to the permissions of a role needs a new `manager` data migration t
 
 | Role | Group | Permissions |
 |---|---|---|
-| Configuration and tax | Platform: configuration and tax | `manager.platform_config` |
+| Configuration and tax | Platform: configuration and tax | `manager.platform_config`, `core.elevate` |
 | Catalogue and moderation | Platform: catalogue and moderation | `manager.platform_catalog`, `vendors.view_all_vendors`, `compliance.review_notices`, `vendors.revert_storefront_profile`, `wagtailadmin.access_admin` |
 | Finance and payments | Platform: finance and payments | `manager.platform_finance`, `vendors.view_all_vendors`, `core.elevate` |
 | Support | Platform: support | `manager.platform_support`, `vendors.view_all_vendors`, `core.elevate` |
@@ -44,6 +44,7 @@ E edit, R read only, A audited support action, I impersonation within the policy
 | Platform: orders and customers |  |  | R | R+A | R |  |
 | Platform: support actions (unlock, resend link) |  |  |  | A | A |  |
 | Platform: carts prepared from a past order, one-time link (ORD.32) |  |  |  | A | A |  |
+| Platform: supplier sources and the new-vendor wizard (ING.13) |  | E |  | R | R |  |
 | Platform: stray-payment alerts, close one by hand (PAY.4) |  |  | R | A | A |  |
 | Platform: Swiss small-consignment counter, read only (CMP.15) | R |  | R |  | R |  |
 | Platform: a user's sessions, end them (CORE.24) |  |  |  | A | A |  |
