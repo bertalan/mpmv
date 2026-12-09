@@ -11,11 +11,13 @@ from . import (
     amendment_views,
     closure_staff_views,
     closure_views,
+    config_views,
     event_block_views,
     event_views,
     fitment_picker,
     fitment_shop_views,
     fitment_views,
+    ingest_views,
     media,
     money_views,
     notice_views,
@@ -23,6 +25,7 @@ from . import (
     return_policy_views,
     sales_terms_views,
     session_views,
+    slug_views,
     staff_draft_views,
     statement_views,
     stray_views,
@@ -50,6 +53,8 @@ shop = (
         path("money/statement/", money_views.StatementView.as_view(), name="money_statement"),
         path("money/export/", money_views.ExportView.as_view(), name="money_export"),
         path("sales-terms/", sales_terms_views.SalesTermsView.as_view(), name="sales_terms"),
+        # VEN.37: the owner changes the shop address (a dry-run preview, then a gated POST).
+        path("shop-address/", slug_views.ShopSlugView.as_view(), name="shop_slug"),
         path(
             "return-policy/", return_policy_views.ReturnPolicyView.as_view(), name="return_policy"
         ),
@@ -297,6 +302,19 @@ platform = (
         ),
         # PAY.4: the open stray-payment alerts and their manual close (POST, a reason).
         path("stray-payments/", stray_views.StrayPaymentsView.as_view(), name="stray_payments"),
+        # ING.13: supplier sources, the checklist of one and the "new vendor from source" wizard.
+        path("sources/", ingest_views.SourcesView.as_view(), name="ingest_sources"),
+        path("sources/new/", ingest_views.SourceNewView.as_view(), name="ingest_source_new"),
+        path(
+            "sources/<uuid:public_id>/",
+            ingest_views.SourceChecklistView.as_view(),
+            name="ingest_source",
+        ),
+        path(
+            "sources/<uuid:public_id>/mapping/",
+            ingest_views.SourceMappingView.as_view(),
+            name="ingest_source_mapping",
+        ),
         # ORD.32: a cart prepared from a past order, with its one-time link (Support, owner).
         path("order-drafts/", staff_draft_views.DraftListView.as_view(), name="order_drafts"),
         path(
@@ -318,6 +336,13 @@ platform = (
             "order-drafts/<uuid:public_id>/send/",
             staff_draft_views.DraftSendView.as_view(),
             name="order_draft_send",
+        ),
+        # ARC.24: Configuration and tax, the operator settings (configuration edits, owner reads).
+        path("config/", config_views.ConfigOverviewView.as_view(), name="config"),
+        path(
+            "config/identity/",
+            config_views.IdentityContactView.as_view(),
+            name="config_identity",
         ),
         # The three order-amendment settings, read-only (configuration role and the owner).
         path(

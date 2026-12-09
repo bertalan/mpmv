@@ -635,12 +635,15 @@ WIRED = {
     "export",  # VEN.9: the shop's CSV ledger extract
     "order_draft_send",  # ORD.32: staff send a draft's payment link (owner 2026-11-19)
     "return_policy_review",  # VEN.40: staff approve or reject a return policy
+    "vendor_slug_change",  # VEN.37: the owner changes the shop address
 }
 # Actions whose web view does not exist yet: nothing to decorate (follow-ups in the PR).
 NOT_BUILT = {"tax_in_clear", "backup", "impersonation"}
 # Actions that are not web views: `manage.py bootstrap_platform_owner` runs with shell access on
 # the server, outside any browser session, so session levels cannot apply to it.
-NO_SESSION = {"bootstrap_platform_owner"}
+# PAY.9: `manage.py resolve_stale_reversal` too (the shell is its step-up, recorded as
+# `server_shell`); its Manager screen, a later slice, will move it to WIRED.
+NO_SESSION = {"bootstrap_platform_owner", "stale_reversal_resolve"}
 # Actions whose grant the service itself spends, bound to the object's digest, not the request's
 # (ORD.20: an amendment's address change or refund, a staff refund or package cancellation; the
 # Manager's prompt mints the grant, `apps.orders.amendments` spends it).
