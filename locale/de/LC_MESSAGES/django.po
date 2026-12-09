@@ -492,14 +492,15 @@ msgstr ""
 msgid "A closure that has ended stays here as history and cannot be changed."
 msgstr "Eine beendete Schließung bleibt hier als Verlauf stehen und kann nicht geändert werden."
 
+#: apps/ingest/onboarding.py
+msgid "A column name cannot be empty."
+msgstr "Ein Spaltenname darf nicht leer sein."
+
 #: apps/compliance/models.py
 msgid "A consignment counts as small when its Swiss import tax is this many francs or less."
 msgstr ""
 "Eine Sendung gilt als Kleinsendung, wenn ihre Schweizer Einfuhrsteuer diesen Betrag in Franken "
 "nicht übersteigt."
-#: apps/ingest/onboarding.py
-msgid "A column name cannot be empty."
-msgstr "Ein Spaltenname darf nicht leer sein."
 
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
@@ -6265,13 +6266,14 @@ msgstr "Auf Veranstaltungsseiten angezeigte Kartenbilder"
 msgid "Map of the listed events"
 msgstr "Karte der aufgelisteten Veranstaltungen"
 
-#: apps/compliance/subprocessors.py
-msgid "Map tile provider"
-msgstr "Anbieter der Kartenkacheln"
 #: apps/manager/templates/manager/platform/ingest_source.html
 #: apps/manager/templates/manager/platform/ingest_source_mapping.html
 msgid "Map the columns"
 msgstr "Spalten zuordnen"
+
+#: apps/compliance/subprocessors.py
+msgid "Map tile provider"
+msgstr "Anbieter der Kartenkacheln"
 
 #: apps/events/templates/events/_event_map.html
 msgid "Map: %(name)s"

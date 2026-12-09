@@ -484,14 +484,15 @@ msgstr ""
 msgid "A closure that has ended stays here as history and cannot be changed."
 msgstr "Una chiusura terminata resta qui come storico e non può essere modificata."
 
+#: apps/ingest/onboarding.py
+msgid "A column name cannot be empty."
+msgstr "Il nome di una colonna non può essere vuoto."
+
 #: apps/compliance/models.py
 msgid "A consignment counts as small when its Swiss import tax is this many francs or less."
 msgstr ""
 "Una spedizione conta come piccola quando la sua imposta svizzera all'importazione è pari o "
 "inferiore a questo importo in franchi."
-#: apps/ingest/onboarding.py
-msgid "A column name cannot be empty."
-msgstr "Il nome di una colonna non può essere vuoto."
 
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
@@ -6209,13 +6210,14 @@ msgstr "Immagini di mappa mostrate nelle pagine degli eventi"
 msgid "Map of the listed events"
 msgstr "Mappa degli eventi in elenco"
 
-#: apps/compliance/subprocessors.py
-msgid "Map tile provider"
-msgstr "Fornitore delle tessere della mappa"
 #: apps/manager/templates/manager/platform/ingest_source.html
 #: apps/manager/templates/manager/platform/ingest_source_mapping.html
 msgid "Map the columns"
 msgstr "Associa le colonne"
+
+#: apps/compliance/subprocessors.py
+msgid "Map tile provider"
+msgstr "Fornitore delle tessere della mappa"
 
 #: apps/events/templates/events/_event_map.html
 msgid "Map: %(name)s"
