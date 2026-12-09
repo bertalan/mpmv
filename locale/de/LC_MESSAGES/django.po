@@ -8003,12 +8003,6 @@ msgstr "Ausstehend"
 msgid "Pending review"
 msgstr "Prüfung ausstehend"
 
-#: apps/compliance/models.py
-msgid ""
-"Percentages of the yearly limit at which the owner and staff get an email, for example 70 and 90."
-msgstr ""
-"Prozentsätze der Jahresgrenze, bei denen Inhaber und Team eine E-Mail erhalten, zum Beispiel 70 "
-"und 90."
 #: apps/catalog/bundles.py
 msgid "Percentage of the list price"
 msgstr "Prozentsatz des Listenpreises"
@@ -8016,6 +8010,13 @@ msgstr "Prozentsatz des Listenpreises"
 #: apps/catalog/bundles.py
 msgid "Percentage of the list price or a fixed amount. Leave empty for no discount."
 msgstr "Prozentsatz des Listenpreises oder fester Betrag. Leer lassen für keinen Rabatt."
+
+#: apps/compliance/models.py
+msgid ""
+"Percentages of the yearly limit at which the owner and staff get an email, for example 70 and 90."
+msgstr ""
+"Prozentsätze der Jahresgrenze, bei denen Inhaber und Team eine E-Mail erhalten, zum Beispiel 70 "
+"und 90."
 
 #: apps/manager/event_image_form.py
 msgid "Permission reference"
@@ -10659,6 +10660,10 @@ msgstr "Support-E-Mail"
 msgid "Suspected criminal offence (DSA article 18)"
 msgstr "Verdacht auf eine Straftat (DSA Artikel 18)"
 
+#: apps/manager/country_names.py
+msgid "Sweden"
+msgstr "Schweden"
+
 #: apps/compliance/models.py
 msgid ""
 "Swiss francs for one euro, as published by the Swiss tax administration for the period, for "
@@ -10666,9 +10671,6 @@ msgid ""
 msgstr ""
 "Schweizer Franken für einen Euro, wie von der Eidgenössischen Steuerverwaltung für den Zeitraum "
 "veröffentlicht, zum Beispiel 0,94."
-#: apps/manager/country_names.py
-msgid "Sweden"
-msgstr "Schweden"
 
 #: apps/manager/templates/manager/layout.html
 msgid "Switch"
