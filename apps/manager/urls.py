@@ -25,6 +25,7 @@ from . import (
     return_policy_views,
     sales_terms_views,
     session_views,
+    slug_views,
     staff_draft_views,
     statement_views,
     stray_views,
@@ -52,6 +53,8 @@ shop = (
         path("money/statement/", money_views.StatementView.as_view(), name="money_statement"),
         path("money/export/", money_views.ExportView.as_view(), name="money_export"),
         path("sales-terms/", sales_terms_views.SalesTermsView.as_view(), name="sales_terms"),
+        # VEN.37: the owner changes the shop address (a dry-run preview, then a gated POST).
+        path("shop-address/", slug_views.ShopSlugView.as_view(), name="shop_slug"),
         path(
             "return-policy/", return_policy_views.ReturnPolicyView.as_view(), name="return_policy"
         ),
