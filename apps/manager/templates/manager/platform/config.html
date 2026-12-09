@@ -8,6 +8,7 @@
     {% if overlapping %}
       <div data-config-overlap>{% include "components/alert.html" with level="danger" message=_("More than one version is in force now, which must never happen: everything that needs the operator (checkout, invoices, tax) stops with an error until the overlap is fixed. These are the values of the latest version; the overlapping versions are marked below.") only %}</div>
     {% elif not in_force %}{% include "components/alert.html" with level="warning" message=_("No version is in force now. These are the values of the latest version.") only %}{% endif %}
+    {% if stray_countries %}{% blocktranslate asvar stray_message %}The list of countries where a vendor may be based holds countries outside the EU: {{ stray_countries }}. They are not accepted. A platform owner should remove them.{% endblocktranslate %}<div data-config-stray-countries>{% include "components/alert.html" with level="warning" message=stray_message only %}</div>{% endif %}
     {% for group in groups %}
       <h2>{{ group.heading }}</h2>
       <dl class="manager-facts" data-config-group>

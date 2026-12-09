@@ -12151,6 +12151,13 @@ msgstr ""
 #: apps/catalog/bundles.py
 msgid "The list price must be above 0.00."
 msgstr "El precio de lista debe ser superior a 0,00."
+#: apps/manager/templates/manager/platform/config.html
+msgid ""
+"The list of countries where a vendor may be based holds countries outside the EU: "
+"%(stray_countries)s. They are not accepted. A platform owner should remove them."
+msgstr ""
+"La lista de países donde un vendedor puede estar establecido contiene países fuera de la UE: "
+"%(stray_countries)s. No se aceptan. El titular de la plataforma debe eliminarlos."
 
 #: apps/catalog/models.py
 msgid "The longest side of the packed product in centimetres, for example 30. Optional."
