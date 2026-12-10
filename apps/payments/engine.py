@@ -200,6 +200,37 @@ class PayoutRecord:
     payment_ref: str = ""
 
 
+class MovementKind(StrEnum):
+    TRANSFER = "transfer"
+    REVERSAL = "transfer_reversal"
+
+
+@dataclass(frozen=True)
+class TransferMovement:
+    """Money the platform sent to a vendor's payout account (a transfer) or took back from it (a
+    reversal of `transfer_ref`), as the provider reports it (VEN.8). `amount` is positive."""
+
+    ref: str
+    kind: MovementKind
+    account_ref: str
+    amount: Decimal
+    currency: str
+    created_at: datetime
+    transfer_ref: str = ""
+
+
+@runtime_checkable
+class TransferMovementReader(Protocol):
+    """Optional capability (VEN.8): list transfers and reversals for the nightly ledger
+    reconciliation. A provider without it is not reconciled; the job logs that every night."""
+
+    def list_transfer_movements(
+        self, *, since: datetime, until: datetime
+    ) -> Sequence[TransferMovement]:
+        """Every transfer and reversal created in `[since, until)`; raises `ProviderError`."""
+        ...
+
+
 @dataclass(frozen=True)
 class WebhookEvent:
     """A verified webhook. `event_id` is stable across redeliveries (idempotency, PAY.2)."""
