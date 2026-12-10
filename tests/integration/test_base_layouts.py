@@ -16,6 +16,7 @@ from pytest_django.fixtures import Settings as SettingsWrapper
 
 from apps.accounts.tests.factories import TOTPDeviceFactory, UserFactory
 from apps.accounts.tests.mfa import password_login
+from apps.cms.models import StandardPage
 from apps.cms.services import seed_site
 from apps.core.i18n import primary_language
 from tests.i18n import other_language, translated
@@ -53,7 +54,11 @@ def login_page(client: Client) -> tuple[str, list[str]]:
 def rendered_page(request: pytest.FixtureRequest, client: Client) -> tuple[str, list[str]]:
     if request.param == "login":
         return login_page(client)
-    return render(client, {"home": "/", "standard": "/about/"}[request.param])
+    if request.param == "standard":
+        # The seeded page's slug is localised: "/about/" only exists when English is primary.
+        about = StandardPage.objects.get(locale__language_code=primary_language(), depth=3)
+        return render(client, about.url)
+    return render(client, "/")
 
 
 def body(html: str) -> str:
