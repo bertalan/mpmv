@@ -189,6 +189,31 @@ def test_reversed_refuses_a_reference_already_held_or_linked_elsewhere(
     assert EntryExternalRef.objects.count() == 1
 
 
+def test_reversed_refuses_a_reference_recorded_anywhere_the_read_back_counts_it_held(
+    stripe: FakeStripeClient,
+) -> None:
+    # One "already recorded" rule for the read-back and the hold check (`_recorded_refs`): a
+    # reference on an entry, on a link, or in another refund's confirmed answer still waiting
+    # for its record is refused with the same reason, and nothing is written.
+    sub, refund = stale_refund(stripe)
+    shown = dashboard_reversal(stripe, sub, refund)  # the read-back shows it, for this refund
+    other = base.pending_refund_of_another_order(stripe)
+    Refund.objects.filter(pk=other.pk).update(
+        reversal_pending=False, reversal_refs=[shown], reversal_record_pending=True
+    )
+    with pytest.raises(refunds.RefundRefused, match="already recorded in the ledger"):
+        resolve(refund, REVERSED, provider_ref=shown)
+    Refund.objects.filter(pk=other.pk).update(reversal_refs=[])
+    EntryExternalRefFactory.create(external_ref=shown)
+    with pytest.raises(refunds.RefundRefused, match="already recorded in the ledger"):
+        resolve(refund, REVERSED, provider_ref=shown)
+    assert resolved_entries() == []
+    refund.refresh_from_db()
+    assert refund.reversal_pending
+    assert refund.reversal_refs == []
+    assert services.effective_external_ref(base.reversal_line(sub)) == ""
+
+
 def test_reversed_refuses_a_refund_whose_reversal_line_is_already_linked(
     stripe: FakeStripeClient,
 ) -> None:
