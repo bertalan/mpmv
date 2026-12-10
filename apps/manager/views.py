@@ -79,6 +79,7 @@ from apps.vendors.services import (
     set_default_product_role,
     set_vendor_logo,
 )
+from mpmv.log_redaction import has_secret_path
 
 from . import roles as roles_module
 from . import site_map, staff_roles
@@ -713,6 +714,12 @@ class LoginView(auth_views.LoginView):
 
     template_name = "manager/login.html"
     authentication_form = ManagerLoginForm
+
+    def get_redirect_url(self, request: HttpRequest | None = None) -> str:
+        """Django's check (same host and scheme), and never a secret path (CORE.35): the page
+        writes `next` into its form, and a one-shot token URL must not reach the HTML."""
+        redirect_to = super().get_redirect_url(request)
+        return "" if has_secret_path(redirect_to) else redirect_to
 
     def get_default_redirect_url(self) -> str:
         return home_url(self.request.user)

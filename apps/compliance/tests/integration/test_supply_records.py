@@ -63,6 +63,7 @@ def place(
     user: User | None = None,
     state: str = "closed",
     package_state: str = "completed",
+    placed_at: dt.datetime | None = None,
 ) -> Order:
     sub = VendorOrderInput(
         vendor=vendor,
@@ -100,10 +101,34 @@ def place(
         state=state if paid_at else "checkout",
         legacy_wp_order_id=9000 + Order.objects.count() if paid_at else None,
         paid_at=paid_at,
+        placed_at=placed_at,
         now=placed,
     )
     assert order is not None
     return order
+
+
+def place_live(vendor: Vendor) -> tuple[dt.date, dt.date]:
+    """An order placed and paid in this system (no legacy id), paid now: the period of its day."""
+    order = place(vendor, paid_at=None)
+    for state in ("awaiting_payment", "paid"):
+        order_services.transition_order(order, state, ctx=CTX)
+    day = versions.tax_date(order.vendor_orders.select_related("order").get())
+    return day, day
+
+
+def without_contact_freeze(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Orders built from now on carry the snapshot shape of before CMP.12 2a."""
+
+    def identity_before_the_freeze(v: Vendor) -> dict[str, str]:
+        return {
+            "display_name": v.display_name,
+            "legal_name": v.legal_name,
+            "vat_number": v.vat_number,
+            "country": str(v.country),
+        }
+
+    monkeypatch.setattr(order_services, "_vendor_identity", identity_before_the_freeze)
 
 
 def test_the_export_of_a_seed_period_holds_every_article_54c2_field(vendor: Vendor) -> None:
@@ -171,6 +196,152 @@ def test_the_export_reads_the_snapshot_not_the_live_vendor_name(vendor: Vendor) 
 
     assert goods["supplier_name"] == snapshot_name
     assert goods["supplier_vat_number"] == snapshot_vat
+
+
+def test_an_address_or_email_change_after_the_order_does_not_change_the_row(
+    vendor: Vendor,
+) -> None:
+    period = place_live(vendor)
+    [before, _] = supply_records.export_supply_records(vendor, *period, ctx=CTX)
+    Vendor.objects.filter(pk=vendor.pk).update(
+        registered_street="Via Nuova",
+        registered_city="Napoli",
+        registered_postal_code="80100",
+        contact_email="new@example.com",
+    )
+
+    [after, _] = supply_records.export_supply_records(vendor, *period, ctx=CTX)
+
+    assert after["supplier_postal_address"] == before["supplier_postal_address"]
+    assert "Rome" in after["supplier_postal_address"]
+    assert after["supplier_electronic_address"] == "shop@example.com"
+    assert after["supplier_contact_source"] == engine.CONTACT_FROM_ORDER
+
+
+def test_an_order_placed_before_the_freeze_exports_the_live_contact(
+    vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An order built before CMP.12 2a froze only the name, VAT number and country; snapshots are
+    # append-only, so such an order is never rewritten and the export reads VEN.12 for it.
+    without_contact_freeze(monkeypatch)
+    place(vendor)
+    Vendor.objects.filter(pk=vendor.pk).update(
+        registered_city="Napoli", contact_email="new@example.com"
+    )
+
+    [goods, shipping] = supply_records.export_supply_records(vendor, *MARCH, ctx=CTX)
+
+    assert "Napoli" in goods["supplier_postal_address"]
+    assert goods["supplier_electronic_address"] == "new@example.com"
+    assert {goods["supplier_contact_source"], shipping["supplier_contact_source"]} == {
+        engine.CONTACT_FROM_PROFILE
+    }
+
+
+def test_an_imported_legacy_order_says_its_contact_is_of_the_import_day(vendor: Vendor) -> None:
+    # A legacy order is built at the import, so its snapshot holds the profile of that day, not
+    # of the order day: its rows must not claim the contact was frozen with the order.
+    place(vendor)  # a legacy id, as the import gives
+    Vendor.objects.filter(pk=vendor.pk).update(contact_email="new@example.com")
+
+    rows = supply_records.export_supply_records(vendor, *MARCH, ctx=CTX)
+
+    assert {row["supplier_contact_source"] for row in rows} == {engine.CONTACT_FROM_IMPORT}
+    assert {row["supplier_electronic_address"] for row in rows} == {"shop@example.com"}
+
+
+@pytest.mark.parametrize("frozen_contact", [True, False], ids=["frozen", "before-the-freeze"])
+def test_an_anonymised_order_exports_no_supplier_contact_not_todays_profile(
+    vendor: Vendor, monkeypatch: pytest.MonkeyPatch, frozen_contact: bool
+) -> None:
+    """Past its retention the order is anonymised and its frozen contact dropped (orders 0026).
+    The export must not fill the gap with today's VEN.12 profile, whatever shape the snapshot
+    had: the address, e-mail, tax code and IBAN cells are empty and the source says why."""
+    # Today's values exist, so an empty cell below is a choice.
+    assert vendor.tax_code
+    assert vendor.iban
+    if not frozen_contact:
+        without_contact_freeze(monkeypatch)
+    paid = dt.datetime(2014, 3, 14, 10, 0, tzinfo=dt.UTC)  # retention ended 31 Dec 2024
+    order = place(vendor, paid_at=paid, placed_at=paid)
+    order_services.anonymise_order(order, ctx=CTX)
+    order.refresh_from_db()
+    assert order.privacy_status == "anonymized"
+    assert "contact_email" not in order.vendor_orders.get().vendor_snapshot
+
+    rows = supply_records.export_supply_records(
+        vendor, dt.date(2014, 3, 1), dt.date(2014, 3, 31), ctx=CTX
+    )
+
+    assert rows
+    for row in rows:
+        assert row["supplier_contact_source"] == engine.CONTACT_ERASED
+        assert row["supplier_postal_address"] == ""
+        assert row["supplier_electronic_address"] == ""
+        assert row["supplier_tax_number"] == ""  # read live only: today's, so never here
+        assert row["supplier_bank_account"] == ""
+        assert row["supplier_vat_number"] == vendor.vat_number  # the business identity stays
+
+
+def test_one_export_holds_frozen_and_older_orders_each_with_its_source(
+    vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    period = place_live(vendor)
+    with monkeypatch.context() as patch:
+        without_contact_freeze(patch)
+        older = place_live(vendor)
+    period = (min(period[0], older[0]), max(period[1], older[1]))  # around midnight: two days
+    Vendor.objects.filter(pk=vendor.pk).update(
+        registered_city="Napoli", contact_email="new@example.com"
+    )
+
+    rows = supply_records.export_supply_records(vendor, *period, ctx=CTX)
+
+    by_source: dict[str, set[tuple[str, str]]] = {}
+    for row in rows:
+        by_source.setdefault(row["supplier_contact_source"], set()).add(
+            (row["supplier_electronic_address"], row["supplier_postal_address"])
+        )
+    assert set(by_source) == {engine.CONTACT_FROM_ORDER, engine.CONTACT_FROM_PROFILE}
+    [(frozen_email, frozen_office)] = by_source[engine.CONTACT_FROM_ORDER]
+    [(live_email, live_office)] = by_source[engine.CONTACT_FROM_PROFILE]
+    assert (frozen_email, live_email) == ("shop@example.com", "new@example.com")
+    assert "Rome" in frozen_office
+    assert "Napoli" in live_office
+
+
+def test_a_snapshot_with_the_office_but_no_email_falls_back_on_both(
+    vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def office_only(v: Vendor) -> dict[str, object]:
+        return {
+            "display_name": v.display_name,
+            "legal_name": v.legal_name,
+            "vat_number": v.vat_number,
+            "country": str(v.country),
+            "registered_office": {**v.registered_office(), "city": "Frozen City"},
+        }
+
+    monkeypatch.setattr(order_services, "_vendor_identity", office_only)
+    period = place_live(vendor)
+    Vendor.objects.filter(pk=vendor.pk).update(contact_email="new@example.com")
+
+    [goods, _] = supply_records.export_supply_records(vendor, *period, ctx=CTX)
+
+    assert goods["supplier_contact_source"] == engine.CONTACT_FROM_PROFILE
+    assert goods["supplier_electronic_address"] == "new@example.com"
+    assert "Frozen City" not in goods["supplier_postal_address"]
+    assert "Rome" in goods["supplier_postal_address"]
+
+
+def test_the_tax_code_and_iban_are_still_read_live(vendor: Vendor) -> None:
+    place(vendor)
+    vendor.refresh_from_db()
+
+    [goods, _] = supply_records.export_supply_records(vendor, *MARCH, ctx=CTX)
+
+    assert goods["supplier_tax_number"] == vendor.tax_code
+    assert goods["supplier_bank_account"] == vendor.iban
 
 
 def test_an_erasure_request_leaves_the_records_in_place(vendor: Vendor) -> None:

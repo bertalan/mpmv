@@ -3060,7 +3060,7 @@ msgstr "Virgule"
 msgid "Comment"
 msgstr "Commentaire"
 
-#: apps/manager/money_views.py
+#: apps/cms/templates/cms/blocks/commission_terms.html apps/manager/money_views.py
 msgid "Commission"
 msgstr "Commission"
 
@@ -4347,6 +4347,10 @@ msgstr "Tout ce qu'il faut est en place."
 #: apps/manager/templates/manager/platform/notice_detail.html
 msgid "Exact location"
 msgstr "Emplacement exact"
+
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "Example fee, set by the operator."
+msgstr "Frais d'exemple, fixés par l'opérateur."
 
 #: apps/orders/ui/present.py apps/tax/prices.py
 msgid "excl. VAT"
@@ -5966,6 +5970,10 @@ msgstr "Compte à rebours du lancement"
 msgid "Launch date and time"
 msgstr "Date et heure du lancement"
 
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "Launch promo"
+msgstr "Promotion de lancement"
+
 #: apps/manager/event_block_forms.py
 msgid "Layout"
 msgstr "Disposition"
@@ -7234,6 +7242,14 @@ msgstr "Nombre de produits"
 msgid "Number of times"
 msgstr "Nombre de fois"
 
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "of the goods and shipping, net of VAT"
+msgstr "sur la marchandise et l'expédition, hors TVA"
+
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "of the goods, net of VAT"
+msgstr "sur la marchandise, hors TVA"
+
 #: apps/orders/ui/present.py
 msgid "Of which VAT"
 msgstr "Dont TVA"
@@ -7737,6 +7753,10 @@ msgstr "Texte facultatif qui remplace la mention de crédit générée. Exemple 
 #: apps/themes/styleguide.py
 msgid "Optional, charged at checkout."
 msgstr "Facultatif, facturé au paiement."
+
+#: apps/cms/blocks.py
+msgid "Optional, shown above the terms."
+msgstr "Facultatif, affiché au-dessus des conditions."
 
 #: apps/manager/forms.py
 msgid ""
@@ -8260,7 +8280,7 @@ msgstr "Mettre le compte à rebours en pause"
 msgid "Pay now"
 msgstr "Payer maintenant"
 
-#: apps/manager/money_views.py
+#: apps/cms/templates/cms/blocks/commission_terms.html apps/manager/money_views.py
 msgid "Payment fee"
 msgstr "Frais d'encaissement"
 
@@ -13251,6 +13271,15 @@ msgid ""
 msgstr ""
 "L'ouverture de la page, construite à partir de blocs : expliquez pourquoi un vendeur devrait vous "
 "rejoindre. Si vous n'en ajoutez pas, la page commence par les forfaits."
+
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid ""
+"The operator of this marketplace sets the commission on each sale and any plan fee. The figures "
+"that apply to you are in the contract you accept before you start selling."
+msgstr ""
+"L'opérateur de cette place de marché fixe la commission sur chaque vente et les éventuels frais du"
+" forfait. Les montants qui s'appliquent à toi figurent dans le contrat que tu acceptes avant de "
+"commencer à vendre."
 
 #: apps/orders/amendment_engine.py
 msgid "The order already has a line %(key)r."

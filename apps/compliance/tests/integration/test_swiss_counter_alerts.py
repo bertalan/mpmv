@@ -106,3 +106,15 @@ def test_the_job_is_scheduled_nightly_and_runs() -> None:
     assert "compliance.swiss_counter_alerts" in {s.task_name for s in schedules()}
     tasks.swiss_counter_alerts.func(timestamp=0)  # no Swiss sale this year: nothing to send
     assert not OutboxEmail.objects.exists()
+
+
+def test_swiss_counter_alerts_read_one_year_by_level() -> None:
+    for year, level in ((2026, 80), (2025, 50), (2026, 50)):
+        SwissCounterAlert.objects.create(
+            year=year, level=level, total_chf=D("50.00"), threshold_chf=D("100.00"), sent_at=NOW
+        )
+    assert [(a.year, a.level) for a in services.swiss_counter_alerts(2026)] == [
+        (2026, 50),
+        (2026, 80),
+    ]
+    assert services.swiss_counter_alerts(2024) == []

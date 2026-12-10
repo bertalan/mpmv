@@ -9,6 +9,12 @@ from apps.core import vendor_session_policy as vp
 PLATFORM = sp.parse_policy({})
 
 
+def test_a_vendor_can_tighten_its_shop_address_change() -> None:
+    override = vp.parse_override({"actions": {"vendor_slug_change": "critical"}})
+    vp.check_tightens(PLATFORM, override)
+    assert vp.effective(PLATFORM, override).group_of("vendor_slug_change") == sp.GROUP_CRITICAL
+
+
 def test_no_override_is_the_platform_policy() -> None:
     assert vp.effective(PLATFORM, vp.parse_override({})) == PLATFORM
 

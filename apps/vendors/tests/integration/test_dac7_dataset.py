@@ -9,8 +9,10 @@ through, and the new personal data are encrypted at rest and masked in the audit
 """
 
 import datetime as dt
+import secrets
 import time
 from typing import Any
+from urllib.parse import urlencode
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -290,6 +292,22 @@ def test_the_admin_refuses_a_dac7_correction_without_a_fresh_second_factor(
     assert "fresh second-factor verification" in response.content.decode()
     assert Vendor.objects.get(pk=vendor.pk).tax_code == vendor.tax_code
     assert not AuditLog.objects.filter(action=DAC7_CORRECTED).exists()
+
+
+def test_the_step_up_link_names_the_admin_page_without_its_query(
+    client: Client, staff: User
+) -> None:
+    """CORE.35: the verify link's `next` is the page's path; a token in its query stays out."""
+    verified_login(client, staff, verified_at=time.time() - 3600)
+    vendor = VendorFactory.create(eu_company=True)
+    url = reverse("admin:vendors_vendor_change", args=[vendor.pk])
+    token = secrets.token_urlsafe(24)
+    response = client.post(
+        f"{url}?{urlencode({'token': token})}", change_form(vendor, tax_code="98765432109")
+    )
+    html = response.content.decode()
+    assert f'href="{reverse("mfa:verify")}?{urlencode({"next": url})}"' in html
+    assert token not in html
 
 
 def test_the_admin_saves_other_fields_without_step_up(client: Client, staff: User) -> None:

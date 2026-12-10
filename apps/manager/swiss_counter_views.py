@@ -11,7 +11,6 @@ from typing import Any, Final
 from django.utils import timezone
 
 from apps.compliance import services
-from apps.compliance.models import SwissCounterAlert
 from apps.core.validity import NoValidRow
 
 from .views import ManagerView
@@ -35,6 +34,6 @@ class SwissCounterView(ManagerView):
         context.update(
             counter=counter,
             config=config,
-            alerts=SwissCounterAlert.objects.filter(year=counter.year).order_by("level"),
+            alerts=services.swiss_counter_alerts(counter.year),
         )
         return context

@@ -1235,7 +1235,7 @@ def _landing_body(images: dict[str, MediaImage], shop: StandardPage) -> list[Any
         ("paragraph", _text(data.DEMO_NOTICE, _source())),
         ("paragraph", data.LANDING_BENEFITS),
         ("paragraph", data.LANDING_STEPS),
-        ("paragraph", data.LANDING_FEES),
+        ("commission_terms", {"heading": data.LANDING_FEES_HEADING}),
         (
             "strip",
             {
