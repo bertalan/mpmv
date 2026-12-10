@@ -21,10 +21,13 @@ from apps.orders.models import VendorOrder
 from apps.vendors.models import Vendor
 
 from . import engine
-from .models import LedgerEntry
+from .models import EntryExternalRef, LedgerEntry
 
 ENTRY_MODEL = "ledger.ledgerentry"
 ENTRY_RECORDED = "ledger.entry_recorded"
+LINK_MODEL = "ledger.entryexternalref"
+REF_LINKED = "ledger.external_ref_linked"
+EXTERNAL_REF_MAX = 128
 
 
 def entry_snapshot(entry: LedgerEntry) -> dict[str, object]:
@@ -119,6 +122,78 @@ def _replay(existing: LedgerEntry, candidate: LedgerEntry) -> ChangeSet:
             f"idempotency key {candidate.idempotency_key!r} is already used by another entry"
         )
     return ChangeSet()
+
+
+def link_external_ref(
+    entry: LedgerEntry,
+    external_ref: str,
+    *,
+    ctx: AuditContext,
+    dry_run: bool = False,
+) -> ChangeSet:
+    """Tie a `transfer_reversal` entry posted without a provider reference to the reference the
+    provider returned later (PAY.8); audited as `ledger.external_ref_linked`. The entry itself is
+    never edited. Idempotent: the same reference again writes nothing, another one raises
+    `engine.IdempotencyConflict`. Refuses (`engine.InvalidEntry`) any other kind of entry, an
+    entry that holds its own reference and an empty reference. A reference already linked to
+    another entry is a conflict too: one provider reversal answers one reversal line."""
+    if entry.kind != engine.TRANSFER_REVERSAL or entry.external_ref:
+        raise engine.InvalidEntry("only a transfer reversal posted without a reference is linked")
+    if not external_ref or len(external_ref) > EXTERNAL_REF_MAX:
+        raise engine.InvalidEntry("the provider reference must be 1 to 128 characters")
+    existing = EntryExternalRef.objects.filter(entry=entry).first()
+    if existing is not None:
+        return _replay_link(existing, external_ref)
+    _refuse_ref_in_use(entry, external_ref)
+    link = EntryExternalRef(entry=entry, external_ref=external_ref)
+    changes = ChangeSet()
+    changes.create(
+        LINK_MODEL,
+        str(entry.public_id),
+        {
+            "vendor": str(entry.vendor.public_id),
+            "entry": str(entry.public_id),
+            "external_ref": external_ref,
+            "origin": link.origin,
+        },
+    )
+    try:
+        with transaction.atomic():
+            return run_mutation(changes, link.save, ctx=ctx, action=REF_LINKED, dry_run=dry_run)
+    except IntegrityError:
+        existing = EntryExternalRef.objects.filter(entry=entry).first()
+        if existing is None:
+            _refuse_ref_in_use(entry, external_ref)  # a concurrent call used the reference
+            raise
+        return _replay_link(existing, external_ref)  # a concurrent call linked it first
+
+
+def _refuse_ref_in_use(entry: LedgerEntry, external_ref: str) -> None:
+    other = EntryExternalRef.objects.filter(external_ref=external_ref).exclude(entry=entry).first()
+    if other is not None:
+        raise engine.IdempotencyConflict(
+            f"the provider reference is already linked to entry {other.entry_id}"
+        )
+
+
+def _replay_link(existing: EntryExternalRef, external_ref: str) -> ChangeSet:
+    if existing.external_ref != external_ref:
+        raise engine.IdempotencyConflict(
+            f"entry {existing.entry_id} is already linked to another provider reference"
+        )
+    return ChangeSet()
+
+
+def effective_external_ref(entry: LedgerEntry) -> str:
+    """The provider reference of `entry`: its own `external_ref`, else the one a later retry
+    linked to it (PAY.8), else "". Select `late_external_ref` with the entries to read many
+    without a query each."""
+    if entry.external_ref:
+        return entry.external_ref
+    try:
+        return entry.late_external_ref.external_ref
+    except EntryExternalRef.DoesNotExist:
+        return ""
 
 
 def vendor_balance(vendor: Vendor, until: dt.datetime | None = None) -> Decimal:

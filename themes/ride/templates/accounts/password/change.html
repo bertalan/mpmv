@@ -8,7 +8,7 @@ CMP.9: autocomplete tokens, the show-password module, each error tied to its fie
 {% block account_content %}
 <h1>{% translate "Change your password" %}</h1>
 {% if breached %}<div class="alert alert-warning" role="alert">{% translate "Your password appears in a known data breach, so others may know it. Please choose a new password before you continue." %}</div>{% endif %}
-<form method="post" action="{{ request.get_full_path }}" class="col-md-8 col-lg-6 p-0">
+<form method="post" action="{{ request.path }}" class="col-md-8 col-lg-6 p-0">
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ next }}">
   <div class="mb-3">

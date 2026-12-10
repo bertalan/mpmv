@@ -85,16 +85,14 @@ def test_switching_to_an_untranslated_page_shows_the_fallback_with_the_notice(
     assert body.count(fallback_notice(primary_language(), lang)) == 1  # the layout's, not twice
 
 
-def test_a_page_without_an_object_stays_on_its_path_with_no_notice(
-    client: Client, seeded: Any
-) -> None:
-    """A 404 (like search, cart or account pages) has no translations: each language keeps the
-    path, the query string, and shows no notice."""
+def test_a_404_switches_to_the_home_page_with_no_notice(client: Client, seeded: Any) -> None:
+    """An error page never echoes the request path or query (CORE.34): each language goes to
+    its home page, and shows no notice."""
     response = client.get(f"{language_prefix(other_language())}/nothing-here/?q=bag")
     assert response.status_code == 404
     found = switch_targets(response.content.decode())
     for code in configured_languages():
-        assert found[code] == (f"{language_prefix(code)}/nothing-here/?q=bag", False), code
+        assert found[code] == (f"{language_prefix(code)}/", False), code
 
 
 def test_switch_ignores_the_notice_flag_without_exact(client: Client, seeded: Any) -> None:

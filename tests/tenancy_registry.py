@@ -106,6 +106,7 @@ from apps.fitment.tests.factories import (
     ProductFitmentStateFactory,
 )
 from apps.ingest.models import (
+    EnrichmentVersion,
     ImportRun,
     ItemChange,
     MappingTable,
@@ -120,6 +121,7 @@ from apps.ingest.models import (
     SupplierSource,
 )
 from apps.ingest.tests.factories import (
+    EnrichmentVersionFactory,
     ImportRunFactory,
     ItemChangeFactory,
     MappingTableFactory,
@@ -133,8 +135,8 @@ from apps.ingest.tests.factories import (
     SourceVariationFactory,
     SupplierSourceFactory,
 )
-from apps.ledger.models import LedgerEntry, Refund
-from apps.ledger.tests.factories import LedgerEntryFactory, RefundFactory
+from apps.ledger.models import EntryExternalRef, LedgerEntry, Refund
+from apps.ledger.tests.factories import EntryExternalRefFactory, LedgerEntryFactory, RefundFactory
 from apps.orders.models import (
     OrderAmendment,
     OrderEvent,
@@ -194,6 +196,8 @@ from apps.vendors.models import (
     VendorClosure,
     VendorFeatureFlag,
     VendorMember,
+    VendorSessionPolicy,
+    VendorSlugHistory,
     VendorTranslation,
 )
 from apps.vendors.tests.factories import (
@@ -207,6 +211,8 @@ from apps.vendors.tests.factories import (
     VendorClosureFactory,
     VendorFeatureFlagFactory,
     VendorMemberFactory,
+    VendorSessionPolicyFactory,
+    VendorSlugHistoryFactory,
     VendorTranslationFactory,
 )
 from tests.tenancy import (
@@ -256,6 +262,9 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     CrossVendorConsent: lambda vendor: CrossVendorConsentFactory.create(vendor=vendor),
     VendorClaim: lambda vendor: VendorClaimFactory.create(vendor=vendor),
     VendorClosure: lambda vendor: VendorClosureFactory.create(vendor=vendor),
+    # CORE.26: the vendor's tightening of the session policy.
+    VendorSessionPolicy: lambda vendor: VendorSessionPolicyFactory.create(vendor=vendor),
+    VendorSlugHistory: lambda vendor: VendorSlugHistoryFactory.create(vendor=vendor),
     Product: lambda vendor: ProductFactory.create(vendor=vendor),
     ProductTranslation: lambda vendor: ProductTranslationFactory.create(
         product=ProductFactory.create(vendor=vendor)
@@ -306,6 +315,9 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     SourceItem: lambda vendor: SourceItemFactory.create(source__vendor=vendor),
     SourceObservation: lambda vendor: SourceObservationFactory.create(item__source__vendor=vendor),
     ProductDraft: lambda vendor: ProductDraftFactory.create(item__source__vendor=vendor),
+    EnrichmentVersion: lambda vendor: EnrichmentVersionFactory.create(
+        draft__item__source__vendor=vendor
+    ),
     SourceState: lambda vendor: SourceStateFactory.create(item__source__vendor=vendor),
     SourceStateVersion: lambda vendor: SourceStateVersionFactory.create(
         item__source__vendor=vendor
@@ -365,6 +377,10 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     LedgerEntry: lambda vendor: LedgerEntryFactory.create(vendor=vendor),
     # PAY.4: a refund mark of one of the vendor's own orders.
     Refund: lambda vendor: RefundFactory.create(vendor=vendor),
+    # PAY.8: vendor-scoped through its ledger entry (`entry__vendor`)
+    EntryExternalRef: lambda vendor: EntryExternalRefFactory.create(
+        entry__vendor=vendor, entry__kind="transfer_reversal"
+    ),
     OrderLine: lambda vendor: OrderLineFactory.create(vendor_order__vendor=vendor),
     # ORD.20: v1 of one of the vendor's orders, and a draft amendment on such an order.
     VendorOrderVersion: lambda vendor: version_one(vendor),
@@ -648,6 +664,20 @@ ENDPOINTS: dict[str, Access] = {
         "Secure action link (CORE.15): a Continue page for a signed token; shows no object.",
         kwargs={"token": "not-a-token"},
     ),
+    "account_recovery:reset": NoVendorData(
+        "Password reset request (CORE.33): asks for an email and shows the same neutral page "
+        "for every address; reads no vendor data."
+    ),
+    "account_recovery:reset_sent": NoVendorData("Static neutral reset page (CORE.33)."),
+    "account_recovery:reset_link": NoVendorData(
+        "Emailed reset link (CORE.33): shows only the generic 'link not valid' page or a "
+        "redirect; reads no vendor data.",
+        kwargs={"token": "not-a-token"},
+    ),
+    "account_recovery:reset_set": NoVendorData(
+        "Set-password page of the reset (CORE.33): without a link opened in the session it "
+        "shows only the generic 'link not valid' page; reads no vendor data."
+    ),
     "action_link:continue": NoVendorData(
         "Secure action link Continue POST (CORE.15): a token of another user or object is "
         "refused before anything is shown."
@@ -749,6 +779,7 @@ ENDPOINTS: dict[str, Access] = {
     ),
     "manager:shop:vendor": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     # CMP.5 part 4: the notice of termination and the data download show the selected vendor only.
+    "manager:shop:shop_slug": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     "manager:shop:sales_terms": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     "manager:shop:return_policy": VendorScopedList(
         make=manager_vendor, identify=vendor_display_name
@@ -1015,6 +1046,24 @@ ENDPOINTS: dict[str, Access] = {
         "Stray payments (PAY.4): Support and the platform owner close, Finance reads; a close by "
         "Finance answers 403, other roles and a vendor member 404 (test_stray_payments). The "
         "alerts span shops by design and show references and amounts only."
+    ),
+    "manager:platform:swiss_counter": StaffOnly(
+        "Swiss small-consignment counter (CMP.15): Configuration and tax, Finance and the "
+        "platform owner read it; other roles and a vendor member get 404 "
+        "(test_swiss_counter_page). Platform-wide totals only, no shop's rows."
+    ),
+    "manager:platform:ingest_sources": StaffOnly(
+        "Supplier sources (ING.13): staff only, across vendors by design."
+    ),
+    "manager:platform:ingest_source": StaffOnly(
+        "Checklist of one supplier source (ING.13): staff only.", kwargs={"public_id": NIL_UUID}
+    ),
+    "manager:platform:ingest_source_mapping": StaffOnly(
+        "Column mapping of one supplier source (ING.13): staff only.",
+        kwargs={"public_id": NIL_UUID},
+    ),
+    "manager:platform:ingest_source_new": StaffOnly(
+        "New source from a sample (ING.13): Catalogue writes, Support and the owner get 403."
     ),
     # VEN.20 slice 3b: Support and the platform owner manage any shop's closures.
     "manager:platform:shop_closures": StaffOnly(
@@ -1459,5 +1508,11 @@ API_OPERATIONS: dict[str, Access] = {
         login=active_closures_key,
         kwargs=closure_kwargs,
         sample={"vendor_id": NIL_UUID, "closure_id": NIL_UUID},
+    ),
+    # TAX.9
+    "POST /api/v1/tax/simulate": NoVendorData(
+        "Platform keys only: `tax:simulate` is not vendor-grantable, so a vendor key is refused "
+        "(403) before the body is read. Reads only; a platform key may simulate any vendor's "
+        "products, like the staff shipping simulator."
     ),
 }

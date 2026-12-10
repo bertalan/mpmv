@@ -75,6 +75,10 @@ ALLOWED: dict[str, str] = {
         "generic fitment reference of the owning app, none purged"
     ),
     "apps/fitment/references.py::register_node_reference": "same: the nested move()",
+    "apps/vendors/closure_cache.py::drop_closure_cache": (
+        "bumps the closure cache generation only; its callers purge the public pages in the "
+        "same write"
+    ),
 }
 
 

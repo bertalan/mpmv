@@ -28,14 +28,26 @@ Planned users of the same fields: KYC data and payout accounts (VEN.6), DAC7 dat
 ## How it works
 
 - `apps.core.crypto` (pure): AES-256-GCM from `cryptography`, a random 96-bit nonce per value.
-  A stored value is a token `enc1:<key id>:<base64url(nonce | ciphertext | tag)>`. The column
-  name (`app_label.model.field`) is the associated data, so a token copied into another column
-  does not decrypt.
+  A stored value is a token `enc2:<key id>:<base64url(nonce | ciphertext | tag)>`. The
+  associated data is the column (`app_label.model.field`) and the row's `public_id` (SEC.16),
+  so a token copied into another column or another row does not decrypt.
+- Row binding uses `public_id`, not the bigint primary key: `public_id` gets its value when
+  the instance is created, so a new row is encrypted in its own INSERT, and it never changes.
+  Every model with an encrypted field needs it (`core.E305`; `BaseModel` has it).
+- Tokens of the SEC.3 format `enc1:` (the column alone) still decrypt, so data written before
+  SEC.16 keeps working. `rotate_field_keys` rewrites them as `enc2`. Turning `enc1` into `enc2`
+  by hand does not help an attacker: the associated data differs, so decryption fails.
 - `apps.core.fields.EncryptedCharField` / `EncryptedTextField`: Python code sees the
   plaintext; the column is `text`. `max_length` still validates the plaintext. Empty strings and
   NULL are stored as they are.
-- A value that does not decrypt (wrong or missing key, cleartext, tampering) raises
-  `apps.core.crypto.DecryptionError`. There is no silent fallback.
+- The field seals a value in `pre_save`, where the row is known. `from_db_value` cannot see the
+  row, so a loaded value stays sealed (`apps.core.encryption.Sealed`) until it is read from the
+  instance. `values()` and `values_list()` therefore return `Sealed` objects, never plaintext.
+  `QuerySet.update()`, `bulk_update()` and raw saves (`loaddata`) have no row: a non-empty
+  value raises `FieldError` (set it on the instance and `save()`); blanking with `""` or `None`
+  works.
+- A value that does not decrypt (wrong or missing key, cleartext, tampering, moved to another
+  row) raises `apps.core.crypto.DecryptionError` when it is read. There is no silent fallback.
 - Only `field=""` and `field__isnull` work in queries. Anything else (`=value`, `icontains`,
   `in`, transforms) raises `FieldError`, because the ciphertext is randomized and a search would
   silently match nothing. Ordering by an encrypted field (`order_by`, `Meta.ordering`, an
@@ -84,7 +96,7 @@ its key in the same place protect nothing, and a lost key means lost data.
 A deploy with a wrong key therefore stops at the `migrate` step.
 
 One sample per key cannot see a single row that does not decrypt (altered, or a token moved from
-another column). `manage verify_encrypted_data` decrypts every value, read-only, and fails
+another column or row). `manage verify_encrypted_data` decrypts every value, read-only, and fails
 naming those rows by public id, never by value. Run it after restoring a backup and before
 retiring a key.
 
@@ -95,7 +107,8 @@ retiring a key.
 2. `manage rotate_field_keys --dry-run` lists the objects to rewrite (key ids only, never
    values); `manage rotate_field_keys` rewrites them in one transaction, with rows locked, and
    writes one `core.field_keys.rotated` audit entry per object. It also encrypts values found
-   in clear. A wrong key makes it fail before anything is written.
+   in clear and binds column-bound `enc1` values to their row (shown as `key <id>,
+   column-bound`). A wrong key makes it fail before anything is written.
 3. `manage check --database default` shows no `core.W301`. Remove the old key and deploy.
 
 ## Adding an encrypted field
@@ -107,4 +120,6 @@ retiring a key.
    (copy the `_rewrite` of `apps/vendors/migrations/0008_encrypt_iban_and_tax_code.py`, which
    reads the primary key column from the historical model) instead of importing live helpers:
    a later change to `apps.core.encryption` must not change what an applied migration does.
+   Since SEC.16 the rewrite selects `public_id` too and passes `row=str(public_id)` to
+   `Keyring.encrypt`, so the values are row-bound (`enc2`).
 4. Extend the database dump test (`apps/vendors/tests/integration/test_field_encryption.py`).
