@@ -61,13 +61,19 @@ _ATTR: Final = re.compile(
     rf"""([\w:.@-]+)\s*=\s*(?:"((?:{_EXPR}|[^"{{]|\{{(?![{{%#]))*)"|'((?:{_EXPR}|[^'{{]|\{{(?![{{%#]))*)')""",
     re.DOTALL,
 )
-_NEXT_ARGUMENT: Final = re.compile(rf"\{{%[^%]*\bnext=request\.{CALL}\b[^%]*%\}}")
+# A `next=` template argument whose value reaches the raw query (any `_LEAK` source).
+_NEXT_ARGUMENT: Final = re.compile(r"\{%[^%]*\bnext=([^\s%]+)[^%]*%\}")
 # `{% with p=request.get_full_path %}` hides the leak behind a variable: flag the binding itself.
 _WITH_BINDING: Final = re.compile(r"\{%\s*with\b[^%]*%\}")
 
 
 def _leaks(value: str) -> bool:
     return _LEAK.search(value) is not None
+
+
+def _leaking_next_argument(tag: str) -> bool:
+    match = _NEXT_ARGUMENT.fullmatch(tag)
+    return match is not None and _leaks(match.group(1))
 
 
 def echoes(html: str) -> list[str]:
@@ -83,11 +89,13 @@ def echoes(html: str) -> list[str]:
             found.append("data-next")
         if any(_leaks(value.partition("next=")[2]) for value in attrs.values()):
             found.append("next= link")
-    found.extend("next= argument" for _ in _NEXT_ARGUMENT.finditer(html))
+    found.extend(
+        "next= argument" for match in _NEXT_ARGUMENT.finditer(html) if _leaks(match.group(1))
+    )
     found.extend(
         "with binding"
         for match in _WITH_BINDING.finditer(html)
-        if _leaks(match.group()) and not _NEXT_ARGUMENT.fullmatch(match.group())
+        if _leaks(match.group()) and not _leaking_next_argument(match.group())
     )
     return found
 
@@ -127,6 +135,10 @@ PYTHON = _sources("*.py", "apps", "mpmv")
         ('<a href="/x/?next={{ request.path|urlencode }}">', []),
         ('<a href="{{ request.get_full_path }}">reload</a>', []),
         ('{% include "x.html" with next=request.get_full_path %}', ["next= argument"]),
+        ('{% include "x.html" with next=request.get_full_path_info %}', ["next= argument"]),
+        ('{% include "x.html" with next=request.GET.urlencode %}', ["next= argument"]),
+        ('{% include "x.html" with next=request.META.QUERY_STRING %}', ["next= argument"]),
+        ('{% include "x.html" with next=request.path %}', []),
         ("{{ request.get_full_path }}", []),
         ('<form action="{{ request.get_full_path_info }}">', ["form action"]),
         ('<form action="{{ request.META.QUERY_STRING }}">', ["form action"]),
