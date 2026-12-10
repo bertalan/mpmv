@@ -56,6 +56,31 @@ def test_an_ordinary_request_is_replayed_with_its_query(method: str, query: str)
         "auth",
         "pwd",
         quote("token", safe="").replace("t", "%74"),  # a percent-encoded name
+        # A whole word at a camelCase boundary, or in snake, kebab or upper case
+        "accessKey",
+        "sessionKey",
+        "API_KEY",
+        "apiToken",
+        "authCode",
+        "otpCode",
+        "HTTPAuth",
+        "userPin",
+        "pin2",
+        "reset-pin",
+        "pass",
+        "user_pass",
+        "userPass",
+        "jwt",
+        "id-jwt",
+        "idJwt",
+        "hmac",
+        "x_hmac",
+        "requestHmac",
+        "authorization",
+        "Authorisation",
+        "x-authorization-header",
+        "access%4Bey",  # `accessKey` with a percent-encoded `K`
+        "user%5Fpin",  # `user_pin` with a percent-encoded underscore
     ],
 )
 def test_a_credential_named_parameter_drops_the_query(method: str, name: str) -> None:
@@ -64,6 +89,36 @@ def test_a_credential_named_parameter_drops_the_query(method: str, name: str) ->
     replayed = _replay(url, method)
     assert replayed == PATH
     assert value not in replayed
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "keyword",
+        "KEYWORD",
+        "keywords",
+        "postcode",
+        "zipcode",
+        "passport",
+        "compass",
+        "passenger",
+        "spinner",
+        "pinned",
+        "pinboard",
+        "author",
+        "authorName",
+        "signal",
+        "coded",
+        "jwtish",
+        "hmacs",
+        "monkey",
+        "sessionId",
+        "pass%70ort",  # `passport` with a percent-encoded `p`
+    ],
+)
+def test_a_name_that_only_contains_a_short_word_keeps_the_query(name: str) -> None:
+    url = f"{PATH}?page=2&{name}=x"
+    assert _replay(url) == url
 
 
 def test_a_secret_path_relayed_in_the_query_drops_the_query() -> None:

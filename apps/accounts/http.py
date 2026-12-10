@@ -29,22 +29,50 @@ def safe_next(request: HttpRequest, default: str = "/") -> str:
     return default
 
 
-# Query parameters named like a credential (CORE.36): these words anywhere in the name, or these
-# short ones as a whole word of it (`key` but not `keyword`, `code` but not `postcode`). The log
-# redaction knows secret paths only, so this list lives here.
-_SECRET_QUERY_NAME: Final = re.compile(
-    r"token|secret|passw|signature|credential|apikey"
-    r"|(?:^|[^a-z0-9])(?:key|code|otp|sig|auth|pwd)(?:[^a-z0-9]|$)",
-    re.IGNORECASE,
+# Query parameters named like a credential (CORE.36). A name is secret when it holds one of
+# `_SECRET_NAME_PARTS` anywhere (`resetToken`, `client_secret`, `x-authorization`), or when one of
+# its words is in `_SECRET_NAME_WORDS` (`key` but not `keyword`, `code` but not `postcode`, `pass`
+# but not `passport`, `pin` but not `spinner`). The log redaction knows secret paths only, so
+# these lists live here.
+_SECRET_NAME_PARTS: Final = (
+    "token",
+    "secret",
+    "passw",
+    "signature",
+    "credential",
+    "apikey",
+    "authoriz",
+    "authoris",
 )
+_SECRET_NAME_WORDS: Final = frozenset(
+    {"key", "code", "otp", "sig", "auth", "pwd", "pass", "pin", "jwt", "hmac"}
+)
+# The words of a name. Boundary rule: any character other than a letter or digit separates words
+# (snake, kebab, dotted names), and so does a camelCase step: a capital after a lowercase letter
+# or digit starts a word (`accessKey` is `access` + `Key`, `pin2` is `pin` + `2`), and a run of
+# capitals is one word, its last capital starting the next word when a lowercase letter follows
+# (`HTTPAuth` is `HTTP` + `Auth`). Each branch is one character class run, nothing nested, so
+# the scan stays linear.
+_NAME_WORD: Final = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
+_DECODE_PASSES: Final = 3  # a name percent-encoded again, as `has_secret_path` decodes
+
+
+def _is_secret_name(name: str) -> bool:
+    lowered = name.lower()
+    return any(part in lowered for part in _SECRET_NAME_PARTS) or any(
+        word.lower() in _SECRET_NAME_WORDS for word in _NAME_WORD.findall(name)
+    )
 
 
 def _has_secret_query_name(request: HttpRequest) -> bool:
     for name in request.GET:
-        for _ in range(3):  # a name percent-encoded again, as `has_secret_path` decodes
-            if _SECRET_QUERY_NAME.search(name):
+        for _ in range(_DECODE_PASSES + 1):
+            if _is_secret_name(name):
                 return True
-            name = unquote(name)
+            decoded = unquote(name)
+            if decoded == name:
+                break
+            name = decoded
     return False
 
 
