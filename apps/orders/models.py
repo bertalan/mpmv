@@ -351,7 +351,11 @@ class VendorOrder(_StateGuarded):
     vendor_snapshot = models.JSONField(
         default=dict,
         blank=True,
-        help_text="The vendor's name, VAT number and country when ordered.",
+        help_text=(
+            "The vendor when ordered: display and legal name, VAT number, country, registered "
+            "office and contact e-mail (CMP.12), never the tax code or IBAN. Immutable; "
+            "anonymisation drops the office and e-mail."
+        ),
     )
     shipping_choice = models.JSONField(
         default=dict, blank=True, help_text="Snapshot: carrier, zone, rate or quote."

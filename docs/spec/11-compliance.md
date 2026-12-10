@@ -654,6 +654,18 @@ Seed obligations (first checklist version; staff can add more):
   years from the end of the year of the transaction and made available electronically on request.
 - Built from the order snapshots (ORD.2) and the VEN.12 identity: an export per vendor and period,
   and a retention rule that keeps the data out of CMP.4 erasure. This is a record, not bookkeeping.
+- The supplier's name, VAT number, country, registered office and contact e-mail are frozen in the
+  vendor order's `vendor_snapshot` at order build, so a later profile change never alters an old
+  period. Orders built before the registered office and e-mail were frozen are never rewritten:
+  for them the export reads both from VEN.12 at export time. A legacy order imported later froze
+  the profile of the import day, not of the order day. The `supplier_contact_source` column says
+  which (`order`, `vendor_profile_at_import`, `vendor_profile_at_export`,
+  `erased_at_anonymisation`). The office and e-mail of a sole proprietor are personal data kept
+  only for the tax retention: anonymising the order after `tax_retention_until` drops both from
+  `vendor_snapshot` (the database allows only that change, and only on an anonymised order),
+  keeping the name, VAT number and country. An anonymised order exports both cells empty
+  (`erased_at_anonymisation`), and its tax code and IBAN too, never today's VEN.12 profile. The tax code and the IBAN are never
+  copied into the order (encrypted at rest, SEC.3): the export reads them from VEN.12.
 - **What stays and what goes (owner decision 2026-12-07).** Keeping these records is a duty of
   every electronic interface that facilitates supplies, like DAC7 reporting, and it does not depend
   on the deemed-supplier rule: CMP.12 keeps them and exports them to the tax authorities on
