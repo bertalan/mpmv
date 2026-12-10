@@ -7,10 +7,19 @@ function of the same module. Such a service must take `dry_run`, or take the cal
 `ChangeSet` (it then belongs to the caller's dry run), or be one of the accepted exceptions
 below.
 
+Scan rule: every module under `apps/<app>/` (the package root and its sub-packages) is a
+service module unless it is excluded by kind (engines, views, admin, forms, URLs, app config,
+system checks, models, migrations, tests, management commands, template tags). A new helper
+module is therefore held to the rule from its first commit.
+
 The exceptions are the owner's list (decision Q-18): telemetry, throttle counters, one-time code
-consumption and migration hooks. The same list is the "Dry-run exceptions" table of spec 01
-§1.3; the last test keeps the two in step. The scan is a heuristic on the source: it catches
-the usual write calls, and a reviewer still reads the rest.
+consumption and migration hooks; plus two kinds that keep the scan honest: services that run
+inside a transaction that is always rolled back, and real mutating services that still need
+`dry_run` and a `ChangeSet` (ARC.18 follow-up). The same list is the "Dry-run exceptions" table
+of spec 01 §1.3; the last test keeps the two in step. The scan is a heuristic on the source: it
+catches direct ORM write calls (`save`, `delete`, `create`, `update` on a queryset, ...), also
+through a function of the same module, but not a write made only through another module's
+service; a reviewer still reads the rest.
 """
 
 import ast
@@ -28,7 +37,11 @@ TELEMETRY: Final = "telemetry"
 THROTTLE: Final = "throttle counter"
 ONE_TIME_CODE: Final = "one-time code"
 MIGRATION_HOOK: Final = "migration hook"
-CATEGORIES: Final = frozenset({TELEMETRY, THROTTLE, ONE_TIME_CODE, MIGRATION_HOOK})
+ROLLED_BACK: Final = "rolled back"
+FOLLOW_UP: Final = "follow-up"
+CATEGORIES: Final = frozenset(
+    {TELEMETRY, THROTTLE, ONE_TIME_CODE, MIGRATION_HOOK, ROLLED_BACK, FOLLOW_UP}
+)
 
 # Mutating services without `dry_run`, with their category and the reason (spec 01 §1.3).
 DRY_RUN_EXCEPTIONS: Final[dict[str, tuple[str, str]]] = {
@@ -152,6 +165,166 @@ DRY_RUN_EXCEPTIONS: Final[dict[str, tuple[str, str]]] = {
         TELEMETRY,
         "same lookup as verify_vat_number, forced past the cache by the background job",
     ),
+    "apps.accounts.levels.create_grant": (
+        ONE_TIME_CODE,
+        "mints the single-use elevation grant of a session, user and action",
+    ),
+    "apps.accounts.levels.spend_grant": (
+        ONE_TIME_CODE,
+        "spends the single-use elevation grant with one conditional UPDATE",
+    ),
+    "apps.accounts.levels.grant_single": (
+        ONE_TIME_CODE,
+        "mints a single-use elevation grant after a fresh sign-in check",
+    ),
+    "apps.accounts.levels.consume_single": (
+        ONE_TIME_CODE,
+        "spends the single-use elevation grant of one action and audits the use",
+    ),
+    "apps.accounts.session_store.index_session": (
+        TELEMETRY,
+        "bookkeeping row of a login session for the device list, not audited",
+    ),
+    "apps.accounts.session_store.touch_session": (
+        TELEMETRY,
+        "refreshes the last-seen time and address of the session index row",
+    ),
+    "apps.accounts.session_store.prune_session_index": (
+        TELEMETRY,
+        "drops index rows whose session is gone or expired",
+    ),
+    "apps.core.audit.record": (
+        TELEMETRY,
+        "writes the append-only audit row that the caller's own dry run never reaches",
+    ),
+    "apps.core.cache_generations.bump": (
+        TELEMETRY,
+        "advances a cache generation counter; stale caches are rebuilt, no business state changes",
+    ),
+    "apps.core.geocoding.services.purge_expired_geocode_cache": (
+        TELEMETRY,
+        "deletes expired rows of the geocoding cache",
+    ),
+    "apps.core.geocoding.services.geocode_address": (
+        TELEMETRY,
+        "a lookup whose only write is the geocoding cache and the provider health counters",
+    ),
+    "apps.vendors.closure_cache.drop_closure_cache": (
+        TELEMETRY,
+        "bumps the closure cache generation of a vendor inside the caller's transaction",
+    ),
+    "apps.cms.editor_roles.sync_editor_roles": (
+        MIGRATION_HOOK,
+        "post-migrate handler that seeds the editor roles not seeded yet",
+    ),
+    "apps.manager.role_groups.sync_role_groups": (
+        MIGRATION_HOOK,
+        "data migration and post-migrate handler that aligns the role groups with the role table",
+    ),
+    "apps.fitment.references.register_builtin_references": (
+        MIGRATION_HOOK,
+        "post-migrate handler that registers the built-in fitment reference sources",
+    ),
+    "apps.seed.demo_home.seed_blog": (
+        MIGRATION_HOOK,
+        "idempotent demo-home seed step (`seed_cms`) that only adds missing blog pages",
+    ),
+    "apps.seed.demo_home.seed_navigation": (
+        MIGRATION_HOOK,
+        "idempotent demo-home seed step (`seed_cms`) that only adds missing menu entries",
+    ),
+    "apps.seed.demo_home.remove_contact_entries": (
+        MIGRATION_HOOK,
+        "demo-home reset step that removes the seeded Contact menu entry before the pages go",
+    ),
+    "apps.orders.simulator.simulate_cart": (
+        ROLLED_BACK,
+        "previews a virtual cart inside a transaction that is always rolled back",
+    ),
+    "apps.cms.editor_roles.grant_role_on_page": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): grants a role its page permissions",
+    ),
+    "apps.cms.editor_roles.grant_for_new_page": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): grants every bound role on a new page",
+    ),
+    "apps.fitment.references.register_node_reference": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): registers a node reference",
+    ),
+    "apps.fitment.references.register_proposal_reference": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): registers a proposal reference",
+    ),
+    "apps.ingest.image_job.import_batch": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): imports a batch of product images",
+    ),
+    "apps.ingest.sync.run_sync": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): runs a catalogue sync",
+    ),
+    "apps.ledger.refunds.submit_pending_refund": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): submits one recorded refund",
+    ),
+    "apps.ledger.refunds.submit_pending_refunds": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): sweep that submits recorded refunds",
+    ),
+    "apps.ledger.refunds.alert_refunds_near_due": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): sweep that alerts on refunds near due",
+    ),
+    "apps.ledger.refunds.retry_pending_reversals": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): sweep that finishes pending reversals",
+    ),
+    "apps.manager.site_editor_grant.grant_site_editor_page_access": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): grants the site editor group page access",
+    ),
+    "apps.orders.amendment_notices.amendment_applied": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): queues the notices of an applied amendment",
+    ),
+    "apps.orders.amendment_notices.package_cancelled": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): queues the notices of a cancelled package",
+    ),
+    "apps.orders.amendments.supersede_open_amendment": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): supersedes an open amendment",
+    ),
+    "apps.orders.amendments.withdraw_open_amendment": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): withdraws an open amendment",
+    ),
+    "apps.orders.amendments.discard_idle_drafts": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): discards idle amendment drafts",
+    ),
+    "apps.orders.staff_drafts.open_link": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): opens a staff draft link",
+    ),
+    "apps.orders.versions.create_version_one": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): writes the first order version",
+    ),
+    "apps.orders.versions.create_next_version": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): writes the next order version",
+    ),
+    "apps.payments.duplicates.flag_duplicate": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): flags a duplicate payment",
+    ),
+    "apps.payments.duplicates.refund_pending_duplicates": (
+        FOLLOW_UP,
+        "needs dry_run + ChangeSet (ARC.18 follow-up): sweep that refunds pending duplicates",
+    ),
 }
 
 _WRITES: Final = (
@@ -169,6 +342,21 @@ QUERYSET_UPDATES: Final = frozenset({"update", "aupdate"})
 Function = ast.FunctionDef | ast.AsyncFunctionDef
 
 
+# Receivers whose `save`/`delete` is not an ORM write: a ChangeSet, a PIL image, a workbook, a
+# gettext catalogue, a file storage, an element of a sequence, or a Django session.
+NON_ORM_RECEIVERS: Final = frozenset(
+    {"changes", "changeset", "image", "out", "wb", "po", "storage", "session"}
+)
+
+
+def is_non_orm_receiver(receiver: ast.expr) -> bool:
+    if isinstance(receiver, ast.Name):
+        return receiver.id in NON_ORM_RECEIVERS
+    if isinstance(receiver, ast.Attribute):
+        return receiver.attr in NON_ORM_RECEIVERS
+    return isinstance(receiver, ast.Subscript)
+
+
 def is_orm_write(call: ast.Call) -> bool:
     """A call that writes through the ORM. `update` counts only on a queryset expression
     (`Model.objects.update(...)`, `qs.filter(...).update(...)`), not on a dict or a ChangeSet."""
@@ -176,7 +364,7 @@ def is_orm_write(call: ast.Call) -> bool:
     if not isinstance(func, ast.Attribute):
         return False
     if func.attr in WRITE_METHODS:
-        return not (isinstance(func.value, ast.Name) and func.value.id in {"changes", "changeset"})
+        return not is_non_orm_receiver(func.value)
     if func.attr in QUERYSET_UPDATES:
         receiver = func.value
         return isinstance(receiver, ast.Call) or (
@@ -219,27 +407,45 @@ def mutating_services(source: str) -> list[str]:
     ]
 
 
-# Service modules that are not called `services.py` or `*_services.py` but say in their docstring
-# that they are the service behind a feature (ARC.18). Add a module here when it holds a mutating
-# service; the scan then applies the same rule to it.
-EXTRA_SERVICE_MODULES: Final = (
-    "apps.accounts.password_reset",
-    "apps.catalog.media",
-    "apps.fitment.garage_profiles",
-    "apps.ingest.images",
+# Modules that are not service code (ARC.18): pure engines, adapters (views, admin, forms, URLs,
+# app config, system checks, management commands, template tags), models, migrations and tests.
+NON_SERVICE_STEMS: Final = frozenset(
+    {
+        "__init__",
+        "admin",
+        "apps",
+        "checks",
+        "conftest",
+        "engine",
+        "forms",
+        "models",
+        "urls",
+        "views",
+    }
+)
+NON_SERVICE_SUFFIXES: Final = ("_engine", "_forms", "_urls", "_views", "_admin", "_checks")
+NON_SERVICE_DIRS: Final = frozenset(
+    {"migrations", "tests", "management", "templatetags", "templates", "static", "views"}
 )
 
 
+def is_service_module(path: Path) -> bool:
+    relative = path.relative_to(ROOT / "apps")
+    if NON_SERVICE_DIRS & set(relative.parts[1:-1]):
+        return False
+    stem = path.stem
+    return stem not in NON_SERVICE_STEMS and not stem.endswith(NON_SERVICE_SUFFIXES)
+
+
 def service_files() -> Iterator[tuple[str, Path]]:
-    """`apps/<app>/services.py`, `apps/<app>/*_services.py`, the `services/` packages and the
-    modules of EXTRA_SERVICE_MODULES. Other helper modules are left to review: only a module that
-    calls itself a service layer is held to the dry-run rule."""
-    paths = [*(ROOT / "apps").glob("*/services.py"), *(ROOT / "apps").glob("*/*_services.py")]
-    paths += [ROOT / (module.replace(".", "/") + ".py") for module in EXTRA_SERVICE_MODULES]
-    for path in sorted(paths):
-        yield f"apps.{path.parent.name}.{path.stem}", path
-    for path in sorted((ROOT / "apps").glob("*/services/*.py")):
-        yield f"apps.{path.parent.parent.name}.services.{path.stem}", path
+    """Every Python module under `apps/<app>/` (the package root and its sub-packages such as
+    `services/` or `adapters/`) except the non-service ones: `engine.py`, `*_engine.py`, views,
+    admin, forms, URLs, app config, system checks, models, migrations, tests, management commands
+    and template tags. The rule is by exclusion, so a new helper module is held to the dry-run
+    rule from its first commit; it is excluded here only with a reason."""
+    for path in sorted((ROOT / "apps").glob("*/**/*.py")):
+        if is_service_module(path):
+            yield ".".join(path.relative_to(ROOT).with_suffix("").parts), path
 
 
 def public_functions(source: str) -> dict[str, Function]:
@@ -283,13 +489,27 @@ def test_scanner_ignores_dry_run_services_reads_and_non_orm_calls(source: str) -
 
 
 def test_scan_covers_the_service_modules() -> None:
-    modules = [module for module, _ in service_files()]
+    modules = {module for module, _ in service_files()}
     assert "apps.core.services" in modules
     assert "apps.catalog.services" in modules
     assert "apps.ingest.images" in modules  # a service module not called `services.py`
     assert "apps.accounts.password_reset" in modules
     assert "apps.core.language_services" in modules  # `*_services.py`
     assert "apps.vendors.terms_services" in modules
+    assert "apps.core.geocoding.services" in modules  # a sub-package
+    assert "apps.ledger.refunds" in modules
+    assert "apps.orders.versions" in modules
+    assert "apps.seed.demo_home" in modules
+
+
+def test_scan_skips_the_modules_that_are_not_service_code() -> None:
+    modules = {module for module, _ in service_files()}
+    assert "apps.core.models" not in modules
+    assert "apps.core.__init__" not in modules
+    assert not [
+        m for m in modules if m.endswith((".views", ".admin", ".forms", ".urls", ".engine"))
+    ]
+    assert not [m for m in modules if ".migrations." in m or ".tests." in m or ".management." in m]
 
 
 def test_every_mutating_service_accepts_dry_run_or_is_an_accepted_exception() -> None:
