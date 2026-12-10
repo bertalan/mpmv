@@ -10,7 +10,7 @@ Templates under `apps/`, `templates/` and `themes/`: a `<form action>`, a `name=
 fails, unless the template is in `ALLOWED_TEMPLATES` with its reason. Python: every
 `get_full_path()` call outside tests is listed in `ALLOWED_PYTHON` with its count and reason (a
 `Location` header validated on the way back, the language switcher filtered by CORE.34, the passkey
-replay that needs the query). A stale entry fails too.
+replay that drops a secret query, CORE.36). A stale entry fails too.
 
 The leak sources are `get_full_path`, `get_full_path_info`, `QUERY_STRING` (`request.META`) and
 `GET.urlencode` (`{{ request.path }}?{{ request.GET.urlencode }}`). A `{% with %}` that binds a
@@ -35,19 +35,21 @@ ALLOWED_TEMPLATES: Final[dict[str, str]] = {}
 
 _LOGIN = "redirect_to_login: a Location header, its `next` validated on the way back"
 _SWITCHER = "language switcher: secret paths dropped by `has_secret_path` (CORE.34)"
-_REPLAY = "passkey prompt replays the request and needs its query (CORE.35 follow-up)"
 
 # Python modules (relative to the repository root): the number of calls, and why.
 ALLOWED_PYTHON: Final[dict[str, tuple[int, str]]] = {
     "apps/accounts/decorators.py": (
-        4,
-        f"{_LOGIN} (twice); MFA redirect of a critical action, same; {_REPLAY}",
+        3,
+        f"{_LOGIN} (twice); MFA redirect of a critical action, same",
     ),
-    "apps/accounts/http.py": (1, "return_url: an MFA redirect's `next`, a Location header"),
+    "apps/accounts/http.py": (
+        2,
+        "return_url: an MFA redirect's `next`, a Location header; replay_url: the passkey "
+        "prompt's replay, its query dropped when it holds a secret (CORE.36)",
+    ),
     "apps/cms/templatetags/cms_tags.py": (1, _SWITCHER),
     "apps/compliance/privacy_views.py": (1, _LOGIN),
     "apps/core/i18n.py": (1, _SWITCHER),
-    "apps/manager/amendment_views.py": (2, _REPLAY),
     "apps/manager/middleware.py": (2, _LOGIN),
     "apps/orders/customer_views.py": (1, _LOGIN),
     "apps/orders/simulator_views.py": (1, _LOGIN),

@@ -1,5 +1,7 @@
 """Request helpers shared by the MFA views, decorators and admin (CORE.4)."""
 
+import re
+from typing import Final
 from urllib.parse import unquote, urlsplit
 
 from django.conf import settings
@@ -25,6 +27,38 @@ def safe_next(request: HttpRequest, default: str = "/") -> str:
     ):
         return candidate
     return default
+
+
+# Query parameters named like a credential (CORE.36): these words anywhere in the name, or these
+# short ones as a whole word of it (`key` but not `keyword`, `code` but not `postcode`). The log
+# redaction knows secret paths only, so this list lives here.
+_SECRET_QUERY_NAME: Final = re.compile(
+    r"token|secret|passw|signature|credential|apikey"
+    r"|(?:^|[^a-z0-9])(?:key|code|otp|sig|auth|pwd)(?:[^a-z0-9]|$)",
+    re.IGNORECASE,
+)
+
+
+def _has_secret_query_name(request: HttpRequest) -> bool:
+    for name in request.GET:
+        for _ in range(3):  # a name percent-encoded again, as `has_secret_path` decodes
+            if _SECRET_QUERY_NAME.search(name):
+                return True
+            name = unquote(name)
+    return False
+
+
+def replay_url(request: HttpRequest, default: str = "/") -> str:
+    """The URL a passkey prompt replays (CORE.36): the full path, so a replayed request keeps its
+    query; the path alone when the query holds a secret (a parameter named like a credential, or a
+    secret path relayed in it); `default` when the path itself holds a secret path (no gated route
+    lives under one: defence in depth)."""
+    if has_secret_path(request.path):
+        return default
+    full_path = request.get_full_path()
+    if has_secret_path(full_path) or _has_secret_query_name(request):
+        return request.path
+    return full_path
 
 
 # Pages that must never be the target of a `next` taken from a Referer: sign-in and sign-out
