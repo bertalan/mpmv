@@ -2523,6 +2523,11 @@ def swiss_alert_recipients(at: dt.datetime | None = None) -> list[tuple[str, str
     return unique
 
 
+def swiss_counter_alerts(year: int) -> list[SwissCounterAlert]:
+    """The alerts already sent for the year's Swiss counter, lowest level first (read-only)."""
+    return list(SwissCounterAlert.objects.filter(year=year).order_by("level"))
+
+
 def send_swiss_counter_alerts(
     *, now: dt.datetime | None = None, ctx: AuditContext = SYSTEM_CTX, dry_run: bool = False
 ) -> ChangeSet:
