@@ -399,7 +399,7 @@ def allowed_vendor_countries(at: dt.datetime | None = None) -> frozenset[str]:
     """The countries where a vendor may be established at `at` (default: now).
 
     Before any operator is configured, the default (the EU-27) applies. Only EU member states
-    are returned (D-59, CMP.18): a non-EU code left in the stored set stays visible to the
+    are returned (D-60, CMP.18): a non-EU code left in the stored set stays visible to the
     platform owner (config page, system check) but is never offered or accepted for a vendor.
     """
     try:

@@ -149,8 +149,15 @@ flowchart TD
 Owner decision Q-18 accepts four kinds of mutating service without `dry_run`: telemetry,
 throttle counters, one-time code consumption and migration hooks. A preview makes no sense for
 them, because the write is the point of the call or the call consumes something that cannot be
-replayed. The guard test `tests/unit/test_dry_run_guard.py` names the same services and fails
-when a new mutating service has neither `dry_run` nor a place in this table (ARC.18).
+replayed. Two more kinds keep the list honest: *rolled back* (the service runs inside a
+transaction that is always rolled back, so nothing is kept) and *follow-up* (a real mutating
+service that should take `dry_run` and return a `ChangeSet` but does not yet; each is an open
+debt, not an accepted design). The guard scans every module under `apps/<app>/`, sub-packages
+included, except engines, views, admin, forms, URLs, app config, system checks, models,
+migrations, tests, management commands and template tags. It sees direct ORM writes only, not a
+write made through another module's service. The guard test `tests/unit/test_dry_run_guard.py`
+names the same services and fails when a new mutating service has neither `dry_run` nor a place
+in this table (ARC.18).
 
 | Service | Category | Reason |
 |---|---|---|
@@ -184,6 +191,46 @@ when a new mutating service has neither `dry_run` nor a place in this table (ARC
 | `apps.vendors.services.submit_claim` | one-time code | Spends the claim link and the authenticator code that creates the account (VEN.24) |
 | `apps.vendors.services.confirm_application` | one-time code | Spends the single-use email link that activates an applicant account (VEN.22) |
 | `apps.vendors.services.submit_claim_as_account` | one-time code | Spends the claim link of an existing account that just signed in (VEN.24) |
+| `apps.accounts.levels.create_grant` | one-time code | Mints the single-use elevation grant of a session, user and action |
+| `apps.accounts.levels.spend_grant` | one-time code | Spends the single-use elevation grant with one conditional UPDATE |
+| `apps.accounts.levels.grant_single` | one-time code | Mints a single-use elevation grant after a fresh sign-in check |
+| `apps.accounts.levels.consume_single` | one-time code | Spends the single-use elevation grant of one action and audits the use |
+| `apps.accounts.session_store.index_session` | telemetry | Bookkeeping row of a login session for the device list, not audited |
+| `apps.accounts.session_store.touch_session` | telemetry | Refreshes the last-seen time and address of the session index row |
+| `apps.accounts.session_store.prune_session_index` | telemetry | Drops index rows whose session is gone or expired |
+| `apps.core.audit.record` | telemetry | Writes the append-only audit row that the caller's own dry run never reaches |
+| `apps.core.cache_generations.bump` | telemetry | Advances a cache generation counter; stale caches are rebuilt, no business state changes |
+| `apps.core.geocoding.services.purge_expired_geocode_cache` | telemetry | Deletes expired rows of the geocoding cache |
+| `apps.core.geocoding.services.geocode_address` | telemetry | A lookup whose only write is the geocoding cache and the provider health counters |
+| `apps.vendors.closure_cache.drop_closure_cache` | telemetry | Bumps the closure cache generation of a vendor inside the caller's transaction |
+| `apps.cms.editor_roles.sync_editor_roles` | migration hook | Post-migrate handler that seeds the editor roles not seeded yet |
+| `apps.manager.role_groups.sync_role_groups` | migration hook | Data migration and post-migrate handler that aligns the role groups with the role table |
+| `apps.fitment.references.register_builtin_references` | migration hook | Post-migrate handler that registers the built-in fitment reference sources |
+| `apps.seed.demo_home.seed_blog` | migration hook | Idempotent demo-home seed step (`seed_cms`) that only adds missing blog pages |
+| `apps.seed.demo_home.seed_navigation` | migration hook | Idempotent demo-home seed step (`seed_cms`) that only adds missing menu entries |
+| `apps.seed.demo_home.remove_contact_entries` | migration hook | Demo-home reset step that removes the seeded Contact menu entry before the pages go |
+| `apps.orders.simulator.simulate_cart` | rolled back | Previews a virtual cart inside a transaction that is always rolled back |
+| `apps.cms.editor_roles.grant_role_on_page` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): grants a role its page permissions |
+| `apps.cms.editor_roles.grant_for_new_page` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): grants every bound role on a new page |
+| `apps.fitment.references.register_node_reference` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): registers a node reference |
+| `apps.fitment.references.register_proposal_reference` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): registers a proposal reference |
+| `apps.ingest.image_job.import_batch` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): imports a batch of product images |
+| `apps.ingest.sync.run_sync` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): runs a catalogue sync |
+| `apps.ledger.refunds.submit_pending_refund` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): submits one recorded refund |
+| `apps.ledger.refunds.submit_pending_refunds` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): sweep that submits recorded refunds |
+| `apps.ledger.refunds.alert_refunds_near_due` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): sweep that alerts on refunds near due |
+| `apps.ledger.refunds.retry_pending_reversals` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): sweep that finishes pending reversals |
+| `apps.manager.site_editor_grant.grant_site_editor_page_access` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): grants the site editor group page access |
+| `apps.orders.amendment_notices.amendment_applied` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): queues the notices of an applied amendment |
+| `apps.orders.amendment_notices.package_cancelled` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): queues the notices of a cancelled package |
+| `apps.orders.amendments.supersede_open_amendment` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): supersedes an open amendment |
+| `apps.orders.amendments.withdraw_open_amendment` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): withdraws an open amendment |
+| `apps.orders.amendments.discard_idle_drafts` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): discards idle amendment drafts |
+| `apps.orders.staff_drafts.open_link` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): opens a staff draft link |
+| `apps.orders.versions.create_version_one` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): writes the first order version |
+| `apps.orders.versions.create_next_version` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): writes the next order version |
+| `apps.payments.duplicates.flag_duplicate` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): flags a duplicate payment |
+| `apps.payments.duplicates.refund_pending_duplicates` | follow-up | Needs dry_run + ChangeSet (ARC.18 follow-up): sweep that refunds pending duplicates |
 
 ### Marketplace configuration pages (ARC.24)
 
