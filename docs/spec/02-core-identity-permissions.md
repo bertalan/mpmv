@@ -252,7 +252,7 @@ Three groups of actions (platform defaults; a vendor may only make them stricter
   Critical actions add a prompt only for rare actions.
 - **Shop owners (D-32 amendment, owner 2026-11-14).** A vendor owner holds no `elevate`, yet the
   shop space gates some of its own actions. For the shop owner actions (`payout_details`, the
-  Manager payments page, VEN.6; `sales_terms_publish`, VEN.35; `export`, the money CSV export of VEN.9, owner decision 2026-11-18) and only on a shop they own, a
+  Manager payments page, VEN.6; `sales_terms_publish`, VEN.35; `export`, the money CSV export of VEN.9, owner decision 2026-11-18; `vendor_slug_change`, the shop address of VEN.37) and only on a shop they own, a
   vendor owner with an enrolled passkey may "Do it once" and may open a passkey window **scoped to
   that shop**. The scoped window covers only those actions of that shop: never a platform action,
   never another shop. The server re-checks ownership on every covered action and when a "Do it
@@ -282,7 +282,10 @@ The groups:
    every session (`sessions_end_all`, CORE.24); a vendor refund (`vendor_refund`, PAY.7); the
    order amendments that raise a price (`order_amend_price_up`), change an address
    (`order_amend_address`) or refund money (D-47, ORD.20 to ORD.22, one passkey per amendment
-   bound to its digest and shop; [07](07-cart-orders-payments.md) §Order amendments).
+   bound to its digest and shop; [07](07-cart-orders-payments.md) §Order amendments); settling a
+   stale transfer reversal (`stale_reversal_resolve`, PAY.9; the policy can never move it below
+   critical; the `resolve_stale_reversal` command records `server_shell` as its step-up, like
+   `bootstrap_platform_owner`, owner 2026-12-08).
 
 The step-up list under Authentication above stays the list of actions that ask for a fresh second
 factor; for staff and vendor-member sessions the three groups above take precedence over it.
