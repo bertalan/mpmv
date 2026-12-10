@@ -41,6 +41,7 @@ SEEDING_SOURCES = (
     "apps/events/apps.py",
     "apps/events/signals.py",
     "apps/events/services.py",
+    "apps/manager/apps.py",  # the site editor page grant (CORE.21)
     "apps/manager/role_groups.py",
     "apps/manager/roles.py",
 )

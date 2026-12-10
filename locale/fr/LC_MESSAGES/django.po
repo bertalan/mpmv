@@ -239,6 +239,10 @@ msgstr[1] "%(n)s lignes lues."
 msgid "%(name)s is deleted."
 msgstr "%(name)s a été supprimé."
 
+#: apps/ingest/onboarding.py
+msgid "%(name)s is not a field a column can map to."
+msgstr "%(name)s n'est pas un champ auquel une colonne peut être associée."
+
 #: apps/fitment/garage_views.py apps/fitment/views.py
 msgid "%(name)s is now your active vehicle."
 msgstr "%(name)s est maintenant ton véhicule actif."
@@ -485,6 +489,10 @@ msgstr ""
 #: apps/manager/templates/manager/shop/closures.html
 msgid "A closure that has ended stays here as history and cannot be changed."
 msgstr "Une fermeture terminée reste ici comme historique et ne peut pas être modifiée."
+
+#: apps/ingest/onboarding.py
+msgid "A column name cannot be empty."
+msgstr "Le nom d'une colonne ne peut pas être vide."
 
 #: apps/compliance/models.py
 msgid "A consignment counts as small when its Swiss import tax is this many francs or less."
@@ -1261,6 +1269,10 @@ msgstr "Mesure prise"
 msgid "Actions"
 msgstr "Actions"
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Activate the source"
+msgstr "Activer la source"
+
 #: apps/fitment/templates/fitment/garage_account.html apps/manager/fitment_forms.py
 #: apps/manager/templates/manager/platform/ingest_sources.html
 #: themes/ride/templates/fitment/garage_account.html
@@ -1470,6 +1482,14 @@ msgstr "Image générée par IA"
 #: apps/core/templates/email/core/ops_alert/body.txt
 msgid "Alert"
 msgstr "Alerte"
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Alert levels"
+msgstr "Niveaux d'alerte"
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Alerts sent this year"
+msgstr "Alertes envoyées cette année"
 
 #: apps/manager/fitment_forms.py
 msgid "Alias"
@@ -2001,6 +2021,10 @@ msgstr "Retour au panier"
 #: apps/manager/templates/manager/amendment_passkey.html
 msgid "Back to the change"
 msgstr "Retour à la modification"
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Back to the checklist"
+msgstr "Retour à la liste de contrôle"
 
 #: apps/manager/templates/manager/shop/closure_form.html
 msgid "Back to the closures"
@@ -3011,9 +3035,17 @@ msgstr "Couleur"
 msgid "colour picker"
 msgstr "sélecteur de couleur"
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Column"
+msgstr "Colonne"
+
 #: apps/manager/templates/manager/platform/ingest_source_new.html
 msgid "Columns found:"
 msgstr "Colonnes trouvées :"
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Columns of the sample"
+msgstr "Colonnes de l'échantillon"
 
 #: apps/manager/ingest_views.py
 msgid "Comma"
@@ -4390,6 +4422,7 @@ msgstr "Traitements d’images en échec"
 msgid "Featured products"
 msgstr "Produits à la une"
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
 #: apps/manager/templates/manager/platform/profile_changes.html
 msgid "Field"
 msgstr "Champ"
@@ -4603,6 +4636,10 @@ msgstr "page de formulaire"
 msgid "France"
 msgstr "France"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Francs for one euro"
+msgstr "Francs pour un euro"
+
 #: apps/events/templates/events/event_page.html apps/manager/event_forms.py
 msgid "Free entry"
 msgstr "Entrée libre"
@@ -4636,6 +4673,16 @@ msgstr "Du %(start)s au %(end)s."
 #: apps/fitment/product_summary.py
 msgid "from %(year)s"
 msgstr "à partir de %(year)s"
+
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.html
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.txt
+msgid ""
+"From the limit the platform becomes the Swiss VAT supplier of these sales (article 20a of the "
+"Swiss VAT act). Decide the response with the tax advisor before it is reached."
+msgstr ""
+"À partir de la limite, la plateforme devient le fournisseur de ces ventes au regard de la TVA "
+"suisse (article 20a de la loi suisse sur la TVA). Décidez de la réponse avec le conseiller fiscal "
+"avant de l'atteindre."
 
 #: apps/manager/fitment_shop_forms.py apps/manager/templates/manager/shop/_fitment_rows.html
 msgid "From year"
@@ -5461,6 +5508,10 @@ msgstr ""
 "expressément d'un moyen différent ; en tout état de cause, ce remboursement n'occasionnera pas de "
 "frais pour vous."
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Ignore this column"
+msgstr "Ignorer cette colonne"
+
 #: apps/compliance/templates/email/compliance/termination_notice/body.html
 #: apps/compliance/templates/email/compliance/termination_notice/body.txt
 msgid "illegal content"
@@ -5496,12 +5547,25 @@ msgstr "Images sans toutes leurs déclinaisons"
 msgid "import batch"
 msgstr "lot d'import"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Import VAT"
+msgstr "TVA à l'importation"
+
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.html
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.txt
 #: apps/orders/templates/email/orders/vendor_package_cancelled/body.html
 #: apps/orders/templates/email/orders/vendor_package_cancelled/body.txt
 msgid "Important:"
 msgstr "Important :"
+
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.html
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.txt
+msgid ""
+"In %(year)s the platform has sold CHF %(total_chf)s of small consignments to consumers in "
+"Switzerland (%(share_percent)s%% of CHF %(threshold_chf)s, %(small_consignments)s consignments)."
+msgstr ""
+"En %(year)s, la plateforme a vendu pour CHF %(total_chf)s de petits envois à des consommateurs en "
+"Suisse (%(share_percent)s%% de CHF %(threshold_chf)s, %(small_consignments)s envois)."
 
 #: apps/manager/templates/manager/platform/config.html
 #: apps/manager/templates/manager/platform/trust_rules.html
@@ -5536,11 +5600,12 @@ msgstr "En magasin"
 
 #: apps/shipping/models.py
 msgid ""
-"In the rate calculation, shipping is free when the goods in the package are worth at least this "
-"amount, without VAT. Leave it empty for no free shipping."
+"In the rate calculation, shipping is free when the goods in a vendor's package are worth at least "
+"this amount, VAT included and before any coupon. Leave it empty for no free shipping."
 msgstr ""
-"Dans le calcul des tarifs, l'expédition est gratuite lorsque les marchandises du colis valent au "
-"moins ce montant, hors TVA. Laissez vide pour ne pas proposer d'expédition gratuite."
+"Dans le calcul des tarifs, la livraison est gratuite lorsque les marchandises du colis d'un "
+"vendeur valent au moins ce montant, TVA incluse et avant tout coupon. Laissez le champ vide si "
+"vous ne souhaitez pas de livraison gratuite."
 
 #: apps/manager/forms.py
 msgid "In the store"
@@ -6234,6 +6299,11 @@ msgstr "Images de carte affichées sur les pages d'événements"
 msgid "Map of the listed events"
 msgstr "Carte des événements listés"
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Map the columns"
+msgstr "Associer les colonnes"
+
 #: apps/compliance/subprocessors.py
 msgid "Map tile provider"
 msgstr "Fournisseur de tuiles de carte"
@@ -6643,6 +6713,10 @@ msgstr "Aucun accès"
 msgid "No action"
 msgstr "Aucune mesure"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "No alert yet this year."
+msgstr "Aucune alerte cette année."
+
 #: apps/cms/templates/cms/blog_author_page.html themes/ride/templates/cms/blog_author_page.html
 msgid "No articles by this author yet."
 msgstr "Cet auteur n'a pas encore d'articles."
@@ -6662,6 +6736,12 @@ msgstr "Aucune modification"
 #: apps/manager/templates/manager/shop/closures.html
 msgid "No closure is planned."
 msgstr "Aucune fermeture n'est prévue."
+
+#: apps/manager/ingest_views.py
+msgid "No column was received. The sample is not kept: choose the file again to list its columns."
+msgstr ""
+"Aucune colonne n'a été reçue. L'échantillon n'est pas conservé : choisissez à nouveau le fichier "
+"pour en lister les colonnes."
 
 #: apps/manager/event_block_forms.py
 msgid "No event"
@@ -9016,6 +9096,10 @@ msgstr "En savoir plus et choisir"
 msgid "Read only on this page for now."
 msgstr "En lecture seule sur cette page pour l'instant."
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Read the columns"
+msgstr "Lire les colonnes"
+
 #: apps/cms/templates/cms/legal_page_version.html themes/ride/templates/cms/legal_page_version.html
 msgid "Read the current version"
 msgstr "Lis la version actuelle"
@@ -9027,6 +9111,10 @@ msgstr "Lire la politique de retour"
 #: apps/compliance/templates/compliance/includes/destination_notice.html
 msgid "Read the safety warnings in:"
 msgstr "Lis les avertissements de sécurité en :"
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Read the sample again"
+msgstr "Relire l'échantillon"
 
 #: apps/events/templates/email/events/event_hidden/body.html
 #: apps/events/templates/email/events/event_hidden/body.txt
@@ -9712,6 +9800,16 @@ msgstr "Conditions de vente de %(name)s (version %(number)s du %(date)s), imprim
 msgid "Sales terms of %(name)s (version %(number)s)"
 msgstr "Conditions de vente de %(name)s (version %(number)s)"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid ""
+"Sales to consumers in Switzerland whose import tax is small. From the yearly limit the platform "
+"becomes the Swiss VAT supplier of these sales; the owner and staff get an email at each alert "
+"level."
+msgstr ""
+"Ventes à des consommateurs en Suisse dont l'impôt sur les importations est faible. À partir de la "
+"limite annuelle, la plateforme devient le fournisseur de ces ventes au regard de la TVA suisse ; "
+"le propriétaire et l'équipe reçoivent un e-mail à chaque niveau d'alerte."
+
 #: apps/catalog/taxonomy.py
 msgid "sameAs links"
 msgstr "Liens sameAs"
@@ -9766,6 +9864,10 @@ msgid "Save the event first: then you can add text, pictures and other blocks to
 msgstr ""
 "Enregistrez d'abord l'événement : vous pourrez ensuite ajouter du texte, des images et d'autres "
 "blocs à sa page."
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Save the mapping"
+msgstr "Enregistrer l'association"
 
 #: apps/manager/templates/manager/platform/fitment_node.html
 msgid "Save the name"
@@ -10515,6 +10617,10 @@ msgstr "Slovaquie"
 msgid "Slovenia"
 msgstr "Slovénie"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Small consignments"
+msgstr "Petits envois"
+
 #: apps/manager/config_views.py
 msgid "Small-business / flat-rate scheme (no VAT charged)"
 msgstr "Régime de petite entreprise / forfaitaire (TVA non facturée)"
@@ -10920,6 +11026,15 @@ msgid ""
 msgstr ""
 "Francs suisses pour un euro, tels que publiés par l'Administration fédérale des contributions pour"
 " la période, par exemple 0,94."
+
+#: apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Swiss small consignments"
+msgstr "Petits envois vers la Suisse"
+
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/subject.txt
+msgid "Swiss small consignments at %(level)s%% of the yearly limit (%(year)s)"
+msgstr "Petits envois vers la Suisse à %(level)s%% de la limite annuelle (%(year)s)"
 
 #: apps/manager/templates/manager/layout.html
 msgid "Switch"
@@ -11449,6 +11564,10 @@ msgstr "La modification a été annulée et les titulaires ont été informés."
 msgid "The check could not be reached. Save is off until it works again."
 msgstr "La vérification est injoignable. L’enregistrement reste désactivé jusqu’à son retour."
 
+#: apps/ingest/onboarding.py
+msgid "The checklist is not met: %(missing)s."
+msgstr "La liste de contrôle n'est pas satisfaite : %(missing)s."
+
 #: apps/vendors/models.py
 msgid ""
 "The city of the court that decides disputes with business buyers. Empty means the court of your "
@@ -11569,6 +11688,12 @@ msgstr ""
 #: apps/vendors/models.py
 msgid "The contract version that was accepted."
 msgstr "La version du contrat qui a été acceptée."
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "The counter has no rate data for this year yet. Ask a developer to add it."
+msgstr ""
+"Le compteur n'a pas encore les données de taux pour cette année. Demandez à un développeur de les "
+"ajouter."
 
 #: apps/shipping/models.py
 msgid ""
@@ -12023,6 +12148,10 @@ msgstr ""
 #: apps/ingest/models.py
 msgid "The fields this change sets, as true flags."
 msgstr "Les champs que cette modification définit, sous forme d'indicateurs vrais."
+
+#: apps/manager/ingest_views.py
+msgid "The file has no columns."
+msgstr "Le fichier n'a pas de colonnes."
 
 #: apps/manager/ingest_views.py
 msgid "The file is larger than the allowed size."
@@ -12671,6 +12800,19 @@ msgstr "L'adresse postale du fabricant, avec rue, ville et pays."
 msgid "The map shows the typed point."
 msgstr "La carte affiche le point saisi."
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "The mapping belongs to the vendor: it applies to all of this vendor's sources."
+msgstr "L'association appartient au vendeur : elle s'applique à toutes les sources de ce vendeur."
+
+#: apps/manager/ingest_views.py
+msgid ""
+"The mapping is saved. The sample is not kept: choose the file again on this page and read it to "
+"confirm the mapping."
+msgstr ""
+"L'association est enregistrée. L'échantillon n'est pas conservé : choisissez à nouveau le fichier "
+"sur cette page et lisez-le pour confirmer l'association."
+
 #: apps/compliance/models.py
 msgid ""
 "The model, type or reference that identifies the product, for example the number printed on the "
@@ -13089,15 +13231,6 @@ msgid ""
 msgstr ""
 "L'ordre des versions : les nombres les plus bas passent en premier, par exemple 1, 2, 3. Laissez 0"
 " pour conserver l'ordre dans lequel elles ont été ajoutées."
-
-#: apps/orders/tz.py
-msgid ""
-"The order records still compute their retention dates in %(zone)s, so the business time zone must "
-"stay %(zone)s until a developer updates them (ORD.41)."
-msgstr ""
-"Les données des commandes calculent encore leurs dates de conservation en %(zone)s : le fuseau "
-"horaire de l’activité doit donc rester %(zone)s jusqu’à ce qu’un développeur les mette à jour "
-"(ORD.41)."
 
 #: apps/manager/views.py
 msgid "The order was updated."
@@ -13732,6 +13865,23 @@ msgstr "Le rapport de l'exécution, en texte brut."
 msgid "The sales terms of %(vendor)s. Buyers read them before they pay."
 msgstr "Les conditions de vente de %(vendor)s. Les acheteurs les lisent avant de payer."
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "The sample is not kept. Choose the file again each time you read it."
+msgstr "L'échantillon n'est pas conservé. Choisissez à nouveau le fichier à chaque lecture."
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "The sample is not kept. Choose the file again to list its columns."
+msgstr ""
+"L'échantillon n'est pas conservé. Choisissez à nouveau le fichier pour en lister les colonnes."
+
+#: apps/manager/ingest_views.py
+msgid "The sample is not kept. Choose the file again."
+msgstr "L'échantillon n'est pas conservé. Choisissez à nouveau le fichier."
+
+#: apps/manager/ingest_views.py
+msgid "The sample was read again with the current mapping."
+msgstr "L'échantillon a été relu avec l'association actuelle."
+
 #: apps/manager/fitment_views.py
 msgid "The scheme is updated."
 msgstr "Le schéma est mis à jour."
@@ -14038,6 +14188,10 @@ msgstr ""
 #: apps/ingest/onboarding.py
 msgid "The source is active"
 msgstr "La source est active"
+
+#: apps/manager/ingest_views.py
+msgid "The source is active. Runs stay dry until writing is enabled."
+msgstr "La source est active. Les exécutions restent à blanc tant que l'écriture n'est pas activée."
 
 #: apps/manager/ingest_views.py
 msgid "The source is created. It stays inactive until the checklist is met."
@@ -14469,6 +14623,10 @@ msgid "The vendor this consent belongs to."
 msgstr "Le vendeur auquel appartient ce consentement."
 
 #: apps/vendors/models.py
+msgid "The vendor this session policy belongs to."
+msgstr "Le vendeur auquel appartient cette politique de session."
+
+#: apps/vendors/models.py
 msgid "The vendor this setting applies to."
 msgstr "Le vendeur auquel s'applique ce paramètre."
 
@@ -14495,6 +14653,15 @@ msgstr "Le vendeur auquel appartient ce flux de fournisseur."
 #: apps/cms/models.py
 msgid "The vendor's newest products shown after the story; 0 shows none."
 msgstr "Les produits les plus récents du vendeur affichés après l'histoire ; 0 n'en affiche aucun."
+
+#: apps/vendors/models.py
+msgid ""
+"The vendor's tightening of the platform session policy: shorter passkey-window timers and actions "
+"moved to a stricter group. Empty means the platform policy."
+msgstr ""
+"Le durcissement par le vendeur de la politique de session de la plateforme : minuteries plus "
+"courtes pour la fenêtre de clé d'accès et actions déplacées dans un groupe plus strict. Vide "
+"signifie la politique de la plateforme."
 
 #: apps/accounts/decorators.py apps/compliance/views.py apps/orders/ui/views.py
 msgid "The verification failed. Please reload the page and try again."
@@ -15748,6 +15915,10 @@ msgstr[1] "Trop de tentatives. Veuillez réessayer dans %(minutes)s minutes."
 msgid "Too many attempts. Please try again later."
 msgstr "Trop de tentatives. Veuillez réessayer plus tard."
 
+#: apps/ingest/onboarding.py
+msgid "Too many columns."
+msgstr "Trop de colonnes."
+
 #: apps/manager/termination_views.py
 msgid "Too many downloads. Try again later."
 msgstr "Trop de téléchargements. Réessayez plus tard."
@@ -15778,6 +15949,7 @@ msgstr "Niveau supérieur"
 
 #: apps/manager/templates/manager/platform/order_draft.html
 #: apps/manager/templates/manager/platform/orders.html
+#: apps/manager/templates/manager/platform/swiss_counter.html
 #: apps/manager/templates/manager/shop/orders.html apps/orders/templates/orders/customer_order.html
 #: apps/orders/templates/orders/customer_orders.html
 #: apps/orders/templates/orders/staff/simulator.html
@@ -17604,11 +17776,19 @@ msgstr "Écrit dans l'administration"
 msgid "Wrong payment reference"
 msgstr "Référence de paiement erronée"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Year"
+msgstr "Année"
+
 #: apps/compliance/models.py
 msgid "Yearly francs of small consignments from which the platform becomes the Swiss VAT supplier."
 msgstr ""
 "Montant annuel en francs de petits envois à partir duquel la plateforme devient le fournisseur au "
 "regard de la TVA suisse."
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Yearly limit"
+msgstr "Limite annuelle"
 
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt

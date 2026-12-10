@@ -14,7 +14,7 @@ RATES = engine.SwissRates(eur_chf=D("0.9400"), import_vat_percent=D("8.1"))
 
 
 def test_the_spec_defaults() -> None:
-    assert engine.SWISS_COUNTRY == "CH"
+    assert {"CH", "LI"} == engine.SWISS_COUNTRIES
     assert D("5.00") == engine.SMALL_CONSIGNMENT_TAX_LIMIT_CHF
     assert D("100000.00") == engine.DEEMED_SUPPLIER_THRESHOLD_CHF
     assert engine.DEFAULT_ALERT_LEVELS == (70, 90)
