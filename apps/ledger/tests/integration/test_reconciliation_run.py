@@ -8,6 +8,7 @@ the entries. Provider ids are built at run time, never realistic literals.
 import datetime as dt
 import logging
 import secrets
+import string
 from decimal import Decimal
 from typing import Any
 
@@ -16,6 +17,7 @@ from django.utils import timezone
 
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog
+from apps.core.observability import redact_text
 from apps.core.tasks import schedules
 from apps.core.tests.factories import PlatformOperatorFactory
 from apps.ledger import engine, reconciliation, services
@@ -46,7 +48,16 @@ def operator() -> None:
 
 
 def ref(prefix: str) -> str:
-    return f"{prefix}_{secrets.token_hex(8)}"
+    """A random provider id of letters only: random hex can look like an IBAN ("ad28" + 12
+    characters) or a card number to the log redaction, which then hides it in the alert line."""
+    return f"{prefix}_{''.join(secrets.choice(string.ascii_lowercase) for _ in range(16))}"
+
+
+def test_the_test_ids_survive_the_alert_redaction() -> None:
+    """The alert line names references after log redaction: a test id must never look like
+    personal data to it (an IBAN, a card or VAT number), or the alert assertions flake."""
+    ids = [ref("tr") for _ in range(500)]
+    assert [i for i in ids if redact_text(f"references: {i}") != f"references: {i}"] == []
 
 
 def transfer(vendor: Any, amount: str, provider_ref: str, account: str, **extra: Any) -> None:
