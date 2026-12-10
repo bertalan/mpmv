@@ -72,7 +72,7 @@ def with_contact_scrub(guard: str) -> str:
 
 
 class Migration(migrations.Migration):
-    dependencies = [("orders", "0028_cmp12_retention_from_tax_date")]
+    dependencies = [("orders", "0029_ord41_trigger_time_zone")]
 
     operations = [
         migrations.AlterField(

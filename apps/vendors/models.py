@@ -21,6 +21,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator
 from django.db import models, transaction
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from wagtail.fields import RichTextField
 
@@ -621,6 +622,11 @@ class Vendor(BaseModel):
         ),
     )
 
+    # ARC.40: part of the cache keys that show the closure notice (VEN.20), bumped in the
+    # closure change's own transaction (`closure_cache`). Not a form field.
+    closure_generation = models.PositiveBigIntegerField(default=0, editable=False)
+
+    _stored_slug: str | None = None  # slug as loaded: a change keeps the old one (VEN.37)
     _stored_vat_number: str | None = None  # VAT number as loaded, to reset the VIES status
 
     class Meta:
@@ -661,6 +667,7 @@ class Vendor(BaseModel):
     @classmethod
     def from_db(cls, db: str | None, field_names: Any, values: Any, **kwargs: Any) -> "Vendor":
         instance = super().from_db(db, field_names, values, **kwargs)
+        instance._stored_slug = instance.__dict__.get("slug")
         instance._stored_vat_number = instance.__dict__.get("vat_number")  # None if deferred
         return instance
 
@@ -732,11 +739,45 @@ class Vendor(BaseModel):
     def normalize(self) -> None:
         """Fill what `save` would derive (the slug), so audits see stored values."""
         if not self.slug:
-            self.slug = engine.unique_slug(self.display_name, taken=_TakenSlugs(self.pk))
+            self.slug = engine.unique_slug(
+                self.display_name, taken=_TakenSlugs(self.pk), reserved=reserved_slugs()
+            )
+
+    def _guard_slug(self, update_fields: Any) -> None:
+        """VEN.37: whoever writes the slug (admin, import, claim, a script) cannot take a
+        reserved word or any old slug, and a change keeps the old slug in the history."""
+        if update_fields is not None and "slug" not in update_fields:
+            return
+        stored = self._stored_slug
+        if stored is None and not self._state.adding:  # the slug was deferred when loaded
+            stored = Vendor.objects.filter(pk=self.pk).values_list("slug", flat=True).first()
+        if not self._state.adding and self.slug == stored:
+            return
+        if self.slug in reserved_slugs():
+            raise ValidationError({"slug": "This word is reserved: choose another."})
+        # An old slug stays reserved for good, the vendor's own included (Q-23): history rows
+        # are never deleted.
+        if VendorSlugHistory.objects.filter(slug=self.slug).exists():
+            raise ValidationError({"slug": "This web address was used before: choose another."})
+        if not self._state.adding and stored:
+            VendorSlugHistory.objects.get_or_create(
+                slug=stored, defaults={"vendor": self, "vendor_key": self.public_id}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.normalize()
+        if (
+            self.pk is not None
+            and not self._state.adding
+            and kwargs.get("update_fields") is None
+            and not kwargs.get("force_insert")
+        ):
+            # ARC.40: a full save of an existing vendor writes every loaded field but the closure
+            # generation, which only `closure_cache` bumps: an instance loaded before a closure
+            # change would write the old number back.
+            kwargs["update_fields"] = self._full_save_fields()
         update_fields = kwargs.get("update_fields")
+        self._guard_slug(update_fields)
         vat_saved = update_fields is None or "vat_number" in update_fields
         if (
             vat_saved
@@ -749,8 +790,29 @@ class Vendor(BaseModel):
             if update_fields is not None:
                 kwargs["update_fields"] = {*update_fields, "vies_status", "vies_checked_at"}
         super().save(*args, **kwargs)
+        if update_fields is None or "slug" in update_fields:
+            self._stored_slug = self.slug
         if vat_saved:
             self._stored_vat_number = self.vat_number
+
+    def _full_save_fields(self) -> list[str]:
+        deferred = self.get_deferred_fields()
+        return [
+            field.name
+            for field in self._meta.concrete_fields
+            if not field.primary_key
+            and field.attname not in deferred
+            and field.name not in UNSAVED_BY_FULL_SAVE
+        ]
+
+
+# Written only by their own `update()` (ARC.40), never by `Vendor.save()` without update_fields.
+UNSAVED_BY_FULL_SAVE = frozenset({"closure_generation"})
+
+
+def reserved_slugs() -> frozenset[str]:
+    """The words no vendor may use as a slug: the routes and the language prefixes."""
+    return engine.RESERVED_SLUGS | {code for code, _name in settings.LANGUAGES}
 
 
 class _TakenSlugs:
@@ -763,7 +825,36 @@ class _TakenSlugs:
         others = Vendor.objects.all()
         if self.exclude_pk is not None:
             others = others.exclude(pk=self.exclude_pk)
-        return others.filter(slug=slug).exists()
+        return (
+            others.filter(slug=slug).exists()
+            or VendorSlugHistory.objects.filter(slug=slug).exists()
+        )
+
+
+class VendorSlugHistory(BaseModel):
+    """A vendor's former slug (VEN.37); it answers a 301 to the vendor's current slug.
+
+    Never deleted: the old slug stays reserved, also after the vendor is deleted (the row then
+    has no vendor and answers 404, but nobody else can take the slug). `vendor_key` keeps the
+    vendor's public id for the audit trail.
+    """
+
+    vendor_scope: ClassVar[str] = "vendor"
+    objects = VendorScopedManager()
+
+    vendor = models.ForeignKey(
+        Vendor, on_delete=models.SET_NULL, null=True, blank=True, related_name="slug_history"
+    )
+    vendor_key = models.UUIDField(editable=False)
+    slug = models.SlugField(max_length=engine.SLUG_MAX_LENGTH, unique=True)
+    replaced_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["vendor", "-replaced_at"]
+        verbose_name_plural = "vendor slug history"
+
+    def __str__(self) -> str:
+        return self.slug
 
 
 class VendorTranslation(TranslationModel):
@@ -2010,3 +2101,39 @@ class VendorClosure(BaseModel):
             "repeats_yearly": self.repeats_yearly,
             "notice_days": self.notice_days,
         }
+
+
+class VendorSessionPolicy(BaseModel):
+    """A vendor's own tightening of the session policy for its shop-space actions (CORE.26).
+
+    A sparse mapping (`core.vendor_session_policy`): shorter passkey-window timers and actions
+    moved to a stricter group. No row, or an empty mapping, means the vendor follows the platform
+    policy and its later changes. The effective policy is always the stricter of the two, so a
+    vendor is never looser than the platform. Changes go through
+    `services.set_vendor_session_policy`, which refuses a loosening and audits the diff.
+
+    There is no database constraint on the free-form `policy` mapping: tighten-only is enforced
+    by the service on write and re-applied on every read (`effective()` keeps the stricter value),
+    so a row written directly can never make a vendor looser than the platform.
+    """
+
+    vendor_scope: ClassVar[str] = "vendor"
+    objects = VendorScopedManager()
+
+    vendor = models.OneToOneField(
+        Vendor,
+        on_delete=models.CASCADE,
+        related_name="session_policy",
+        help_text=_("The vendor this session policy belongs to."),
+    )
+    policy = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text=_(
+            "The vendor's tightening of the platform session policy: shorter passkey-window "
+            "timers and actions moved to a stricter group. Empty means the platform policy."
+        ),
+    )
+
+    def __str__(self) -> str:
+        return f"Session policy of {self.vendor}"

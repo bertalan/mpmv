@@ -26,11 +26,12 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.search import SearchQuery, SearchRank, TrigramStrictWordSimilarity
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import connection, models, transaction
-from django.db.models import Case, Prefetch, Q, QuerySet, Value, When
+from django.db.models import Case, Min, Prefetch, Q, QuerySet, Value, When
 from django.db.models.functions import Length
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.module_loading import import_string
+from django.utils.translation import gettext
 
 from apps.core import translations
 from apps.core.audit import AuditContext, record
@@ -194,6 +195,20 @@ def reference_price(
         tz=business_tz(),
         currency=CURRENCY,
     )
+
+
+def next_sale_boundary(now: dt.datetime) -> dt.datetime | None:
+    """The nearest future start or end of a product sale, or None (SEO.6 2b).
+
+    A sale changes the shown price at a clock time with no write; the public page cache uses this
+    to expire a page no later than that moment, so a shown price is never stale.
+    """
+    found = Product.objects.filter(sale_price_net__isnull=False).aggregate(
+        start=Min("sale_from", filter=Q(sale_from__gt=now)),
+        end=Min("sale_to", filter=Q(sale_to__gt=now)),
+    )
+    boundaries = [value for value in (found["start"], found["end"]) if value is not None]
+    return min(boundaries) if boundaries else None
 
 
 def set_product_price(
@@ -492,7 +507,8 @@ def _allow_history_delete() -> None:
 
 def delete_product(product: Product, *, ctx: AuditContext, dry_run: bool = False) -> ChangeSet:
     """Delete `product` with its variants and translations, auditing the product and each
-    variant. A product that others require as their companion is protected (ProtectedError)."""
+    variant. A product that others require as their companion is protected (ProtectedError); a
+    component of a bundle is refused with ValidationError (CAT.16: nothing deletes it silently)."""
     require_catalog_editor(ctx)
     product_changes, variant_changes = ChangeSet(), ChangeSet()
     with transaction.atomic():
@@ -501,6 +517,14 @@ def delete_product(product: Product, *, ctx: AuditContext, dry_run: bool = False
             .select_related("vendor")
             .get(pk=product.pk)
         )
+        if stored.in_bundles.exists():
+            raise ValidationError(
+                {
+                    "product": gettext(
+                        "This product is a component of a bundle: remove it there first."
+                    )
+                }
+            )
         product_changes.delete(PRODUCT_MODEL, str(stored.public_id), product_snapshot(stored))
         for variant in stored.variants.select_for_update().select_related("product__vendor"):
             variant_changes.delete(VARIANT_MODEL, str(variant.public_id), variant_snapshot(variant))

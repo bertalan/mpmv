@@ -32,7 +32,11 @@ operator's invoicing software (§Accounting connector below); the platform still
 The platform keeps its own legal duties, which are reporting and verification, not accounting:
 DAC7 reporting (CMP.1), DSA notice and action and trader traceability (CMP.5, CMP.11), the GPSR
 marketplace duties (CMP.3), the VAT records of facilitated supplies (CMP.12), and the marketplace
-checks of the Batteries Regulation, PPWR and national EPR laws (CMP.11). Obligations that belong
+checks of the Batteries Regulation, PPWR and national EPR laws (CMP.11). The CMP.12 records are a
+record-keeping duty: they are kept and given to the tax authorities on request. The platform
+produces no VAT-return data, files no OSS or IOSS return and handles no deemed-supplier VAT (owner
+decision 2026-12-07); each vendor files its own returns, and TAX.10 only exports the vendor's own
+sales for that purpose. Obligations that belong
 to the vendor are listed in the vendor obligations checklist and confirmed by the vendor under its
 own responsibility (CMP.10).
 
@@ -82,10 +86,11 @@ own responsibility (CMP.10).
   commissions of the period. The total of a period never goes below zero: an excess larger than
   the vendor's commissions of the whole period carries over to the next period as a vendor credit
   against future commissions, and no cash is paid out (owner, 2026-11-11).
-- Statement content (tax adviser opinion 2026-11-15, D-46). The operator invoices each vendor with
-  a monthly deferred summary invoice (art. 21 c. 4 D.P.R. 633/1972), issued by the 15th of the
-  following month by the operator's own invoicing program from the CMP.2 export. The statement and
-  export carry:
+- Statement content (tax adviser opinion 2026-11-15, D-46). MPMV produces a monthly commission
+  statement per vendor; the invoice for the commission is issued by the operator's accounting system,
+  outside the platform (D-46, owner decision 2026-12-07). That invoice is a monthly deferred summary
+  invoice (art. 21 c. 4 D.P.R. 633/1972), issued by the 15th of the following month from the CMP.2
+  export. The statement and export carry:
   1. the vendor's fiscal data: legal name, registered address, codice fiscale, VAT number with
      the country prefix and the VIES result (status and check date), SDI recipient code or PEC,
      and the fiscal category `IT_ORD`, `IT_FORF`, `EU_VIES` or `EXTRA_UE` (VEN.34);
@@ -193,7 +198,7 @@ class CountryWarningLanguages(Model):   # platform data: country -> accepted war
   17(3)(e) for contract evidence): contract and signature evidence, tax and DAC7 records, ledger
   entries and order records. Only data not covered by a retention duty is deleted or anonymised
   at once; the retention job anonymises the retained data when its period ends.
-- Record of processing activities and sub-processors (Stripe, carriers, email provider, the AI providers the operator enables (ING.14; a provider a vendor chooses for its own texts is that vendor's processor, the vendor being controller), hosting, geocoding providers and map tile upstream of [15](15-events.md)),
+- Record of processing activities and sub-processors (Stripe, carriers, email provider, each AI provider the operator enables as its own entry (ING.14; providers chosen by vendors appear as one generic entry, "AI provider chosen directly by the vendor (not a sub-processor of the platform)": the vendor is controller and the platform the vendor's processor for that routing only, under the CMP.42 annex), hosting, geocoding providers and map tile upstream of [15](15-events.md)),
   retention per data type, DPA.
 - No tracking pixels in emails without consent (Garante privacy, provision 284 of 2026-04-17,
   compliance from about 2026-10-29): transactional and service emails (ARC.16, CMP.10 reminders)
@@ -593,7 +598,7 @@ Seed obligations (first checklist version; staff can add more):
 | Code | Obligation | Applies to | Legal basis (Italian authority as example) |
 |---|---|---|---|
 | VAT | VAT registration in the vendor's country; OSS for EU B2C distance sales above €10,000 a year | Every vendor; OSS for EU vendors selling to other member states | Directive 2006/112/EC art. 59c and Title XII; tax authority of the vendor's country (IT: Agenzia delle Entrate) |
-| DISPATCH | Goods are dispatched from inside the EU, with no drop-shipping from outside the EU, while the platform admits only EU-established vendors (D-21) | Every vendor | Directive 2006/112/EC art. 14a(1); the platform would otherwise be the deemed supplier (CMP.13) |
+| DISPATCH | Goods are dispatched from inside the EU VAT area, with no drop-shipping from outside it (a non-EU country, or a territory outside the VAT area such as the Canary Islands), while the platform admits only EU-established vendors (D-21) | Every vendor | Directive 2006/112/EC art. 14a(1); the platform would otherwise be the deemed supplier (CMP.13) |
 | INVOICE | Issue the invoice or receipt for every sale, including the e-invoicing mandate of the vendor's country: IT SDI (B2B since 2019); BE Peppol (B2B from 2026-01-01); PL KSeF (2026-02-01 large, 2026-04-01 others, micro 2027-01-01); FR (receipt for all and issuing for large and mid-size from 2026-09-01, issuing for SMEs from 2027-09-01); DE (receipt from 2025-01-01, issuing from 2027-01-01 above €800,000 turnover and from 2028-01-01 for all); HR (B2B from 2026-01-01); intra-EU B2B e-invoicing in EN 16931 with digital reporting from 2030-07-01 (ViDA, directive (EU) 2025/516) | Every vendor | National VAT law; tax authority of the vendor's country |
 | CONSUMER | 14-day withdrawal, refunds, legal guarantee of conformity | Every vendor selling to consumers | Directive 2011/83/EU, directive (EU) 2019/771; IT: Codice del Consumo, AGCM |
 | GPSR | Manufacturer and, for non-EU manufacturers, EU responsible person data and safety information for each product | Vendors of consumer products | Regulation (EU) 2023/988; market surveillance authority (IT: MIMIT) |
@@ -661,6 +666,12 @@ Seed obligations (first checklist version; staff can add more):
   keeping the name, VAT number and country. An anonymised order exports both cells empty
   (`erased_at_anonymisation`), and its tax code and IBAN too, never today's VEN.12 profile. The tax code and the IBAN are never
   copied into the order (encrypted at rest, SEC.3): the export reads them from VEN.12.
+- **What stays and what goes (owner decision 2026-12-07).** Keeping these records is a duty of
+  every electronic interface that facilitates supplies, like DAC7 reporting, and it does not depend
+  on the deemed-supplier rule: CMP.12 keeps them and exports them to the tax authorities on
+  request. What is removed is the platform producing VAT-return data (OSS union or IOSS returns)
+  and handling deemed-supplier VAT (CMP.18): the platform files no VAT return, and the vendor's own
+  OSS return is fed by the TAX.10 data export.
 
 ### Deemed-supplier rules: decision D-21
 Under article 14a of the VAT directive the platform itself becomes the VAT supplier when a vendor
@@ -673,7 +684,12 @@ answers to Q-65 and Q-66):
 
 - **EU**: at go-live only vendors established in the EU can sell (CMP.13). Non-EU vendors (for
   example from Serbia or China) come later; the opening is designed now as P2 rows CMP.17 to
-  CMP.22 and switched on only with the tax advisor ⚖️ (L).
+  CMP.22 and switched on only with the tax advisor ⚖️ (L). Owner decision 2026-12-07: the
+  platform is not the seller, so the deemed-supplier flows are removed while every vendor is
+  established in an EU country and dispatches from inside the EU VAT area (CMP.18, D-60). The
+  rule applies only to sales by sellers not established in the EU or to imported goods ⚖️;
+  admitting non-EU vendors needs a new owner decision first. A vendor in an EU country but in a
+  territory outside the VAT area (the Canary Islands) is CMP.28's case.
 - **United Kingdom**: B2C consignments to Great Britain of £135 or less are not sold on the
   platform. The buyer sends an order request to the vendor, who completes the sale outside the
   platform (CMP.14). ⚖️ (L) The tax advisor confirms before go-live that this design is not
@@ -698,9 +714,10 @@ answers to Q-65 and Q-66):
   refuses with a clear message naming the country. Applications from other countries can still be
   received and kept. When an active vendor's registered office or permanent establishment moves
   out of the set, staff get a flag and decide.
-- Goods must also be dispatched from inside the EU: an import in a consignment of €150 or less
-  makes the platform the deemed supplier whoever the vendor is (for example an EU vendor that
-  drop-ships from a non-EU warehouse). At go-live this is a vendor declaration in the contract and
+- Goods must also be dispatched from inside the EU VAT area: an import in a consignment of €150
+  or less makes the platform the deemed supplier whoever the vendor is ⚖️ (for example an EU
+  vendor that drop-ships from a non-EU warehouse, or ships from the Canary Islands, which are in
+  Spain but outside the VAT area). At go-live this is a vendor declaration in the contract and
   a seed obligation of the CMP.10 checklist; CMP.17 later stores the ship-from country as data.
 
 ### CMP.14 — UK low-value consumer orders as vendor requests `[P1]`
@@ -736,9 +753,16 @@ answers to Q-65 and Q-66):
 
 ### CMP.15 — Swiss small-consignment counter `[P1]`
 - A running counter per calendar year of the platform's turnover from small consignments to Swiss
-  consumers: consignments whose computed Swiss import tax is CHF 5 or less, converted to CHF at the
-  Swiss tax administration's published rate, kept as data. It is measured against the CHF 100,000
-  deemed-supplier threshold of article 20a of the Swiss VAT act.
+  consumers: consignments whose computed Swiss import tax is CHF 5 or less (inclusive, computed to
+  the cent), converted to CHF at the Swiss federal tax administration's published rate, kept as
+  data. It is measured against the CHF 100,000 deemed-supplier threshold of article 20a of the
+  Swiss VAT act.
+- Destinations **Switzerland and Liechtenstein** both count: they form a single VAT and customs
+  territory (article 3 letter a of the Swiss VAT act). The value of a consignment is goods plus
+  transport, without subtracting partial refunds.
+- The legal reference date of a consignment is the date of supply (shipping or import). The yearly
+  alert counter uses the payment date, which is acceptable for an alert; the difference matters
+  only around the year boundary.
 - Alerts by email to the owner and staff at configurable levels (default 70% and 90%), once per
   level and year. The levels are changed through an audited service.
 - The response at the threshold is CMP.16.
@@ -752,29 +776,45 @@ answers to Q-65 and Q-66):
 
 ### Opening to non-EU vendors `[P2]`
 Designed now, implemented later (D-21). None of this is active at go-live: CMP.13 keeps non-EU
-vendors out until the owner, with the tax advisor, widens the allowed set. Each row is switched on
-by its own setting, off by default.
+vendors out, and the CMP.18 guard (D-60) makes `set_allowed_vendor_countries` refuse any country
+outside the EU. The guard wins over the setting: the owner cannot widen the allowed set to a
+non-EU country from the Manager. Admitting non-EU vendors needs a new owner decision, with the tax
+advisor, and then a code change that lifts the guard. Each row is switched on by its own setting,
+off by default. Owner decision 2026-12-07: no row of this section other than the CMP.18 guard (P1)
+starts without that new decision, because a seller not established in the EU selling goods already
+in the EU, or an import of €150 or less, would make the platform the deemed supplier ⚖️, against
+the principle that the platform is not the seller.
 
 - **CMP.17 — Non-EU origin in shipping.** The ship-from country is stored per shipping method or
   stock location and travels with the package to the tax and shipping engines. It decides whether a
   sale is an import or a supply of goods already in the EU. Zones, indicative delivery times and
   extra days for customs are configured per origin, on top of the shipping methods and special
   areas of SHP.12 and SHP.14.
-- **CMP.18 — Deemed-supplier VAT flows.** Covers goods already in the EU sold by a non-EU vendor
-  (article 14a(2)) and imports in consignments of €150 or less (article 14a(1), IOSS). The tax
-  engine gets a `deemed_supplier` outcome. The order snapshot records the two supplies: vendor to
-  platform, exempt under article 136a, and platform to customer at the destination rate. The VAT
-  of a deemed supply is withheld from the vendor transfer and recorded in the ledger as a
-  `deemed_vat` row. The marketplace issues no invoices: the platform produces the deemed-supplier
-  VAT data and records (the article 242a records of CMP.12, plus OSS union and IOSS return data per
-  member state and period), and the operator's accountant does the fiscal side (registration,
-  returns, payment). ⚖️ (L) Turning the flow on is an owner step with the tax advisor.
-- **CMP.19 — Imports above €150 and IOSS per order.** Before payment the buyer sees who pays
+- **CMP.18 — No deemed-supplier flows (owner decision D-60, 2026-12-07: vendors only in EU
+  countries; replaces the deemed-supplier VAT flows).** The platform is not the seller and does
+  no bookkeeping, so it never becomes the VAT supplier and produces no OSS or IOSS return data.
+  The deemed-supplier rule (article 14a) applies only to goods already in the EU sold by a seller
+  not established in the EU (article 14a(2)) and to goods imported from outside the EU VAT area
+  in consignments of €150 or less (article 14a(1)) ⚖️ (scope to be confirmed by the tax
+  advisor). While every vendor is established in the EU VAT area and dispatches from inside it,
+  neither case can arise: the tax engine has no `deemed_supplier` outcome and the ledger no
+  `deemed_vat` kind. CMP.18 makes the country part hold in code: `set_allowed_vendor_countries`
+  (CMP.13) refuses a country outside the EU with a message that a new owner decision is needed,
+  the Manager config page warns about a stored non-EU code and a system check reports it (P1 row
+  CMP.18). The guard checks countries only. A vendor established in an EU country but in a
+  territory outside the EU VAT area (the Canary Islands, and any other such TAX.7 territory)
+  passes it, so CMP.28 stops that vendor at onboarding. The checkout block is a separate P2 row,
+  CMP.43: a package dispatched from outside the EU VAT area (a non-EU country, or a TAX.7
+  territory outside the VAT area) in a consignment of €150 or less is blocked at checkout once
+  CMP.17 stores the ship-from location. Until then the DISPATCH obligation of CMP.10 covers it,
+  and the row stays deferred while every vendor is established in the EU VAT area. If non-EU
+  vendors are ever admitted, a new owner decision, with the tax advisor ⚖️ (L), comes first.
+- **CMP.19 — Imports above €150.** Before payment the buyer sees who pays
   import VAT, customs duty and the carrier's clearance fee: at delivery (DAP, the default) or
-  included in the price (DDP, flag per shipping method, shared with CMP.14). The low-value duty of
-  €3 per item and the €2 handling fee of the EU customs reform are shown where they apply. For
-  consignments of €150 or less under CMP.18, the IOSS number is recorded per order and passed only
-  to the carrier and the vendor for the customs declaration, never shown to buyers.
+  included in the price (DDP, flag per shipping method, shared with CMP.14). Consignments of €150
+  or less from outside the EU VAT area are not sold (CMP.43), so no IOSS number is recorded and
+  the €3 low-value duty and €2 handling fee of the EU customs reform never apply (owner decision
+  2026-12-07).
 - **CMP.20 — GPSR for products of non-EU manufacturers sold by non-EU vendors.** A product of a
   non-EU manufacturer needs an economic operator established in the EU (GPSR article 16, Market
   Surveillance Regulation article 4): manufacturer, importer, authorised representative or
@@ -795,7 +835,9 @@ by its own setting, off by default.
   recipient service agreement, is kept as data and checked against Stripe at review time
   (UNCERTAIN for Serbia and China). Charges and transfers stay in EUR, the payout currency and its
   conversion follow the Stripe account. A country without support keeps the vendor `on_request`
-  (the D-19 pattern) or out of the allowed set. Builds on VEN.6 and PAY.3.
+  (the D-19 pattern) or out of the allowed set. Builds on VEN.6 and PAY.3. If multi-currency is
+  enabled (D-50, [19](19-multi-currency.md)), the charge and transfer currency for a vendor whose
+  currency is not EUR is D-51 and this item is revisited in CUR.16.
 
 ### Accounting connector: data flow to invoicing software (D-48) `[P1]` (CMP.39 is P2)
 Owner decision of 2026-11-16 (D-48), extending the owner answer to Q-68 (2026-11-07). The platform
@@ -889,25 +931,40 @@ regulatory check and when the platform grows.
   (adviser opinion 2026-11-11): no PSD2 licence while every customer payment goes through Stripe Connect.
 - ViDA (directive (EU) 2025/516): Single VAT Registration from 2028-07-01, intra-EU digital
   reporting and e-invoicing from 2030-07-01, both vendor duties. The article 14a change from
-  2027-01-01 does not apply at go-live, since CMP.13 admits only EU-established vendors; CMP.18
-  handles it when non-EU vendors are admitted.
+  2027-01-01 is not expected to apply while CMP.13 admits only vendors established in the EU VAT
+  area (CMP.18, CMP.28) ⚖️ (the tax advisor confirms); admitting non-EU vendors needs a new owner
+  decision.
 - EU customs reform: a €3 duty per item on low-value consignments from 2026-07-01 (regulation (EU)
   2026/382) and a €2 handling fee per item from 2026-11-01 apply to imports only. At go-live D-21
-  admits only EU-established vendors, so they matter only after the opening to non-EU vendors
-  (CMP.19).
+  admits only EU-established vendors, and consignments of €150 or less from outside the EU are not
+  sold (the DISPATCH obligation of CMP.10, later the CMP.43 checkout block; CMP.19), so they do not
+  apply.
 
 ### CMP.28 — Vendors in special territories `[P1]` (follow-up of D-26.3, D-28)
 
 - **Madeira and the Azores** are inside the EU VAT area with their own rates (for example 22% and
   16% standard), so B2B intra-EU sales from there follow the normal VIES rules.
-- **The Canary Islands** are outside the VAT area (IGIC, 7% standard). A sale from there is an
-  export or import with customs, and for B2C there is a deemed-supplier risk.
+- **The Canary Islands** are in Spain, an EU country, but outside the EU VAT area (IGIC, 7%
+  standard). Goods sent from there into the VAT area are a VAT import, with customs formalities. A
+  B2C consignment of €150 or less from there is an import under article 14a(1), and a vendor
+  established there may count as not established in the EU for article 14a(2) ⚖️: either case
+  would make the platform the deemed supplier, which the owner decision of 2026-12-07 (CMP.18)
+  rules out. The CMP.18 guard checks countries only, so it lets a Canary Islands vendor through
+  (country ES); the onboarding gate below is what stops it, and the CMP.43 checkout block covers a
+  package dispatched from there. Whether onboarding refuses such a vendor outright or may admit one
+  after manual review is still open for the owner.
 - TAX.7's seeded territories must match this: the Canaries out, Madeira and the Azores in with
   their own rates.
 - Vendor onboarding (the CMP.13 gate) refuses an establishment in an out-of-VAT territory, or
   routes it to manual review.
-- Taxing a Madeira or Azores vendor's orders with its territory rates needs TAX.14 (vendor
-  territory in `TaxContext`); until then TAX.3 refuses such a vendor with `UnresolvedTerritory`.
+- A Madeira or Azores vendor's orders are taxed with its territory rates through TAX.14 (vendor
+  territory in `TaxContext`). A vendor established outside the VAT area (the Canaries) or in a
+  `special` territory is still refused by the tax engine with `UnresolvedTerritory`: a Canaries B2C
+  sale is an import, possibly with the platform as deemed supplier for consignments up to EUR 150
+  (Directive 2006/112/EC art. 14a(1)), and no IOSS or deemed-supplier handling exists yet (CMP.18).
+- TAX.14 reads the vendor territory from the registered office's postcode. The territory that
+  counts is where the goods leave (art. 32), so once CMP.17's ship-from location exists the vendor
+  territory must come from it.
 
 ## 11.3 Tasks
 
@@ -924,14 +981,14 @@ regulatory check and when the platform grows.
 | CMP.9 | WCAG 2.2 SC 3.3.8 (accessible authentication) on the authentication templates of CORE.4 and CORE.5: paste allowed in every password and code field, `autocomplete` tokens (`current-password`, `new-password`, `one-time-code`, `username webauthn`), passkeys offered, Turnstile without a puzzle | P1 | 3 | CORE.4, CORE.5, THM.3 | e2e test pastes a password and a TOTP code; the template lint finds the `autocomplete` tokens; Turnstile runs in managed or invisible mode |
 | CMP.10 | Vendor obligations checklist with self-attestation: versioned `VendorObligation` data with applicability rules, three answers (yes, no, in progress with date) as append-only attestations, date-based and "no" reminders with one-click links, staff flags after N unanswered reminders, optional VEN.16 consequence per obligation, staff view of open answers, seed obligations; email wording approved by counsel through CMP.24 (L); reminder emails link through CORE.15 secure action links | P1 | 24 | VEN.12, VEN.16, ARC.16, ARC.9, CORE.9, SEC.4, CORE.15 | A seed vendor sees only the obligations that apply to it; an "in progress" answer without a date is refused; changing an answer adds a row and an AuditLog entry; a "no" answer sends reminders at the configured cadence that stop when the answer becomes "in progress" or "yes"; an overdue date and N unanswered reminders flag the vendor to staff; every reminder is in the audit log and the outbox; suspension is mentioned only when a consequence is configured |
 | CMP.11 | DSA articles 30–32 (trader data, display on offers, compliance by design, buyer notification) and EPR registration checks per vendor, stream and destination country (Batteries art. 62(6), PPWR art. 45(4), DE/FR/ES national checks), vendor identification on request for product liability; per-country activation off by default, proposed by staff and approved by a platform owner, both steps audited | P1 | 19 | VEN.12, CMP.3, CMP.10, CAT.1, CMP.13 | An offer in a category mapped to an EPR stream is not sold into a country whose check is active without the vendor's registration number there; every country's check is off until a platform owner approves a staff proposal, the proposer cannot approve it, both steps are in the audit log and the setting shows who approved it and when; the trader data shows on the offer; an illegal-product decision produces the list of buyers of the last 6 months to inform |
-| CMP.12 | VAT records of facilitated supplies (art. 242a VAT directive, art. 54c Reg. 282/2011): export per vendor and period, 10-year retention outside CMP.4 erasure | P1 | 4 | ORD.2, VEN.12 | The export of a seed period holds every field of article 54c(2) and an erasure request leaves the records in place |
-| CMP.13 | Vendor establishment gate (D-21): `PlatformOperator.allowed_vendor_countries` seeded with the EU-27, changed only through an audited service with the platform owner permission; `vendor_establishment()` from the VEN.12 registered office and permanent establishment; VEN.5 activation refused outside the allowed set | P1 | 5 | VEN.5, VEN.12, ARC.7, SEC.4 | A vendor with its registered office in a non-EU country (RS, CN) and no permanent establishment in the allowed set cannot be activated and gets a clear message, while an IT vendor can; the default set is the EU-27; changing the set writes an AuditLog entry with before and after, a dry run writes nothing, and a user without the platform owner permission is refused |
+| CMP.12 | VAT records of facilitated supplies (art. 242a VAT directive, art. 54c Reg. 282/2011): export per vendor and period, 10-year retention outside CMP.4 erasure; a record-keeping duty of the platform like DAC7, independent of the deemed-supplier rule, given to the tax authorities on request; no VAT-return data (owner decision 2026-12-07) | P1 | 4 | ORD.2, VEN.12 | The export of a seed period holds every field of article 54c(2) and an erasure request leaves the records in place |
+| CMP.13 | Vendor establishment gate (D-21): `PlatformOperator.allowed_vendor_countries` seeded with the EU-27, changed only through an audited service with the platform owner permission and limited to EU countries by the CMP.18 guard (D-60: the guard wins, widening the set to a non-EU country needs a new owner decision and a code change); `vendor_establishment()` from the VEN.12 registered office and permanent establishment; VEN.5 activation refused outside the allowed set | P1 | 5 | VEN.5, VEN.12, ARC.7, SEC.4 | A vendor with its registered office in a non-EU country (RS, CN) and no permanent establishment in the allowed set cannot be activated and gets a clear message, while an IT vendor can; the default set is the EU-27; changing the set writes an AuditLog entry with before and after, a dry run writes nothing, and a user without the platform owner permission is refused |
 | CMP.14 | UK B2C consignments of £135 or less per vendor as lead-only `VendorLead` requests (D-21): checkout notice, no charge, no order, no ledger or commission, buyer contact passed to the vendor only after confirmation and logged, vendor email and vendor area entry, HMRC VAT number check for B2B, HMRC monthly rate as data, rule rows as data; DAP or DDP notice per shipping method for UK orders above £135; ⚖️ (L) tax advisor confirms the no-facilitation test before go-live | P1 | 12 | ORD.3, SHP.9, SHP.10, TAX.5 | A GB consumer cart with a £100 consignment from one vendor and a £200 one from another creates one lead and one paid order; the lead has no PaymentIntent, ledger row or commission; the vendor receives the request only after the buyer confirms the data transfer, and the transfer is in the audit log; a buyer with a valid UK VAT number pays normally; the £200 order shows the DAP notice |
-| CMP.15 | Swiss small-consignment counter: yearly turnover of consignments to Swiss consumers with import tax of CHF 5 or less, CHF rate as data, alerts to owner and staff at configurable levels (default 70% and 90% of CHF 100,000), levels changed through an audited service | P1 | 4 | ORD.2, ARC.9, ARC.16 | Seed orders above and below the CHF 5 import tax limit count correctly; crossing 70% and then 90% sends one alert each, once a year; the counter restarts on 1 January |
+| CMP.15 | Swiss small-consignment counter: yearly turnover of consignments to Swiss and Liechtenstein consumers (one VAT territory) with import tax of CHF 5 or less, CHF rate as data, alerts to owner and staff at configurable levels (default 70% and 90% of CHF 100,000), levels changed through an audited service | P1 | 4 | ORD.2, ARC.9, ARC.16 | Seed orders above and below the CHF 5 import tax limit count correctly, Liechtenstein included; crossing 70% and then 90% sends one alert each, once a year; the counter restarts on 1 January |
 | CMP.16 | Swiss threshold response, ⚖️ (L) decided with the tax advisor: Swiss VAT registration as supplier, or a Swiss row in the CMP.14 lead-only rules | P2 | 3 | CMP.14, CMP.15 | With the Swiss rule active, a Swiss consumer's small consignment becomes a lead and a larger one stays a normal order; the customer terms mention Switzerland |
-| CMP.17 | Non-EU origin in shipping: ship-from country per shipping method or stock location passed to the tax and shipping engines, zones, indicative delivery times and customs extra days per origin, built on SHP.12 and SHP.14 | P2 | 6 | SHP.3, SHP.4, SHP.12, SHP.14, CMP.13 | A package shipped from RS to IT carries its origin to the tax context and shows the customs extra days; a method without a ship-from country is refused |
-| CMP.18 | Deemed-supplier VAT flows for non-EU vendors (art. 14a(1) and (2)): `deemed_supplier` tax outcome, two-supply snapshot (art. 136a exempt vendor supply, platform supply at the destination rate), VAT withheld from the vendor transfer as a `deemed_vat` ledger row, OSS union and IOSS return data per member state and period added to the CMP.12 records, no invoices; ⚖️ (L) switched on by the owner with the tax advisor | P2 | 20 | TAX.3, TAX.10, CMP.12, CMP.17, VEN.4, PAY.3 | With the flow on, a non-EU vendor's sale of goods in an IT warehouse to a DE consumer and a €100 import to an FR consumer get the `deemed_supplier` outcome; the transfer leaves out the VAT; the ledger, the CMP.12 export and the OSS and IOSS data agree to the cent; with the flow off such a checkout is blocked |
-| CMP.19 | Imports into the EU: buyer information on import VAT, duty, carrier clearance fee, the €3 low-value duty and €2 handling fee, DAP (default) or DDP per shipping method; IOSS number recorded per order for consignments of €150 or less and passed only to the carrier and vendor | P2 | 12 | CMP.18, CMP.14, CMP.6, ORD.3 | A €300 import shows the DAP charges before payment and a DDP method shows none; a €100 IOSS consignment stores the IOSS number on the order and the shipping data, and the number never appears on buyer pages or emails |
+| CMP.17 | Non-EU origin in shipping: ship-from country per shipping method or stock location passed to the tax and shipping engines, zones, indicative delivery times and customs extra days per origin, built on SHP.12 and SHP.14; the ship-from location also replaces the registered-office postcode as the source of TAX.14's vendor territory (the departure place of art. 32 Directive 2006/112/EC) | P2 | 6 | SHP.3, SHP.4, SHP.12, SHP.14, CMP.13 | A package shipped from RS to IT carries its origin to the tax context and shows the customs extra days; a method without a ship-from country is refused; a vendor registered in mainland Portugal shipping from a Madeira location is taxed with the Madeira rate |
+| CMP.18 | EU-only vendor establishment countries, the guard (owner decision D-60, 2026-12-07; replaces the deemed-supplier VAT flows of D-21): the platform is not the seller, never becomes the VAT supplier and produces no OSS or IOSS return data; the rule (VAT directive art. 14a) applies only to sellers not established in the EU or to goods of €150 or less imported from outside the EU VAT area ⚖️ (scope confirmed by the tax advisor), so it cannot arise while every vendor is established in the EU VAT area and dispatches from inside it; the guard checks countries only, so a vendor in an EU country but in a territory outside the VAT area (the Canary Islands) is stopped by CMP.28, not here; `set_allowed_vendor_countries` (CMP.13) refuses a country outside the EU with a message that a new owner decision is needed, the Manager config page warns when the stored set holds a non-EU code, and a system check reports it; no `deemed_supplier` tax outcome and no `deemed_vat` ledger kind; admitting non-EU vendors needs a new owner decision | P1 | 3 | CMP.13 | Adding a non-EU country (for example RS) to the allowed set is refused with the message and leaves the set and the audit log unchanged; an EU country is still accepted; a stored non-EU code shows the Manager warning and the system check; the tax engine and the ledger have no deemed-supplier outcome or kind |
+| CMP.19 | Imports into the EU above €150: buyer information on import VAT, duty and carrier clearance fee, DAP (default) or DDP per shipping method; consignments of €150 or less from outside the EU VAT area are not sold (CMP.43), so no IOSS number, €3 low-value duty or €2 handling fee is handled (owner decision 2026-12-07) | P2 | 8 | CMP.18, CMP.43, CMP.14, CMP.6, ORD.3 | A €300 import shows the DAP charges before payment and a DDP method shows none; a €100 consignment from outside the EU VAT area is blocked by CMP.43 and no order stores an IOSS number |
 | CMP.20 | GPSR for non-EU vendors: EU economic operator (GPSR art. 16, Market Surveillance Regulation art. 4) with type, EU country and mandate or contract evidence on `GpsrInfo`; a non-EU vendor cannot be its own importer; listing blocked without it, pipelines included | P2 | 6 | CMP.3, CMP.13 | A non-EU vendor's product of a non-EU manufacturer without a valid EU operator cannot be published or imported, with one it shows the operator on the product page |
 | CMP.21 | DSA art. 30 trader traceability for non-EU traders (identity document, third-country trade register, checks without VIES, documents in the original language) and EU consolidated financial sanctions screening of the vendor and its legal representative at activation and on each list update, matches to staff review | P2 | 8 | CMP.11, CMP.13, ARC.9 | A non-EU test vendor cannot be activated without its article 30 data; a name on a test sanctions list blocks activation and opens a staff review; a list update re-screens active vendors |
 | CMP.22 | Stripe Connect for non-EU vendor countries: supported connected-account and cross-border payout countries (recipient service agreement) as data, EUR charges and transfers, payout currency per account; an unsupported country keeps the vendor `on_request` | P2 | 6 | VEN.6, PAY.3, CMP.13 | A vendor from a country marked unsupported cannot sell online and shows as on request; a supported cross-border country gets a recipient account and its EUR transfers reconcile with the ledger |
@@ -940,7 +997,7 @@ regulatory check and when the platform grows.
 | CMP.25 | Activation gate for platform duties (coherence check 5): an `activation` purpose in `LegalFieldRequirement` seeded with the DSA article 30 trader data (name, address, telephone, email, trade register entry where registered), the article 30(1)(e) self-certification recorded as an append-only acceptance with text hash, both checked by the VEN.5 activation next to the CMP.13 gate; DAC7 data still blocks payouts only; CMP.11 keeps the checks, display on offers and EPR | P1 | 4 | VEN.5, VEN.12, CMP.13 | An EU vendor missing its telephone, its trade register entry (when registered) or the self-certification cannot be activated and gets the reason; a complete vendor is activated; missing DAC7 data does not block activation; the self-certification row stores version, language and hash |
 | CMP.26 | GPSR follow-ups of the owner decisions 2026-11-09 (CMP.3): the checkout refuses a line whose product `apps.catalog.selling.sale_blockers` blocks for the delivery country and shows `{% product_destination_notice %}` (ORD.3, ORD.5); the product page includes the notice for the visitor's country (CAT.7); a Manager shop space page lists the vendor's products with the country languages their warnings miss (`vendor_warnings_language_gaps`, CORE.17); an in-app notice in the Manager platform space for the Catalogue and moderation role when a safety case is overdue; open points of the CMP.3 review: link the notice only to languages in which the product page is published, a composite foreign key `(product, vendor)` on `SafetyCase` as in the catalog, `no` vs `nb`/`nn` matching for Norway, and Northern Ireland (GPSR applies, ships as `GB`, not checked) | P1 | 6 | CMP.3, ORD.3, ORD.5, CAT.7, CORE.17 | A cart line with warnings only in German cannot be checked out to a French-only country and the checkout shows why, with a link to the German warnings; the same cart checks out to a German-speaking country; the vendor's Manager page lists the missing country languages; an overdue safety case shows a notice to a Catalogue and moderation user and not to a Finance user |
 | CMP.27 | Remainder of CMP.3 article 22 duties (spec 11 CMP.3: "check Safety Gate alerts and take them into account", "suspend repeat offenders after a warning", "cooperate on recalls, including contacting buyers", "rapid recall or removal procedure"): a periodic check of published products against EU Safety Gate alerts with a staff review queue; a repeat-offender rule (a warning first, then vendor suspension, with the thresholds as platform data and every step in the `AuditLog`); a recall procedure that removes or blocks the product, lists affected orders and notifies the buyers through the transactional outbox, with the working-day deadlines tracked per notice | P2 | 12 | CMP.3, CMP.26 | A Safety Gate match opens a review item; a vendor with repeated confirmed cases gets a warning and then a suspension, each audited; a recall blocks the product, lists the affected orders and sends the buyer notices once |
-| CMP.28 | Vendors in special territories (D-28, follow-up of D-26.3): Madeira and the Azores are inside the VAT area with their own rates, the Canary Islands are outside (IGIC, export or import with customs, deemed-supplier risk for B2C); TAX.7's seeded territories match this; vendor onboarding refuses an establishment in an out-of-VAT territory or routes it to manual review (CMP.13) | P1 | 5 | CMP.13, TAX.7, TAX.14, VEN.12 | A vendor with a Canary Islands establishment cannot be activated automatically (refused or sent to manual review); a vendor in Madeira or the Azores passes the gate and its orders are taxed with its territory rates through TAX.14's vendor territory (until TAX.14 lands, TAX.3 keeps refusing such a vendor with `UnresolvedTerritory`); the seeded territories show the Canaries out of the VAT area and Madeira and the Azores in |
+| CMP.28 | Vendors in special territories (D-28, follow-up of D-26.3): Madeira and the Azores are inside the VAT area with their own rates, the Canary Islands are in Spain but outside the VAT area (IGIC; goods sent from there into the VAT area are a VAT import, so a B2C consignment of €150 or less, art. 14a(1), or a vendor counted as not established in the EU, art. 14a(2) ⚖️, would make the platform the deemed supplier, which CMP.18 rules out; the CMP.18 country guard lets such a vendor through as ES, so this gate is what stops it, and whether it refuses outright or allows manual review is open for the owner); TAX.7's seeded territories match this; vendor onboarding refuses an establishment in an out-of-VAT territory or routes it to manual review (CMP.13) | P1 | 5 | CMP.13, TAX.7, TAX.14, VEN.12 | A vendor with a Canary Islands establishment cannot be activated automatically (refused or sent to manual review); a vendor in Madeira or the Azores passes the gate and its orders are taxed with its territory rates through TAX.14's vendor territory (a vendor established in the Canaries or in a `special` territory is still refused by the tax engine with `UnresolvedTerritory`); the seeded territories show the Canaries out of the VAT area and Madeira and the Azores in |
 | CMP.29 | Order retention jobs (D-29, D-30, D-31) on the ORD.2 scrub service, scheduled in the business time zone with dry-run reports and an `AuditLog` entry per run, following the `privacy_status` states: `active` to `restricted_tax_only` after the active phase (setting, default 24 months), dropping the non-fiscal fields (carrier phone, delivery notes) on entry; `restricted_tax_only` to `anonymized` from the day after `tax_retention_until`, and at once for orders never paid (draft, payment failed), with fixed placeholders and deletion of transport-proof files that hold names or signatures from the private bucket, keeping amounts, countries, dates, rates and nature codes; no job touches the fiscal fields before its period | P1 | 10 | ORD.2, CMP.4, ARC.9, ARC.27 | With a frozen clock a seed order is `active` at 23 months, `restricted_tax_only` at 25 months (setting changed in the test) with the carrier phone and delivery notes dropped, keeps the fiscal fields until 31 Dec of year 10, is still `restricted_tax_only` on that day and `anonymized` on the day after with amount, country, rate and nature code intact; a draft and a payment-failed order are anonymised at once; a transport-proof file with a name is deleted; ledger, payout and CMP.12 totals are identical before and after anonymisation; `dry_run` changes nothing and lists the orders; each run is in the `AuditLog`; the immutability trigger still refuses a direct update |
 | CMP.30 | Customer account erasure (D-30; spec 02 covers only the vendor-owner flow of Q-16, so CORE has no task for it): a customer-area web flow with a POST confirm and re-authentication, a verified-email request for guests; always accepted, never refused with an error: login blocked, marketing removed, saved carts, addresses, payment methods, preferences and logs deleted, the profile anonymised, concluded orders moved to `restricted_tax_only` at once and never otherwise touched; with open orders (in shipment, return or withdrawal window, open dispute) the rest completes automatically when the last one closes and the user is told so; the confirmation email goes out before the address is removed with the article 17(3)(b) wording as a translatable template; third parties (email provider) revoked; audited | P1 | 10 | CMP.4, ORD.2, ORD.11, ORD.14, ARC.16 | A customer with two concluded orders erases: profile anonymised, cart, addresses and preferences gone, email unsubscribed, both orders `restricted_tax_only` with their amounts unchanged, confirmation email sent before the address is removed and stating the retention period; a guest erases through a verified-email request; a customer with an open order is accepted, blocked from login, and the erasure completes when the order closes; no refusal path; the audit entry holds no personal data |
 | CMP.31 | Privacy-policy retention line (D-29, D-30) as a CMS-managed legal text requirement: the `LegalPage` privacy policy must contain "order, billing, shipping and VAT-validation data are kept 10 years from the close of the fiscal year…" with the legal basis and the account-erasure behaviour (orders kept restricted for the legal period), in all five languages; the period shown comes from the same setting as the CMP.29 jobs; wording approved through CMP.24 (L) | P1 | 2 | CMS.5, I18N.9, CMP.24, CMP.4 | The privacy page of a seed site renders the retention line in each language with the configured years; publishing the privacy page without the line is refused by the release check; the line text is an (L) text needing CMP.24 approval |
@@ -953,3 +1010,5 @@ regulatory check and when the platform grows.
 | CMP.39 | Accounting connector, platform side (owner decision 2026-11-16, D-48; §Accounting connector): the commission statements (CMP.2) and the plan-fee statements (VEN.19) in the CMP.23 formats (CSV, TSV, JSON, UBL-like XML labelled not an invoice) with the CMP.35 mappings; read through `/api/v1/accounting/platform/statements` with the CMP.36 cursor on a platform key (no vendor) with scope `accounting:platform:read`, issued only by the platform owner; a monthly bundle per period (one archive with every vendor's statements and a summary) for the operator's accountant, ready by the 5th of the following month so the CMP.2 summary invoices can be issued by the 15th; downloads and key issuance audited | P2 | 8 | CMP.2, VEN.19, CMP.35, CMP.36 | A seed period's bundle holds one statement per vendor in the four formats and its totals match the ledger and the CMP.2 statements to the cent; a plan-fee statement maps to the same fields as the CMP.2 commission lines; a vendor key gets 403 on the platform routes and a platform key without the scope gets 403; the cursor returns a statement corrected after issue as a new version; every file carries the non-fiscal label and no invoice number; downloads are in the `AuditLog` |
 | CMP.40 | Placeholder publish guard for terms versions (lane-a 2026-11-17, after the "[x]" cited in vendor clause (l), D-47; spec 11 §CMP.24): a vendor contract version (VEN.13) or a customer-terms version cannot be published or approved (CMP.24) while any of its language texts contains an unresolved placeholder; the patterns are a configurable list (default `[x]`, `[X]`, `[Nome Piattaforma]`, `[ID]`), the VEN.13 merge-field syntax is ignored, and the refusal names the text, the language and each match | P1 | 3 | VEN.13, CMP.24 | Publishing a vendor-terms or customer-terms version whose text in any language contains "[x]", "[X]", "[Nome Piattaforma]" or "[ID]" is refused with the text, language and match named, and a test pins it; a pattern added to the configured list is refused the same way; a version with only merge fields and no placeholder publishes; the CMP.5 clause (l) text cites "(m)" and passes |
 | CMP.41 | Trader contact in the withdrawal information (owner decision 2026-11-19, German model withdrawal information, Art. 246a EGBGB Anlage 1 Gestaltungshinweis 2, model form Anlage 2; follow-up of CMP.6 and of the I18N model-text PR #832 point 3): each seller is a separate contract, so the withdrawal pages, the checkout legal recap (ORD.17) and the order confirmation page and per-seller confirmation email (the durable medium the withdrawal text points to) give per seller the trader name, the geographic address (registered office), the telephone and the email, from one pure helper; a phone number is required for every seller at onboarding (owner decision 2026-11-22, superseding the optional phone of 2026-11-19), so the withdrawal information always shows one and no number is ever invented | P1 | 3 | CMP.6, ORD.17 | Integration tests: the withdrawal acknowledgement page, the legal step, the confirmation page and the confirmation email show the address, phone and email per seller; a seller without a phone shows no phone line and keeps the address and email; the new strings are translated into it, de, fr and es |
+| CMP.42 | Vendor data processing annex for the vendor-chosen AI provider (counsel 2026-11-30, ING.14): an art. 28 GDPR annex to the vendor terms in which the platform is the vendor's processor only for routing enrichment calls to the provider the vendor chose and for keeping its key encrypted, while for everything else platform and vendor stay independent controllers; it states subject matter, duration, data (product data and, for EVT.18 translation drafts, the vendor's event texts; personal data only as point (n).3 allows), instructions with the duty to warn of an unlawful one (art. 28(3) last subparagraph), confidentiality, art. 32 security, the platform's own hosting as its sub-processor under a general authorisation with notice, assistance, breach notice (art. 33(2)), deletion of the key at the end, and audits; the vendor-chosen provider is never the platform's sub-processor; counsel approved both the Italian wording of vendor-terms clause (n) and of this annex on 2026-11-30 (the CMP.24 approval records are per language and separate: IT approved; EN, DE, FR and ES pending translator review; general authorisation compliant with art. 28(2); the text archive stays for the contract term as part of the catalogue service; the annex is a legal duty with no onerous clause, so it needs no second signature and acceptance of clause (n) is enough); counsel approved the same day, Italian only, the extension of clause (n) and the annex to the vendor's event texts (EVT.18), which enters the first published version; the text is versioned per language with a CMP.24 approval record and accepted together with clause (n) (ING.14) | P2 | 2 | CMP.24 | The vendor terms version carrying clause (n) links the annex in the five languages, each with its CMP.24 approval record; the ING.14 acceptance screen shows the annex and the stored acceptance records the annex version; no annex text contains a placeholder |
+| CMP.43 | Checkout block for imports of €150 or less (owner decision D-60, 2026-12-07; split from CMP.18; stays deferred while every vendor is established in the EU VAT area and dispatches from inside it): once CMP.17 stores the ship-from location, a package dispatched from outside the EU VAT area (a non-EU country, or a TAX.7 territory outside the VAT area such as the Canary Islands, matched on the ship-from country and postcode) in a consignment of €150 or less (the import and IOSS case, VAT directive art. 14a(1) ⚖️) is blocked at checkout with a message, using the ORD.43 block codes; until then the DISPATCH obligation of CMP.10 covers it | P2 | 3 | CMP.17, CMP.18, ORD.43, TAX.7 | A €100 package shipped from RS to IT is blocked at checkout with a message and the other vendors' packages are unchanged; a €100 package shipped from a Canary Islands postcode (ES 35xxx) to IT is blocked the same way; a €200 package from RS is not blocked by this rule; a package dispatched from inside the EU VAT area (mainland ES, Madeira) is never blocked |

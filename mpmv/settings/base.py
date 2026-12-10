@@ -1,7 +1,9 @@
 """Settings shared by every environment."""
 
 import os
+import tempfile
 from pathlib import Path
+from typing import Any
 
 import dj_database_url
 import django_stubs_ext
@@ -135,6 +137,9 @@ MIDDLEWARE = [
     "apps.fitment.middleware.GarageSignOutMiddleware",  # FIT.6: the garage cookie at sign-out
     "django.middleware.locale.LocaleMiddleware",
     "apps.core.middleware.LanguageRedirectMiddleware",  # retired language prefixes (I18N.15)
+    # SEO.6: anonymous CMS pages from the cache. After Locale (the key has the language), before
+    # CSRF, authentication and messages (a hit costs no query and holds nothing per request).
+    "apps.seo.middleware.PageCacheMiddleware",
     # OPS.5: the Django admin answers the normal 404 outside the networks; before CommonMiddleware
     # so `/django-admin` gets no slash redirect, after Locale and Theme for the normal 404 page.
     "apps.core.middleware.AdminNetworkAllowlistMiddleware",
@@ -214,6 +219,11 @@ MFA_LOGIN_URL = LOGIN_URL  # /account/login/: the django-admin login is loopback
 # its own, and Continue POSTs allowed per client IP every 15 minutes.
 ACTION_LINK_MAX_AGE = 72 * 3600  # seconds
 ACTION_LINK_RATE_LIMIT = 30
+# CORE.33: customer password reset. A link lives one hour; limits per 15 min (IP) and per hour
+# (address, silent so a real and an unknown address look alike).
+PASSWORD_RESET_TIMEOUT = 3600  # seconds
+PASSWORD_RESET_IP_LIMIT = 10
+PASSWORD_RESET_EMAIL_LIMIT = 3
 # Vendor claim (VEN.24): validity of a claim link, wrong VAT numbers or TINs before the claim
 # locks (staff then regenerate the link), and claim-page POSTs allowed per IP every 15 minutes.
 VENDOR_CLAIM_LINK_MAX_AGE = 72 * 3600  # seconds
@@ -546,6 +556,30 @@ STATICFILES_FINDERS = [
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Anonymous page cache (SEO.6, docs/dev/page-cache.md), OFF unless MPMV_PAGE_CACHE=1. Cached HTML
+# never sits in a web-served folder (MEDIA_ROOT, STATIC_ROOT): own directory
+# `<tmp>/mpmv-page-cache` (the production root is read-only; /tmp is a tmpfs, /app is not).
+# Files are shared by every gunicorn worker and the task worker, so a global purge
+# reaches every process without Redis (ADR-0001). The production volume is part of slice 3.
+CACHES: dict[str, dict[str, Any]] = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "pagecache": {
+        "BACKEND": "apps.seo.page_cache.LazyFileBasedCache",
+        "LOCATION": env_str("MPMV_PAGE_CACHE_DIR", "")
+        or str(Path(tempfile.gettempdir()) / "mpmv-page-cache"),
+        "OPTIONS": {"MAX_ENTRIES": 500, "CULL_FREQUENCY": 4},
+    },
+}
+PAGE_CACHE_ENABLED = env_bool("MPMV_PAGE_CACHE", default=False)
+# Safety net for content that changes without a purge (slice 2 wires the purges).
+PAGE_CACHE_SECONDS = env_int("MPMV_PAGE_CACHE_SECONDS", 300)
+PAGE_CACHE_MAX_BYTES = 256 * 1024  # 500 entries of at most 256 KiB: about 128 MiB worst case
+# Only the Wagtail page tree is cached.
+PAGE_CACHE_URL_NAMES = ("home", "wagtail_serve")
+# Besides the session and CSRF cookies: flash messages, the consent choice (SEO.5) and the garage
+# (FIT.12): a visitor with one of them never reads or fills the cache.
+PAGE_CACHE_BYPASS_COOKIES = ("messages", "mpmv_consent", "mpmv_garage")
+
 # HTTP hardening shared by every environment (SEC.1, spec 12 SEC.3). Transport-only settings
 # (HSTS, HTTPS redirect, Secure cookies) live in live.py, since dev runs over plain HTTP.
 # Strict CSP without 'unsafe-inline': inline code needs the per-request nonce
@@ -654,6 +688,14 @@ GEOCODING_USER_WINDOW = 60  # seconds
 # Who may use "Find coordinates" besides staff: dotted `check(user) -> bool` paths, so that core
 # does not import the vendors app.
 GEOCODING_ACCESS_POLICIES: list[str] = ["apps.vendors.services.is_vendor_member"]
+
+# AI text enrichment (ING.5, D-13): which `TextEnricher` runs. "fake" (the default, also in tests
+# and local runs) never leaves the machine; "gemini" calls the API with the key from the
+# environment only. Other providers are ING.14.
+INGEST_ENRICHER = env_str("MPMV_INGEST_ENRICHER", "fake")
+INGEST_GEMINI_API_KEY = env_str("MPMV_INGEST_GEMINI_API_KEY", "")
+INGEST_GEMINI_MODEL = env_str("MPMV_INGEST_GEMINI_MODEL", "gemini-2.0-flash")
+INGEST_ENRICH_TIMEOUT = 20.0  # seconds per provider call
 
 # Maps (EVT.13, spec 15 "Maps"): the Leaflet tile URL template, its attribution and the view of
 # a map without a point (latitude, longitude, zoom). The tiles come from the EVT.14 proxy on the
