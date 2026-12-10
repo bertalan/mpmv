@@ -62,6 +62,6 @@ def test_a_harmless_query_string_is_kept(client: Client, url: str) -> None:
     """The POST switcher of a signed-in user keeps a harmless query; an anonymous visitor's plain
     links never carry the request's query (SEO.6 3/3), so `/` is read signed in."""
     if url == "/":
-        client.force_login(UserFactory())
+        client.force_login(UserFactory.create())
     response = client.get(url + "?utm_source=mail")
     assert any("utm_source=mail" in value for value in _next_values(response.content.decode()))
