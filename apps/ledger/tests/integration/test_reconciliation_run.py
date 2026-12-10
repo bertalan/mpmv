@@ -21,7 +21,7 @@ from apps.core.tests.factories import PlatformOperatorFactory
 from apps.ledger import engine, reconciliation, services
 from apps.ledger import reconciliation_engine as rec
 from apps.ledger import tasks as ledger_tasks
-from apps.ledger.models import ReconciliationRun, RefundChannel
+from apps.ledger.models import LedgerEntry, ReconciliationRun, RefundChannel
 from apps.ledger.tests.factories import (
     ReconciliationAnomalyFactory,
     ReconciliationRunFactory,
@@ -228,6 +228,86 @@ def test_a_reversal_is_matched_with_its_parent_transfer() -> None:
     run = ReconciliationRun.objects.get()
     assert run.matched == 1
     assert [a.kind for a in run.anomalies.all()] == [rec.REVERSAL_PARENT_MISMATCH]
+
+
+def late_linked_reversal(provider: FakePaymentProvider) -> tuple[str, str, str]:
+    """A transfer and a reversal line posted without a reference whose provider reference a
+    later retry linked through `EntryExternalRef` (PAY.8, `services.link_external_ref`)."""
+    vendor, account, tr, trr = VendorFactory.create(), ref("acct"), ref("tr"), ref("trr")
+    sub = VendorOrderFactory.create(vendor=vendor)
+    services.record_entry(
+        vendor,
+        kind=engine.TRANSFER,
+        amount=Decimal("-20.00"),
+        idempotency_key=f"order-paid:{sub.public_id}:{engine.TRANSFER}",
+        ctx=CTX,
+        vendor_order=sub,
+        external_ref=tr,
+        gateway_account=account,
+    )
+    key = ref("refund-test")
+    services.record_entry(
+        vendor,
+        kind=engine.TRANSFER_REVERSAL,
+        amount=Decimal("5.00"),
+        idempotency_key=key,
+        ctx=CTX,
+        vendor_order=sub,
+        gateway_account=account,
+    )
+    services.link_external_ref(LedgerEntry.objects.get(idempotency_key=key), trr, ctx=CTX)
+    return tr, trr, account
+
+
+def test_a_reversal_whose_reference_was_linked_later_is_matched() -> None:
+    provider = FakePaymentProvider()
+    tr, trr, account = late_linked_reversal(provider)
+    provider.simulate_movement(movement(tr, account, "20.00"))
+    provider.simulate_movement(
+        movement(trr, account, "5.00", kind=MovementKind.REVERSAL, transfer_ref=tr)
+    )
+
+    reconciliation.run_reconciliation(now=timezone.now() + TOMORROW, provider=provider)
+
+    run = ReconciliationRun.objects.get()
+    assert (run.matched, list(run.anomalies.all())) == (2, [])
+
+
+def test_a_late_linked_reversal_outside_the_window_is_read_by_its_linked_reference() -> None:
+    """The provider lists the reversal tonight; the ledger line is older than the lookback, so
+    only its linked reference brings it into the run."""
+    provider = FakePaymentProvider()
+    tr, trr, account = late_linked_reversal(provider)
+    night = timezone.now() + 10 * TOMORROW
+    provider.simulate_movement(
+        movement(
+            trr,
+            account,
+            "5.00",
+            kind=MovementKind.REVERSAL,
+            transfer_ref=tr,
+            created_at=night - 1.5 * TOMORROW,
+        )
+    )
+
+    reconciliation.run_reconciliation(now=night, provider=provider)
+
+    run = ReconciliationRun.objects.get()
+    assert (run.matched, list(run.anomalies.all())) == (1, [])
+
+
+def test_linked_references_are_read_without_a_query_per_entry(
+    django_assert_num_queries: Any,
+) -> None:
+    provider = FakePaymentProvider()
+    linked = [late_linked_reversal(provider) for _ in range(3)]
+    now = timezone.now()
+
+    with django_assert_num_queries(3):  # pending refunds, entries, parent transfers
+        rows = reconciliation._ledger_rows(now - TOMORROW, now + TOMORROW, set())
+
+    reversals = {r.ref: r.transfer_ref for r in rows if r.kind == engine.TRANSFER_REVERSAL}
+    assert reversals == {trr: tr for tr, trr, _ in linked}
 
 
 class NoListing:

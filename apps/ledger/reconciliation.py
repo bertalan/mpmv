@@ -34,7 +34,7 @@ from apps.payments.engine import (
     TransferMovementReader,
 )
 
-from . import engine
+from . import engine, services
 from . import reconciliation_engine as rec
 from .models import LedgerEntry, ReconciliationAnomaly, ReconciliationRun, Refund
 
@@ -136,24 +136,28 @@ def _ledger_rows(
         )
     ]
     entries = list(
-        LedgerEntry.objects.filter(kind__in=rec.KINDS).filter(
+        LedgerEntry.objects.filter(kind__in=rec.KINDS)
+        .filter(
             Q(created_at__gte=since, created_at__lt=until)
             | Q(external_ref__in=provider_refs)
+            | Q(late_external_ref__external_ref__in=provider_refs)
             | Q(idempotency_key__in=pending_keys)
         )
+        .select_related("late_external_ref")
     )
     reversed_orders = {e.vendor_order_id for e in entries if e.kind == engine.TRANSFER_REVERSAL}
-    parents: dict[int | None, str] = dict(
-        LedgerEntry.objects.filter(
+    parents: dict[int | None, str] = {
+        t.vendor_order_id: services.effective_external_ref(t)
+        for t in LedgerEntry.objects.filter(
             kind=engine.TRANSFER, vendor_order_id__in=reversed_orders
-        ).values_list("vendor_order_id", "external_ref")
-    )
+        ).select_related("late_external_ref")
+    }
     pending = set(pending_keys)
     return [
         rec.LedgerMovement(
             entry_id=str(e.public_id),
             kind=e.kind,
-            ref=e.external_ref,  # PAY.8 (#1228): switch to `services.effective_external_ref`
+            ref=services.effective_external_ref(e),  # PAY.8: own or later-linked reference
             account_ref=e.gateway_account,
             amount=e.amount,
             currency=e.currency,
