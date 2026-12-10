@@ -104,7 +104,11 @@ HOMES = ("/", "/it/", "/de/", "/fr/", "/es/")
 
 
 def _next_values(html: str) -> list[str]:
-    return re.findall(r'name="next" value="([^"]*)"', html)
+    """Where the switcher goes: the hidden `next` of the POST forms (signed-in users) and the
+    `href` of the plain GET links (anonymous visitors, SEO.6 3/3)."""
+    forms = re.findall(r'name="next" value="([^"]*)"', html)
+    plain = re.findall(r'<a (?:class="language-menu__item" )?href="([^"]*)" lang="[a-z-]+"', html)
+    return forms + plain
 
 
 @pytest.mark.parametrize("theme", ["base", "ride"])

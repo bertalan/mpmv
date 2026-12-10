@@ -6,9 +6,8 @@ visitors never touch it. This page is the SEO.6 decision record and the contract
 
 SEO.6 ships in slices: 1/3 the rules, the store and the middleware; 2/3 the purges (publish,
 unpublish, move, locale, view restrictions, vendor storefronts and events); 3/3 the language
-switcher without a form (held, see below), the production volume and the switch-on. Until 3/3 every real page
-carries a CSRF token from the switcher form, so the rules below store nothing: that is the safe
-direction, and the test `test_a_real_page_with_a_form_token_is_served_and_never_stored` pins it.
+switcher without a form for anonymous visitors (see "Language switcher"), which makes the real
+pages storable. The production switch-on is not part of the code slices (see "Not here yet").
 
 ## Decision: mirror the rules of wagtail-cache, do not add the package (D-36)
 
@@ -93,9 +92,8 @@ Stored and served pages send `Cache-Control: public, max-age=0, must-revalidate`
 A Django `FileBasedCache` (alias `pagecache`) in `<tmp>/mpmv-page-cache` (the image root is read-only, `/tmp` is a tmpfs), outside `MEDIA_ROOT` and
 `STATIC_ROOT`. It pickles entries: never expose the directory and never share it with an untrusted
 writer. A purge reaches every process through the PostgreSQL generation, so the web and the task
-worker do not need to share the directory for correctness; sharing it (one volume, part of 3/3) only
-saves duplicate renders. **Do not set `MPMV_PAGE_CACHE=1` on STAGE before 3/3**: until then it costs a lookup per
-anonymous page and stores nothing. A cache that cannot be read or written is a miss, never an error. Bounded by
+worker do not need to share the directory for correctness; sharing it (one volume in both containers, part of 3/3) only
+saves duplicate renders. **Do not set `MPMV_PAGE_CACHE=1` on STAGE before the switch-on gates below are met.** A cache that cannot be read or written is a miss, never an error. Bounded by
 `MAX_ENTRIES` 500 and 256 KiB per entry (about 128 MiB at most).
 
 Memory: the worst case is `PAGE_CACHE_MAX_BYTES` x `MAX_ENTRIES`, about 128 MiB of tmpfs (RAM) per
@@ -192,11 +190,24 @@ boundary). If `next_sale_boundary` shows up in the slow-query log, add a partial
 Things that change a page without one of these calls **rely on the lifetime** (300 s): categories
 edited without publishing.
 
+## Language switcher
+
+An anonymous visitor's switcher is plain `<a href>` links (SEO.6 3/3), so the page carries no CSRF
+token from it and no `Vary: Cookie`, and can be stored. Each link is built on the server from the
+page's own translated URLs (`language_links` in `apps/cms/templatetags/cms_tags.py`): never the
+request's query string, `next` or the Referer. An untranslated object, a request that matched no
+route (404, CSRF failure) and a secret-bearing URL lead to the target language's home (no notice:
+it needs the session). Signed-in users and the Manager keep the CSRF POST to `switch_language`,
+which also stores the preference. Other forms on a page (for example the consent banner, a search
+or newsletter form) still carry their own token and still keep that page out of the cache.
+
 ## Not here yet
 
-The language switcher without a form (3/3, held for I18N.22 and a lane-a decision) and the
-production volume. The LCP target (< 2.5 s on a product page) is measured on STAGE after
-switch-on: a follow-up note, not part of the code slices.
+The cache is **not switched on** in production settings. Gates before switch-on (#1170): a real
+cache-hit test through the middleware stack with no nonce in the hit; a shared cache directory or
+backend for the task worker (two hosts need a shared backend: deploy note and system check); the
+port stays in the key; a disallowed Host is logged without a traceback; `X-Page-Cache` only on
+CMS routes; a slice for responsive renditions, the CWV budget and LCP < 2.5 s (measured on STAGE).
 
 ## Tests
 

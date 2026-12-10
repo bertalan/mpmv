@@ -120,7 +120,7 @@ def test_the_header_has_the_language_switcher(rendered_page: tuple[str, list[str
     label = translated("Language")
     assert re.search(rf'<nav class="language-switcher" aria-label="{label}"', header)
     for code in (primary_language(), other_language()):
-        assert f'name="language" value="{code}"' in header
+        assert f'lang="{code}"' in header  # a link, or a form button for a signed-in user
 
 
 def test_the_help_link_sits_in_the_header_and_the_footer(

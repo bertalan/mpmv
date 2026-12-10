@@ -12,6 +12,7 @@ import pytest
 from django.test import Client
 from pytest_django.fixtures import Settings
 
+from apps.accounts.tests.factories import UserFactory
 from apps.cms.services import seed_site
 from tests.i18n import language_prefix, other_language
 
@@ -26,7 +27,11 @@ QUERIES = (
 
 
 def _next_values(html: str) -> list[str]:
-    return re.findall(r'name="next" value="([^"]*)"', html)
+    """Where the switcher goes: the hidden `next` of the POST forms and, for an anonymous visitor
+    (SEO.6 3/3), the `href` of the plain GET links."""
+    forms = re.findall(r'name="next" value="([^"]*)"', html)
+    plain = re.findall(r'<a (?:class="language-menu__item" )?href="([^"]*)" lang="[a-z-]+"', html)
+    return forms + plain
 
 
 @pytest.fixture(autouse=True)
@@ -54,5 +59,9 @@ def test_a_secret_in_the_query_string_is_not_echoed(
 
 @pytest.mark.parametrize("url", ["/", "/account/login/"])
 def test_a_harmless_query_string_is_kept(client: Client, url: str) -> None:
+    """The POST switcher of a signed-in user keeps a harmless query; an anonymous visitor's plain
+    links never carry the request's query (SEO.6 3/3), so `/` is read signed in."""
+    if url == "/":
+        client.force_login(UserFactory.create())
     response = client.get(url + "?utm_source=mail")
     assert any("utm_source=mail" in value for value in _next_values(response.content.decode()))
