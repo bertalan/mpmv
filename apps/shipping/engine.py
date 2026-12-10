@@ -30,6 +30,7 @@ from apps.core.postcodes import (
     parse_postcode_pattern,
     split_country_qualifier,
 )
+from apps.shipping import provinces
 
 # "Rest of the world" in `ShippingZone.countries`: only alone, and only as a last resort.
 WORLD: Final = "*"
@@ -210,18 +211,7 @@ def zone_match(zone: ZoneSnap, dest: Destination) -> Specificity | None:
     if not (zone.is_world or in_countries or in_groups):
         return None
     if zone.parsed_patterns or zone.states:
-        code = normalize_postcode(dest.postcode)
-        if code and any(
-            pattern.country in ("", dest.country) and pattern.matches_normalized(code)
-            for pattern in zone.parsed_patterns
-        ):
-            return Specificity.POSTCODE
-        if dest.state and any(
-            country in ("", dest.country) and state == dest.state
-            for country, state in zone.parsed_states
-        ):
-            return Specificity.PROVINCE
-        return None
+        return _narrowed_match(zone.parsed_patterns, zone.parsed_states, dest)
     if in_countries:
         return Specificity.COUNTRY
     if in_groups:
@@ -455,14 +445,29 @@ def area_match(area: SpecialAreaSnap, dest: Destination) -> Specificity | None:
     qualified entry (`PT:9000..9999`, `IT:SS`) applies to its own country only."""
     if dest.country not in area.countries:
         return None
+    return _narrowed_match(area.parsed_patterns, area.parsed_states, dest)
+
+
+def _narrowed_match(
+    patterns: Iterable[PostcodePattern], states: Iterable[tuple[str, str]], dest: Destination
+) -> Specificity | None:
+    """The one rule of zones and special areas narrowed by postcodes and provinces: POSTCODE when
+    the postcode matches a pattern of `dest`'s country, else PROVINCE when the province is listed
+    and the postcode does not contradict it (ORD.42), else None. A postcode that matches no
+    pattern still lets an agreeing province match (a postcode the platform cannot check, such as
+    a malformed one, falls back to the province: never priced as the cheaper mainland)."""
     code = normalize_postcode(dest.postcode)
-    if code and any(
-        pattern.matches_normalized(code) for pattern in _patterns_for(area.parsed_patterns, dest)
-    ):
+    if code and any(pattern.matches_normalized(code) for pattern in _patterns_for(patterns, dest)):
         return Specificity.POSTCODE
-    if dest.state and dest.state in _states_for(area.parsed_states, dest):
+    if _province_usable(dest) and dest.state in _states_for(states, dest):
         return Specificity.PROVINCE
     return None
+
+
+def _province_usable(dest: Destination) -> bool:
+    """True when `dest` has a province its postcode does not contradict (ORD.42): the shipping
+    price follows where the parcel goes, never a province typed against the postcode."""
+    return bool(dest.state) and not provinces.contradicts(dest.country, dest.postcode, dest.state)
 
 
 def _patterns_for(patterns: Iterable[PostcodePattern], dest: Destination) -> list[PostcodePattern]:
@@ -646,11 +651,14 @@ _MESSAGES: Final = {
 
 @dataclass(frozen=True)
 class PackageLine:
-    """A line of a package: unit weight in kg, quantity and the line's net goods value."""
+    """A line of a package: unit weight in kg, quantity, the line's net goods value and its
+    consumer gross (VAT included, before any coupon), the base of the free-shipping threshold
+    (SHP.17)."""
 
     weight_kg: Decimal
     quantity: int
     net_goods: Decimal
+    gross_goods: Decimal
 
 
 @dataclass(frozen=True)
@@ -668,8 +676,15 @@ class VendorPackage:
 
     @property
     def goods_net(self) -> Decimal:
-        """Net goods value, the base of the free-shipping threshold."""
+        """Net goods value, VAT excluded."""
         total = sum((line.net_goods for line in self.lines), ZERO_AMOUNT)
+        return total.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+    @property
+    def goods_gross(self) -> Decimal:
+        """Consumer gross goods value (each line at its own rate, summed per line), before any
+        coupon: the base of the free-shipping threshold (spec rule 6, SHP.17)."""
+        total = sum((line.gross_goods for line in self.lines), ZERO_AMOUNT)
         return total.quantize(_CENT, rounding=ROUND_HALF_UP)
 
 
@@ -818,6 +833,14 @@ def _band_for(method: MethodSnap, weight: Decimal, default_policy: str) -> BandS
     return NO_BAND
 
 
+def free_shipping_applies(threshold: Decimal | None, goods_gross: Decimal) -> bool:
+    """Whether a method's free-shipping threshold is met (SHP.17): the package's consumer gross
+    goods total, VAT included and before any coupon, is equal to or above the threshold. The one
+    comparison every caller (quote, cart, checkout, feed) shares; a method without a threshold
+    is never free."""
+    return threshold is not None and goods_gross >= threshold
+
+
 def _price_method(
     method: MethodSnap, package: VendorPackage, dest: Destination, cfg: ShippingConfigSnap
 ) -> _Priced:
@@ -836,7 +859,7 @@ def _price_method(
             return _Priced(blocked=OVER_MAX_WEIGHT)
         return _Priced(quote=OVER_MAX_WEIGHT if band == QUOTE else NO_BAND)
     threshold = method.free_shipping_threshold
-    free = threshold is not None and package.goods_net >= threshold
+    free = free_shipping_applies(threshold, package.goods_gross)
     base = ZERO_AMOUNT if free else band.price
     min_days, max_days = method.min_delivery_days, method.max_delivery_days
     indicative = False

@@ -123,8 +123,8 @@ MAX_PREFIX_LENGTH = 14  # number = prefix + "YYYY-" + 6+ digits must fit in 32 c
 
 
 def _year_and_prefix(now: dt.datetime | None) -> tuple[int, str]:
-    """The numbering year is the business year (`business_tz()`, ARC.27; Europe/Rome), so an
-    order placed at 00:30 on 1 January in Rome starts the new year even when UTC says 31 Dec."""
+    """The numbering year is the business year (`business_tz()`, ARC.27), so with the operator
+    in Rome an order placed at 00:30 on 1 January starts the new year even when UTC says 31 Dec."""
     prefix = str(getattr(settings, "ORDER_NUMBER_PREFIX", ""))
     if len(prefix) > MAX_PREFIX_LENGTH:
         raise ImproperlyConfigured(
@@ -423,6 +423,7 @@ def create_order(
                 line.save()
             if order.paid_at is not None:  # a legacy paid order; others get v1 when paid
                 versions.create_version_one(sub, lines)
+        order.refresh_from_db(fields=["tax_retention_until"])  # v1's tax date (CMP.12)
         changeset = changes()
         audit_changes(changeset, ctx=ctx, action="orders.create")
     return order, changeset
@@ -446,6 +447,7 @@ def _write_version_one(order: Order, changeset: ChangeSet) -> None:
         changeset.create(
             "orders.vendororderversion", str(version.public_id), versions.audit_snapshot(version)
         )
+    order.refresh_from_db(fields=["tax_retention_until"])  # v1's tax date moved it (CMP.12)
 
 
 def transition_order(
@@ -1278,7 +1280,7 @@ def start_payment(order: Order, *, ctx: AuditContext, dry_run: bool = False) -> 
         return ""
     try:
         started = import_string(starter)(
-            order_ref=order.transfer_group or order.number,
+            order_ref=payment_order_ref(order),
             amount=order.grand_total,
             currency=CURRENCY,
             idempotency_key=f"order-{order.public_id}",
@@ -1455,6 +1457,12 @@ def _decrement_stock(order: Order, *, ctx: AuditContext) -> None:
         )
     StockReservation.objects.filter(order=order).delete()
     audit_changes(changeset, ctx=ctx, action="orders.stock_decremented")
+
+
+def payment_order_ref(order: Order) -> str:
+    """The reference the payment provider carries for `order`, and the audit target of its payment
+    problems (`orders.payment_failed`...). Writers and readers must both use this."""
+    return order.transfer_group or order.number
 
 
 def record_payment_failed(order_ref: str, *, ctx: AuditContext) -> None:

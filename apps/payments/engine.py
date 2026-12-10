@@ -121,6 +121,9 @@ class TransferReversal:
 
     transfer_ref: str
     amount: Decimal
+    # PAY.9: the refund's public id, sent to the provider as the reversal's metadata so a
+    # read-back can tell whose reversal it is ("" for a reversal not tied to one refund).
+    refund_ref: str = ""
 
 
 @dataclass(frozen=True)
@@ -158,6 +161,31 @@ class TransferReversalFailed(ProviderError):
     def __init__(self, message: str, result: "RefundResult") -> None:
         super().__init__(message)
         self.result = result
+
+
+@dataclass(frozen=True)
+class ReversalRecord:
+    """One reversal the provider holds on a transfer (PAY.9 read-back): what staff resolving a
+    stale reversal are checked against."""
+
+    ref: str
+    transfer_ref: str
+    amount: Decimal
+    currency: str
+    created_at: datetime
+    # The refund public id the reversal was made for (its metadata); "" for a reversal made
+    # before the metadata was sent, matched by amount and currency only.
+    refund_ref: str = ""
+
+
+@runtime_checkable
+class ReversalReader(Protocol):
+    """Optional capability (PAY.9): read back the reversals of one transfer. A provider without
+    it cannot confirm a staff resolution, so a re-arm of a stale reversal is refused on it."""
+
+    def list_transfer_reversals(self, *, transfer_ref: str) -> Sequence[ReversalRecord]:
+        """Every reversal of `transfer_ref`, oldest first; raises `ProviderError` on failure."""
+        ...
 
 
 @dataclass(frozen=True)

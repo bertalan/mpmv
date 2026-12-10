@@ -1,0 +1,18 @@
+{% extends "layouts/account.html" %}
+{% load i18n static captcha %}
+{% comment %}CORE.33: ask for a password reset link. The answer never says whether the address is
+known. No `action`, no `next`: nothing here renders the current URL.{% endcomment %}
+{% block title %}{% translate "Forgot your password?" %} · {{ site_name }}{% endblock %}
+{% block description %}{% robots_meta "noindex, nofollow" %}{% endblock %}
+{% block head %}{% captcha_script %}{% endblock %}
+{% block account_content %}
+<h1>{% translate "Forgot your password?" %}</h1>
+<p>{% translate "Tell us your email address and we send you a link to choose a new password." %}</p>
+{% include "components/error_summary.html" with form=form autofocus=True only %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% for field in form %}{% include "components/field.html" with field=field only %}{% endfor %}
+  {% captcha_widget %}
+  {% include "components/button.html" with label=_("Send me the link") type="submit" only %}
+</form>
+{% endblock %}

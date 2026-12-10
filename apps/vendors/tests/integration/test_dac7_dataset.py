@@ -146,7 +146,8 @@ def test_a_vendor_whose_country_issues_no_tin_is_paid_with_a_place_of_birth(
     with pytest.raises(engine.PayoutNotAllowed) as excinfo:
         assert_payout_allowed(vendor)
     assert excinfo.value.missing == ("place_of_birth",)
-    Vendor.objects.filter(pk=vendor.pk).update(place_of_birth="Nassau, Bahamas")
+    vendor.place_of_birth = "Nassau, Bahamas"
+    vendor.save(update_fields=["place_of_birth"])  # around the form, as a data import would
     assert_payout_allowed(vendor)  # does not raise
 
 
@@ -198,8 +199,8 @@ def test_date_and_place_of_birth_are_encrypted_at_rest_and_masked_in_the_audit()
     vendor.place_of_birth = "Bergamo"
     vendor.date_of_birth = dt.date(1979, 3, 4)
     save_vendor(vendor, ctx=CTX)
-    assert raw_column(vendor, "date_of_birth").startswith("enc1:")
-    assert raw_column(vendor, "place_of_birth").startswith("enc1:")
+    assert raw_column(vendor, "date_of_birth").startswith("enc2:")
+    assert raw_column(vendor, "place_of_birth").startswith("enc2:")
     stored = Vendor.objects.get(pk=vendor.pk)
     assert stored.date_of_birth == dt.date(1979, 3, 4)
     assert stored.place_of_birth == "Bergamo"

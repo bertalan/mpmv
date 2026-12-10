@@ -169,18 +169,21 @@ def test_a_replayed_webhook_inside_the_window_has_no_second_effect(
 # redirects but does not choose the host, so each caller still needs its own reason.
 OUTBOUND_CALL_SITES = {
     "apps/core/outbound.py": "the no-redirect opener; the host is always the caller's",
+    "apps/core/safe_http.py": "MIG.12 SSRF-guarded client: public IP vetted and pinned",
     "apps/core/geocoding/adapters.py": "fixed provider URLs; the address only in the query",
     "apps/accounts/captcha.py": "the fixed Turnstile siteverify URL",
     "apps/accounts/breach.py": "settings.BREACH_CHECK_URL (https check); only a 5-char hash prefix",
     "apps/tax/vies.py": "settings.VIES_API_URL; the VAT number only in the JSON body",
     "apps/core/maps/adapters.py": "the tile URL template from settings; redirects refused",
     "apps/payments/stripe_client.py": "the fixed Stripe API base (lane A, PAY.2)",
+    "apps/ingest/gemini.py": "the fixed Gemini API base; the key is a header, the text a body",
     "mpmv/healthcheck.py": "the container's own loopback health URL",
 }
 _OUTBOUND = re.compile(
     r"\burlopen\(|\bbuild_opener\(|\bimport (?:requests|httpx|urllib3|aiohttp)\b"
     r"|\bfrom (?:requests|httpx|urllib3|aiohttp)\b|\bHTTPS?Connection\(|\bcreate_connection\("
     r"|\bopen_url\(|\bno_redirect_opener\("
+    r"|\bHttpClientTransport\(|\b_Pinned\w*Connection\("
 )
 
 
@@ -191,6 +194,17 @@ def _sources() -> Iterator[tuple[str, str]]:
             if "/tests/" in relative or "/migrations/" in relative:
                 continue
             yield relative, path.read_text(encoding="utf-8")
+
+
+def test_the_registry_pattern_catches_the_unguarded_transport() -> None:
+    """Calling the transport directly would skip check_url and vet_host: it must be flagged."""
+    for line in (
+        "HttpClientTransport().get(target, ip, {}, (1, 1), 1)",
+        "conn = _PinnedTLSConnection(host, 443, ip, 1.0)",
+        "conn = _PinnedConnection(host, 80, ip, 1.0)",
+    ):
+        assert _OUTBOUND.search(line), line
+    assert not _OUTBOUND.search("safe_get(url, max_bytes=10)")
 
 
 def test_every_outbound_http_call_site_is_reviewed_for_ssrf() -> None:

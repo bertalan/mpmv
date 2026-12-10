@@ -12,12 +12,13 @@ from django.utils.translation import gettext_lazy as _
 from apps.vendors.services import can_review_profiles
 
 from .amendment_views import PLATFORM_SECTION as ORDER_CHANGES_SECTION
-from .amendment_views import SETTINGS_SECTION as AMENDMENT_SETTINGS_SECTION
 from .closure_staff_views import SECTION as STAFF_CLOSURES_SECTION
 from .closure_views import SECTION as CLOSURES_SECTION
+from .config_views import SECTION as CONFIG_SECTION
 from .event_views import SECTION as EVENTS_SECTION
 from .fitment_shop_views import SECTION as SHOP_FITMENT_SECTION
 from .fitment_views import CATEGORIES_SECTION, NODES_SECTION, SCHEME_SECTION
+from .ingest_views import SECTION as INGEST_SECTION
 from .money_views import SECTION as MONEY_SECTION
 from .navigation import Registry, Section, anyone, platform_role, vendor_action
 from .notice_views import SECTION as NOTICES_SECTION
@@ -26,10 +27,12 @@ from .product_views import SECTION as PRODUCTS_SECTION
 from .return_policy_views import SECTION as RETURN_POLICY_SECTION
 from .sales_terms_views import SECTION as SALES_TERMS_SECTION
 from .session_views import PANIC_SECTION, USER_SESSIONS_SECTION
+from .slug_views import SECTION as SHOP_SLUG_SECTION
 from .spaces import Space
 from .staff_draft_views import SECTION as ORDER_DRAFTS_SECTION
 from .statement_views import SECTION as STATEMENTS_SECTION
 from .stray_views import SECTION as STRAY_SECTION
+from .swiss_counter_views import SECTION as SWISS_COUNTER_SECTION
 from .termination_views import PLATFORM_SECTION as TERMINATIONS_SECTION
 from .termination_views import SHOP_SECTION as TERMINATION_SECTION
 from .termination_views import can_give_notice
@@ -65,6 +68,15 @@ BUILT_IN = (
         _("Sales terms"),
         "manager:shop:sales_terms",
         order=22,
+        allowed=vendor_action("profile"),
+    ),
+    # The shop address (VEN.37): owners only, like the profile.
+    Section(
+        SHOP_SLUG_SECTION,
+        Space.SHOP,
+        _("Shop address"),
+        "manager:shop:shop_slug",
+        order=21,
         allowed=vendor_action("profile"),
     ),
     # The seller's return policy (VEN.40): owners only, like the sales terms.
@@ -267,14 +279,15 @@ BUILT_IN = (
         order=51,
         allowed=platform_role(ORDER_DRAFTS_SECTION),
     ),
-    # ORD.20 part 3: the three amendment settings in force (configuration role and the owner).
+    # ARC.24: Configuration and tax, the operator settings by group and their versions; the
+    # order change settings (ORD.20 part 3) are linked from it (configuration role and the owner).
     Section(
-        AMENDMENT_SETTINGS_SECTION,
+        CONFIG_SECTION,
         Space.PLATFORM,
-        _("Order change settings"),
-        "manager:platform:amendment_settings",
+        _("Configuration and tax"),
+        "manager:platform:config",
         order=85,
-        allowed=platform_role(AMENDMENT_SETTINGS_SECTION),
+        allowed=platform_role(CONFIG_SECTION),
     ),
     # TRU.1 part 2: the trust rules versions (configuration role and the owner).
     Section(
@@ -302,6 +315,15 @@ BUILT_IN = (
         order=70,
         allowed=platform_role(USER_SESSIONS_SECTION),
     ),
+    # ING.13: supplier sources and the new-vendor wizard (Catalogue writes, Support and owner read).
+    Section(
+        INGEST_SECTION,
+        Space.PLATFORM,
+        _("Supplier sources"),
+        "manager:platform:ingest_sources",
+        order=53,
+        allowed=platform_role(INGEST_SECTION),
+    ),
     # PAY.4: the open stray-payment alerts (Support and the owner close; Finance reads).
     Section(
         STRAY_SECTION,
@@ -310,6 +332,15 @@ BUILT_IN = (
         "manager:platform:stray_payments",
         order=52,
         allowed=platform_role(STRAY_SECTION),
+    ),
+    # CMP.15: the Swiss small-consignment counter (read-only: tax, finance, the owner).
+    Section(
+        SWISS_COUNTER_SECTION,
+        Space.PLATFORM,
+        _("Swiss small consignments"),
+        "manager:platform:swiss_counter",
+        order=54,
+        allowed=platform_role(SWISS_COUNTER_SECTION),
     ),
     # VEN.20: staff manage the closures of any shop (Support and the platform owner).
     Section(
