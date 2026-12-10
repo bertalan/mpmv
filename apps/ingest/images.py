@@ -9,7 +9,7 @@ the old one; a cover a person locked is never replaced (`media.set_cover(automat
 
 import logging
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 class ImageImportResult:
     plan: list[engine.PlannedImage]
     rejected: list[str] = field(default_factory=list)  # source references that failed the checks
+    reasons: dict[str, str] = field(default_factory=dict)  # source reference -> why it failed
 
     @property
     def counts(self) -> Counter[str]:
@@ -94,8 +95,10 @@ def import_product_images(
             if item.action in (engine.UNCHANGED, engine.DUPLICATE):
                 kept.append(item)
                 continue
-            if not _apply(product, item, licence=licence, author=author, ctx=ctx):
+            reason = _apply(product, item, licence=licence, author=author, ctx=ctx)
+            if reason:
                 result.rejected.append(item.incoming.source_ref)
+                result.reasons[item.incoming.source_ref] = reason
                 continue
             kept.append(item)
     result.plan = kept
@@ -129,7 +132,8 @@ def _apply(
     licence: ImageLicence | None,
     author: str,
     ctx: AuditContext,
-) -> bool:
+) -> str:
+    """Carry out one planned photo; returns why it was rejected, or "" when it went in."""
     photo = item.incoming
     try:
         with transaction.atomic():
@@ -150,8 +154,13 @@ def _apply(
         UnidentifiedImageError,
         OSError,
     ) as error:
-        logger.info("ingest image rejected: %s (%s)", photo.source_ref, type(error).__name__)
-        return False
+        reason = (
+            "; ".join(error.messages)
+            if isinstance(error, ValidationError)
+            else type(error).__name__
+        )
+        logger.info("ingest image rejected: %s (%s)", photo.source_ref, reason)
+        return reason
     # The gallery refuses a second row with the same bytes, so this is exactly the new row.
     new = ProductImage.objects.get(
         product=product, variant=None, language=None, source_hash=item.source_hash
@@ -162,4 +171,27 @@ def _apply(
         old = ProductImage.objects.filter(pk=item.replaces).first()
         if old is not None:
             media.delete_image(old, ctx=ctx)
-    return True
+    return ""
+
+
+def retire_missing(
+    product: Product,
+    offered_refs: Collection[str],
+    *,
+    offered_hashes: Collection[str] = (),
+    ctx: AuditContext,
+    dry_run: bool = False,
+) -> int:
+    """Detach the product's source-fed photos that the source no longer offers (a full import).
+
+    The gallery row goes through `media.delete_image` (audited); the library entry stays, as
+    for any removal. A locked cover and hand uploads stay. Returns how many were (or, in a dry
+    run, would be) retired. `offered_hashes` are the bytes still offered: a row with one of them
+    stays even when its reference is gone (the same picture under a new reference)."""
+    rows = engine.plan_retirement(known_images(product), offered_refs, offered_hashes)
+    if dry_run:
+        return len(rows)
+    with transaction.atomic():
+        for row in ProductImage.objects.filter(pk__in=rows).order_by("position", "pk"):
+            media.delete_image(row, ctx=ctx)
+    return len(rows)

@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
+from pytest_django.fixtures import Settings
 
 pytestmark = pytest.mark.django_db
 
@@ -69,3 +70,84 @@ def test_every_view_with_a_secret_in_its_url_opts_out_of_the_language_switch() -
             missing.append(route)
     assert seen >= 5  # the walk really finds the known secret URLs
     assert missing == [], f"add @language_switch_home (or an ALLOWED reason): {missing}"
+
+
+# CORE.34: a mistyped secret URL answers the generic 404, which runs no view and so cannot opt
+# out with `language_switch_home`. The secret path patterns of the log redaction (CORE.15) send
+# its switcher home instead of echoing the path, token included, in every `next`. The vendor
+# routes are in those patterns too, so a mistyped vendor link is covered the same way.
+# A language prefix, a query string and a trailing typo on each family of secret routes, picked
+# so that no route resolves: the generic 404 answers every one. A path without its trailing slash
+# never renders a page: CommonMiddleware redirects it to the slashed path (covered here), and the
+# log redaction covers that shape on its own (tests/unit/test_log_redaction.py).
+TYPO_PATHS = (
+    "/it/account/link/{key}/",  # the account and vendor claim/terms routes have no prefix
+    "/account/link/{key}/typo/",
+    "/de/account/cart-draft/{key}/?utm_source=mail",
+    "/it/vendor/claim/{key}/",
+    "/es/vendor/claim/{key}/typo/",
+    "/vendor/claim/{key}/typo/?utm_source=mail",
+    "/de/vendor/terms/{key}/pdf/",
+    "/vendor/terms/{key}/typo/",
+    "/it/vendor/apply/confirm/{key}/typo/",  # the application routes are language-prefixed
+    "/vendor/apply/cancel/{key}/typo/?utm_source=mail",
+    "/ACCOUNT/LINK/{key}/",  # routes are case-sensitive: a 404
+    "/account//link/{key}/",
+    "/it/vendor/claim%2F{key}/",
+    "/acc%256Funt/link/{key}/",  # decoded once by the server: `/acc%6Funt/...`
+    "/no-such-page/?next=/account/link/{key}/",  # in the query string
+    "/no-such-page/?next=%2Faccount%2Flink%2F{key}%2F",
+    "/account;x/link/{key}/",  # shapes the patterns do not know: the error page still goes home
+    "/account%5Clink%5C{key}/",
+)
+HOMES = ("/", "/it/", "/de/", "/fr/", "/es/")
+
+
+def _next_values(html: str) -> list[str]:
+    return re.findall(r'name="next" value="([^"]*)"', html)
+
+
+@pytest.mark.parametrize("theme", ["base", "ride"])
+@pytest.mark.parametrize("path", TYPO_PATHS)
+def test_a_404_on_a_secret_path_never_echoes_the_token(
+    client: Client, settings: Settings, theme: str, path: str
+) -> None:
+    settings.MPMV_THEME_DEFAULT = theme
+    key = secrets.token_urlsafe(32)
+    response = client.get(path.format(key=key))
+    assert response.status_code == 404
+    html = response.content.decode()
+    assert key not in html
+    values = _next_values(html)
+    assert values  # the switcher is there, it just goes home
+    assert all(value in HOMES for value in values), values
+
+
+@pytest.mark.parametrize("theme", ["base", "ride"])
+def test_a_404_always_switches_to_the_home_page(
+    client: Client, settings: Settings, theme: str
+) -> None:
+    """An error page never echoes the request path or query into its switcher, whatever their
+    shape: the switch goes to the target language's home page."""
+    settings.MPMV_THEME_DEFAULT = theme
+    response = client.get("/it/no-such-page/?q=1")
+    assert response.status_code == 404
+    values = _next_values(response.content.decode())
+    assert values
+    assert all(value in HOMES for value in values), values
+
+
+@pytest.mark.parametrize("theme", ["base", "ride"])
+def test_the_csrf_failure_page_switches_to_the_home_page(settings: Settings, theme: str) -> None:
+    """The 403 of a CSRF failure renders the full header: its switcher goes home too, even for a
+    query the secret path patterns do not know (`;x`)."""
+    settings.MPMV_THEME_DEFAULT = theme
+    key = secrets.token_urlsafe(32)
+    client = Client(enforce_csrf_checks=True)
+    response = client.post(f"{reverse('switch_language')}?from=/account;x/link/{key}/", {})
+    assert response.status_code == 403
+    html = response.content.decode()
+    assert key not in html
+    values = _next_values(html)
+    assert values
+    assert all(value in HOMES for value in values), values

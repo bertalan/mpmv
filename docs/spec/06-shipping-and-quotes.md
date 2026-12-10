@@ -49,7 +49,7 @@ class ShippingMethod(Model):                   # vendor × zone × carrier × se
     service_level = CharField(choices=["standard", "express", "economy", "other"])
     min_delivery_days; max_delivery_days       # indicative delivery time shown to the buyer
     is_default: bool                           # at most one per vendor and zone (partial unique constraint)
-    free_shipping_threshold = Money(null=True) # net goods value of the package from which shipping is free
+    free_shipping_threshold = Money(null=True) # gross goods total of the package (VAT included, before coupons) from which shipping is free (rule 6)
     tax_treatment = CharField(choices=["follows_goods", "standard_rate", "exempt"])  # stored only, see below
     over_max_weight = CharField(choices=["last_band", "quote", "block"])   # D-06
 class WeightBand(Model):
@@ -173,8 +173,20 @@ Checkout rules:
 4. A `buy` product without weight cannot be published (see [03](03-catalog.md)): the "weight 0" case
    becomes impossible instead of being handled.
 5. Local pickup: an alternative offered in addition to the carrier, if configured.
-6. Free shipping above a threshold **per method**: an explicit rule on the net goods value of the
-   package (today there is no dedicated logic).
+6. Free shipping from a threshold **per method**: an explicit rule on the goods value of the
+   package (today there is no dedicated logic). The threshold is compared against the gross goods
+   total, VAT included, before any coupon or discount is applied (owner decision 2026-12-08):
+   - the unit is the **vendor package**, never the whole cart; with SHP.16 it is the package's paid
+     part only;
+   - the gross is the one shown to a consumer: each line at its own VAT rate (the destination OSS
+     rate when the tax engine applies it, otherwise the vendor's rate), summed per line with
+     `ROUND_HALF_UP`;
+   - shipping is free when the gross is **equal to or above** the threshold (`>=`);
+   - a business buyer who sees net prices (TAX.22) is compared on the same consumer gross, so the
+     same goods meet the threshold for every buyer;
+   - platform and vendor coupons are both ignored for the comparison. This is the vendor threshold;
+     the automatic promotion "free shipping over N" of [18](18-promotions-coupons.md) is a separate
+     mechanism with its own conditions.
 7. Several methods to the same zone are offered side by side with their delivery time; the default
    method is preselected.
 
@@ -291,7 +303,7 @@ the standard one. Copying it into a vendor is an import of its document (dry-run
 audit with source `template:<code>`): its zones become the vendor's own zones, which the vendor then
 customises without changing the template.
 
-### Quotes (single order)
+### Quotes (per-vendor split, SHP.16)
 
 If a package returns `NeedsQuote`, only the vendors whose packages need a quote go to a **quote request**
 (owner decision 2026-11-22, SHP.16; before it, the whole checkout became a quote request): the checkout
@@ -300,7 +312,16 @@ payment, in the `quote_requested` state, for the others. The summary shows both 
 'Quote request'). Cart-wide discounts (coupons, free-shipping thresholds) apply only to the part paid
 now, and the cart and the checkout summary tell the customer, before payment, that the products in the
 quote request do not benefit from them. The customer gets one confirmation for the order and one for the
-request. The same split serves the business-only vendors of VEN.41.
+request. Lines of products sold on request (`on_request`) take the same way (owner decision
+2026-12-07): they go to a quote request to their vendor, and that vendor's other lines stay in the
+part paid now. The quote holds the line at its stored price, plus the shipping and optional
+discount the vendor quotes; a vendor whose payout account is not active (D-19) cannot be paid, so
+its quote can be sent only once the account is active ([07](07-cart-orders-payments.md) §Checkout).
+Business-only lines follow VEN.41, the one row that decides for them: a consumer's lines are
+blocked at checkout with a message (ORD.43 lets the customer go on without them); a business
+buyer's lines whose VAT number the automatic checks cannot confirm go to this split under the
+vendor's default and are blocked under its strict check. SHP.16 only carries out the split; VEN.41
+(P2) builds and tests the business-buyer case.
 
 ```mermaid
 stateDiagram-v2
@@ -386,7 +407,9 @@ and `apps.shipping` from importing `apps.events` (VEN.20, EVT.1).
    service levels) to the same zone; at most one is the default (DB constraint).
 10. Carrier disabled → none of its rates.
 11. Country not covered: quotes enabled → `NeedsQuote`; disabled → `Blocked` with a message, never an empty checkout.
-12. Mixed covered + uncovered cart → single order under quote, the covered vendor's rate is kept.
+12. Mixed covered + uncovered cart, quotes enabled → a paid order for the covered vendor at its rate and a
+    separate quote request for the uncovered one (SHP.16). Quotes disabled → the uncovered vendor's package
+    is blocked and the customer may go on without it (ORD.43); the covered vendor is never held back.
 13. Local pickup does not intercept uncovered countries.
 14. All cases 22–35 of the quote flow listed in the analysis (token, revisions, expiry, fingerprint, rate limit).
 15. A vendor zone (e.g. a vendor's own island postcodes) beats the platform zone for that vendor's
@@ -426,4 +449,5 @@ and `apps.shipping` from importing `apps.events` (VEN.20, EVT.1).
 | SHP.13 | Standard shipping template proposed by the platform (zones, country groups, weight bands, VAT treatment, special areas) that a vendor copies and customises; export and re-import as JSON/CSV validated by the same validators used in tests, dry-run preview (ChangeSet), audited; SHP.5 legacy import reuses the format | P1 | 10 | SHP.12 | Round trip export -> import is lossless; an invalid file is rejected with a per-row report and changes nothing |
 | SHP.14 | Special areas: islands, remote and extra-VAT territories as postcode/province lists seeded in the standard template (IT islands and minor islands, Baleari, Corsica, Greek islands, Azores/Madeira, UK Highlands and Islands, Venice lagoon, carrier remote-area lists importable; extra-VAT: Livigno, Campione d Italia, Canarias, Ceuta/Melilla, French DOM, Aland, Mount Athos, Heligoland, Busingen linked to the TAX.1 Territory); per-method treatment: surcharge (fixed, percent, per kg), extra delivery days, unavailable, quote only, blocked; default: indicative cost subject to quote (the buyer sees an estimate and requests a quote for the exact price) | P1 | 12 | SHP.12, SHP.13, TAX.11 | A Sardinia address shows an indicative cost with a request-quote action; a vendor override to a fixed surcharge applies |
 | SHP.15 | Remaining special areas (owner decision Q-97): Greece Ionian islands (`49*`, `28*`, `29*`, `31*`), Sporades (`370*`, Skyros `34007`), Kythira and Antikythira (`801*`, with the Ionian islands), Saronic islands (exact codes `18010`, `18020`, `18040`, `18050`, and `189*`; Methana stays mainland) and Northern Ireland (`BT*`, remote, shipping only: the tax territory logic of TAX.7 is unchanged), seeded by an idempotent data migration | P2 | 2 | SHP.14 | One address per new area resolves to it; Patras, Athens, Piraeus, London and Glasgow codes stay mainland; the seed is idempotent and its reverse removes only its own areas |
-| SHP.16 | Per-vendor quote split (owner decision 2026-11-22): a checkout where some packages return `NeedsQuote` produces a paid order for the vendors with a rate and a separate SHP.9 quote request for the others, instead of turning the whole checkout into a quote; cart-wide coupons and free-shipping thresholds are recomputed on the paid part only, with a notice before payment that the products in the quote request do not benefit from them; two confirmations; the same mechanism serves VEN.41 business-only vendors; payments code, so flagged for human review | P1 | 6 | SHP.9, SHP.10, ORD.4 | Regression tests: a mixed checkout (one vendor with a rate, one `NeedsQuote`) creates one paid order and one quote request with the right lines and snapshots, and one PaymentIntent for the paid part only; a coupon and a free-shipping threshold are recomputed on the paid part, and the notice is shown in the cart and the summary before payment; a checkout where every package needs a quote still creates only a quote request; a checkout with no quote is unchanged; the two confirmation emails; ROUND_HALF_UP per line |
+| SHP.16 | Per-vendor quote split (owner decision 2026-11-22): a checkout where some packages return `NeedsQuote` produces a paid order for the vendors with a rate and a separate SHP.9 quote request for the others, instead of turning the whole checkout into a quote; cart-wide coupons and free-shipping thresholds are recomputed on the paid part only, with a notice before payment that the products in the quote request do not benefit from them; two confirmations; `on_request` lines go to their vendor's quote request the same way, the vendor's other lines staying in the paid part (owner decision 2026-12-07), at their stored price with the vendor's quoted shipping and discount, and the quote of a vendor without an active payout account cannot be sent until the account is active; business-only lines are VEN.41's to classify: the split serves VEN.41's default path for a business buyer (built and tested in VEN.41, P2), never a consumer; payments code, so flagged for human review | P1 | 7 | SHP.9, SHP.10, ORD.4 | Regression tests: a mixed checkout (one vendor with a rate, one `NeedsQuote`) creates one paid order and one quote request with the right lines and snapshots, and one PaymentIntent for the paid part only; a coupon and a free-shipping threshold are recomputed on the paid part, and the notice is shown in the cart and the summary before payment; a checkout where every package needs a quote still creates only a quote request; a checkout with no quote is unchanged; a vendor package with one `on_request` line and one buyable line puts the first in the quote request at its stored price and pays the second now; `send_quote` refuses while that vendor's payout account is not active; the two confirmation emails; ROUND_HALF_UP per line |
+| SHP.17 | Free-shipping threshold on the gross goods total before coupon (owner decision 2026-12-08): at checkout, in the cart and in the Google feed shipping entries (PRs #1223 and #1238 compare the net today), the vendor's "free from" amount is compared against the gross goods total of the package, VAT included, before any coupon or discount; a coupon never turns free shipping into paid shipping; the SHP.16 recomputation on the paid part keeps the same rule | P1 | 3 | SHP.3, SHP.16 | Regression case: goods gross 60.00, coupon -15.00, threshold 50.00 gives free shipping (shipping 0.00); goods gross 45.00 with threshold 50.00 stays paid; a net 49.18 (gross 60.00 at 22% VAT) with threshold 50.00 is free; goods gross exactly 50.00 with threshold 50.00 is free (`>=`); a mixed-rate package sums each line's gross at its own rate; a business buyer with net prices gets the same outcome as a consumer for the same goods; two vendor packages of 30.00 each with threshold 50.00 both stay paid (per package, not per cart); the Google feed shipping entry uses the same comparison; ROUND_HALF_UP per line |

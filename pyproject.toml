@@ -20,7 +20,7 @@ dependencies = [
   "segno>=1.6.6",
   "cryptography>=50.0.2",
   "wagtail>=8.1,<8.2",
-  "wagtail-localize>=1.14.5,<1.15",
+  "wagtail-localize>=1.14.5,<1.16",
   "defusedxml>=0.7.1",  # SVG logo checks (THM.12)
   # ORD.9 3/3, ADR-0010: per-vendor non-fiscal confirmation PDF. Exact pin: advisories are frequent,
   # every bump is its own Dependabot PR (docs/dev/dependency-updates.md).
@@ -54,7 +54,7 @@ dev = [
   # only on the same Hypothesis version, and Hypothesis releases several times a week. A bump
   # comes as its own Dependabot PR, so a new failing example points at the bump, not at a change
   # in our code (docs/dev/dependency-updates.md).
-  "hypothesis==6.170.15",
+  "hypothesis==6.170.27",
   "pytest-xdist>=3.6",
   # ORD.9 3/3: text extraction from the confirmation PDF in tests only (ADR-0010).
   "pypdf>=6",
@@ -365,9 +365,11 @@ source_modules = [
   "apps.compliance.supply_records_engine",
   "apps.core.language_engine",
   "apps.ingest.enrich_engine",
+  "apps.ingest.image_engine",
   "apps.ingest.legacy_engine",
   "apps.ledger.refund_engine",
   "apps.orders.legal_engine",
+  "apps.orders.payment_reminder_engine",
   "apps.payments.stripe_engine",
   "apps.seo.graph_engine",
   "apps.seo.llms_engine",
@@ -379,8 +381,6 @@ source_modules = [
 ]
 forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
 ignore_imports = ["apps.core.text -> django"]
-# Left out, still impure: apps.seo.page_cache_engine imports apps.core.indexing, which imports
-# django (SEO.6 page cache). Add it here once that import is removed (follow-up of ARC.18).
 
 # ORD.20: the order amendment engine is a pure module of orders too (same rule as ARC.18).
 [[tool.importlinter.contracts]]
@@ -395,6 +395,22 @@ ignore_imports = ["apps.core.text -> django"]
 name = "The page cache engine is pure: no Django, models or services (ARC.18, SEO.6)"
 type = "forbidden"
 source_modules = ["apps.seo.page_cache_engine"]
+forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
+ignore_imports = ["apps.core.text -> django"]
+
+# ORD.13: the intra-EU dispatch-proof rules are a pure module of orders too (same rule as ARC.18).
+[[tool.importlinter.contracts]]
+name = "The dispatch-proof engine is pure: no Django, models or services (ARC.18, ORD.13)"
+type = "forbidden"
+source_modules = ["apps.orders.dispatch_proof_engine"]
+forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
+ignore_imports = ["apps.core.text -> django"]
+
+# ORD.14: the order privacy masking rules are a pure module of orders too (same rule as ARC.18).
+[[tool.importlinter.contracts]]
+name = "The order privacy masking engine is pure: no Django, models or services (ARC.18, ORD.14)"
+type = "forbidden"
+source_modules = ["apps.orders.privacy_engine"]
 forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
 ignore_imports = ["apps.core.text -> django"]
 

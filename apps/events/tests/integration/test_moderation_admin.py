@@ -16,6 +16,7 @@ import pytest
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 from wagtail.models import GroupPagePermission, Site, WorkflowState
 
 from apps.accounts.models import User
@@ -305,7 +306,7 @@ def test_moderators_see_the_events_awaiting_review(client: Client) -> None:
 def test_the_review_list_says_when_nothing_waits(client: Client) -> None:
     _staff(client)
     html = client.get(reverse("events_admin:review")).content.decode()
-    assert translated("No event is awaiting review.") in html
+    assert escape(translated("No event is awaiting review.")) in html
 
 
 def test_a_non_moderator_editor_cannot_open_the_review_list(client: Client) -> None:

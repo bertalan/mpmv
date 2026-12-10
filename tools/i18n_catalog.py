@@ -184,6 +184,28 @@ SCOPES = (
     "apps/events/templates/events/admin",
     "themes/ride/templates/manager",
     "themes/ride/templates/layouts",
+    # Python modules with customer-facing and vendor-facing messages (I18N.5 1/3). Customer text
+    # is informal, vendor and staff text formal; the unit guard (EXCLUDED_PYTHON below) makes
+    # every other gettext module either join this list or carry a reason.
+    "apps/catalog/search_page.py",  # the search throttle message (customer)
+    "apps/catalog/views.py",  # the breadcrumb labels (customer)
+    "apps/catalog/models.py",  # AI provenance labels and refusals (staff and vendor, formal)
+    "apps/catalog/attributes.py",  # attribute validation messages (vendor)
+    "apps/catalog/fields.py",  # field validation messages (vendor)
+    "apps/cms/services.py",  # page expiry refusals and section names (editor)
+    "apps/cms/footer_forms.py",  # the footer column limit (editor)
+    "apps/cms/middleware.py",  # throttle and verification refusals (customer)
+    "apps/compliance/documents.py",  # the model withdrawal form PDF title (customer)
+    "apps/compliance/models.py",  # compliance records (staff, formal)
+    "apps/compliance/privacy_views.py",  # privacy request and erasure refusals (customer)
+    "apps/compliance/services.py",  # GPSR publish gate and shipping refusals (vendor, customer)
+    "apps/compliance/subprocessors.py",  # the public sub-processor list (customer)
+    "apps/events/forms.py",  # the vendor event form (vendor)
+    "apps/events/services.py",  # the event API and moderation refusals (vendor, formal)
+    "apps/ingest/models.py",  # import records (staff, formal)
+    "apps/orders/legal.py",  # the checkout legal boxes and refusals (customer)
+    "apps/shipping/models.py",  # shipping records (staff and vendor, formal)
+    "apps/tax/models.py",  # tax records (staff, formal)
 )
 # Single storefront modules whose strings the Manager texts quote (shop policy headings).
 EXTRA_FILES = (
@@ -206,6 +228,7 @@ FILES = (
     "apps/orders/tz.py",  # the business time zone refusal in the operator admin (ARC.27)
     "apps/catalog/bundles.py",  # bundle validation messages vendors and staff read (CAT.16)
     "apps/catalog/bundle_services.py",
+    "apps/catalog/services.py",  # the bundle component delete refusal vendors and staff read (CAT.16)
 )
 # Apps scanned for `help_text=` strings only (ARC.31: field help is translated; the rest of these
 # apps joins SCOPES with I18N.7). Python files, each string inside a `help_text=` argument.
@@ -262,6 +285,21 @@ ONLY_CLASSES = {
     "apps/events/models.py": ("EventType", "Attendance"),  # the labels the pages show
     "apps/cms/forms_pages.py": ("FormPage",),
     "apps/cms/blocks.py": ("LaunchCountdownBlock",),
+}
+# Python files that call gettext and are deliberately outside SCOPES (I18N.5 1/3). fnmatch
+# patterns on the repo-relative path; one reason per entry. A new gettext module must join SCOPES
+# or this dict (tests/unit/test_language_catalogs.py), so it is never skipped by accident.
+STAFF_ONLY_EXCLUDED = {
+    "apps/*/admin.py": "Django admin classes: staff-only labels and actions, Django admin chrome",
+    "apps/*/admin_views.py": "staff-only admin screens (Wagtail admin or Manager tooling)",
+    "apps/*/wagtail_hooks.py": "Wagtail admin menu items and hooks: editor-only chrome",
+    "apps/*/choosers.py": "Wagtail chooser widgets: editor-only labels",
+    "apps/*/panels.py": "Wagtail editor panels: editor-only labels",
+    "apps/*/*_admin.py": "admin helper modules (media cleanup, renditions, help): staff-only",
+    "apps/themes/styleguide.py": "developer style guide, not shown to customers",
+    "apps/cms/snippet_workflow.py": "snippet workflow refusal inside the Wagtail admin",
+    "apps/core/translation_fields.py": "help texts of editor translation fields, in HELP_TEXT_SCOPES",
+    "apps/fitment/models.py": "model labels shown in the admin only; the labels join in I18N.5 2/3",
 }
 SKIP_PARTS = {"tests", "migrations", "static", "node_modules"}
 
@@ -476,6 +514,8 @@ SENSITIVE_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "apps/manager/sales_terms_views.py",
             "apps/manager/templates/manager/shop/return_policy.html",
             "apps/manager/return_policy_views.py",
+            "apps/manager/templates/manager/shop/shop_slug.html",
+            "apps/manager/slug_views.py",
         ),
     ),
     ("price notes and tax", ("apps/tax/",)),

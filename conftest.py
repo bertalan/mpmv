@@ -7,6 +7,7 @@ Test data comes from factory_boy factories, reseeded before every test (ARC.12).
 """
 
 import os
+import warnings
 import zlib
 from datetime import timedelta
 from pathlib import Path
@@ -223,6 +224,38 @@ def _runs_migrations(item: pytest.Item) -> bool:
     return getattr(getattr(item, "module", None), "MigrationExecutor", None) is not None
 
 
+@pytest.fixture(scope="session")
+def django_db_keepdb(
+    request: pytest.FixtureRequest, django_db_modify_db_settings: None
+) -> "Iterator[bool]":
+    """ARC.39: with `MPMV_TEST_DB_TEMPLATE=1` the worktree's test database is a fresh clone of the
+    migrated template, made at the start of every session and dropped at its end (a kept database
+    would have lost its data-migration rows to the first transactional test). Anything else (CI,
+    no template, stale template, `--create-db`) keeps the stock pytest-django behaviour."""
+    stock: bool = request.config.getvalue("reuse_db")
+    from tests import db_template
+
+    if not db_template.enabled() or request.config.getvalue("create_db"):
+        yield stock
+        return
+    from django.db import connection
+
+    name = connection.settings_dict["TEST"]["NAME"] or ""
+    admin = None
+    try:
+        admin = db_template.PostgresAdmin()
+        cloned = db_template.prepare_clone(admin, name, db_template.fingerprint())
+    except Exception as exc:  # no server or a refused name: the stock creation reports it
+        warnings.warn(f"test db template skipped, full migrate instead: {exc}", stacklevel=1)
+        yield stock
+        return
+    if not cloned:
+        yield stock
+        return
+    yield True  # the clone exists: keepdb makes pytest-django use it instead of migrating
+    admin.drop(name)
+
+
 def pytest_report_header() -> str:
     return f"factory_boy/Faker seed: {FACTORY_SEED} (set MPMV_TEST_SEED to change it)"
 
@@ -240,6 +273,20 @@ def _reproducible_factories(factory_seed: int) -> None:
     factory.random.reseed_random(factory_seed)
     for factory_class in app_factories():
         factory_class.reset_sequence()
+
+
+@pytest.fixture
+def role_groups(transactional_db: None) -> None:
+    """The staff role groups for a transactional test: it may start from a flushed database,
+    without the rows the data migration made. Idempotent (`sync_role_groups`), and here rather
+    than in an app's tests, so a lower layer's test does not import `apps.manager`."""
+    from django.apps import apps as django_apps
+    from django.contrib.auth.models import Group, Permission
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.manager.role_groups import sync_role_groups
+
+    sync_role_groups(Group, Permission, ContentType, django_apps.get_model)
 
 
 @pytest.fixture(autouse=True)
