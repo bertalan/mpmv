@@ -851,7 +851,7 @@ class VendorAdmin(admin.ModelAdmin[Vendor]):
         form: type[forms.ModelForm[Vendor]] = super().get_form(request, obj, change, **kwargs)
         if is_recently_verified(request):
             return form
-        verify_url = reverse("mfa:verify") + "?" + urlencode({"next": request.get_full_path()})
+        verify_url = reverse("mfa:verify") + "?" + urlencode({"next": request.path})
 
         class StepUpForm(form):  # type: ignore[valid-type,misc]
             def clean(self) -> dict[str, Any]:

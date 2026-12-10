@@ -243,22 +243,6 @@ def configured_tz() -> ZoneInfo:
     return ZoneInfo(configured_time_zone_name())
 
 
-#: ARC.27: a guard gets a business time zone name and returns why its app cannot follow that zone
-#: yet, or None. Apps register theirs in `ready()` (orders until ORD.41), so `core` imports none.
-type ZoneGuard = Callable[[str], str | None]
-_ZONE_GUARDS: list[ZoneGuard] = []
-
-
-def register_business_zone_guard(guard: ZoneGuard) -> None:
-    if guard not in _ZONE_GUARDS:
-        _ZONE_GUARDS.append(guard)
-
-
-def business_zone_refusals(name: str) -> list[str]:
-    """Why the registered apps refuse the business time zone `name` (empty: it is accepted)."""
-    return [refusal for guard in _ZONE_GUARDS if (refusal := guard(name)) is not None]
-
-
 def overlapping_operators(at: dt.datetime | None = None) -> list[PlatformOperator]:
     """The PlatformOperator versions that overlap at `at` (default: now), oldest first; empty
     when at most one is valid. The database refuses overlapping periods, so a non-empty list
@@ -318,9 +302,6 @@ def _add_operator_version[C: ChangeSet](
     """
     new.valid_to = None
     new.full_clean(validate_constraints=False)  # constraints are enforced by the database
-    refusals = business_zone_refusals(new.business_time_zone)
-    if refusals:
-        raise ValidationError({"business_time_zone": refusals})
     check_operator_start(new.valid_from, latest)
 
     closing = latest if latest is not None and latest.valid_to is None else None
@@ -418,7 +399,7 @@ def allowed_vendor_countries(at: dt.datetime | None = None) -> frozenset[str]:
     """The countries where a vendor may be established at `at` (default: now).
 
     Before any operator is configured, the default (the EU-27) applies. Only EU member states
-    are returned (D-59, CMP.18): a non-EU code left in the stored set stays visible to the
+    are returned (D-60, CMP.18): a non-EU code left in the stored set stays visible to the
     platform owner (config page, system check) but is never offered or accepted for a vendor.
     """
     try:

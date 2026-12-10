@@ -50,7 +50,7 @@ from apps.tax.tests.factories import (
 from apps.themes.services import use_theme
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory
-from tests.i18n import localized, other_language, third_language
+from tests.i18n import localized, other_language, third_language, translated
 
 pytestmark = pytest.mark.django_db
 
@@ -62,6 +62,8 @@ NOTES = {  # each key is the language its text is written in
     "es": "Precio orientativo. Importe final al finalizar la compra.",
 }
 NET = Decimal("12.50")
+# The gross of NET at the standard rate of the country each language estimates.
+GROSS = {"it": Decimal("15.25"), "de": Decimal("14.88")}
 
 
 def need_language(code: str) -> None:
@@ -204,7 +206,7 @@ def test_a_business_buyer_sees_the_net_price_only_after_the_opt_in() -> None:
     prices.set_business_net_view(req, True)
     price = prices.consumer_price(NET, "standard", vendor=VENDOR, request=req)
     assert (price.amount, price.gross, price.vat_included) == (NET, Decimal("15.25"), False)
-    assert price.note == "excl. VAT"
+    assert price.note == translated("excl. VAT")
     prices.set_business_net_view(req, False)
     again = prices.consumer_price(NET, "standard", vendor=VENDOR, request=req)
     assert again.business_net_view is False
@@ -303,7 +305,7 @@ def test_a_language_estimate_never_uses_a_remembered_postcode_of_another_country
     req = request(other_language(), {prices.DELIVERY_POSTCODE_KEY: "23041"})
     with translation.override(other_language()):
         price = prices.consumer_price(NET, "standard", vendor=VENDOR, request=req)
-    assert (price.estimated, price.gross) == (True, Decimal("15.25"))
+    assert (price.estimated, price.gross) == (True, GROSS[other_language()])
 
 
 def test_a_zero_rated_category_adds_nothing() -> None:
@@ -364,7 +366,7 @@ def test_an_on_request_product_is_never_priced(client: Client) -> None:
     live(sales_mode=Product.SalesMode.ON_REQUEST, price_net=Decimal("120.00"))
     buy = page(client, primary_language()).find(class_="product-buy")
     text = buy.get_text(" ", strip=True)
-    assert "Price on request" in text
+    assert translated("Price on request") in text
     assert buy.find("data") is None
     assert "146.40" not in text
     assert "120.00" not in text
@@ -377,7 +379,7 @@ def test_the_ride_theme_renders_the_gross_price_and_the_note(
     settings.MPMV_THEME_DEFAULT = "ride"
     live()
     price = page(client, other_language()).find(class_="product-price")
-    assert price.find("data")["value"] == "15.25"
+    assert price.find("data")["value"] == str(GROSS[other_language()])
     assert NOTES[other_language()] in price.get_text(" ", strip=True)
 
 
@@ -388,7 +390,7 @@ def test_a_business_buyer_who_opted_in_sees_net_prices_on_the_page(client: Clien
     session.save()
     price = page(client, primary_language()).find(class_="product-price")
     assert price.find("data")["value"] == "12.50"
-    assert "excl. VAT" in price.get_text(" ", strip=True)
+    assert translated("excl. VAT") in price.get_text(" ", strip=True)
 
 
 # --- Cards and tiles, in both themes
@@ -442,7 +444,7 @@ def test_a_card_without_a_rate_shows_no_net_price() -> None:
     )
     text = BeautifulSoup(html, "html.parser").get_text(" ", strip=True)
     assert "12.50" not in text
-    assert "Price at checkout" in text
+    assert translated("Price at checkout") in text
 
 
 # --- Cart lines (ROUND_HALF_UP per line)

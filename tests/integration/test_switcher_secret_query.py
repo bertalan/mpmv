@@ -49,10 +49,7 @@ def test_a_secret_in_the_query_string_is_not_echoed(
     values = _next_values(html)
     assert values  # the switcher is there
     assert not [value for value in values if key in value]
-    if url != "/account/login/":
-        assert key not in html
-    # The sign-in form posts back to its own full URL to keep its `?next=`: that is the address
-    # the visitor is already on, not the switcher's echo.
+    assert key not in html  # the sign-in form posts to its path, its query left out (CORE.35)
 
 
 @pytest.mark.parametrize("url", ["/", "/account/login/"])

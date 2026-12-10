@@ -412,6 +412,11 @@ IDOR_REVIEWED: dict[str, str] = {
         "space only (CORE.18 row platform.stray_payments), and the service refuses anyone but "
         "Support or the platform owner; stray payments span shops by design (PAY.4)."
     ),
+    "manager:platform:swiss_counter": (
+        "No identifier in the URL and no form: a read-only page of yearly totals (CMP.15). "
+        "Platform space only (CORE.18 row platform.swiss_counter); it shows no order or "
+        "customer data."
+    ),
     "manager:platform:ingest_sources": (
         "Platform space only (CORE.18 row platform.ingest_sources); lists sources of every vendor "
         "by design (ING.13)."
@@ -419,6 +424,10 @@ IDOR_REVIEWED: dict[str, str] = {
     "manager:platform:ingest_source": (
         "Platform space only (CORE.18 row platform.ingest_sources); the checklist of a source of "
         "any vendor, shown to staff by design (ING.13)."
+    ),
+    "manager:platform:ingest_source_mapping": (
+        "Platform space only; maps the columns of a sample of any vendor's source, staff by "
+        "design (ING.13). A POST needs the write cell, the CORE.25 gate and the CSRF token."
     ),
     "manager:platform:ingest_source_new": (
         "Platform space only; a POST needs the write cell of the row (Support and the owner get "

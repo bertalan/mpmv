@@ -83,7 +83,7 @@ def drop_for_content_model(instance: Any = None, **kwargs: Any) -> None:
 
 def purge_on_request(reason: str) -> None:
     """The listener `apps.core.public_cache` calls for vendors and events (already on commit)."""
-    page_cache.invalidate()
+    page_cache.invalidate_on_commit()
 
 
 def connect() -> None:

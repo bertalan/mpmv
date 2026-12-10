@@ -87,6 +87,7 @@ from apps.core.geocoding import GeocodeResult
 from apps.core.models import BaseModel
 from apps.core.money import CURRENCY
 from apps.core.nfc_forms import NFCPageForm
+from apps.core.public_cache import purge_public_pages
 from apps.core.services import business_tz
 from apps.vendors.models import Vendor
 from apps.vendors.scoping import VendorScopedManager, VendorScopedQuerySet
@@ -977,6 +978,7 @@ class EventPage(CountdownCacheMixin, Page):  # type: ignore[misc]  # Wagtail is 
             for name in TRANSLATION_COPIED_FIELDS
         }
         others.update(**values)
+        purge_public_pages("event translations")  # a bulk update sends no signal (SEO.6 2c)
         for other in others:
             self._copy_links(source, other)
 

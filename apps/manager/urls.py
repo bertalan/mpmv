@@ -30,6 +30,7 @@ from . import (
     staff_draft_views,
     statement_views,
     stray_views,
+    swiss_counter_views,
     termination_views,
     trust_edit_views,
     trust_views,
@@ -310,6 +311,10 @@ platform = (
         ),
         # PAY.4: the open stray-payment alerts and their manual close (POST, a reason).
         path("stray-payments/", stray_views.StrayPaymentsView.as_view(), name="stray_payments"),
+        # CMP.15: the Swiss small-consignment counter, read-only.
+        path(
+            "swiss-counter/", swiss_counter_views.SwissCounterView.as_view(), name="swiss_counter"
+        ),
         # ING.13: supplier sources, the checklist of one and the "new vendor from source" wizard.
         path("sources/", ingest_views.SourcesView.as_view(), name="ingest_sources"),
         path("sources/new/", ingest_views.SourceNewView.as_view(), name="ingest_source_new"),
@@ -317,6 +322,11 @@ platform = (
             "sources/<uuid:public_id>/",
             ingest_views.SourceChecklistView.as_view(),
             name="ingest_source",
+        ),
+        path(
+            "sources/<uuid:public_id>/mapping/",
+            ingest_views.SourceMappingView.as_view(),
+            name="ingest_source_mapping",
         ),
         # ORD.32: a cart prepared from a past order, with its one-time link (Support, owner).
         path("order-drafts/", staff_draft_views.DraftListView.as_view(), name="order_drafts"),

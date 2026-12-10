@@ -754,8 +754,15 @@ def precontractual_info(
 # CHF 100,000 a year of such consignments a platform becomes the deemed supplier. The counter
 # adds up the CHF value of the small consignments per calendar year of the business time zone;
 # rates, the CHF 5 limit, the threshold and the alert levels are data (`SwissCounterConfig`).
+#
+# Switzerland and Liechtenstein form one VAT and customs territory (article 3 letter a of the
+# Swiss VAT act), so a consignment to either country counts. The value is goods plus transport,
+# partial refunds not subtracted; the limit is inclusive (tax <= CHF 5.00), computed to the cent.
+# The legal reference date of a consignment is the date of supply (shipping or import), which
+# matters around the year boundary; the counter uses the payment date, accepted by the tax
+# advisor for the yearly alert. The CHF rate is the Swiss federal tax administration's.
 
-SWISS_COUNTRY: Final = "CH"
+SWISS_COUNTRIES: Final = frozenset({"CH", "LI"})
 CHF_CENT: Final = Decimal("0.01")
 SMALL_CONSIGNMENT_TAX_LIMIT_CHF: Final = Decimal("5.00")
 DEEMED_SUPPLIER_THRESHOLD_CHF: Final = Decimal("100000.00")

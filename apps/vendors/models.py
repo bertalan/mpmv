@@ -622,6 +622,10 @@ class Vendor(BaseModel):
         ),
     )
 
+    # ARC.40: part of the cache keys that show the closure notice (VEN.20), bumped in the
+    # closure change's own transaction (`closure_cache`). Not a form field.
+    closure_generation = models.PositiveBigIntegerField(default=0, editable=False)
+
     _stored_slug: str | None = None  # slug as loaded: a change keeps the old one (VEN.37)
     _stored_vat_number: str | None = None  # VAT number as loaded, to reset the VIES status
 
@@ -670,6 +674,18 @@ class Vendor(BaseModel):
     def translation(self, language: str) -> "Resolved[VendorTranslation]":
         """Storefront texts to show in `language`: published, or EN with a fallback flag."""
         return resolve_translation(self.translations.all(), language)
+
+    def registered_office(self) -> dict[str, str]:
+        """The registered office as plain values, the shape frozen in an order's
+        `vendor_snapshot` (CMP.12)."""
+        return {
+            "street": self.registered_street,
+            "street_number": self.registered_street_number,
+            "postal_code": self.registered_postal_code,
+            "city": self.registered_city,
+            "province": self.registered_province,
+            "country": str(self.registered_country or ""),
+        }
 
     def legal_identity(self) -> engine.LegalIdentity:
         """The legal identity as plain values, for the pure rules in `engine`."""
@@ -750,6 +766,16 @@ class Vendor(BaseModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.normalize()
+        if (
+            self.pk is not None
+            and not self._state.adding
+            and kwargs.get("update_fields") is None
+            and not kwargs.get("force_insert")
+        ):
+            # ARC.40: a full save of an existing vendor writes every loaded field but the closure
+            # generation, which only `closure_cache` bumps: an instance loaded before a closure
+            # change would write the old number back.
+            kwargs["update_fields"] = self._full_save_fields()
         update_fields = kwargs.get("update_fields")
         self._guard_slug(update_fields)
         vat_saved = update_fields is None or "vat_number" in update_fields
@@ -768,6 +794,20 @@ class Vendor(BaseModel):
             self._stored_slug = self.slug
         if vat_saved:
             self._stored_vat_number = self.vat_number
+
+    def _full_save_fields(self) -> list[str]:
+        deferred = self.get_deferred_fields()
+        return [
+            field.name
+            for field in self._meta.concrete_fields
+            if not field.primary_key
+            and field.attname not in deferred
+            and field.name not in UNSAVED_BY_FULL_SAVE
+        ]
+
+
+# Written only by their own `update()` (ARC.40), never by `Vendor.save()` without update_fields.
+UNSAVED_BY_FULL_SAVE = frozenset({"closure_generation"})
 
 
 def reserved_slugs() -> frozenset[str]:
@@ -2061,3 +2101,39 @@ class VendorClosure(BaseModel):
             "repeats_yearly": self.repeats_yearly,
             "notice_days": self.notice_days,
         }
+
+
+class VendorSessionPolicy(BaseModel):
+    """A vendor's own tightening of the session policy for its shop-space actions (CORE.26).
+
+    A sparse mapping (`core.vendor_session_policy`): shorter passkey-window timers and actions
+    moved to a stricter group. No row, or an empty mapping, means the vendor follows the platform
+    policy and its later changes. The effective policy is always the stricter of the two, so a
+    vendor is never looser than the platform. Changes go through
+    `services.set_vendor_session_policy`, which refuses a loosening and audits the diff.
+
+    There is no database constraint on the free-form `policy` mapping: tighten-only is enforced
+    by the service on write and re-applied on every read (`effective()` keeps the stricter value),
+    so a row written directly can never make a vendor looser than the platform.
+    """
+
+    vendor_scope: ClassVar[str] = "vendor"
+    objects = VendorScopedManager()
+
+    vendor = models.OneToOneField(
+        Vendor,
+        on_delete=models.CASCADE,
+        related_name="session_policy",
+        help_text=_("The vendor this session policy belongs to."),
+    )
+    policy = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text=_(
+            "The vendor's tightening of the platform session policy: shorter passkey-window "
+            "timers and actions moved to a stricter group. Empty means the platform policy."
+        ),
+    )
+
+    def __str__(self) -> str:
+        return f"Session policy of {self.vendor}"

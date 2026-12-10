@@ -33,6 +33,7 @@ from .spaces import Space
 from .staff_draft_views import SECTION as ORDER_DRAFTS_SECTION
 from .statement_views import SECTION as STATEMENTS_SECTION
 from .stray_views import SECTION as STRAY_SECTION
+from .swiss_counter_views import SECTION as SWISS_COUNTER_SECTION
 from .termination_views import PLATFORM_SECTION as TERMINATIONS_SECTION
 from .termination_views import SHOP_SECTION as TERMINATION_SECTION
 from .termination_views import can_give_notice
@@ -341,6 +342,15 @@ BUILT_IN = (
         "manager:platform:stray_payments",
         order=52,
         allowed=platform_role(STRAY_SECTION),
+    ),
+    # CMP.15: the Swiss small-consignment counter (read-only: tax, finance, the owner).
+    Section(
+        SWISS_COUNTER_SECTION,
+        Space.PLATFORM,
+        _("Swiss small consignments"),
+        "manager:platform:swiss_counter",
+        order=54,
+        allowed=platform_role(SWISS_COUNTER_SECTION),
     ),
     # VEN.20: staff manage the closures of any shop (Support and the platform owner).
     Section(

@@ -1,0 +1,30 @@
+{% extends "manager/layout.html" %}
+{% load i18n %}
+{% comment %}
+Swiss small-consignment counter (CMP.15, read-only): the current year's total against the
+article 20a threshold, the data in use and the alerts sent. Totals only, no customer data.
+{% endcomment %}
+{% block manager_content %}
+  <h1>{% translate "Swiss small consignments" %}</h1>
+  <p class="manager-lead">{% translate "Sales to consumers in Switzerland whose import tax is small. From the yearly limit the platform becomes the Swiss VAT supplier of these sales; the owner and staff get an email at each alert level." %}</p>
+  {% if missing_data %}
+    {% translate "The counter has no rate data for this year yet. Ask a developer to add it." as missing %}
+    {% include "components/alert.html" with level="warning" message=missing only %}
+  {% else %}
+    <dl class="manager-facts">
+      <dt>{% translate "Year" %}</dt><dd>{{ counter.year }}</dd>
+      <dt>{% translate "Small consignments" %}</dt><dd>{{ counter.small_consignments }} / {{ counter.consignments }}</dd>
+      <dt>{% translate "Total" %}</dt><dd>CHF {{ counter.total_chf }}</dd>
+      <dt>{% translate "Yearly limit" %}</dt><dd>CHF {{ counter.threshold_chf }} ({{ counter.share_percent }}%)</dd>
+      <dt>{% translate "Alert levels" %}</dt><dd>{{ config.alert_levels|join:"%, " }}%</dd>
+      <dt>{% translate "Francs for one euro" %}</dt><dd>{{ config.eur_chf_rate }}</dd>
+      <dt>{% translate "Import VAT" %}</dt><dd>{{ config.import_vat_rate }}%</dd>
+    </dl>
+    <h2>{% translate "Alerts sent this year" %}</h2>
+    {% if alerts %}
+      <ul>{% for alert in alerts %}<li>{{ alert.level }}%: {{ alert.sent_at|date:"SHORT_DATETIME_FORMAT" }} (CHF {{ alert.total_chf }})</li>{% endfor %}</ul>
+    {% else %}
+      <p>{% translate "No alert yet this year." %}</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}
