@@ -26,8 +26,10 @@ page's translations only if they can edit its source page, and Page editors tran
 The grant is `extra_page_grants` in `roles.py`; migration
 `apps/cms/migrations/0030_page_editors_event_translations.py` adds it once to a database whose
 role was seeded before. It gives no publish, lock or delete
-on events: publishing an event stays with the "Event review" workflow and Event moderators. The home page is in no role: a Wagtail page grant inherits
-downwards and would reach the whole tree. Whoever must edit it is a superuser for now.
+on events: publishing an event stays with the "Event review" workflow and Event moderators. The home pages and the generic content pages belong to the
+site editor role (CORE.21, `apps/manager/site_editor.py`): it holds `change_page` only, on the home pages and on
+`StandardPage` pages that sit under home or other standard pages, decided by page type and section and never by
+`show_in_menus`. A narrower in `apps/cms/page_permissions.py` refuses it every other page and action.
 
 ## How grants are kept
 
