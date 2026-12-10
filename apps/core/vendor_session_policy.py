@@ -26,7 +26,8 @@ from typing import Any, Final
 from apps.core import session_policy as sp
 
 # The shop-space actions a vendor may tighten (spec 02: exports, payout details, members and
-# roles, API keys, bulk edits, plus the everyday shop work that carries its own action key).
+# roles, API keys, bulk edits, the shop address change, plus the everyday shop work that carries
+# its own action key).
 VENDOR_ACTIONS: Final = frozenset(
     {
         "catalogue_edit",
@@ -37,6 +38,7 @@ VENDOR_ACTIONS: Final = frozenset(
         "api_key",
         "bulk_edit",
         "sales_terms_publish",
+        "vendor_slug_change",
     }
 )
 _GROUPS: Final = {

@@ -840,6 +840,7 @@ def check_vat_number(
             tin_country=tin.tin_country,
             updated_at=checked_at,
         )
+        purge_public_pages("vendor")  # a bulk update sends no signal (SEO.6 2b)
 
     run_mutation(changes, apply, ctx=ctx, action=VAT_CHECKED, dry_run=dry_run)
     if not dry_run:
@@ -1126,6 +1127,21 @@ def commission_rule_for(
         scope |= Q(vendor__isnull=True, plan_id=plan_id)
     rules = CommissionRule.objects.filter(scope)
     return engine.select_rule(rules, vendor_id=vendor.pk, plan_id=plan_id, at=at)
+
+
+def default_commission_rule(*, at: dt.datetime) -> CommissionRule | None:
+    """The platform default rule in force at `at`, or None: public terms, never a vendor's own
+    or a plan's (CMS.19 shows this to prospective sellers). No rule is None, never a 0%. Two
+    default rules valid at once (the database refuses it, so it should not happen) are logged and
+    also read as None: a public page shows its placeholder, it never turns into a 500."""
+    rules = CommissionRule.objects.filter(vendor__isnull=True, plan__isnull=True)
+    try:
+        return engine.select_rule(rules, vendor_id=None, plan_id=None, at=at)
+    except engine.NoCommissionRule:
+        return None
+    except engine.OverlappingCommissionRules:
+        logger.error("Overlapping default commission rules at %s", at.isoformat())
+        return None
 
 
 # --- No-TIN jurisdictions (VEN.27, owner decision MQ-16): a staff-edited, audited list.
@@ -2478,6 +2494,7 @@ def set_default_product_role(
         Vendor.objects.filter(pk=vendor.pk).update(
             default_product_role=role, updated_at=timezone.now()
         )
+        purge_public_pages("vendor")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=UPDATED)
     return changes
 
@@ -3873,6 +3890,7 @@ def revert_logo_change(
         Vendor.objects.filter(pk=vendor.pk).update(
             logo=restored, logo_alt=target["logo_alt"], updated_at=timezone.now()
         )
+        purge_public_pages("vendor")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=LOGO_REVERTED)
         if previous is not None and (restored is None or restored.pk != previous.pk):
             _discard_logo_image(previous, vendor)

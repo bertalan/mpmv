@@ -7,14 +7,21 @@ from django.http import HttpRequest
 from django.urls import Resolver404, resolve
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from mpmv.log_redaction import has_secret_path
+
 from .engine import RelyingParty
 
 
 def safe_next(request: HttpRequest, default: str = "/") -> str:
-    """The `next` URL from the query string or form, if it stays on this site."""
+    """The `next` URL from the query string or form, if it stays on this site and holds no
+    secret path (CORE.35: a one-shot token URL is never written back into a page)."""
     candidate = request.POST.get("next") or request.GET.get("next") or ""
-    if candidate and url_has_allowed_host_and_scheme(
-        candidate, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    if (
+        candidate
+        and url_has_allowed_host_and_scheme(
+            candidate, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        )
+        and not has_secret_path(candidate)
     ):
         return candidate
     return default
