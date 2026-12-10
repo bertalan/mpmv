@@ -675,6 +675,18 @@ class Vendor(BaseModel):
         """Storefront texts to show in `language`: published, or EN with a fallback flag."""
         return resolve_translation(self.translations.all(), language)
 
+    def registered_office(self) -> dict[str, str]:
+        """The registered office as plain values, the shape frozen in an order's
+        `vendor_snapshot` (CMP.12)."""
+        return {
+            "street": self.registered_street,
+            "street_number": self.registered_street_number,
+            "postal_code": self.registered_postal_code,
+            "city": self.registered_city,
+            "province": self.registered_province,
+            "country": str(self.registered_country or ""),
+        }
+
     def legal_identity(self) -> engine.LegalIdentity:
         """The legal identity as plain values, for the pure rules in `engine`."""
         names = (

@@ -26,7 +26,10 @@ BEFORE_SPLIT = "0020_ord20_order_events"
 # current model writes, so the test lends the 0020 table that column while it creates the order.
 # 0028 (CMP.12, renumbered from 0025 after SHP.9 took 0027) replaces the order guard and adds a
 # version trigger: no column. 0029 (ORD.41) only replaces the guard function again: no column.
-CHECKED_LEAF = "0029_ord41_trigger_time_zone"
+# 0030 (CMP.12 2a, renumbered from 0029 after ORD.41 took it) changes a help text and the vendor
+# order guard (the anonymisation scrub may drop the supplier contact from `vendor_snapshot`):
+# no column.
+CHECKED_LEAF = "0030_cmp12_vendor_snapshot_contact"
 # The orders migrations that rewrite `orders_order_guard`, found by name so that neither test
 # below needs an edit whichever number each gets (CMP.12 #1225 and ORD.41 #1133 both started as
 # 0025), and the clause each one must leave in the guard while it is applied.
@@ -358,7 +361,7 @@ def test_the_trigger_zone_migration_reverses_to_the_frozen_zone_and_forward_agai
     finally:
         executor = MigrationExecutor(connection)
         executor.migrate(executor.loader.graph.leaf_nodes())
-    assert latest == TRIGGER_ZONE
+    assert latest == CHECKED_LEAF  # the leaf is no longer ORD.41 itself (CMP.12 2a follows it)
     assert _zone_function_exists()
     source = _guard_source()
     assert "AT TIME ZONE '" not in source

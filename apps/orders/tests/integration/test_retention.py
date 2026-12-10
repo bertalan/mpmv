@@ -337,6 +337,102 @@ def test_after_anonymisation_the_personal_fields_are_immutable_again() -> None:
         Order.objects.filter(pk=order.pk).update(email="back@example.com")
 
 
+# --- CMP.12 2a: the supplier contact frozen in vendor_snapshot ends with the retention ---------
+
+
+def italian_place(created: dt.datetime) -> Order:
+    sub = VendorOrderInput(
+        vendor=VendorFactory.create(italian_company=True),
+        lines=[
+            LineInput(
+                product=None,
+                sku="S1",
+                title="Cup",
+                unit_price_net=Decimal("10.00"),
+                quantity=1,
+                tax_rate=Decimal("22"),
+                tax_reason="domestic",
+            )
+        ],
+        commission_snapshot=COMMISSION,
+    )
+    return place(created=created, vendor_orders=[sub])
+
+
+def test_anonymisation_drops_the_supplier_contact_and_keeps_the_business_identity() -> None:
+    order = italian_place(OLD)
+    sub = order.vendor_orders.get()
+    frozen = dict(sub.vendor_snapshot)
+    assert frozen["registered_office"]["city"] == "Rome"
+    assert frozen["contact_email"]
+    services.anonymise_order(order, ctx=CTX)
+    sub.refresh_from_db()
+    assert "registered_office" not in sub.vendor_snapshot
+    assert "contact_email" not in sub.vendor_snapshot
+    kept = {k: v for k, v in frozen.items() if k not in services.SUPPLIER_CONTACT_KEYS}
+    assert sub.vendor_snapshot == kept, "name, VAT number and country stay"
+    entries = AuditLog.objects.filter(action="orders.anonymise")
+    assert any("supplier_contact" in str(e.after) for e in entries)
+    assert all(frozen["contact_email"] not in str(e.before) + str(e.after) for e in entries)
+
+
+def vendor_snapshot_sql(sub: VendorOrder, mode: str, expression: str) -> None:
+    run_sql(
+        ("SELECT set_config('mpmv.order_scrub', %s, true)", [mode]),
+        (f"UPDATE orders_vendororder SET vendor_snapshot = {expression} WHERE id = %s", [sub.pk]),  # noqa: S608 (expression written in the test, id bound)
+    )
+
+
+DROP_CONTACT = "vendor_snapshot - 'registered_office' - 'contact_email'"
+
+
+def test_nothing_else_can_edit_the_vendor_snapshot() -> None:
+    order = italian_place(OLD)
+    sub = order.vendor_orders.get()
+    with pytest.raises(IntegrityError):  # outside the scrub
+        vendor_snapshot_sql(sub, "", DROP_CONTACT)
+    with pytest.raises(IntegrityError):  # the scrub, but the order is not anonymised yet
+        vendor_snapshot_sql(sub, "anonymise", DROP_CONTACT)
+    services.anonymise_order(order, ctx=CTX)
+    sub.refresh_from_db()
+    for expression in (
+        'vendor_snapshot || \'{"legal_name": "Other"}\'::jsonb',
+        "vendor_snapshot - 'vat_number'",
+        'vendor_snapshot || \'{"contact_email": "back@example.com"}\'::jsonb',
+    ):
+        with pytest.raises(IntegrityError):  # even on an anonymised order, only the drop
+            vendor_snapshot_sql(sub, "anonymise", expression)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        VendorOrder.objects.filter(pk=sub.pk).update(vendor_snapshot={})
+
+
+def test_the_scrub_may_drop_the_contact_of_an_anonymised_order_only() -> None:
+    order = italian_place(OLD)
+    sub = order.vendor_orders.get()
+    run_sql(
+        ("SELECT set_config('mpmv.order_scrub', 'anonymise', true)", []),
+        (
+            "UPDATE orders_order SET email = %s, customer_name = %s, customer_vat_number = %s,"
+            " customer_tax_id = %s, billing_address = %s::jsonb, shipping_address = %s::jsonb,"
+            " vat_validation = %s::jsonb, privacy_status = 'anonymized', anonymised_at = now()"
+            " WHERE id = %s",
+            [
+                engine.ANONYMISED_EMAIL,
+                engine.ANONYMISED,
+                engine.ANONYMISED,
+                engine.ANONYMISED,
+                '{"anonymised": true}',
+                '{"anonymised": true}',
+                '{"anonymised": true}',
+                order.pk,
+            ],
+        ),
+        (f"UPDATE orders_vendororder SET vendor_snapshot = {DROP_CONTACT} WHERE id = %s", [sub.pk]),  # noqa: S608 (constant expression, id bound)
+    )
+    sub.refresh_from_db()
+    assert "contact_email" not in sub.vendor_snapshot
+
+
 # --- the trigger enforces the gates itself (raw SQL) --------------------------------------------
 
 
