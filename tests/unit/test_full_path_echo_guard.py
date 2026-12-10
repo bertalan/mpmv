@@ -11,6 +11,11 @@ fails, unless the template is in `ALLOWED_TEMPLATES` with its reason. Python: ev
 `get_full_path()` call outside tests is listed in `ALLOWED_PYTHON` with its count and reason (a
 `Location` header validated on the way back, the language switcher filtered by CORE.34, the passkey
 replay that needs the query). A stale entry fails too.
+
+The leak sources are `get_full_path`, `get_full_path_info`, `QUERY_STRING` (`request.META`) and
+`GET.urlencode` (`{{ request.path }}?{{ request.GET.urlencode }}`). A `{% with %}` that binds a
+variable from any of them is flagged on its own ("with binding"), since the later `{{ p }}` in the
+attribute cannot be traced; allow-list the template with a reason if the use is safe.
 """
 
 import re
@@ -21,6 +26,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 CALL = "get_full_path"
+# Every way a template reaches the raw query: the full path (or its `_info` form), the META
+# query string, or `GET.urlencode` (e.g. `{{ request.path }}?{{ request.GET.urlencode }}`).
+_LEAK: Final = re.compile(rf"{CALL}(?:_info)?\b|\bQUERY_STRING\b|\bGET\.urlencode\b")
 
 # Templates (relative to the repository root) that may write the full path, with the reason.
 ALLOWED_TEMPLATES: Final[dict[str, str]] = {}
@@ -54,6 +62,12 @@ _ATTR: Final = re.compile(
     re.DOTALL,
 )
 _NEXT_ARGUMENT: Final = re.compile(rf"\{{%[^%]*\bnext=request\.{CALL}\b[^%]*%\}}")
+# `{% with p=request.get_full_path %}` hides the leak behind a variable: flag the binding itself.
+_WITH_BINDING: Final = re.compile(r"\{%\s*with\b[^%]*%\}")
+
+
+def _leaks(value: str) -> bool:
+    return _LEAK.search(value) is not None
 
 
 def echoes(html: str) -> list[str]:
@@ -61,15 +75,20 @@ def echoes(html: str) -> list[str]:
     found: list[str] = []
     for tag, body in _TAG.findall(html):
         attrs = {name.lower(): double or single for name, double, single in _ATTR.findall(body)}
-        if tag.lower() == "form" and CALL in attrs.get("action", ""):
+        if tag.lower() == "form" and _leaks(attrs.get("action", "")):
             found.append("form action")
-        if attrs.get("name") == "next" and CALL in attrs.get("value", ""):
+        if attrs.get("name") == "next" and _leaks(attrs.get("value", "")):
             found.append("next field")
-        if CALL in attrs.get("data-next", ""):
+        if _leaks(attrs.get("data-next", "")):
             found.append("data-next")
-        if any(CALL in value.partition("next=")[2] for value in attrs.values()):
+        if any(_leaks(value.partition("next=")[2]) for value in attrs.values()):
             found.append("next= link")
     found.extend("next= argument" for _ in _NEXT_ARGUMENT.finditer(html))
+    found.extend(
+        "with binding"
+        for match in _WITH_BINDING.finditer(html)
+        if _leaks(match.group()) and not _NEXT_ARGUMENT.fullmatch(match.group())
+    )
     return found
 
 
@@ -109,6 +128,22 @@ PYTHON = _sources("*.py", "apps", "mpmv")
         ('<a href="{{ request.get_full_path }}">reload</a>', []),
         ('{% include "x.html" with next=request.get_full_path %}', ["next= argument"]),
         ("{{ request.get_full_path }}", []),
+        ('<form action="{{ request.get_full_path_info }}">', ["form action"]),
+        ('<form action="{{ request.META.QUERY_STRING }}">', ["form action"]),
+        ('<form action="?{{ QUERY_STRING }}">', ["form action"]),
+        ('<form action="{{ request.path }}?{{ request.GET.urlencode }}">', ["form action"]),
+        ('<a href="/login/?next={{ request.path }}?{{ request.GET.urlencode }}">', ["next= link"]),
+        ('<input name="next" value="{{ request.GET.urlencode }}">', ["next field"]),
+        (
+            '{% with p=request.get_full_path %}<form action="{{ p }}">{% endwith %}',
+            ["with binding"],
+        ),
+        ("{% with q=request.META.QUERY_STRING %}{{ q }}{% endwith %}", ["with binding"]),
+        ("{% with p=request.get_full_path_info %}{% endwith %}", ["with binding"]),
+        ("{% with q=request.GET.urlencode %}{% endwith %}", ["with binding"]),
+        ('{% with p=request.path %}<form action="{{ p }}">{% endwith %}', []),
+        ('<form action="{{ request.GET.lang }}">', []),
+        ("{{ request.GET.urlencode }}", []),
     ],
 )
 def test_the_matcher(html: str, expected: list[str]) -> None:
