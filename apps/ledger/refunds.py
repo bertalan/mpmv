@@ -1399,7 +1399,7 @@ class StepUp(StrEnum):
     sees the factor: each adapter states its route, and the audit entry records it."""
 
     # A Manager view gated by `requires_level(STALE_REVERSAL_ACTION)`: a fresh passkey with
-    # user verification, each time (the screen is a later slice).
+    # user verification, each time (the Manager finance screen, PAY.10).
     PASSKEY = "passkey"
     # `manage.py resolve_stale_reversal`: shell access on the deployment, outside any browser
     # session, like `bootstrap_platform_owner` (the control is who may open a shell there).
@@ -1651,17 +1651,17 @@ def _check_outcome(outcome: str, ref: str) -> None:
 def _refuse_ref_held(refund: Refund, ref: str) -> None:
     """The reference must be able to finish THIS refund: its reversal line exists, has no
     reference of its own and no link yet. One provider reversal answers one reversal line, so a
-    reference the ledger already holds on an entry (the transfer's own included) or links to one
-    is refused too, before anything is written."""
+    reference already recorded is refused too, before anything is written: by the same rule the
+    read-back uses (`_recorded_refs`: an entry's own reference, the transfer's included, a link,
+    or another refund's confirmed answer still waiting for its record), so the two never
+    disagree. The refund being resolved holds no reference of its own: it is stale, so its
+    reversal is still pending and no answer was committed."""
     line = LedgerEntry.objects.filter(
         idempotency_key=_line_key(refund, engine.TRANSFER_REVERSAL)
     ).first()
     if line is None or line.external_ref or EntryExternalRef.objects.filter(entry=line).exists():
         raise RefundRefused("this refund has no reversal line waiting for a provider reference")
-    if (
-        LedgerEntry.objects.filter(external_ref=ref).exists()
-        or EntryExternalRef.objects.filter(external_ref=ref).exists()
-    ):
+    if _recorded_refs({ref}):
         raise RefundRefused("this provider reference is already recorded in the ledger")
 
 
