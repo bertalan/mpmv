@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('ledger', '0007_refund_fee_exclusion_cancellation'),
+        ('ledger', '0011_refund_reversal_rearms'),
     ]
 
     operations = [

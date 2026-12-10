@@ -17,6 +17,7 @@ from apps.core.models import PlatformOperator
 from apps.core.tests.factories import PlatformOperatorFactory
 from apps.ledger import services
 from apps.ledger.models import (
+    EntryExternalRef,
     LedgerEntry,
     ReconciliationAnomaly,
     ReconciliationRun,
@@ -51,7 +52,9 @@ class LedgerEntryFactory(DjangoModelFactory[LedgerEntry]):
     def _build(cls, model_class: type[LedgerEntry], *args: Any, **kwargs: Any) -> LedgerEntry:
         if kwargs.get("platform_entity") is None:
             kwargs["platform_entity"] = PlatformOperatorFactory.build()
-        return model_class(*args, **kwargs)
+        # Keyword arguments only: the factory declares no positional ones, and with a cold cache
+        # the django-stubs plugin types a `*args` spread against the model's first field (`id`).
+        return model_class(**kwargs)
 
     @classmethod
     def _create(cls, model_class: type[LedgerEntry], *args: Any, **kwargs: Any) -> LedgerEntry:
@@ -68,6 +71,26 @@ class LedgerEntryFactory(DjangoModelFactory[LedgerEntry]):
             external_ref=kwargs.get("external_ref", ""),
         )
         return LedgerEntry.objects.get(idempotency_key=kwargs["idempotency_key"])
+
+
+class EntryExternalRefFactory(DjangoModelFactory[EntryExternalRef]):
+    """PAY.8: a transfer reversal posted without a reference, linked to a later one. Goes through
+    `services.link_external_ref`, the writer the retry uses, so the audit entry is real."""
+
+    class Meta:
+        model = EntryExternalRef
+        skip_postgeneration_save = True
+
+    entry = factory.SubFactory(LedgerEntryFactory, kind="transfer_reversal")
+    external_ref = factory.Sequence(lambda n: f"trr_test{n}")
+
+    @classmethod
+    def _create(
+        cls, model_class: type[EntryExternalRef], *args: Any, **kwargs: Any
+    ) -> EntryExternalRef:
+        ctx = AuditContext(actor_label="system:test", source="system")
+        services.link_external_ref(kwargs["entry"], kwargs["external_ref"], ctx=ctx)
+        return EntryExternalRef.objects.get(entry=kwargs["entry"])
 
 
 class RefundFactory(DjangoModelFactory[Refund]):

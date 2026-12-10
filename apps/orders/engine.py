@@ -167,6 +167,8 @@ def check_shipping_portions(
 CHECKOUT_OFF = "checkout_disabled"
 EMPTY_CART = "empty_cart"
 ADDRESS_MISSING = "address_missing"
+# ORD.42: a province the postcode contradicts; the customer corrects it, nothing is priced.
+ADDRESS_MISMATCH = "address_mismatch"
 NOT_FOR_SALE = "not_for_sale"
 ON_REQUEST = "on_request"
 OUT_OF_STOCK = "out_of_stock"
@@ -187,7 +189,7 @@ REQUIRED_ADDRESS_FIELDS = ("line1", "city", "postcode", "country")
 @dataclass(frozen=True)
 class Block:
     """Why the checkout cannot go on (or must take the quote way), for one vendor package or the
-    whole cart (`vendor_id` None). `fields` names the missing address fields."""
+    whole cart (`vendor_id` None). `fields` names the address fields to fill in or correct."""
 
     code: str
     message: str
@@ -548,7 +550,9 @@ def restriction_due(created: dt.datetime, now: dt.datetime, months: int, tz: dt.
 
 
 def tax_retention_until(created: dt.datetime, tz: dt.tzinfo) -> dt.date:
-    """31 December of (the order's calendar year in `tz` + 10): the fiscal retention date."""
+    """31 December of (the order's calendar year in `tz` + 10): the retention date an order
+    starts with. The database moves it to the year of a later tax date (the payment, an
+    amendment) when a version is written (CMP.12, migration 0025): read the stored one."""
     return dt.date(created.astimezone(tz).year + FISCAL_RETENTION_YEARS, 12, 31)
 
 
@@ -557,8 +561,10 @@ def retention_over(until: dt.date, today: dt.date) -> bool:
     return today > until
 
 
-def anonymisation_due(created: dt.datetime, now: dt.datetime, tz: dt.tzinfo) -> bool:
-    return retention_over(tax_retention_until(created, tz), now.astimezone(tz).date())
+def anonymisation_due(until: dt.date, now: dt.datetime, tz: dt.tzinfo) -> bool:
+    """`until` is the order's stored `tax_retention_until`, which counts from its latest tax
+    year (CMP.12), never recomputed from the creation date."""
+    return retention_over(until, now.astimezone(tz).date())
 
 
 # Privacy lifecycle (D-30): forward only. An order never paid may go straight to anonymized.

@@ -136,26 +136,31 @@ def _undeliverable(
     blocked: set[ItemKey] = set()
     for group in by_vendor.values():
         vendor = group[0].product.vendor  # type: ignore[union-attr]
-        package = shipping_engine.VendorPackage(
-            vendor_id=vendor.pk,
-            lines=tuple(
+        lines = []
+        for i in group:
+            net = _unit_net(i)
+            lines.append(
                 shipping_engine.PackageLine(
                     weight_kg=_unit_weight(i.product, i.variant),  # type: ignore[arg-type]
                     quantity=i.quantity,
-                    net_goods=cart_engine.display_unit_price(
-                        i.product.price_net,  # type: ignore[union-attr]
-                        "buy",
-                        i.variant.price_net_override if i.variant else None,
-                    )
-                    or Decimal("0"),
+                    net_goods=net,
+                    # Only Blocked is read here, which a free shipping never changes.
+                    gross_goods=net,
                 )
-                for i in group
-            ),
-        )
+            )
+        package = shipping_engine.VendorPackage(vendor_id=vendor.pk, lines=tuple(lines))
         outcome = quote_shipping(vendor, package, destination, language=language or "en")
         if isinstance(outcome, shipping_engine.Blocked):
             blocked.update(i.key for i in group)
     return blocked
+
+
+def _unit_net(item: _Item) -> Decimal:
+    return cart_engine.display_unit_price(
+        item.product.price_net,  # type: ignore[union-attr]
+        "buy",
+        item.variant.price_net_override if item.variant else None,
+    ) or Decimal("0")
 
 
 def item_limits(items: list[_Item]) -> dict[ItemKey, int | None]:
