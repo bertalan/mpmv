@@ -20,8 +20,9 @@ holds the token and edits the URL by hand produces it, and its log line keeps th
 
 import logging
 import re
+from collections.abc import Iterable
 from typing import Final
-from urllib.parse import unquote
+from urllib.parse import parse_qsl, unquote
 
 REDACTED: Final = "[redacted]"
 # The secret segment of every route that carries one in its path, under any language prefix:
@@ -69,6 +70,60 @@ def has_secret_path(path: str) -> bool:
         if decoded == path:
             return False
         path = decoded
+    return False
+
+
+# Query parameters named like a credential (CORE.36). A name is secret when it holds one of
+# `_SECRET_NAME_PARTS` anywhere (`resetToken`, `client_secret`, `x-authorization`), or when one of
+# its words is in `_SECRET_NAME_WORDS` (`key` but not `keyword`, `code` but not `postcode`, `pass`
+# but not `passport`, `pin` but not `spinner`). Shared by the passkey prompt's replay URL
+# (`apps.accounts.http.replay_url`) and the language switcher (CORE.37).
+_SECRET_NAME_PARTS: Final = (
+    "token",
+    "secret",
+    "passw",
+    "signature",
+    "credential",
+    "apikey",
+    "authoriz",
+    "authoris",
+)
+_SECRET_NAME_WORDS: Final = frozenset(
+    {"key", "code", "otp", "sig", "auth", "pwd", "pass", "pin", "jwt", "hmac"}
+)
+# The words of a name. Boundary rule: any character other than a letter or digit separates words
+# (snake, kebab, dotted names), and so does a camelCase step: a capital after a lowercase letter
+# or digit starts a word (`accessKey` is `access` + `Key`, `pin2` is `pin` + `2`), and a run of
+# capitals is one word, its last capital starting the next word when a lowercase letter follows
+# (`HTTPAuth` is `HTTP` + `Auth`). Each branch is one character class run, nothing nested, so
+# the scan stays linear.
+_NAME_WORD: Final = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
+
+
+def _is_secret_name(name: str) -> bool:
+    lowered = name.lower()
+    return any(part in lowered for part in _SECRET_NAME_PARTS) or any(
+        word.lower() in _SECRET_NAME_WORDS for word in _NAME_WORD.findall(name)
+    )
+
+
+def has_secret_query_name(query: str | Iterable[str]) -> bool:
+    """Whether a query parameter is named like a credential. `query` is a raw query string, or the
+    parameter names (a `QueryDict` iterates its names). Names are percent-decoded up to three
+    more times, as `has_secret_path` decodes."""
+    names = (
+        (name for name, _ in parse_qsl(query, keep_blank_values=True))
+        if isinstance(query, str)
+        else query
+    )
+    for name in names:
+        for _ in range(_DECODE_PASSES + 1):
+            if _is_secret_name(name):
+                return True
+            decoded = unquote(name)
+            if decoded == name:
+                break
+            name = decoded
     return False
 
 
