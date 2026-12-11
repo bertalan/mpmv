@@ -153,8 +153,14 @@ def test_an_existing_event_moderators_group_gets_submit_translation_and_loses_it
     executor.migrate(before)
     old = executor.loader.project_state(before).apps
     group, _ = old.get_model("auth", "Group").objects.get_or_create(name=roles.EVENT_MODERATORS)
-    permission = old.get_model("auth", "Permission").objects.get(
-        content_type__app_label="wagtail_localize", codename="submit_translation"
+    # The flush after an earlier transactional test removes the permission rows: recreate it.
+    content_type, _ = old.get_model("contenttypes", "ContentType").objects.get_or_create(
+        app_label="wagtail_localize", model="translationsource"
+    )
+    permission, _ = old.get_model("auth", "Permission").objects.get_or_create(
+        content_type=content_type,
+        codename="submit_translation",
+        defaults={"name": "Can submit translation"},
     )
     group.permissions.remove(permission)
 
