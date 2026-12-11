@@ -55,9 +55,17 @@ postgres_image=docker.io/library/postgres:17@sha256:ff87138949ad9a46f32ff23bd685
 
 group() { echo "::group::$*"; }
 endgroup() { echo "::endgroup::"; }
+# Who holds ports 80 and 443 and what the user manager has listening. Diagnostics only: never fails.
+ports() {
+  ss -H -lntup 2>&1 | grep -E ':(80|443)\s' || true
+  ss -H -lnup 2>&1 | grep -E ':(80|443)\s' || true
+  systemctl --user --no-pager list-sockets || true
+  systemctl --user --no-pager list-units 'mpmv-*' || true
+}
 dump() {
   echo "::group::diagnostics"
   podman ps -a || true
+  ports
   systemctl --user --no-pager status mpmv-caddy.socket mpmv-caddy.service || true
   journalctl --user --no-pager -n 200 -u 'mpmv-*' || true
   for c in mpmv-app mpmv-worker mpmv-caddy mpmv-migrate; do podman logs --tail 50 "$c" 2>&1 || true; done
@@ -216,6 +224,9 @@ else
   skip_upgrade "the repository's tags could not be read"
   previous=""
 fi
+group "Listeners on 80 and 443 before the first deploy (diagnostics)"
+ports
+endgroup
 if [ -n "$previous" ]; then
   previous_image="${MPMV_PARITY_PREVIOUS_IMAGE:-ghcr.io/${GITHUB_REPOSITORY_OWNER:-bertalan}/mpmv-app}"
   previous_image="${previous_image,,}"
