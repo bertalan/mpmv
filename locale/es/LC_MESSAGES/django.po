@@ -720,10 +720,10 @@ msgstr "Un descuento porcentual no puede superar 100."
 #: apps/vendors/models.py
 msgid ""
 "A phone number where we can reach you, with the country prefix, for example +39 06 1234 5678. "
-"Optional, up to 32 characters."
+"Required for every seller, up to 32 characters."
 msgstr ""
 "Un número de teléfono en el que podamos contactarle, con el prefijo internacional, por ejemplo +39"
-" 06 1234 5678. Opcional, máximo 32 caracteres."
+" 06 1234 5678. Obligatorio para cada vendedor, máximo 32 caracteres."
 
 #: apps/cms/blocks.py
 msgid "A picture for the banner. If you leave it empty, the banner has no picture."
