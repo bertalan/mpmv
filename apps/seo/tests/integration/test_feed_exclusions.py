@@ -12,6 +12,7 @@ from apps.core.tests.factories import MediaImageFactory
 from apps.seo import feed_exclusion_engine as engine
 from apps.seo import feed_exclusions as services
 from apps.seo.models import FeedExclusion
+from apps.seo.tests.factories import FeedExclusionFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -36,6 +37,12 @@ def test_a_product_under_a_banned_category_is_out_in_every_country_and_descendan
     services.set_feed_exclusion(staff(), mode=engine.NEVER, category=parent)
     assert reason(product, "IT") == engine.REASON_NEVER
     assert reason(product, "DE") == engine.REASON_NEVER
+
+
+def test_a_factory_rule_keeps_its_product_out_in_every_country() -> None:
+    rule = FeedExclusionFactory.create()
+    assert reason(rule.product, "IT") == engine.REASON_NEVER
+    assert reason(rule.product, "DE") == engine.REASON_NEVER
 
 
 def test_restricted_in_de_is_in_for_it_and_out_for_de() -> None:
