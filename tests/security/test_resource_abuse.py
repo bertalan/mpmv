@@ -16,6 +16,7 @@ ReDoS is a separate slice (2b).
 
 import json
 import logging
+import re
 from typing import Any
 
 import pytest
@@ -249,7 +250,8 @@ def test_a_deep_page_is_a_cheap_404_without_an_offset_scan(
         response = client.get(f"{brand_listing}?page=999999999")
     assert response.status_code == 404
     # The window is checked against the count first: no row query with a huge OFFSET.
-    assert not [query for query in queries if "OFFSET" in query["sql"].upper()]
+    # The OFFSET keyword only: a column such as ``year_max_offset`` is not a scan.
+    assert not [query for query in queries if re.search(r"\bOFFSET\b", query["sql"], re.I)]
 
 
 @pytest.mark.django_db

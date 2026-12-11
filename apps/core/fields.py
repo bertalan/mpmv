@@ -4,6 +4,7 @@ import io
 from typing import Any
 
 from django.conf import settings
+from django.core import checks
 from django.core.exceptions import FieldError, ValidationError
 from django.core.files.base import ContentFile
 from django.db import models
@@ -15,7 +16,7 @@ from wagtail.utils.file import hash_filelike
 
 from .countries import InvalidCountry, normalize_country
 from .crypto import DecryptionError
-from .encryption import KEYS_SETTING, configured_keyring, encryption_context
+from .encryption import ROW_FIELD, Sealed, configured_keyring, encryption_context, row_binding
 from .i18n import language_choices
 from .svg import MAX_SVG_BYTES, UnsafeSvgError, sanitise_svg
 from .uploads import ImageLimits, UploadRefused, safe_svg_name, sanitise_image, upload_kind
@@ -106,17 +107,9 @@ def _not_searchable(field: Any) -> str:
     )
 
 
-class Sealed(str):
-    """An encrypted token (`enc1:...`) of a row-bound field, not yet decrypted: what a bound field
-    holds between the database and the row's own `unseal` (a plain `str` is a plaintext)."""
-
-    __slots__ = ()
-
-
-class _BoundDescriptor(DeferredAttribute):
-    """The attribute of a row-bound encrypted field. Reading it decrypts the stored token with the
-    row's bound value (nothing is decrypted while the row loads or is saved unchanged); writing
-    stores the plaintext, which `pre_save` seals with the row's bound value."""
+class EncryptedAttribute(DeferredAttribute):
+    """Decrypts a loaded value on its first read, when the row it is bound to is known (SEC.16):
+    `from_db_value` cannot see the row, so it leaves the token `Sealed`."""
 
     field: "EncryptedFieldMixin"
 
@@ -125,109 +118,97 @@ class _BoundDescriptor(DeferredAttribute):
             return self
         value = super().__get__(instance, cls)
         if isinstance(value, Sealed):
-            return self.field.unseal(value, getattr(instance, self.field.bound_attname))
+            value = self.field.unseal(instance, value)
+            instance.__dict__[self.field.attname] = value
         return value
 
     def __set__(self, instance: Any, value: Any) -> None:
+        # A data descriptor, so `__get__` runs even once the value is in `__dict__`.
         instance.__dict__[self.field.attname] = value
 
 
 class EncryptedFieldMixin(models.Field[Any, Any]):
     """Encrypts the value at rest (SEC.3): AES-256-GCM, key outside the database, rotatable.
 
-    Python code sees the plaintext; the column holds an `enc1:<key id>:...` token
-    (`apps.core.crypto`). Empty strings and NULL are stored as they are. A value that does not
-    decrypt (wrong or missing key, cleartext, tampering) raises `DecryptionError`: never a
+    Python code sees the plaintext; the column holds an `enc2:<key id>:...` token
+    (`apps.core.crypto`) bound to the column and to the row's `public_id` (SEC.16), so a token
+    copied into another row or column does not decrypt. The value is sealed in `pre_save`,
+    where the row is known; `QuerySet.update()` and `bulk_update()` have no row and are refused
+    for a non-empty value. Column-bound `enc1` tokens written before SEC.16 still decrypt.
+
+    Empty strings and NULL are stored as they are. A value that does not decrypt (wrong or
+    missing key, cleartext, tampering, moved) raises `DecryptionError` when it is read: never a
     silent fallback. Lookups other than `=''` and `__isnull`, and ordering by the field, raise
     `FieldError`.
-
-    `keyring_setting` names the settings entry of the keyring (default: the SEC.3 field keys; the
-    vendors' AI keys use `AI_KEY_ENCRYPTION_KEYS`). `bound_to` names a field of the model (a
-    foreign key, e.g. `"vendor"`): its value joins the associated data, so a token copied to
-    another row does not decrypt. A bound field decrypts when the attribute is read.
 
     Mask the field in audit snapshots too: an encrypted column is pointless if the audit log
     copies the value in clear. See docs/dev/field-encryption.md.
     """
 
-    def __init__(
-        self,
-        *args: Any,
-        keyring_setting: str = KEYS_SETTING,
-        bound_to: str | None = None,
-        **kwargs: Any,
-    ) -> None:
-        self.keyring_setting = keyring_setting
-        self.bound_to = bound_to
-        super().__init__(*args, **kwargs)
-        if bound_to is not None:
-            self.descriptor_class = _BoundDescriptor
+    descriptor_class = EncryptedAttribute
 
-    def deconstruct(self) -> Any:
-        name, path, args, kwargs = super().deconstruct()
-        if self.keyring_setting != KEYS_SETTING:
-            kwargs["keyring_setting"] = self.keyring_setting
-        if self.bound_to is not None:
-            kwargs["bound_to"] = self.bound_to
-        return name, path, args, kwargs
+    def _context(self) -> str:
+        return encryption_context(self.model, self.name)
 
-    @property
-    def bound_attname(self) -> str:
-        """The attribute of the model instance that holds the bound value (`vendor_id`)."""
-        if self.bound_to is None:
-            raise AttributeError("this field is not bound to another column")
-        return str(self.model._meta.get_field(self.bound_to).attname)  # type: ignore[union-attr]
-
-    def _keyring(self) -> Any:
-        return configured_keyring(self.keyring_setting)
-
-    def _context(self, bound: object | None = None) -> str:
-        if self.bound_to is not None and bound is None:
-            raise ValueError(
-                f"{self.model._meta.label_lower}.{self.name} needs its {self.bound_to}"
+    def check(self, **kwargs: Any) -> list[checks.CheckMessage]:
+        errors = super().check(**kwargs)
+        if not any(f.name == ROW_FIELD for f in self.model._meta.concrete_fields):
+            errors.append(
+                checks.Error(
+                    f"{self._context()} is encrypted and bound to its row, but the model has "
+                    f"no `{ROW_FIELD}` field.",
+                    hint="Derive the model from apps.core.models.BaseModel (SEC.16).",
+                    obj=self,
+                    id="core.E305",
+                )
             )
-        return encryption_context(self.model, self.name, bound)
+        return errors
 
-    def seal(self, plaintext: str, bound: object | None) -> Sealed:
-        """The token for `plaintext` in the row whose bound value is `bound`."""
-        return Sealed(self._keyring().encrypt(plaintext, context=self._context(bound)))
+    def _python(self, plaintext: str) -> Any:
+        """The Python value of a decrypted plaintext."""
+        return plaintext
 
-    def unseal(self, token: str, bound: object | None) -> str:
+    def pre_save(self, model_instance: models.Model, add: bool) -> Any:
+        return self.seal(model_instance, super().pre_save(model_instance, add))
+
+    def seal(self, instance: models.Model, value: Any) -> Any:
+        """`value` encrypted for this column of `instance`'s row; blanks stay as they are."""
+        if value is None or value == "":
+            return value
+        plaintext = str(super().get_prep_value(value))
+        return Sealed(
+            configured_keyring().encrypt(
+                plaintext, context=self._context(), row=row_binding(instance)
+            )
+        )
+
+    def get_prep_value(self, value: Any) -> Any:
+        if isinstance(value, Sealed):
+            return value.token
+        value = super().get_prep_value(value)
+        if value is None or value == "":
+            return value
+        raise FieldError(
+            f"{self._context()} is encrypted and bound to its row: set it on the instance and "
+            "save() it. QuerySet.update(), bulk_update() and raw saves cannot encrypt it."
+        )
+
+    def from_db_value(self, value: Any, expression: Any, connection: Any) -> Any:
+        if value is None or value == "":
+            return value
+        return Sealed(value)
+
+    def unseal(self, instance: models.Model, sealed: Sealed) -> Any:
         try:
-            return str(self._keyring().decrypt(token, context=self._context(bound)))
+            plaintext = configured_keyring().decrypt(
+                sealed.token, context=self._context(), row=row_binding(instance)
+            )
         except DecryptionError as exc:
             raise DecryptionError(
                 f"Cannot read {exc}. Check the field encryption keys: "
                 "`manage.py check --database default`."
             ) from None
-
-    def pre_save(self, model_instance: Any, add: bool) -> Any:
-        if self.bound_to is None:
-            return super().pre_save(model_instance, add)
-        value = model_instance.__dict__.get(self.attname)
-        if value is None or value == "" or isinstance(value, Sealed):
-            return value  # empty, or a token read from this row and not changed
-        return self.seal(str(value), getattr(model_instance, self.bound_attname))
-
-    def get_prep_value(self, value: Any) -> Any:
-        if isinstance(value, Sealed):
-            return str(value)
-        value = super().get_prep_value(value)
-        if value is None or value == "":
-            return value
-        if self.bound_to is not None:
-            raise ValueError(
-                f"{self.model._meta.label_lower}.{self.name} is bound to its {self.bound_to}: "
-                "save the row (or `seal` the value for it) instead of writing a plaintext."
-            )
-        return self._keyring().encrypt(str(value), context=self._context())
-
-    def from_db_value(self, value: Any, expression: Any, connection: Any) -> Any:
-        if value is None or value == "":
-            return value
-        if self.bound_to is not None:
-            return Sealed(value)  # decrypted on attribute access, with the row's bound value
-        return self.unseal(value, None)
+        return self._python(plaintext)
 
     def get_lookup(self, lookup_name: str) -> Any:
         if lookup_name == "exact":
@@ -243,6 +224,15 @@ class EncryptedFieldMixin(models.Field[Any, Any]):
         if output_field is None or output_field == self:
             return _EncryptedCol(alias, self)
         return super().get_col(alias, output_field)
+
+
+def sealed(instance: models.Model, name: str, value: Any) -> Any:
+    """The stored form of `value` for the encrypted field `name` of `instance`'s row, for a
+    `QuerySet.update()` of that same row (SEC.16: an unsealed value is refused there)."""
+    field = instance._meta.get_field(name)
+    if not isinstance(field, EncryptedFieldMixin):
+        raise TypeError(f"{name} is not an encrypted field")
+    return field.seal(instance, value)
 
 
 class EncryptedCharField(EncryptedFieldMixin, models.CharField[Any, Any]):
@@ -268,8 +258,11 @@ class EncryptedDateField(EncryptedFieldMixin, models.DateField[Any, Any]):
         return value if prepared else self.get_prep_value(value)
 
     def from_db_value(self, value: Any, expression: Any, connection: Any) -> Any:
-        plain = super().from_db_value(value, expression, connection)
-        return None if plain is None or plain == "" else self.to_python(plain)
+        stored = super().from_db_value(value, expression, connection)
+        return None if stored == "" else stored
+
+    def _python(self, plaintext: str) -> Any:
+        return self.to_python(plaintext)
 
 
 # --- Uploaded images (SEC.2) -----------------------------------------------------------------

@@ -43,14 +43,14 @@ def test_tab_moves_between_items_tab_out_closes_and_escape_returns_focus(
     toggle = page.locator(TOGGLE)
     toggle.focus()
     page.keyboard.press("Enter")
-    other = page.locator(f'{LIST} button[value="{other_language()}"]')
+    other = page.locator(f'{LIST} [lang="{other_language()}"]')
     page.keyboard.press("Tab")
     expect(other).to_be_focused()
     page.keyboard.press("Escape")
     expect(toggle).to_be_focused()
     expect(toggle).to_have_attribute("aria-expanded", "false")
     page.keyboard.press("Enter")
-    enabled = page.locator(f"{LIST} button:not([disabled])").count()
+    enabled = page.locator(f"{LIST} [lang]:not([aria-current])").count()
     for _ in range(enabled):  # onto each item in turn, then out of the menu
         page.keyboard.press("Tab")
     expect(page.locator(LIST)).to_be_visible()
@@ -64,7 +64,7 @@ def test_the_open_list_is_axe_clean_and_its_text_is_readable(
 ) -> None:
     open_page(page, live_server, "/", 1280)
     page.locator(TOGGLE).click()
-    expect(page.locator(f"{LIST} button").first).to_be_visible()
+    expect(page.locator(f"{LIST} [lang]").first).to_be_visible()
     colours = page.evaluate(
         """() => {
           const list = document.querySelector('.language-menu__list');
@@ -87,7 +87,7 @@ def test_the_phone_toggle_in_the_drawer_switches_language(
     page.locator(TOGGLE).click()
     clean(page, include="#site-offcanvas")
     second = other_language()
-    page.locator(f'{LIST} button[value="{second}"]').click()
+    page.locator(f'{LIST} [lang="{second}"]').click()
     expect(page.locator("html")).to_have_attribute("lang", second)
 
 
@@ -98,6 +98,6 @@ def test_without_the_script_the_list_stays_open_and_usable(
     open_page(page, live_server, "/", 1280)
     expect(page.locator(TOGGLE)).to_be_hidden()
     second = other_language()
-    expect(page.locator(f'{LIST} button[value="{second}"]')).to_be_visible()
-    page.locator(f'{LIST} button[value="{second}"]').click()
+    expect(page.locator(f'{LIST} [lang="{second}"]')).to_be_visible()
+    page.locator(f'{LIST} [lang="{second}"]').click()
     expect(page.locator("html")).to_have_attribute("lang", second)

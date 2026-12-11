@@ -15,6 +15,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.debug import sensitive_variables
 from django_stubs_ext import StrOrPromise
 
 from apps.accounts.models import User
@@ -69,12 +70,14 @@ def _snapshot(vendor: Vendor, row: VendorAIProvider | None) -> dict[str, Any]:
     }
 
 
+@sensitive_variables()  # the frame holds the vendor's key
 def key_for(vendor: Vendor) -> str | None:
     """The vendor's own key, or None. Only this vendor's row is read."""
     row = VendorAIProvider.objects.filter(vendor=vendor).first()
     return row.api_key if row is not None and row.has_key else None
 
 
+@sensitive_variables()  # the frame holds the key the vendor typed
 def save_provider(
     vendor: Vendor,
     *,

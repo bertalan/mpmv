@@ -223,3 +223,23 @@ def test_the_mfa_pages_require_a_signed_in_user(client: Client) -> None:
         response = client.get(reverse(name))
         assert response.status_code == 302
         assert response["Location"].startswith("/account/login/?next=")
+
+
+def test_two_codes_in_a_row_from_the_same_device_are_both_accepted() -> None:
+    """ARC.11: the helper reads the saved drift and `last_t`, so a stale copy cannot be refused."""
+    device = TOTPDeviceFactory.create(user=UserFactory.create(email="twice@example.com"))
+    stale = TOTPDevice.objects.get(pk=device.pk)
+    # A code one step off is accepted and saved with a drift, like a clock crossing a step.
+    assert device.verify_token(totp_token(device, offset_steps=-1))
+    assert TOTPDevice.objects.get(pk=device.pk).drift == -1
+    # The stale in-memory copy still says drift 0; the helper must not trust it.
+    assert stale.drift == 0
+    assert stale.verify_token(totp_token(stale, offset_steps=1))
+    # Same step again, with the default offset: strictly after `last_t`, still accepted.
+    assert stale.verify_token(totp_token(stale))
+    assert TOTPDevice.objects.get(pk=device.pk).last_t > 0
+
+
+def test_an_offset_outside_the_tolerance_stays_a_wrong_code() -> None:
+    device = TOTPDeviceFactory.create(user=UserFactory.create(email="wrong@example.com"))
+    assert not device.verify_token(totp_token(device, offset_steps=10))

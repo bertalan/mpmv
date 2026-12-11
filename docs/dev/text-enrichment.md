@@ -16,6 +16,8 @@ through it. `apps/ingest/enrich_engine.py` holds the pure schema and policy chec
   and the draft goes to `needs_review`. An accepted answer is stored in `draft.enriched[lang]`
   with `origin: machine` and is not published here (CMP.8, ING.14).
 - A provider error changes nothing.
+- `dry_run=True` still calls the provider (the preview is its answer) but writes nothing: no
+  archive row, no review item, no audit entry. With `gemini` a dry run is a paid request.
 - The policy blocks HTML, links, over-long fields, generic environmental claims (ECGT) and
   unverified fitment claims. Add words to `TextPolicy.banned_terms` per vendor if needed.
 
@@ -33,8 +35,8 @@ through it. `apps/ingest/enrich_engine.py` holds the pure schema and policy chec
 `apps.ingest.provider_services.resolve_enricher(vendor)` picks the vendor's own provider and key;
 a vendor that never chose a provider gets the platform default (`settings.INGEST_ENRICHER`, else
 fake). A vendor that chose its own provider but has **no key** gets `NoVendorKey` (no enrichment and
-a notice): never the platform's real provider. The vendor key is an `EncryptedCharField` with its own keyring (SEC.3, `MPMV_AI_KEY_ENCRYPTION_KEYS`,
-`rotate_field_keys --keyring ai`). A key that cannot be read raises `ProviderError`; nothing falls
+a notice): never the platform's real provider. The vendor key is an `EncryptedCharField` encrypted with the platform field keys (SEC.3/SEC.16: `MPMV_FIELD_ENCRYPTION_KEYS`, row-bound, rotated by
+`rotate_field_keys` and checked by `verify_encrypted_data`). A key that cannot be read raises `ProviderError`; nothing falls
 back to another provider. `usage_count(vendor)` counts archived answers. The Gemini call uses
 `apps.core.outbound.open_url` (no redirects); `manage check` fails (`ingest.E001`) when a provider
 is selected without a key. The adapters retry with pauses and sleep in the calling thread, so

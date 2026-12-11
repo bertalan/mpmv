@@ -13,7 +13,6 @@ os.environ.setdefault("DJANGO_ALLOWED_HOSTS", "testserver")
 # A field encryption key generated for this process only (SEC.3): never written anywhere.
 os.environ.setdefault("MPMV_PRIVACY_PEPPER", secrets.token_urlsafe(32))
 os.environ.setdefault("MPMV_FIELD_ENCRYPTION_KEYS", generate_key("test"))
-os.environ.setdefault("MPMV_AI_KEY_ENCRYPTION_KEYS", generate_key("test-ai"))
 # ARC.27: the tests run in the configured platform zone, the one the order triggers use.
 os.environ.setdefault("MPMV_BUSINESS_TIME_ZONE", "Europe/Rome")
 
@@ -61,8 +60,13 @@ GEOCODING_OPENCAGE_KEY = ""
 # Uploaded images and their renditions (I18N.3) go to a directory of this test process only.
 MEDIA_ROOT = Path(tempfile.mkdtemp(prefix="mpmv-test-media-"))
 
+# SEO.6: the page cache of this test process only, off unless a test turns it on.
+CACHES["pagecache"]["LOCATION"] = tempfile.mkdtemp(prefix="mpmv-test-pagecache-")  # noqa: F405
+PAGE_CACHE_ENABLED = False
+
 # Transactional email (ARC.16): the in-memory backend, and the templates of the outbox tests.
 EMAIL_SENDER = "apps.core.mail.MemoryEmailSender"
+MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}}  # OPS.7
 TEMPLATES[0]["DIRS"] = [*TEMPLATES[0]["DIRS"], BASE_DIR / "apps" / "core" / "tests" / "templates"]  # noqa: F405
 
 # I18N.18: absolute URLs come from WAGTAILADMIN_BASE_URL; in tests it matches the default Wagtail

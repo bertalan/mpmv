@@ -16,16 +16,17 @@ How a commit becomes a release and reaches STAGE and LIVE. The mechanics are in
 Owner rule: every STAGE release is preceded by a coherence check on the exact commit being
 released.
 
-1. lane-a announces "release candidate" on the Lane board issue (#726). lane-b runs the
-   coherence check on current `main` and opens one PR (docs and tests only).
+1. lane-a announces "release candidate" on the Lane board issue (#726) and runs the coherence
+   check on current `main` with a dedicated agent (owner decision 2026-12-08). The agent opens
+   one PR (docs and tests only).
 2. lane-a merges that PR with no other merge in between, then cuts the pre-release from that
    merge commit, named by its full SHA, after green CI.
 3. A major finding that the PR does not fix blocks the tag until lane-a decides. If anything
    else merges after the check, the next tag needs a new check.
 
 Before every coherence check, the lane running it first compiles the **backlog of pending work**
-(owner rule 2026-11-18). Lane-b compiles the pass; each item goes to the lane that owns it, so
-lane-a acts on the merge train, the owner-question register and the Lane board asks
+(owner rule 2026-11-18). Lane-a's check agent compiles the pass; each item goes to the lane that
+owns it, so lane-a acts on the merge train, the owner-question register and the Lane board asks
 ([parallel-lanes.md](parallel-lanes.md)):
 
 - open PRs with red CI, a conflict with `main` or a review waiting;
@@ -217,20 +218,6 @@ the vendor events API and the Manager fixes of #212 (which came after the v0.1.3
 - Migration `tax/0006` seeds the special territories (Livigno, Canary Islands, French overseas
   departments and others) without overwriting rows staff changed. The postcode lists are for
   the owner to review in the tax admin; Northern Ireland is not seeded (D-02).
-
-### Vendor AI provider keys: a new key ring (ING.14)
-
-**Operator note: `MPMV_AI_KEY_ENCRYPTION_KEYS` is a new environment variable.** The vendors' own
-AI provider keys are encrypted with a keyring separate from `MPMV_FIELD_ENCRYPTION_KEYS`.
-
-- Before the release that carries `ingest/0008`: add the variable to `mpmv.env` (template:
-  `deploy/server/mpmv.env.example`) with a key from `manage generate_field_key <id>`, or point
-  `MPMV_AI_KEY_ENCRYPTION_KEYS_FILE` at a key file (not both). Keep it out of the database
-  backups' reach, like the field keys.
-- Without it the site still starts and no vendor key exists yet, but `manage check --database
-  default` (and `migrate`) fails with `core.E305` as soon as a vendor key is stored, and a vendor
-  save fails. Rotate it with `manage rotate_field_keys --keyring ai`.
-- After deploy: `manage check --deploy` and `manage verify_encrypted_data` pass.
 
 ### Django admin network allow-list (OPS.5, MQ-24)
 

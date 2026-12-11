@@ -32,6 +32,7 @@ from django.utils.translation import gettext_lazy
 
 from apps.accounts import levels
 from apps.accounts.decorators import requires_level_method
+from apps.accounts.http import replay_url
 from apps.accounts.models import User
 from apps.core.audit import AuditContext, audit_context
 from apps.core.models import AuditLog
@@ -388,7 +389,7 @@ class AmendmentApplyView(AmendmentPage):
                 passkey_session=request.session.session_key or "",
             )
         except amendments.PasskeyRequired as error:
-            return self.prompt(sub, error, request.get_full_path())
+            return self.prompt(sub, error, replay_url(request))
         except (amendments.AmendmentRefused, OrdersFrozen) as error:
             return self.refused(str(error))
         except PermissionDenied:
@@ -629,7 +630,7 @@ class CancelView(AmendmentPage):
                 passkey_session=request.session.session_key or "",
             )
         except amendments.PasskeyRequired as error:
-            return self.prompt(sub, error, request.get_full_path())
+            return self.prompt(sub, error, replay_url(request))
         except (amendments.AmendmentRefused, OrdersFrozen) as error:
             return self.refused(str(error), cancel_form=form)
         except PermissionDenied:

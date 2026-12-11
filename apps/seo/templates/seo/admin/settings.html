@@ -14,7 +14,7 @@
       </ul>
     </div>
   {% endif %}
-  <form action="{{ request.get_full_path }}" method="post">
+  <form action="{{ request.path }}" method="post">
     {% csrf_token %}
     {% for field in form %}{% formattedfield field %}{% endfor %}
     {% if not floor %}

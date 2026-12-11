@@ -6,9 +6,11 @@ what it applies. Rows are changed in place so the caller keeps using the instanc
 
 import datetime as dt
 import json
+import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from dataclasses import field as dataclass_field
+from typing import Any, Final
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
@@ -17,12 +19,15 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.catalog.models import Product, SkuAlias, Variant
+from apps.catalog import engine as catalog_engine
+from apps.catalog import services as catalog_services
+from apps.catalog.models import Product, ProductStatus, SkuAlias, Variant
 from apps.core.audit import AuditContext, record
 from apps.core.changeset import ChangeSet
-from apps.core.services import run_mutation, save_audited
+from apps.core.i18n import primary_language
+from apps.core.services import audit_changes, run_mutation, save_audited
 from apps.core.text import nfc_deep
-from apps.vendors.models import Vendor
+from apps.vendors.models import Vendor, VendorStatus
 
 from . import engine, enrich_engine, extraction
 from .catalog_loader import CatalogLoader, LoadReport
@@ -42,6 +47,8 @@ from .models import (
     SupplierSource,
 )
 
+logger = logging.getLogger(__name__)
+
 RUN_CREATED = "ingest.run.created"
 RUN_STATUS_CHANGED = "ingest.run.status_changed"
 REVIEW_OPENED = "ingest.review.opened"
@@ -51,12 +58,15 @@ MAPPING_UPDATED = "ingest.mapping.updated"
 MAPPING_DELETED = "ingest.mapping.deleted"
 SOURCE_CREATED = "ingest.source.created"
 SOURCE_UPDATED = "ingest.source.updated"
+SOURCE_ACTIVATED = "ingest.source.activated"  # a source switched on (ING.13)
 CATALOG_LOAD_RUN = "ingest.catalog_load.run"
 ENRICHMENT_ARCHIVED = "ingest.enrichment.archived"
 DRAFT_ENRICHED = "ingest.draft.enriched"
 REVIEW_REFRESHED = "ingest.review.refreshed"
 ENRICHMENT_FAILED = "ingest.enrichment.failed"
 RAW_ARCHIVE_LIMIT = 20_000  # characters of the provider answer kept in the archive
+DRAFT_PUBLISHED = "ingest.draft.published"
+DRAFT_NEEDS_REVIEW = "ingest.draft.needs_review"
 
 
 class WriteNotEnabled(Exception):
@@ -135,8 +145,15 @@ def mapping_snapshot(entry: MappingTable) -> dict[str, Any]:
 # --- Sources
 
 
-def save_source(source: SupplierSource, *, ctx: AuditContext, dry_run: bool = False) -> ChangeSet:
-    """Create or update a supplier source (the admin and setup call this)."""
+def save_source(
+    source: SupplierSource,
+    *,
+    ctx: AuditContext,
+    dry_run: bool = False,
+    updated: str = SOURCE_UPDATED,
+) -> ChangeSet:
+    """Create or update a supplier source (the admin and setup call this). `updated` is the audit
+    action of a change to a stored source, for a change that has its own (activation)."""
     source.full_clean(validate_unique=False)
     return save_audited(
         source,
@@ -144,7 +161,7 @@ def save_source(source: SupplierSource, *, ctx: AuditContext, dry_run: bool = Fa
         key=str(source.public_id),
         ctx=ctx,
         created=SOURCE_CREATED,
-        updated=SOURCE_UPDATED,
+        updated=updated,
         dry_run=dry_run,
     )
 
@@ -1056,3 +1073,215 @@ def _bounded_raw(raw: Mapping[str, Any]) -> dict[str, Any]:
     if len(text) <= RAW_ARCHIVE_LIMIT:
         return dict(raw)
     return {"truncated": True, "size": len(text), "head": text[:RAW_ARCHIVE_LIMIT]}
+
+
+# --- Publishing drafts (ING.7)
+
+
+@dataclass
+class PublishReport:
+    """The outcome of `publish_drafts`: what changed (or would, on a dry run), the SKUs of the
+    drafts published, and the SKUs skipped with the reason. A skipped draft writes nothing."""
+
+    changes: ChangeSet = dataclass_field(default_factory=ChangeSet)
+    published: list[str] = dataclass_field(default_factory=list)
+    skipped: dict[str, str] = dataclass_field(default_factory=dict)
+    refused: set[str] = dataclass_field(default_factory=set)  # skipped for good: needs a person
+    failed: set[str] = dataclass_field(default_factory=set)  # an unexpected error: logged, counted
+
+
+class _Refused(Exception):
+    """Rolls back the writes of one draft whose product the catalog refused to publish."""
+
+
+def draft_snapshot(draft: ProductDraft) -> dict[str, Any]:
+    return {
+        "vendor": _vendor_key(draft.item.vendor),
+        "status": draft.status,
+        "product": str(draft.item.product.public_id) if draft.item.product else None,
+    }
+
+
+def publish_drafts(
+    drafts: Sequence[ProductDraft], *, ctx: AuditContext, dry_run: bool = True
+) -> PublishReport:
+    """Turn `ready` drafts into published products in the primary language, in one step each.
+
+    Everything goes through `catalog.services` (`upsert_products`, then `publish`): a new SKU
+    becomes a product with the EN text only (D-18 bis); a SKU that matches an existing product
+    updates its EN text and leaves the other languages, for example the Italian texts migrated
+    by MIG.3, published and untouched. Each draft is its own transaction: one the catalog
+    refuses (a publishing rule, a row error) is skipped with its reason and writes nothing; the
+    others go on. Written: the draft turns `published`, its item points to the product, and
+    `ingest.draft.published` is audited. `dry_run` (the default, spec 08) returns the ChangeSet
+    of a real run and writes nothing, and reports the same published and skipped SKUs. The draft
+    row is locked and its status read again inside its transaction, so a draft changed or
+    published meanwhile is skipped; a retired product is never republished (it is `refused`).
+    `refused` holds the SKUs the catalog or the plan turned down for good; `skipped` has every
+    SKU not published, with the reason. The per-source `write_enabled` flag, the active vendor
+    and the schedule belong to `publish_ready_drafts`, not to this low-level service.
+    """
+    report = PublishReport()
+    language = primary_language()
+    for draft in drafts:
+        sku = draft.item.sku
+        try:
+            with transaction.atomic():
+                outcome = _publish_locked(draft, language, ctx=ctx, dry_run=dry_run)
+        except _Refused as refused:
+            report.skipped[sku] = str(refused)
+            report.refused.add(sku)
+            continue
+        except IntegrityError:  # a concurrent caller created the same SKU first
+            report.skipped[sku] = "The SKU was created at the same time; try again."
+            continue
+        except Exception as exc:  # one odd draft must not stop the batch (job guard)
+            logger.exception("ingest.publish_drafts: draft %s failed", sku)
+            report.skipped[sku] = f"Unexpected error ({type(exc).__name__}); see the log."
+            report.failed.add(sku)
+            continue
+        if isinstance(outcome, str):
+            report.skipped[sku] = outcome
+            continue
+        report.changes.changes.extend(outcome.changes)
+        report.published.append(sku)
+    return report
+
+
+def _publish_locked(
+    draft: ProductDraft, language: str, *, ctx: AuditContext, dry_run: bool
+) -> ChangeSet | str:
+    """Publish one draft inside the caller's transaction. Returns the changes, or the reason
+    the draft was left alone (not ready any more, or no valid payload)."""
+    locked = (
+        ProductDraft.objects.select_for_update(of=("self",))
+        .select_related("item__vendor", "item__product")
+        .get(pk=draft.pk)
+    )
+    if not engine.is_publishable_status(locked.status):
+        return f"The draft is {locked.status}, not ready."
+    payload = engine.plan_draft_product(
+        locked.item.sku, locked.extracted, locked.enriched, language=language
+    )
+    if isinstance(payload, engine.DraftProblem):
+        raise _Refused(payload.reason)
+    changes = _publish_one(locked, payload, language, ctx=ctx, dry_run=dry_run)
+    if not dry_run:
+        draft.status = locked.status
+    return changes
+
+
+def _publish_one(
+    draft: ProductDraft,
+    payload: catalog_engine.ProductIn,
+    language: str,
+    *,
+    ctx: AuditContext,
+    dry_run: bool,
+) -> ChangeSet:
+    vendor = draft.item.vendor
+    match = catalog_services.match_skus(vendor, [payload.sku])[payload.sku]
+    if isinstance(match, Product) and match.status == ProductStatus.RETIRED:
+        # Staff retired it; a late draft must not bring it back (spec 03 allows it by hand).
+        raise _Refused("The product is retired; a draft does not republish it.")
+    upserted = catalog_services.upsert_products(vendor, [payload], ctx=ctx, dry_run=dry_run)
+    if upserted.errors:
+        raise _Refused("; ".join(m for e in upserted.errors for v in e.errors.values() for m in v))
+    changes = upserted.changes
+    product = match if isinstance(match, Product) else None
+    if product is None and not dry_run:
+        found = catalog_services.match_skus(vendor, [payload.sku])[payload.sku]
+        product = found if isinstance(found, Product) else None
+    if product is not None:
+        status = catalog_services.publish([product], ctx=ctx, dry_run=dry_run)
+        refused = {k: v for r in status.refused.values() for k, v in r.items()}
+        if dry_run and refused:
+            # The EN text is not stored yet on a dry run, so the catalog sees a missing one that
+            # the real run will have written: leave that rule out so both runs agree.
+            missing = set(
+                catalog_engine.publication_errors("catalog_only", None, None, [], language)
+            )
+            refused = {k: [m for m in v if m not in missing] for k, v in refused.items()}
+            refused = {k: v for k, v in refused.items() if v}
+            if not refused:
+                status = catalog_services.StatusReport()
+                status.changes.update(
+                    catalog_services.PRODUCT_MODEL,
+                    str(product.public_id),
+                    {"status": product.status},
+                    {"status": ProductStatus.PUBLISHED},
+                )
+        if refused:
+            raise _Refused("; ".join(m for v in refused.values() for m in v))
+        changes.changes.extend(status.changes.changes)
+    before = draft_snapshot(draft)
+    after = {**before, "status": ProductDraft.Status.PUBLISHED}
+    if product is not None:
+        after["product"] = str(product.public_id)
+    item_change = ChangeSet()
+    item_change.update("ingest.productdraft", str(draft.public_id), before, after)
+    changes.changes.extend(item_change.changes)
+    if not dry_run:
+        draft.status = ProductDraft.Status.PUBLISHED
+        draft.save(update_fields=["status", "updated_at"])
+        draft.item.product = product
+        draft.item.save(update_fields=["product", "updated_at"])
+        audit_changes(item_change, ctx=ctx, action=DRAFT_PUBLISHED)
+    return changes
+
+
+PUBLISH_BATCH: Final = 200
+
+
+def publish_ready_drafts(
+    *, ctx: AuditContext, dry_run: bool = False, limit: int = PUBLISH_BATCH
+) -> PublishReport:
+    """Scheduled publication (ING.7): publish the `ready` drafts of every active source that
+    allows writes (`write_enabled`) and whose vendor is active, oldest first, at most `limit`
+    per call. A source without the flag is never touched; a rerun finds nothing new. A draft the
+    catalog refuses for good (`report.refused`) is moved to `needs_review` with the reason in the
+    audit entry, and a person decides. A draft that raises anything else is logged, counted in
+    `report.failed` and moved to `needs_review` the same way, so it cannot starve the queue."""
+    drafts = list(
+        ProductDraft.objects.filter(
+            status=ProductDraft.Status.READY,
+            item__source__is_active=True,
+            item__source__write_enabled=True,
+            item__vendor__status=VendorStatus.ACTIVE,
+        )
+        .select_related("item__vendor", "item__product")
+        .order_by("pk")[:limit]
+    )
+    report = publish_drafts(drafts, ctx=ctx, dry_run=dry_run)
+    if not dry_run:
+        for draft in drafts:
+            sku = draft.item.sku
+            if sku not in report.refused and sku not in report.failed:
+                continue
+            try:  # a failure here must not skip the drafts after this one
+                _send_to_review(draft, report.skipped[sku], ctx=ctx)
+            except Exception:
+                logger.exception("ingest.publish_ready_drafts: draft %s not moved aside", sku)
+                report.failed.add(sku)
+    return report
+
+
+def _send_to_review(draft: ProductDraft, reason: str, *, ctx: AuditContext) -> None:
+    """A draft the catalog refuses for good leaves the queue (`needs_review`) with its reason in
+    the audit entry, so it is not retried every run and does not starve the batch."""
+    with transaction.atomic():
+        locked = ProductDraft.objects.select_for_update(of=("self",)).get(pk=draft.pk)
+        if not engine.is_publishable_status(locked.status):
+            return
+        before = draft_snapshot(draft)
+        locked.status = ProductDraft.Status.NEEDS_REVIEW
+        locked.save(update_fields=["status", "updated_at"])
+        draft.status = locked.status
+        changes = ChangeSet()
+        changes.update(
+            "ingest.productdraft",
+            str(draft.public_id),
+            before,
+            {**before, "status": locked.status, "reason": reason},
+        )
+        audit_changes(changes, ctx=ctx, action=DRAFT_NEEDS_REVIEW)

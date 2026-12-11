@@ -77,6 +77,7 @@ DEFAULT_SENSITIVE_ACTIONS: Final = frozenset(
         "sales_terms_publish",  # VEN.35: a seller publishes a new version of its sales terms
         "order_draft_send",  # ORD.32: staff email a draft's payment link (owner 2026-11-19)
         "ai_provider_key",  # ING.14: a shop owner sets, rotates or removes its AI provider key
+        "vendor_slug_change",  # VEN.37: the owner changes the shop address (old URLs get a 301)
         "return_policy_review",  # VEN.40 3/3: staff approve or reject a vendor's return policy
     }
 )
@@ -93,6 +94,8 @@ DEFAULT_CRITICAL_ACTIONS: Final = frozenset(
         "order_amend_address",
         "vendor_refund",
         "order_amend_cancel",
+        # PAY.9: staff settle a stale transfer reversal (it records or re-arms a money movement).
+        "stale_reversal_resolve",
     }
 )
 FLOOR_CRITICAL_ACTIONS: Final = frozenset(
@@ -108,6 +111,8 @@ FLOOR_CRITICAL_ACTIONS: Final = frozenset(
         "order_amend_address",
         "vendor_refund",
         "order_amend_cancel",
+        # PAY.9: staff settle a stale transfer reversal (it records or re-arms a money movement).
+        "stale_reversal_resolve",
     }
 )
 

@@ -6,16 +6,35 @@ Business fields are required only when "I am buying for a business" is ticked; t
 shows them with that checkbox, and without JavaScript they are simply always visible.
 """
 
+import hashlib
 from typing import Any
 
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.nfc_forms import NFCFormMixin
+from apps.shipping import provinces
 from apps.tax import engine as tax_engine
 from apps.vendors.forms import COUNTRY_NAMES
 
 MAX_BODY_BYTES = 16 * 1024
+
+# ORD.42: the hidden input that names the address the "my address is correct" box was shown for.
+CONFIRMED_FOR = "confirmed_for"
+
+
+def address_digest(country: str, postcode: str, state: str) -> str:
+    """A short fingerprint of where an address goes (country, postcode, province), so a
+    confirmation holds for that address only: an edited address needs a new one (ORD.42). Not a
+    secret: forging it only sends the order to a seller's quote."""
+    where = "|".join(
+        (
+            country.strip().upper(),
+            "".join(postcode.split()).upper(),
+            provinces.province_code(country, state),
+        )
+    )
+    return hashlib.sha256(where.encode()).hexdigest()[:16]
 
 
 def _autocomplete(token: str) -> dict[str, str]:
@@ -25,6 +44,8 @@ def _autocomplete(token: str) -> dict[str, str]:
 class CheckoutDetailsForm(NFCFormMixin, forms.Form):
     # Names and the address are stored in NFC (I18N.10); the email and VAT id stay as typed.
     nfc_exact_fields = ("email", "vat_id")
+    # ORD.42: set by `clean` when the province contradicts the postcode (the address's digest).
+    mismatch_digest: str = ""
 
     email = forms.EmailField(
         label=_("Email address"),
@@ -78,6 +99,14 @@ class CheckoutDetailsForm(NFCFormMixin, forms.Form):
         help_text=_("The country where we deliver. Required: shipping and VAT depend on it."),
         widget=forms.Select(attrs=_autocomplete("country")),
     )
+    address_confirmed = forms.BooleanField(
+        label=_("My address is correct as written"),
+        help_text=_(
+            "Tick this only if we tell you that the province does not match the postcode and your "
+            "address is right. The seller then confirms the shipping price before you pay."
+        ),
+        required=False,
+    )
     is_business = forms.BooleanField(
         label=_("I am buying for a business"),
         help_text=_(
@@ -111,6 +140,25 @@ class CheckoutDetailsForm(NFCFormMixin, forms.Form):
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or {}
+        # ORD.42: the postcode decides the shipping, so a province against it must be corrected.
+        where = (str(data.get(name) or "") for name in ("country", "postcode", "state"))
+        country, postcode, state = where
+        mismatch = provinces.contradicts(country, postcode, state)
+        digest = address_digest(country, postcode, state)
+        # The box counts only for the address it was shown for (the hidden `confirmed_for`).
+        confirmed = bool(data.get("address_confirmed")) and self.data.get(CONFIRMED_FOR) == digest
+        self.mismatch_digest = digest if mismatch else ""
+        if mismatch and not confirmed:
+            self.add_error(
+                "state",
+                _(
+                    "This province does not match the postcode. Check both: the postcode "
+                    "decides the shipping. If your address is correct as written, tick the box "
+                    "below and the seller will quote the shipping."
+                ),
+            )
+        # Kept only for a mismatch: it sends the order the quote way (ORD.42).
+        data["address_confirmed"] = mismatch and confirmed
         if data.get("is_business"):
             for name in ("company", "vat_id"):
                 if not str(data.get(name) or "").strip():
