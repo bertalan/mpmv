@@ -9,7 +9,8 @@ before and after (spec 01 conventions, docs/dev/audit-trail.md).
 """
 
 import datetime as dt
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from decimal import Decimal
 from typing import Any
 
 from django.db import models, transaction
@@ -19,12 +20,14 @@ from apps.core.audit import VENDOR_FIELD, AuditContext
 from apps.core.changeset import ChangeSet
 from apps.core.countries import EU_MEMBER_STATES
 from apps.core.models import TranslationStatus
-from apps.core.services import run_mutation, save_audited
+from apps.core.money import CURRENCY
+from apps.core.services import current_operator, run_mutation, save_audited
 from apps.core.translations import source_language
 from apps.vendors.models import Vendor, VendorClosure
 
 from . import engine as shipping_engine
 from .engine import (
+    QUOTE,
     AreaTreatment,
     BandSnap,
     ClosedPeriod,
@@ -32,6 +35,7 @@ from .engine import (
     ClosureOutlook,
     ClosureRule,
     Destination,
+    MerchantExport,
     MethodSnap,
     PickupSnap,
     ShippingConfigSnap,
@@ -43,6 +47,7 @@ from .engine import (
     closure_outlook,
     expand_closures,
 )
+from .engine import merchant_shipping as engine_merchant_shipping
 from .engine import quote_shipping as engine_quote_shipping
 from .engine import special_area_treatment as resolve_area_treatment
 from .models import (
@@ -421,6 +426,31 @@ def closure_notices(vendor_ids: Iterable[int], today: dt.date) -> dict[int, Clos
 def closure_notice(vendor_id: int, today: dt.date) -> ClosureNotice | None:
     """The neutral notice of one vendor on `today`, or None (see `closure_notices`)."""
     return closure_notices([vendor_id], today)[vendor_id]
+
+
+def merchant_shipping_export(
+    vendors: Iterable[Vendor], weights: Mapping[int, Iterable[Decimal]] | None = None
+) -> MerchantExport:
+    """The Google Merchant `shipping` entries of `vendors` (SHP.11), read from their shipping
+    tables, never typed in the feed. `weights` maps a vendor id to the weights (kg) of its
+    products, passed in because `shipping` does not import `catalog`: every entry is priced like
+    `quote_shipping` for a package of that weight alone ("the feed shows what checkout charges").
+    Shipped from the platform country (`current_operator()`). Prices are NET of VAT (`price_net`;
+    `apps.seo.merchant_shipping` adds the VAT, as `shipping` cannot import `tax`) and the currency
+    is the platform's. The platform's special areas complete the entries (surcharged areas, areas
+    not offered), as checkout does."""
+    ship_from = current_operator().country
+    methods = [m for vendor in vendors for m in shipping_config_snap(vendor).methods]
+    return engine_merchant_shipping(
+        methods,
+        currency=CURRENCY,
+        ship_from=ship_from,
+        areas=special_area_snaps(),
+        weights=weights,
+        # The policy checkout uses: `shipping_config_snap` leaves it at the QUOTE default (no
+        # platform setting yet), so the export passes the same constant.
+        default_over_max_weight=QUOTE,
+    )
 
 
 # --- The daily health check (SHP.8): read-only, runs the seven pure checks of the engine -------
