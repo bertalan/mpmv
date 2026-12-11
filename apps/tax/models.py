@@ -79,9 +79,9 @@ class PostcodePatternsField(ArrayField[Any, Any]):
 
 
 class TerritoryVatStatus(models.TextChoices):
-    OUTSIDE_VAT_AREA = engine.OUTSIDE_VAT_AREA, "Outside the EU VAT area"
-    OWN_RATES = engine.OWN_RATES, "Inside the VAT area, with rates of its own"
-    SPECIAL = engine.SPECIAL, "Special status, handled by an explicit tax engine rule"
+    OUTSIDE_VAT_AREA = engine.OUTSIDE_VAT_AREA, _("Outside the EU VAT area")
+    OWN_RATES = engine.OWN_RATES, _("Inside the VAT area, with rates of its own")
+    SPECIAL = engine.SPECIAL, _("Special status, handled by an explicit tax engine rule")
 
 
 class Territory(BaseModel):
@@ -175,16 +175,16 @@ class Territory(BaseModel):
 
 
 class TaxRateCategory(models.TextChoices):
-    STANDARD = engine.STANDARD, "Standard"
-    REDUCED = engine.REDUCED, "Reduced"
-    SUPER_REDUCED = engine.SUPER_REDUCED, "Super-reduced"
-    ZERO = engine.ZERO, "Zero"
-    BOOKS = engine.BOOKS, "Books"
+    STANDARD = engine.STANDARD, _("Standard")
+    REDUCED = engine.REDUCED, _("Reduced")
+    SUPER_REDUCED = engine.SUPER_REDUCED, _("Super-reduced")
+    ZERO = engine.ZERO, _("Zero")
+    BOOKS = engine.BOOKS, _("Books")
 
 
 class TaxRateSource(models.TextChoices):
-    EC_TEDB = engine.RATE_SOURCE_TEDB, "EC TEDB"
-    MANUAL = engine.RATE_SOURCE_MANUAL, "Manual"
+    EC_TEDB = engine.RATE_SOURCE_TEDB, _("EC TEDB")
+    MANUAL = engine.RATE_SOURCE_MANUAL, _("Manual")
 
 
 class TaxRate(Versioned):
@@ -293,9 +293,9 @@ class TaxRate(Versioned):
 
 
 class VatRegime(models.TextChoices):
-    OSS = engine.OSS, "OSS (destination-country VAT for EU consumers)"
-    DOMESTIC_ONLY = engine.DOMESTIC_ONLY, "Domestic only (vendor-country VAT)"
-    EXEMPT = engine.EXEMPT, "Exempt (no VAT charged)"
+    OSS = engine.OSS, _("OSS (destination-country VAT for EU consumers)")
+    DOMESTIC_ONLY = engine.DOMESTIC_ONLY, _("Domestic only (vendor-country VAT)")
+    EXEMPT = engine.EXEMPT, _("Exempt (no VAT charged)")
 
 
 def vat_registration_country(vendor: Vendor) -> str:
@@ -305,9 +305,12 @@ def vat_registration_country(vendor: Vendor) -> str:
 
 
 class ExemptReason(models.TextChoices):
-    ART74_PUBLISHING = engine.ART74_PUBLISHING, "Publishing (IT art. 74)"
-    FLAT_RATE_FORFETTARIO = engine.FLAT_RATE_FORFETTARIO, "Flat-rate scheme (IT forfettario, RF19)"
-    OTHER = engine.OTHER_EXEMPTION, "Other"
+    ART74_PUBLISHING = engine.ART74_PUBLISHING, _("Publishing (IT art. 74)")
+    FLAT_RATE_FORFETTARIO = (
+        engine.FLAT_RATE_FORFETTARIO,
+        _("Flat-rate scheme (IT forfettario, RF19)"),
+    )
+    OTHER = engine.OTHER_EXEMPTION, _("Other")
 
 
 class VendorTaxProfile(Versioned):
@@ -476,10 +479,10 @@ class VendorTaxProfileTranslation(TranslationModel):
 
 
 class RegimeChangeStatus(models.TextChoices):
-    PENDING = engine.PENDING, "Pending review"
-    APPROVED = engine.APPROVED, "Approved"
-    REJECTED = engine.REJECTED, "Rejected"
-    WITHDRAWN = engine.WITHDRAWN, "Withdrawn"
+    PENDING = engine.PENDING, _("Pending review")
+    APPROVED = engine.APPROVED, _("Approved")
+    REJECTED = engine.REJECTED, _("Rejected")
+    WITHDRAWN = engine.WITHDRAWN, _("Withdrawn")
 
 
 class TaxRegimeChangeRequest(BaseModel):
@@ -664,9 +667,9 @@ class TaxRegimeChangeRequest(BaseModel):
 
 
 class VatResult(models.TextChoices):
-    VALID = engine.VAT_VALID, "Valid"
-    INVALID = engine.VAT_INVALID, "Invalid"
-    UNAVAILABLE = engine.VAT_UNAVAILABLE, "VIES unavailable"
+    VALID = engine.VAT_VALID, _("Valid")
+    INVALID = engine.VAT_INVALID, _("Invalid")
+    UNAVAILABLE = engine.VAT_UNAVAILABLE, _("VIES unavailable")
 
 
 class VatValidation(BaseModel):
