@@ -120,3 +120,48 @@ def test_the_report_is_json_ready() -> None:
     report = build(runs=[run()], reviews=[review("identity_change")])
     json.dumps(engine.report_context(report))
     assert engine.report_context(report)["day"] == "2026-11-28"
+
+
+def source(code: str = "s1", write_enabled: bool = True) -> engine.ReportSource:
+    return engine.ReportSource(code, "Vendor A", write_enabled)
+
+
+def test_a_day_with_no_run_and_active_sources_needs_attention() -> None:
+    report = build(active_sources=[source()])
+    assert report.no_runs is True
+    assert report.silent_sources == ["s1"]
+    assert report.needs_attention is True
+
+
+def test_no_active_source_and_no_run_stays_quiet() -> None:
+    report = build()
+    assert (report.no_runs, report.silent_sources, report.needs_attention) == (False, [], False)
+
+
+def test_a_write_enabled_source_without_a_run_is_silent_but_a_dry_source_is_not() -> None:
+    report = build(
+        runs=[run("s1")],
+        active_sources=[source("s1"), source("s2"), source("s3", write_enabled=False)],
+    )
+    assert report.no_runs is False
+    assert report.silent_sources == ["s2"]
+    assert report.needs_attention is True
+
+
+def test_an_unreadable_source_is_not_also_called_silent() -> None:
+    report = build(
+        runs=[run("s1")], active_sources=[source("s1"), source("s2")], unavailable=["s2"]
+    )
+    assert report.silent_sources == []
+
+
+def test_newly_missing_pages_are_an_attention_item_and_listed_up_to_the_cap() -> None:
+    pages = [engine.ReportMissing("s1", "Vendor A", f"SKU-{n:03d}") for n in range(25)]
+    report = build(runs=[run()], active_sources=[source()], newly_missing=pages)
+    assert report.newly_missing_count == 25
+    assert len(report.newly_missing) == engine.REPORT_MISSING_LINES
+    assert report.newly_missing[0].sku == "SKU-000"
+    assert report.needs_attention is True
+    context = engine.report_context(report)
+    assert context["newly_missing_count"] == 25
+    assert context["no_runs"] is False

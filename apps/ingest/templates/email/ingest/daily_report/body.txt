@@ -13,6 +13,11 @@
 {% translate "Stale review items" %}: {{ stale_open }}
 {% translate "Items missing from the feed" %}: {{ missing_items }}
 
+{% if no_runs %}{% translate "Attention: no import ran on this day." %}
+{% endif %}{% if silent_sources %}{% translate "Sources with writes on that did not run" %}: {{ silent_sources|join:", " }}
+{% endif %}{% if newly_missing_count %}{% translate "Pages newly missing from the feed" %}: {{ newly_missing_count }}
+{% for page in newly_missing %}- {{ page.vendor }} ({{ page.source }}): {{ page.sku }}
+{% endfor %}{% endif %}
 {% translate "Identity anomalies" %}: {{ anomaly_count }}
 {% for anomaly in anomalies %}- {{ anomaly.kind }}: {{ anomaly.vendor }}, {{ anomaly.sku }} {{ anomaly.detail }}
 {% endfor %}{% if unavailable %}
