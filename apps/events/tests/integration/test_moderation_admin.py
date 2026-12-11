@@ -16,7 +16,9 @@ import pytest
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
 from django.urls import reverse
+from django.utils import translation
 from django.utils.html import escape
+from django.utils.translation import gettext
 from wagtail.models import GroupPagePermission, Site, WorkflowState
 
 from apps.accounts.models import User
@@ -218,7 +220,9 @@ def test_restoring_a_visible_event_shows_the_error(client: Client) -> None:
     _staff(client)
     page = _live()
     response = client.post(_url("restore", page), follow=True)
-    assert "The event is not hidden." in response.content.decode()
+    with translation.override(response.get("Content-Language") or "en"):
+        message = escape(gettext("The event is not hidden."))
+    assert message in response.content.decode()
     assert _audits("events.event_restored") == 0
 
 
