@@ -146,3 +146,46 @@ def test_render_refuses_a_row_it_cannot_write() -> None:
         csv_engine.render_csv([CsvRow(0, "A", "undeclared")], CODES)
     with pytest.raises(ValueError, match="cannot be written"):
         csv_engine.render_csv([CsvRow(0, "A", "specific", ("a", "b", "c", "d"))], CODES)
+
+
+def _round_trip(sku: str, names: tuple[str, ...]) -> tuple[str, csv_engine.CsvRow]:
+    text = csv_engine.render_csv([CsvRow(0, sku, "specific", names)], CODES)
+    parsed = csv_engine.parse_csv(text, CODES)
+    assert parsed.errors == []
+    return text, parsed.rows[0]
+
+
+@pytest.mark.parametrize("lead", ["=", "+", "-", "@"])
+def test_formula_leading_cells_are_neutralised_and_restored(lead: str) -> None:
+    sku = f"{lead}SUM(A1)"
+    name = f"{lead}cmd|' /C calc'!A0"
+    text, row = _round_trip(sku, (name, f"{lead}Model"))
+    body = text.splitlines()[1].split(";")
+    assert body[0] == "'" + sku
+    assert body[2] == "'" + name
+    assert body[3] == "'" + f"{lead}Model"
+    assert row.sku == sku
+    assert row.names == (name, f"{lead}Model")
+
+
+def test_a_negative_number_like_value_round_trips() -> None:
+    text, row = _round_trip("-5", ("-1.5", "+3"))
+    assert text.splitlines()[1].startswith("'-5;specific;'-1.5;'+3;")
+    assert row.sku == "-5"
+    assert row.names == ("-1.5", "+3")
+
+
+def test_a_value_starting_with_a_quote_round_trips_without_colliding() -> None:
+    _, row = _round_trip("'=x", ("'Make", "'"))
+    assert row.sku == "'=x"
+    assert row.names == ("'Make", "'")
+    plain = csv_engine.render_csv([CsvRow(0, "'a", "specific", ("M",))], CODES)
+    neutral = csv_engine.render_csv([CsvRow(0, "=a", "specific", ("M",))], CODES)
+    assert plain.splitlines()[1].split(";")[0] == "''a"
+    assert neutral.splitlines()[1].split(";")[0] == "'=a"
+
+
+def test_plain_cells_are_left_alone() -> None:
+    text, row = _round_trip("A-100", ("Make One",))
+    assert text.splitlines()[1].startswith("A-100;specific;Make One;")
+    assert row.sku == "A-100"

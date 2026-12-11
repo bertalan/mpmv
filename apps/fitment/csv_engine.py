@@ -32,6 +32,11 @@ _REQUIRED_FIXED = (SKU, MODE)
 _FILE_MODES = (SPECIFIC, UNIVERSAL)  # an undeclared product has no row to write
 _TRUE = ("1", "true", "yes")
 _FALSE = ("", "0", "false", "no")
+# A spreadsheet runs a cell that starts with one of these as a formula. Export prefixes such a
+# text cell with `'`; a cell that really starts with `'` gets one more, so import strips exactly
+# one `'` and the round trip is exact.
+_ESCAPED_LEAD = ("=", "+", "-", "@", "'")
+_ESCAPE = "'"
 
 
 @dataclass(frozen=True)
@@ -109,6 +114,16 @@ def header_errors(cells: Sequence[str], level_codes: Sequence[str]) -> list[str]
     return errors
 
 
+def _neutralise(text: str) -> str:
+    """Make a text cell safe to open in a spreadsheet (see `_ESCAPED_LEAD`)."""
+    return _ESCAPE + text if text.startswith(_ESCAPED_LEAD) else text
+
+
+def _restore(text: str) -> str:
+    """Undo `_neutralise`: drop one leading `'`."""
+    return text[1:] if text.startswith(_ESCAPE) else text
+
+
 def _year(text: str, name: str) -> int | None:
     if not text:
         return None
@@ -130,13 +145,13 @@ def _row_from(
     line: int, record: dict[str, str], level_codes: Sequence[str], years_enabled: bool
 ) -> CsvRow:
     """Build one row, or raise `ValueError` with the reason."""
-    sku = " ".join(record.get(SKU, "").split())
+    sku = " ".join(_restore(record.get(SKU, "")).split())
     if not sku:
         raise ValueError("the sku is empty.")
     mode = record.get(MODE, "").strip().casefold()
     if mode not in _FILE_MODES:
         raise ValueError(f"the mode {mode!r} must be {SPECIFIC} or {UNIVERSAL}.")
-    cells = [" ".join(record.get(code, "").split()) for code in level_codes]
+    cells = [" ".join(_restore(record.get(code, "")).split()) for code in level_codes]
     filled = [bool(cell) for cell in cells]
     depth = sum(filled)
     if depth and not all(filled[:depth]):
@@ -220,9 +235,9 @@ def render_csv(rows: Iterable[CsvRow], level_codes: Sequence[str]) -> str:
         padded = [*row.names, *([""] * (depth - len(row.names)))]
         writer.writerow(
             [
-                row.sku,
+                _neutralise(row.sku),
                 row.mode,
-                *padded,
+                *(_neutralise(name) for name in padded),
                 "" if row.year_from is None else row.year_from,
                 "" if row.year_to is None else row.year_to,
                 1 if row.is_exclusion else 0,
