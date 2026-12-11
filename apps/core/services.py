@@ -33,8 +33,13 @@ from django.utils.module_loading import import_string
 from . import crypto, encryption, flags, mail
 from .audit import VENDOR_MODEL, AuditContext, record, user_context
 from .changeset import ChangeSet, to_jsonable
-from .countries import InvalidCountry, default_allowed_vendor_countries, normalize_countries
-from .fields import EncryptedFieldMixin
+from .countries import (
+    EU_MEMBER_STATES,
+    InvalidCountry,
+    default_allowed_vendor_countries,
+    non_eu_countries,
+    normalize_countries,
+)
 from .models import (
     PLATFORM_OWNER_CODENAME,
     VENDOR_OVERRIDES,
@@ -160,12 +165,16 @@ def operator_snapshot(op: PlatformOperator) -> dict[str, Any]:
     return {name: getattr(op, name) for name in OPERATOR_FIELDS}
 
 
+def _operators_valid_at(at: dt.datetime) -> QuerySet[PlatformOperator]:
+    return PlatformOperator.objects.filter(valid_from__lte=at).filter(
+        Q(valid_to__isnull=True) | Q(valid_to__gt=at)
+    )
+
+
 def current_operator(at: dt.datetime | None = None) -> PlatformOperator:
     """The PlatformOperator valid at `at` (default: now); a clear error if none or ambiguous."""
     at = at or timezone.now()
-    rows = PlatformOperator.objects.filter(valid_from__lte=at).filter(
-        Q(valid_to__isnull=True) | Q(valid_to__gt=at)
-    )
+    rows = _operators_valid_at(at)
     try:
         return pick_valid(rows, at, what="PlatformOperator")
     except OverlappingValidity as exc:
@@ -234,20 +243,13 @@ def configured_tz() -> ZoneInfo:
     return ZoneInfo(configured_time_zone_name())
 
 
-#: ARC.27: a guard gets a business time zone name and returns why its app cannot follow that zone
-#: yet, or None. Apps register theirs in `ready()` (orders until ORD.41), so `core` imports none.
-type ZoneGuard = Callable[[str], str | None]
-_ZONE_GUARDS: list[ZoneGuard] = []
-
-
-def register_business_zone_guard(guard: ZoneGuard) -> None:
-    if guard not in _ZONE_GUARDS:
-        _ZONE_GUARDS.append(guard)
-
-
-def business_zone_refusals(name: str) -> list[str]:
-    """Why the registered apps refuse the business time zone `name` (empty: it is accepted)."""
-    return [refusal for guard in _ZONE_GUARDS if (refusal := guard(name)) is not None]
+def overlapping_operators(at: dt.datetime | None = None) -> list[PlatformOperator]:
+    """The PlatformOperator versions that overlap at `at` (default: now), oldest first; empty
+    when at most one is valid. The database refuses overlapping periods, so a non-empty list
+    means a broken history: `current_operator` raises for it, and every reader of the operator
+    stops with an error until it is fixed. The Manager overview shows it as a warning (ARC.24)."""
+    rows = list(_operators_valid_at(at or timezone.now()).order_by("valid_from", "pk"))
+    return rows if len(rows) > 1 else []
 
 
 def latest_operator() -> PlatformOperator | None:
@@ -300,9 +302,6 @@ def _add_operator_version[C: ChangeSet](
     """
     new.valid_to = None
     new.full_clean(validate_constraints=False)  # constraints are enforced by the database
-    refusals = business_zone_refusals(new.business_time_zone)
-    if refusals:
-        raise ValidationError({"business_time_zone": refusals})
     check_operator_start(new.valid_from, latest)
 
     closing = latest if latest is not None and latest.valid_to is None else None
@@ -399,13 +398,15 @@ def holds_permission(user: AbstractBaseUser | AnonymousUser, *labels: str) -> bo
 def allowed_vendor_countries(at: dt.datetime | None = None) -> frozenset[str]:
     """The countries where a vendor may be established at `at` (default: now).
 
-    Before any operator is configured, the default (the EU-27) applies.
+    Before any operator is configured, the default (the EU-27) applies. Only EU member states
+    are returned (D-60, CMP.18): a non-EU code left in the stored set stays visible to the
+    platform owner (config page, system check) but is never offered or accepted for a vendor.
     """
     try:
         countries = current_operator(at).allowed_vendor_countries
     except NoPlatformOperator:
         countries = default_allowed_vendor_countries()
-    return frozenset(countries)
+    return frozenset(countries) & EU_MEMBER_STATES
 
 
 def vendors_outside(countries: frozenset[str]) -> list[dict[str, str]]:
@@ -435,9 +436,9 @@ def set_allowed_vendor_countries(
     Only a platform owner may (`PlatformOwnerRequired`, also on dry-run). The new version starts
     at `valid_from` (default: now) with the other settings of the latest one; the audit entry of
     the new row holds the set before and after and the `reason`. The result also lists the
-    active vendors outside the new set. Raises `ValidationError` for an unknown country, an empty
-    set or a missing reason, and `NoPlatformOperator` when no operator is configured yet. The
-    same set again changes nothing.
+    active vendors outside the new set. Raises `ValidationError` for an unknown or non-EU
+    country, an empty set or a missing reason, and `NoPlatformOperator` when no operator is
+    configured yet. The same set again changes nothing.
     """
     if not is_platform_owner(actor):
         raise PlatformOwnerRequired(
@@ -452,6 +453,14 @@ def set_allowed_vendor_countries(
         raise ValidationError({"allowed_vendor_countries": str(exc)}) from exc
     if not allowed:
         raise ValidationError({"allowed_vendor_countries": "Allow at least one country."})
+    outside = non_eu_countries(allowed)
+    if outside:  # CMP.18 (owner 2026-12-07): vendors are established in the EU only
+        raise ValidationError(
+            {
+                "allowed_vendor_countries": "Vendors may be established in EU countries only; "
+                f"not accepted: {', '.join(outside)}."
+            }
+        )
     latest = latest_operator()
     if latest is None:
         raise NoPlatformOperator("Configure the platform operator first.")
@@ -472,6 +481,61 @@ def set_allowed_vendor_countries(
         dry_run=dry_run,
         changeset=changeset,
         extra={"reason": reason},
+    )
+
+
+# --- Staff changes of the operator settings (ARC.24, Manager "Configuration and tax")
+
+OPERATOR_SETTINGS_CHANGED = "core.platform_operator.settings_changed"
+#: How far before now a start still counts as "now" (the form's minute, a slow submit).
+PAST_START_TOLERANCE = dt.timedelta(minutes=1)
+
+
+def change_operator_settings(
+    changes: Mapping[str, Any],
+    *,
+    ctx: AuditContext,
+    valid_from: dt.datetime | None = None,
+    reason: str = "",
+    dry_run: bool = False,
+) -> ChangeSet:
+    """Add an operator version from `valid_from` (default: now) with `changes` applied.
+
+    Every other setting is copied from the latest version, which is closed, never edited. Only
+    the versioned settings may change: the allowed vendor countries keep their owner-only
+    service (`set_allowed_vendor_countries`, CMP.13). A start in the past is allowed with a
+    `reason` (owner decision Q-24): orders, ledger lines and DAC7 figures already computed keep
+    their snapshot. The audit entry of the new version holds the version it replaces as
+    `before`, and the reason when given. The same values again change nothing.
+    """
+    unknown = sorted(set(changes) - set(OPERATOR_COPIED_FIELDS))
+    if unknown:
+        raise ValidationError({name: "This setting cannot be changed here." for name in unknown})
+    latest = latest_operator()
+    if latest is None:
+        raise NoPlatformOperator("Configure the platform operator first.")
+    if all(getattr(latest, name) == value for name, value in changes.items()):
+        return ChangeSet()
+    start = valid_from or timezone.now()
+    reason = reason.strip()
+    if start < timezone.now() - PAST_START_TOLERANCE and not reason:
+        raise ValidationError(
+            {"reason": "Say why the new version starts in the past (it is kept in the audit)."}
+        )
+    values = {name: getattr(latest, name) for name in OPERATOR_COPIED_FIELDS} | dict(changes)
+    new = PlatformOperator(
+        **values,
+        allowed_vendor_countries=list(latest.allowed_vendor_countries),
+        valid_from=start,
+    )
+    return _add_operator_version(
+        new,
+        latest,
+        ctx=ctx,
+        action=OPERATOR_SETTINGS_CHANGED,
+        dry_run=dry_run,
+        changeset=ChangeSet(),
+        extra={"reason": reason} if reason else None,
     )
 
 
@@ -742,57 +806,57 @@ FIELD_KEYS_ROTATED = "core.field_keys.rotated"
 
 def _key_label(raw: str) -> str:
     key_id = encryption.key_id_of_raw(raw)
-    return f"key {key_id}" if key_id else "cleartext"
+    if not key_id:
+        return "cleartext"
+    return f"key {key_id}" if crypto.is_row_bound(raw) else f"key {key_id}, column-bound"
 
 
-def rotate_field_keys(
-    *, ctx: AuditContext, dry_run: bool = False, keyring: str = encryption.KEYS_SETTING
-) -> ChangeSet:
-    """Re-encrypt with the primary key every encrypted value that uses an older key or is
-    stored in clear (e.g. restored from an old dump). Rows are locked while they are rewritten.
-
-    `keyring` is the settings entry of the keyring to rotate: the SEC.3 field keys by default, or
-    `AI_KEY_ENCRYPTION_KEYS` for the vendors' AI provider keys. Each keyring rotates its own
-    columns only, with its own primary key.
+def rotate_field_keys(*, ctx: AuditContext, dry_run: bool = False) -> ChangeSet:
+    """Re-encrypt with the primary key every encrypted value that uses an older key, is stored
+    in clear (e.g. restored from an old dump) or is column-bound (SEC.3 format, before SEC.16):
+    every value written is bound to its row. Rows are locked while they are rewritten.
 
     One change (and one audit entry) per object, naming only key ids: `{"iban": "key k1"}` to
     `{"iban": "key k2"}`, never values. Every value is decrypted first, also on dry-run, so a
     wrong or missing key raises `DecryptionError` before anything is written. Afterwards the
     older keys can be removed from the configuration.
     """
-    ring = encryption.configured_keyring(keyring)
-    after_label = f"key {ring.primary_id}"
+    keyring = encryption.configured_keyring()
+    after_label = f"key {keyring.primary_id}"
     by_model: dict[type[Any], list[encryption.EncryptedColumn]] = defaultdict(list)
-    for column in encryption.encrypted_columns(keyring):
+    for column in encryption.encrypted_columns():
         by_model[column.model].append(column)
 
     changeset = ChangeSet()
-    updates: list[tuple[type[Any], Any, dict[str, str]]] = []
+    updates: list[tuple[type[Any], Any, dict[str, encryption.Sealed]]] = []
     with transaction.atomic():
         for model, columns in by_model.items():
-            by_name = {column.field.name: column for column in columns}
-            for pk, key, stale, bound in encryption.stale_rows(connection, model, columns, ring):
-                plaintext = {
-                    name: ring.decrypt(raw, context=by_name[name].context_for(bound[name]))
-                    if crypto.is_encrypted(raw)
-                    else raw
+            contexts = {column.field.name: column.context for column in columns}
+            for pk, key, stale in encryption.stale_rows(connection, model, columns):
+                # `key` is the row's public id: the audit key and the row binding (SEC.16).
+                sealed = {
+                    name: encryption.Sealed(
+                        keyring.encrypt(
+                            keyring.decrypt(raw, context=contexts[name], row=key)
+                            if crypto.is_encrypted(raw)
+                            else raw,
+                            context=contexts[name],
+                            row=key,
+                        )
+                    )
                     for name, raw in stale.items()
                 }
-                for name in plaintext:  # a bound field is written sealed with its row's value
-                    field = by_name[name].field
-                    if isinstance(field, EncryptedFieldMixin) and by_name[name].bound_column:
-                        plaintext[name] = field.seal(plaintext[name], bound[name])
                 changeset.update(
                     model._meta.label_lower,
                     key,
                     {name: _key_label(raw) for name, raw in stale.items()},
                     dict.fromkeys(stale, after_label),
                 )
-                updates.append((model, pk, plaintext))
+                updates.append((model, pk, sealed))
 
         def apply() -> None:
             for model, pk, values in updates:
-                # The fields encrypt with the primary key on the way in.
+                # Sealed above with the primary key and the row; the fields store them as is.
                 model._base_manager.filter(pk=pk).update(**values)
 
         return run_mutation(changeset, apply, ctx=ctx, action=FIELD_KEYS_ROTATED, dry_run=dry_run)

@@ -55,9 +55,17 @@ postgres_image=docker.io/library/postgres:17@sha256:ff87138949ad9a46f32ff23bd685
 
 group() { echo "::group::$*"; }
 endgroup() { echo "::endgroup::"; }
+# Who holds ports 80 and 443 and what the user manager has listening. Diagnostics only: never fails.
+ports() {
+  # sudo: without it `ss` hides the process of a socket owned by another user (root, a runner service).
+  sudo -n ss -H -lntup 2>&1 | grep -E ':(80|443)\s' || true
+  systemctl --user --no-pager list-sockets || true
+  systemctl --user --no-pager list-units 'mpmv-*' || true
+}
 dump() {
   echo "::group::diagnostics"
   podman ps -a || true
+  ports
   systemctl --user --no-pager status mpmv-caddy.socket mpmv-caddy.service || true
   journalctl --user --no-pager -n 200 -u 'mpmv-*' || true
   for c in mpmv-app mpmv-worker mpmv-caddy mpmv-migrate; do podman logs --tail 50 "$c" 2>&1 || true; done
@@ -216,6 +224,23 @@ else
   skip_upgrade "the repository's tags could not be read"
   previous=""
 fi
+group "Ports 80 and 443 are free before the first deploy"
+ports
+# Nothing of ours listens yet, so a listener on 80 or 443 belongs to the runner. Some hosted runners
+# run a service ("outbound-proxy") on 127.0.0.2:443: Linux then refuses the proxy socket's wildcard
+# bind (0.0.0.0:443) with "Address already in use" and the release cannot start. Name the holder
+# and stop here with a clear message instead of failing two minutes later in the deploy.
+foreign="$(sudo -n ss -H -lntup 2>/dev/null | grep -E ':(80|443)\s' || true)"
+if [ -n "$foreign" ]; then
+  for pid in $(echo "$foreign" | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
+    ps -o pid,user,unit,args -p "$pid" || true
+  done
+  grep -nE '^127\.0\.0\.[2-9]' /etc/hosts || true
+  endgroup
+  fail "the runner itself listens on port 80 or 443 (see the group above), so the proxy socket" \
+    "cannot bind; a runner problem, not a release problem: re-run the job"
+fi
+endgroup
 if [ -n "$previous" ]; then
   previous_image="${MPMV_PARITY_PREVIOUS_IMAGE:-ghcr.io/${GITHUB_REPOSITORY_OWNER:-bertalan}/mpmv-app}"
   previous_image="${previous_image,,}"

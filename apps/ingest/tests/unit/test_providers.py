@@ -1,6 +1,7 @@
 """ING.14 1/3: Claude and OpenAI adapters behind TextEnricher, transports mocked (no network)."""
 
 import copy
+import inspect
 import json
 import pickle
 import secrets
@@ -127,10 +128,18 @@ def test_an_enricher_cannot_be_pickled_or_copied_so_the_key_never_enters_a_job(n
             attempt(enricher)
 
 
+def _sensitive(func: Any) -> tuple[str, ...]:
+    """The names a `sensitive_variables` decorator hides (empty: every variable). Read from the
+    wrapper's closure: Django sets the `sensitive_variables` attribute only once the function has
+    been called, so the attribute depends on which tests ran before in the same process."""
+    variables: tuple[str, ...] = inspect.getclosurevars(func).nonlocals["variables"]
+    return variables
+
+
 def test_the_frames_that_hold_the_key_are_hidden_from_error_reports() -> None:
-    assert provider_http.http_post_json.sensitive_variables == ("headers",)  # type: ignore[attr-defined]
+    assert _sensitive(provider_http.http_post_json) == ("headers",)
     for cls in (GeminiEnricher, ClaudeEnricher, OpenAIEnricher):
-        assert cls._call.sensitive_variables == "__ALL__"  # type: ignore[union-attr]
+        assert _sensitive(cls._call) == ()  # every variable of the frame
 
 
 def test_claude_json_in_a_code_fence_is_accepted() -> None:

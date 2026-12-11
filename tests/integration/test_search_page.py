@@ -35,7 +35,7 @@ from apps.core.models import TranslationStatus
 from apps.events.tests.factories import EventPageFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory
-from tests.i18n import language_prefix, other_language
+from tests.i18n import language_prefix, other_language, translated
 
 pytestmark = pytest.mark.django_db
 
@@ -371,4 +371,4 @@ def test_an_unknown_group_is_ignored(client: Client) -> None:
 
 def test_an_unknown_group_with_no_match_shows_nothing_found(client: Client) -> None:
     page = html_of(search(client, "zzzqqq", **{"in": "bogus"}))
-    assert "Nothing found" in page
+    assert translated("Nothing found") in page

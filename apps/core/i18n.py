@@ -15,6 +15,8 @@ from django.http import HttpRequest
 from django.urls import translate_url
 from django.utils import translation
 
+from mpmv.log_redaction import has_secret_path
+
 
 def language_choices() -> list[tuple[str, str]]:
     """`choices` for language fields, read from settings when used (I18N.2).
@@ -70,6 +72,10 @@ class LanguageLink:
     # True: the switch itself flashes the "not yet available" notice, as `url` is a page in
     # another language (an event: no fallback). A served fallback shows its own notice.
     notice: bool = False
+    # True: an anonymous visitor's switcher is a plain GET link to `url` (SEO.6 3/3: no form, so
+    # no CSRF token and the page can be cached); False: the CSRF-protected POST to
+    # `switch_language`, which also stores the preference.
+    plain: bool = False
 
 
 def hreflang_alternates(urls: Mapping[str, str]) -> list[tuple[str, str]]:
@@ -90,6 +96,8 @@ def switcher_links(
     current: str,
     home: Callable[[str], str],
     stay: Callable[[str], tuple[str, bool] | None] | None = None,
+    *,
+    plain: bool = False,
 ) -> list[LanguageLink]:
     """One switcher entry per configured language for an object with translations `urls`
     (`{language: URL}`, the mapping of `hreflang_alternates`): the translation where there is
@@ -112,6 +120,7 @@ def switcher_links(
                 current=code == current,
                 available=code in urls,
                 notice=notice,
+                plain=plain,
             )
         )
     return links
@@ -132,15 +141,27 @@ def language_switch_home[V: Callable[..., Any]](view: V) -> V:
 
 
 def switch_goes_home(request: HttpRequest | None) -> bool:
-    return bool(getattr(request, "language_switch_home", False))
+    """Whether the language switch goes to the home page instead of the page's own path: the view
+    is marked `language_switch_home`, or the full path, query string included, matches a secret
+    path pattern of the logs (CORE.34; a 404 on a mistyped action link runs no view and would
+    echo its token, and a relayed link can carry one in its query)."""
+    if request is None:
+        return False
+    return bool(getattr(request, "language_switch_home", False)) or has_secret_path(
+        request.get_full_path()
+    )
 
 
 def path_carries_secret(path: str) -> bool:
     """Whether `path` resolves to a view marked `language_switch_home`: its URL holds a secret, so
     it must not be copied anywhere (session, page, redirect target). The path is tried under every
     configured language, as `i18n_patterns` only match the active language's prefix: a German page
-    seen by a request in Italian must be recognised too."""
+    seen by a request in Italian must be recognised too. A path matching a secret path pattern of
+    the logs counts even when it resolves to nothing (CORE.34)."""
     from django.urls import Resolver404, resolve
+
+    if has_secret_path(path):
+        return True
 
     for code in configured_languages():
         with translation.override(code):

@@ -267,7 +267,8 @@ def test_the_pec_delivery_channel_needs_a_pec(seeded: None) -> None:
 def test_a_required_field_with_an_invalid_value_blocks_the_payout(seeded: None) -> None:
     vendor = VendorFactory.create(italian_company=True)
     # Legacy data written around the form validation, e.g. by the migration import.
-    Vendor.objects.filter(pk=vendor.pk).update(iban="IT60X0542811101000000123457")
+    vendor.iban = "IT60X0542811101000000123457"
+    vendor.save(update_fields=["iban"])
     with pytest.raises(engine.PayoutNotAllowed) as excinfo:
         assert_payout_allowed(vendor)
     assert excinfo.value.invalid == ("iban",)
