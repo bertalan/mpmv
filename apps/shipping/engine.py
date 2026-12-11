@@ -12,12 +12,14 @@ Blocked), net of VAT; the VAT on shipping is the tax engine's (TAX.4).
 """
 
 import calendar
+import hashlib
+import json
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from typing import Final
 
 from apps.core.countries import normalize_country
@@ -28,6 +30,7 @@ from apps.core.postcodes import (
     parse_postcode_pattern,
     split_country_qualifier,
 )
+from apps.shipping import provinces
 
 # "Rest of the world" in `ShippingZone.countries`: only alone, and only as a last resort.
 WORLD: Final = "*"
@@ -208,18 +211,7 @@ def zone_match(zone: ZoneSnap, dest: Destination) -> Specificity | None:
     if not (zone.is_world or in_countries or in_groups):
         return None
     if zone.parsed_patterns or zone.states:
-        code = normalize_postcode(dest.postcode)
-        if code and any(
-            pattern.country in ("", dest.country) and pattern.matches_normalized(code)
-            for pattern in zone.parsed_patterns
-        ):
-            return Specificity.POSTCODE
-        if dest.state and any(
-            country in ("", dest.country) and state == dest.state
-            for country, state in zone.parsed_states
-        ):
-            return Specificity.PROVINCE
-        return None
+        return _narrowed_match(zone.parsed_patterns, zone.parsed_states, dest)
     if in_countries:
         return Specificity.COUNTRY
     if in_groups:
@@ -453,14 +445,29 @@ def area_match(area: SpecialAreaSnap, dest: Destination) -> Specificity | None:
     qualified entry (`PT:9000..9999`, `IT:SS`) applies to its own country only."""
     if dest.country not in area.countries:
         return None
+    return _narrowed_match(area.parsed_patterns, area.parsed_states, dest)
+
+
+def _narrowed_match(
+    patterns: Iterable[PostcodePattern], states: Iterable[tuple[str, str]], dest: Destination
+) -> Specificity | None:
+    """The one rule of zones and special areas narrowed by postcodes and provinces: POSTCODE when
+    the postcode matches a pattern of `dest`'s country, else PROVINCE when the province is listed
+    and the postcode does not contradict it (ORD.42), else None. A postcode that matches no
+    pattern still lets an agreeing province match (a postcode the platform cannot check, such as
+    a malformed one, falls back to the province: never priced as the cheaper mainland)."""
     code = normalize_postcode(dest.postcode)
-    if code and any(
-        pattern.matches_normalized(code) for pattern in _patterns_for(area.parsed_patterns, dest)
-    ):
+    if code and any(pattern.matches_normalized(code) for pattern in _patterns_for(patterns, dest)):
         return Specificity.POSTCODE
-    if dest.state and dest.state in _states_for(area.parsed_states, dest):
+    if _province_usable(dest) and dest.state in _states_for(states, dest):
         return Specificity.PROVINCE
     return None
+
+
+def _province_usable(dest: Destination) -> bool:
+    """True when `dest` has a province its postcode does not contradict (ORD.42): the shipping
+    price follows where the parcel goes, never a province typed against the postcode."""
+    return bool(dest.state) and not provinces.contradicts(dest.country, dest.postcode, dest.state)
 
 
 def _patterns_for(patterns: Iterable[PostcodePattern], dest: Destination) -> list[PostcodePattern]:
@@ -646,11 +653,14 @@ _MESSAGES: Final = {
 
 @dataclass(frozen=True)
 class PackageLine:
-    """A line of a package: unit weight in kg, quantity and the line's net goods value."""
+    """A line of a package: unit weight in kg, quantity, the line's net goods value and its
+    consumer gross (VAT included, before any coupon), the base of the free-shipping threshold
+    (SHP.17)."""
 
     weight_kg: Decimal
     quantity: int
     net_goods: Decimal
+    gross_goods: Decimal
 
 
 @dataclass(frozen=True)
@@ -662,14 +672,23 @@ class VendorPackage:
 
     @property
     def weight_kg(self) -> Decimal:
-        """Sum of weight x quantity, kg to 3 decimals, half up."""
-        total = sum((line.weight_kg * line.quantity for line in self.lines), Decimal(0))
-        return total.quantize(_THOUSANDTH, rounding=ROUND_HALF_UP)
+        """Sum of weight x quantity, kg to 3 decimals, half up (`unit_weight_kg`, which the feed
+        and the export share with checkout)."""
+        return unit_weight_kg(
+            sum((line.weight_kg * line.quantity for line in self.lines), Decimal(0))
+        )
 
     @property
     def goods_net(self) -> Decimal:
-        """Net goods value, the base of the free-shipping threshold."""
+        """Net goods value, VAT excluded."""
         total = sum((line.net_goods for line in self.lines), ZERO_AMOUNT)
+        return total.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+    @property
+    def goods_gross(self) -> Decimal:
+        """Consumer gross goods value (each line at its own rate, summed per line), before any
+        coupon: the base of the free-shipping threshold (spec rule 6, SHP.17)."""
+        total = sum((line.gross_goods for line in self.lines), ZERO_AMOUNT)
         return total.quantize(_CENT, rounding=ROUND_HALF_UP)
 
 
@@ -818,6 +837,14 @@ def _band_for(method: MethodSnap, weight: Decimal, default_policy: str) -> BandS
     return NO_BAND
 
 
+def free_shipping_applies(threshold: Decimal | None, goods_gross: Decimal) -> bool:
+    """Whether a method's free-shipping threshold is met (SHP.17): the package's consumer gross
+    goods total, VAT included and before any coupon, is equal to or above the threshold. The one
+    comparison every caller (quote, cart, checkout, feed) shares; a method without a threshold
+    is never free."""
+    return threshold is not None and goods_gross >= threshold
+
+
 def _price_method(
     method: MethodSnap, package: VendorPackage, dest: Destination, cfg: ShippingConfigSnap
 ) -> _Priced:
@@ -836,7 +863,7 @@ def _price_method(
             return _Priced(blocked=OVER_MAX_WEIGHT)
         return _Priced(quote=OVER_MAX_WEIGHT if band == QUOTE else NO_BAND)
     threshold = method.free_shipping_threshold
-    free = threshold is not None and package.goods_net >= threshold
+    free = free_shipping_applies(threshold, package.goods_gross)
     base = ZERO_AMOUNT if free else band.price
     min_days, max_days = method.min_delivery_days, method.max_delivery_days
     indicative = False
@@ -1127,7 +1154,9 @@ class MerchantShipping:
     weight_kg: Decimal  # the weight priced (a product's), inside the band above
     min_transit_days: int | None
     max_transit_days: int | None
-    free_above_net: Decimal | None  # threshold on the NET goods value, as checkout compares it
+    free_above: (
+        Decimal | None
+    )  # the gross threshold, as stored and as checkout compares it (SHP.17)
     ship_from: str
     not_deliverable_postal_codes: tuple[str, ...] = ()
     area_code: str = ""
@@ -1389,7 +1418,7 @@ def merchant_shipping(
                     weight_kg=weight,
                     min_transit_days=low,
                     max_transit_days=high,
-                    free_above_net=threshold,
+                    free_above=threshold,
                     ship_from=ship_from,
                     not_deliverable_postal_codes=blocked,
                     area_code=area_code,
@@ -1449,6 +1478,158 @@ def closure_outlook(rules: Sequence[tuple[ClosureRule, int]], today: date) -> Cl
         leaves = dispatch_date_for(bare, notice.start)
         notice = ClosureNotice(notice.start, leaves - timedelta(days=1), leaves)
     return ClosureOutlook(notice, dispatch_date_for(bare, today))
+
+
+# --- Quotes (SHP.9): states, expiry, vendor input, discount split, fingerprint ------------------
+# Pure rules of spec 06 §Quotes. The models and the services that use them live in `apps.orders`,
+# because a quote hangs on an order and shipping never imports orders.
+
+
+class QuoteState(StrEnum):
+    REQUESTED = "quote_requested"
+    PARTIAL = "quote_partial"
+    READY = "quote_ready"
+    REVISION = "quote_revision"
+    AWAITING_PAYMENT = "awaiting_payment"
+    PAID = "paid"
+    EXPIRED = "expired"
+
+
+QUOTE_TRANSITIONS: Final[Mapping[QuoteState, frozenset[QuoteState]]] = {
+    QuoteState.REQUESTED: frozenset({QuoteState.PARTIAL, QuoteState.READY, QuoteState.EXPIRED}),
+    QuoteState.PARTIAL: frozenset({QuoteState.READY, QuoteState.EXPIRED}),
+    QuoteState.READY: frozenset(
+        {QuoteState.REVISION, QuoteState.AWAITING_PAYMENT, QuoteState.EXPIRED}
+    ),
+    QuoteState.REVISION: frozenset({QuoteState.READY, QuoteState.EXPIRED}),
+    QuoteState.AWAITING_PAYMENT: frozenset({QuoteState.PAID}),
+    QuoteState.PAID: frozenset(),
+    QuoteState.EXPIRED: frozenset(),
+}
+# The states a quote can still run out in. The spec diagram draws the arrow from requested and
+# ready; partial and revision are the same waiting, so they expire too (flagged for the owner).
+QUOTE_OPEN_STATES: Final = frozenset(
+    {QuoteState.REQUESTED, QuoteState.PARTIAL, QuoteState.READY, QuoteState.REVISION}
+)
+QUOTE_EXPIRY_HOURS: Final = 168
+QUOTE_NOTE_MAX: Final = 500
+
+
+class IllegalQuoteTransition(ValueError):
+    """A quote state change the diagram has no arrow for."""
+
+
+class InvalidQuote(ValueError):
+    """A vendor quote or an expiry that breaks a rule of the quote flow."""
+
+
+def check_quote_transition(source: QuoteState, target: QuoteState) -> None:
+    if target not in QUOTE_TRANSITIONS[source]:
+        raise IllegalQuoteTransition(f"a quote cannot go from {source.value!r} to {target.value!r}")
+
+
+def state_after_quote(state: QuoteState, *, quoted: int, vendors: int) -> QuoteState:
+    """The state once a vendor has saved a quote: `quoted` of `vendors` packages now have one.
+    A quote after sending is a revision; before, the request is partial until every vendor has
+    quoted. An unquoted request is never payable: only `ready` leads to payment."""
+    if state is QuoteState.READY:
+        target = QuoteState.REVISION
+    elif state in (QuoteState.REQUESTED, QuoteState.PARTIAL, QuoteState.REVISION):
+        # a revision stays a revision until every vendor has quoted; otherwise it is partial
+        waiting = state if state is QuoteState.REVISION else QuoteState.PARTIAL
+        target = QuoteState.READY if quoted >= vendors else waiting
+    else:
+        raise IllegalQuoteTransition(f"a quote cannot be entered in state {state.value!r}")
+    if target is not state:
+        check_quote_transition(state, target)
+    return target
+
+
+def quote_expiry(start: datetime, hours: int = QUOTE_EXPIRY_HOURS) -> datetime:
+    if hours <= 0:
+        raise InvalidQuote("a quote link must stay valid for at least one hour")
+    return start + timedelta(hours=hours)
+
+
+def quote_expired(state: QuoteState, expires_at: datetime, now: datetime) -> bool:
+    """True when an open quote has reached its expiry instant. Paid and closed ones never do."""
+    return state in QUOTE_OPEN_STATES and now >= expires_at
+
+
+def link_is_valid(
+    state: QuoteState,
+    *,
+    link_revision: int,
+    current_revision: int,
+    expires_at: datetime,
+    used: bool,
+    now: datetime,
+) -> bool:
+    """The state half of `open_quote_link`: a link opens a `ready` quote, once, at its own
+    revision, before it expires. An edit after sending (`revision`) invalidates the old link."""
+    return (
+        state is QuoteState.READY
+        and not used
+        and link_revision == current_revision
+        and now < expires_at
+    )
+
+
+@dataclass(frozen=True)
+class VendorQuote:
+    shipping: Decimal
+    discount: Decimal
+    note: str
+
+
+def _money(value: Decimal) -> Decimal:
+    if not value.is_finite():
+        raise InvalidQuote("an amount must be a finite number")
+    return value.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+
+def validate_vendor_quote(
+    shipping: Decimal, discount: Decimal, note: str, *, goods_total: Decimal
+) -> VendorQuote:
+    """A vendor quotes its own package: shipping net >= 0, discount between 0 and the vendor's
+    goods total, note up to 500 characters. Amounts round half up to the cent."""
+    ship, disc = _money(shipping), _money(discount)
+    text = note.strip()
+    if ship < 0:
+        raise InvalidQuote("the shipping cannot be negative")
+    if disc < 0:
+        raise InvalidQuote("the discount cannot be negative")
+    if disc > _money(goods_total):
+        raise InvalidQuote("the discount cannot be above the goods total of the package")
+    if len(text) > QUOTE_NOTE_MAX:
+        raise InvalidQuote(f"the note can have at most {QUOTE_NOTE_MAX} characters")
+    return VendorQuote(ship, disc, text)
+
+
+def split_discount(line_totals: Sequence[Decimal], discount: Decimal) -> list[Decimal]:
+    """The discount shared over the lines in proportion to their totals, each share rounded half
+    up; the rounding remainder goes on the last line. Shares add up to the discount."""
+    total = sum(line_totals, Decimal(0))
+    disc = _money(discount)
+    if disc < 0 or disc > total:
+        raise InvalidQuote("the discount must be between zero and the lines total")
+    if not line_totals:
+        return []
+    if total == 0:
+        return [Decimal("0.00")] * len(line_totals)
+    shares = [_money(disc * line / total) for line in line_totals[:-1]]
+    shares.append(disc - sum(shares, Decimal(0)))
+    return shares
+
+
+def quote_fingerprint(address: Mapping[str, str], lines: Iterable[tuple[str, int, Decimal]]) -> str:
+    """A hash of the delivery address and the lines `(sku, quantity, unit net)`. If either changes
+    the request cannot be paid; the quoted shipping and discount are not part of it."""
+    payload = {
+        "address": {str(k): str(v).strip() for k, v in sorted(address.items())},
+        "lines": sorted([sku, int(qty), str(_money(unit))] for sku, qty, unit in lines),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
 # --- The daily health check (SHP.8): seven pure checks over plain facts ------------------------

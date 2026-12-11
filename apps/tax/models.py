@@ -33,6 +33,7 @@ from apps.vendors.models import FiscalRegime, Vendor
 from apps.vendors.scoping import VendorScopedManager
 
 from . import engine
+from .fields import ViesCountryField
 
 logger = logging.getLogger(__name__)
 
@@ -78,9 +79,9 @@ class PostcodePatternsField(ArrayField[Any, Any]):
 
 
 class TerritoryVatStatus(models.TextChoices):
-    OUTSIDE_VAT_AREA = engine.OUTSIDE_VAT_AREA, "Outside the EU VAT area"
-    OWN_RATES = engine.OWN_RATES, "Inside the VAT area, with rates of its own"
-    SPECIAL = engine.SPECIAL, "Special status, handled by an explicit tax engine rule"
+    OUTSIDE_VAT_AREA = engine.OUTSIDE_VAT_AREA, _("Outside the EU VAT area")
+    OWN_RATES = engine.OWN_RATES, _("Inside the VAT area, with rates of its own")
+    SPECIAL = engine.SPECIAL, _("Special status, handled by an explicit tax engine rule")
 
 
 class Territory(BaseModel):
@@ -174,16 +175,16 @@ class Territory(BaseModel):
 
 
 class TaxRateCategory(models.TextChoices):
-    STANDARD = engine.STANDARD, "Standard"
-    REDUCED = engine.REDUCED, "Reduced"
-    SUPER_REDUCED = engine.SUPER_REDUCED, "Super-reduced"
-    ZERO = engine.ZERO, "Zero"
-    BOOKS = engine.BOOKS, "Books"
+    STANDARD = engine.STANDARD, _("Standard")
+    REDUCED = engine.REDUCED, _("Reduced")
+    SUPER_REDUCED = engine.SUPER_REDUCED, _("Super-reduced")
+    ZERO = engine.ZERO, _("Zero")
+    BOOKS = engine.BOOKS, _("Books")
 
 
 class TaxRateSource(models.TextChoices):
-    EC_TEDB = engine.RATE_SOURCE_TEDB, "EC TEDB"
-    MANUAL = engine.RATE_SOURCE_MANUAL, "Manual"
+    EC_TEDB = engine.RATE_SOURCE_TEDB, _("EC TEDB")
+    MANUAL = engine.RATE_SOURCE_MANUAL, _("Manual")
 
 
 class TaxRate(Versioned):
@@ -292,9 +293,9 @@ class TaxRate(Versioned):
 
 
 class VatRegime(models.TextChoices):
-    OSS = engine.OSS, "OSS (destination-country VAT for EU consumers)"
-    DOMESTIC_ONLY = engine.DOMESTIC_ONLY, "Domestic only (vendor-country VAT)"
-    EXEMPT = engine.EXEMPT, "Exempt (no VAT charged)"
+    OSS = engine.OSS, _("OSS (destination-country VAT for EU consumers)")
+    DOMESTIC_ONLY = engine.DOMESTIC_ONLY, _("Domestic only (vendor-country VAT)")
+    EXEMPT = engine.EXEMPT, _("Exempt (no VAT charged)")
 
 
 def vat_registration_country(vendor: Vendor) -> str:
@@ -304,9 +305,12 @@ def vat_registration_country(vendor: Vendor) -> str:
 
 
 class ExemptReason(models.TextChoices):
-    ART74_PUBLISHING = engine.ART74_PUBLISHING, "Publishing (IT art. 74)"
-    FLAT_RATE_FORFETTARIO = engine.FLAT_RATE_FORFETTARIO, "Flat-rate scheme (IT forfettario, RF19)"
-    OTHER = engine.OTHER_EXEMPTION, "Other"
+    ART74_PUBLISHING = engine.ART74_PUBLISHING, _("Publishing (IT art. 74)")
+    FLAT_RATE_FORFETTARIO = (
+        engine.FLAT_RATE_FORFETTARIO,
+        _("Flat-rate scheme (IT forfettario, RF19)"),
+    )
+    OTHER = engine.OTHER_EXEMPTION, _("Other")
 
 
 class VendorTaxProfile(Versioned):
@@ -475,19 +479,22 @@ class VendorTaxProfileTranslation(TranslationModel):
 
 
 class RegimeChangeStatus(models.TextChoices):
-    PENDING = engine.PENDING, "Pending review"
-    APPROVED = engine.APPROVED, "Approved"
-    REJECTED = engine.REJECTED, "Rejected"
+    PENDING = engine.PENDING, _("Pending review")
+    APPROVED = engine.APPROVED, _("Approved")
+    REJECTED = engine.REJECTED, _("Rejected")
+    WITHDRAWN = engine.WITHDRAWN, _("Withdrawn")
 
 
 class TaxRegimeChangeRequest(BaseModel):
     """A vendor owner asks for a new VAT regime from a date; staff approve or reject it.
 
     Written only through `apps.tax.services` (`request_regime_change`, `approve_regime_change`,
-    `reject_regime_change`), which check who may act and audit every step. An approval creates
-    the new `VendorTaxProfile` version (`profile`) and, when the request moves it, the vendor's
-    declared fiscal regime (VEN.12), in one transaction. Reviews are final: the rows are the
-    history of the vendor's requests. A vendor has at most one pending request.
+    `reject_regime_change`; `apps.tax.regime_requests.withdraw_regime_change`, VEN.11), which
+    check who may act and audit every step. An approval creates the new `VendorTaxProfile`
+    version (`profile`) and, when the request moves it, the vendor's declared fiscal regime
+    (VEN.12), in one transaction. Until the review a vendor owner may withdraw the request,
+    with no tax effect. Reviews and withdrawals are final: the rows are the history of the
+    vendor's requests. A vendor has at most one pending request.
     """
 
     Status = RegimeChangeStatus
@@ -554,6 +561,16 @@ class TaxRegimeChangeRequest(BaseModel):
         editable=False,
         help_text="The profile version the approval created.",
     )
+    withdrawn_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        editable=False,
+        help_text="The vendor owner who withdrew the request before its review.",
+    )
+    withdrawn_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-requested_at", "-id"]
@@ -583,14 +600,30 @@ class TaxRegimeChangeRequest(BaseModel):
             models.CheckConstraint(
                 condition=(
                     models.Q(
-                        status=engine.PENDING, reviewed_by__isnull=True, reviewed_at__isnull=True
+                        status__in=engine.REVIEWED_STATUSES,
+                        reviewed_by__isnull=False,
+                        reviewed_at__isnull=False,
                     )
                     | (
-                        ~models.Q(status=engine.PENDING)
-                        & models.Q(reviewed_by__isnull=False, reviewed_at__isnull=False)
+                        ~models.Q(status__in=engine.REVIEWED_STATUSES)
+                        & models.Q(reviewed_by__isnull=True, reviewed_at__isnull=True)
                     )
                 ),
-                name="tax_regime_request_reviewed_iff_not_pending",
+                name="tax_regime_request_reviewed_iff_reviewed",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        status=engine.WITHDRAWN,
+                        withdrawn_by__isnull=False,
+                        withdrawn_at__isnull=False,
+                    )
+                    | (
+                        ~models.Q(status=engine.WITHDRAWN)
+                        & models.Q(withdrawn_by__isnull=True, withdrawn_at__isnull=True)
+                    )
+                ),
+                name="tax_regime_request_withdrawn_iff_withdrawn",
             ),
             models.CheckConstraint(
                 condition=(
@@ -634,9 +667,9 @@ class TaxRegimeChangeRequest(BaseModel):
 
 
 class VatResult(models.TextChoices):
-    VALID = engine.VAT_VALID, "Valid"
-    INVALID = engine.VAT_INVALID, "Invalid"
-    UNAVAILABLE = engine.VAT_UNAVAILABLE, "VIES unavailable"
+    VALID = engine.VAT_VALID, _("Valid")
+    INVALID = engine.VAT_INVALID, _("Invalid")
+    UNAVAILABLE = engine.VAT_UNAVAILABLE, _("VIES unavailable")
 
 
 class VatValidation(BaseModel):
@@ -644,14 +677,16 @@ class VatValidation(BaseModel):
 
     Written by `apps.tax.services.record_vat_validation`; `verify_vat_number` (TAX.5) adds the
     VIES client, the cache policy and the fail-closed handling. The number is stored without
-    its country prefix; `country` is ISO (GR, never EL). Every row is a VIES answer:
-    staff-recorded answers are out of scope until a task gives them an actor and an audited
-    service.
+    its country prefix; `country` is ISO (GR, never EL) or `XI` (Northern Ireland, TAX.19).
+    Every row is a VIES answer: staff-recorded answers are out of scope until a task gives them
+    an actor and an audited service.
     """
 
     Result = VatResult
 
-    country = CountryField(help_text="ISO 3166-1 alpha-2 (GR for a VIES EL number).")
+    country = ViesCountryField(
+        help_text="ISO 3166-1 alpha-2 (GR for a VIES EL number), or XI for Northern Ireland."
+    )
     vat_number = models.CharField("VAT number", max_length=32, help_text="Without the prefix.")
     result = models.CharField(max_length=16, choices=Result.choices)
     name = models.CharField(max_length=200, blank=True)

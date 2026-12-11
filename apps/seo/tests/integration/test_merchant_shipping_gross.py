@@ -13,6 +13,8 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.cart.tests.factories import CartFactory, CartLineFactory
 from apps.catalog.models import Product, Variant
@@ -160,12 +162,35 @@ def test_a_mixed_rate_vendor_is_never_below_checkout_for_any_basket() -> None:
     assert max(totals) == entry.price  # and the all-standard basket is exactly equal
 
 
-def test_the_free_shipping_threshold_is_converted_at_the_same_rate() -> None:
+def test_the_free_shipping_threshold_is_the_gross_amount_checkout_compares() -> None:
+    """SHP.17: the threshold is compared with the consumer gross, so it is published as stored."""
     vendor = _vendor("standard")
     _method(vendor, "9.90", free_shipping_threshold=D("120.00"))
     entry = _entry(merchant_shipping_gross([vendor]), "IT")
-    assert entry.entry.free_above_net == D("120.00")
-    assert entry.free_above == D("146.40")
+    assert entry.entry.free_above == D("120.00")
+    assert entry.free_above == D("120.00")
+
+
+def test_the_query_count_does_not_grow_with_the_products_of_a_vendor() -> None:
+    """The VAT categories a vendor's shipping follows are read once, each category once: the
+    `Product` default ordering must not turn `distinct()` into one row per product."""
+    vendor = _vendor("standard")
+    _method(vendor, "9.90")
+
+    def count(n: int) -> int:
+        Product.objects.filter(vendor=vendor).delete()
+        for _i in range(n):
+            ProductFactory.create(
+                vendor=vendor,
+                fiscal_category="standard",
+                status=Product.Status.PUBLISHED,
+                weight_kg=D("0.500"),
+            )
+        with CaptureQueriesContext(connection) as ctx:
+            merchant_shipping_gross([vendor])
+        return len(ctx)
+
+    assert count(5) == count(1)
 
 
 def test_a_half_cent_of_vat_rounds_up() -> None:
@@ -283,6 +308,24 @@ def test_the_real_checkout_agrees_with_the_feed_for_a_standard_vendor() -> None:
     _default_method(vendor, "9.90", ("IT",))
     entry = _entry(merchant_shipping_gross([vendor]), "IT")
     assert entry.price == _real_checkout(vendor, "IT", "00100") == D("12.08")
+
+
+def test_the_feed_threshold_and_price_match_checkout_around_the_threshold() -> None:
+    """One 50.00 net product at 22% is 61.00 gross: free at a threshold of 61.00, paid at 61.01."""
+    gross = D("61.00")
+    for threshold, free in ((D("61.00"), True), (D("61.01"), False), (D("60.99"), True)):
+        vendor = _vendor("standard")
+        method = _default_method(vendor, "9.90", ("IT",))
+        method.free_shipping_threshold = threshold
+        method.save()
+        entry = _entry(merchant_shipping_gross([vendor]), "IT")
+        charged = _real_checkout(vendor, "IT", "00100")
+        assert entry.free_above == threshold
+        assert shipping_engine.free_shipping_applies(entry.free_above, gross) is free
+        if free:
+            assert charged == D("0.00")  # checkout waives it, so the feed threshold is reached
+        else:
+            assert charged == entry.price == D("12.08")
 
 
 def test_northern_ireland_has_its_own_entry_priced_like_checkout() -> None:

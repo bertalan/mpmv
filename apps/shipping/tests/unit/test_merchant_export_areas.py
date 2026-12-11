@@ -63,7 +63,7 @@ def export(m: MethodSnap, *areas: SpecialAreaSnap) -> engine.MerchantExport:
 def checkout_net(m: MethodSnap, areas: tuple[SpecialAreaSnap, ...], postcode: str, kg: str) -> D:
     """The net shipping checkout charges for a package of `kg` goods worth 10.00 to `postcode`."""
     cfg = ShippingConfigSnap(methods=(m,), areas=areas)
-    package = VendorPackage(7, (PackageLine(D(kg), 1, D("10.00")),))
+    package = VendorPackage(7, (PackageLine(D(kg), 1, D("10.00"), D("12.20")),))
     outcome = engine.quote_shipping(package, Destination("IT", postcode), cfg)
     assert isinstance(outcome, engine.Rates)
     return outcome.rates[0].net
@@ -81,8 +81,8 @@ def test_a_fixed_surcharge_area_is_an_entry_of_its_own_at_the_surcharged_price()
     ]
     assert island[0].min_transit_days == 4
     assert island[0].max_transit_days == 7
-    assert island[0].free_above_net is None  # checkout still charges the surcharge when free
-    assert country[0].free_above_net == D("100.00")
+    assert island[0].free_above is None  # checkout still charges the surcharge when free
+    assert country[0].free_above == D("100.00")
     assert island[0].patterns == tuple(ISLAND.parsed_patterns)
     assert checkout_net(m, (ISLAND,), "07100", "1") == D("17.00")
     assert checkout_net(m, (ISLAND,), "07100", "10") == D("22.00")
@@ -116,7 +116,7 @@ def test_a_quote_only_area_is_listed_as_not_deliverable() -> None:
     assert {e.not_deliverable_postal_codes for e in result.entries} == {("07*", "08*")}
     assert all(not e.area_code and e.postal_codes == () for e in result.entries)
     cfg = ShippingConfigSnap(methods=(m,), areas=(ISLAND,))
-    package = VendorPackage(7, (PackageLine(D("1"), 1, D("10.00")),))
+    package = VendorPackage(7, (PackageLine(D("1"), 1, D("10.00"), D("12.20")),))
     assert isinstance(
         engine.quote_shipping(package, Destination("IT", "07100"), cfg), engine.NeedsQuote
     )
@@ -173,7 +173,7 @@ def test_a_province_only_area_that_changes_the_price_is_skipped_never_published_
 
 def quote_outcome(m: MethodSnap, areas: tuple[SpecialAreaSnap, ...], postcode: str) -> object:
     cfg = ShippingConfigSnap(methods=(m,), areas=areas)
-    package = VendorPackage(7, (PackageLine(D("1"), 1, D("10.00")),))
+    package = VendorPackage(7, (PackageLine(D("1"), 1, D("10.00"), D("12.20")),))
     return engine.quote_shipping(package, Destination("IT", postcode), cfg)
 
 

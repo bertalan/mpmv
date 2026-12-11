@@ -30,8 +30,10 @@ postcodes of the tax territories their patterns reach, whichever is highest; a g
 include `BT` postcodes is priced for Northern Ireland too. Merchant reads the more specific
 postal-code group first. The special areas of SHP.14 come as entries of their own from `shipping`
 and go through the same step (see the notes in `shipping.engine`).
-`free_above` is the net threshold converted at the entry's rate: a gross threshold at or above
-what checkout compares, so the feed never promises free shipping before checkout does.
+`free_above` is the vendor's threshold as stored: since SHP.17 checkout compares it with the
+package's consumer gross goods (VAT included, before coupons; `free_shipping_applies` in
+`shipping.engine`), so the feed publishes the same figure with no VAT step: converting it again
+would move the threshold above the one checkout applies.
 """
 
 import datetime as dt
@@ -43,7 +45,7 @@ from apps.catalog.models import Product, ProductStatus, SalesMode
 from apps.core.postcodes import PostcodePattern, match_postcode
 from apps.shipping.engine import MerchantShipping, SkippedMethod, unit_weight_kg
 from apps.shipping.services import merchant_shipping_export
-from apps.tax.engine import POSTCODE_LENGTH, gross_amount
+from apps.tax.engine import POSTCODE_LENGTH
 from apps.tax.prices import (
     ConsumerPrice,
     PriceTables,
@@ -68,9 +70,9 @@ class GrossMerchantShipping:
     `postal_codes` are the codes of this published entry (the net entry's, or `BT*` for the
     Northern Ireland split)."""
 
-    entry: MerchantShipping  # the net entry (`price_net`, `free_above_net`)
+    entry: MerchantShipping  # the net entry (`price_net`, `free_above`)
     price: Decimal  # what the consumer pays for the shipment, VAT included
-    free_above: Decimal | None  # the net threshold at the same rate (gross)
+    free_above: Decimal | None  # the vendor's gross threshold, as checkout compares it (SHP.17)
     vat_rate: Decimal  # the percentage applied (0 for a vendor that charges none)
     postal_codes: tuple[str, ...] = ()
 
@@ -125,9 +127,9 @@ def _weights(
             skipped.append(
                 SkippedMethod(product.vendor_id, "", SKIP_NO_WEIGHT, detail=f"product {product.pk}")
             )
-        found.setdefault(product.vendor_id, set()).update(
+        found[product.vendor_id] = found.get(product.vendor_id, set()) | {
             unit_weight_kg(w) for w in own if w is not None and w > 0
-        )
+        }
     return found, skipped
 
 
@@ -298,7 +300,6 @@ def merchant_shipping_gross(
         except PriceUnavailable:
             skip(entry, SKIP_TAX_UNAVAILABLE)
             continue
-        threshold = entry.free_above_net
         base = priced[0][1]
         for index, (group, worst) in enumerate(priced):
             if (
@@ -311,7 +312,7 @@ def merchant_shipping_gross(
                 GrossMerchantShipping(
                     entry=entry,
                     price=worst.gross,
-                    free_above=None if threshold is None else gross_amount(threshold, worst.rate),
+                    free_above=entry.free_above,
                     vat_rate=worst.rate,
                     postal_codes=group.codes,
                 )

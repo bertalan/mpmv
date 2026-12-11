@@ -60,6 +60,10 @@ class EditorRole:
     page_permissions: tuple[str, ...]
     model_permissions: tuple[str, ...] = ()  # "app_label.codename" (snippets)
     images: bool = True  # choose and upload images, translate pages
+    # Narrower grants on other tree nodes: ("app_label.ModelName", (codenames,)). Used when the
+    # role needs only part of `page_permissions` there (owner decision, 8 Dec 2026: Page editors
+    # update event translations, which wagtail-localize 1.15 allows only with `change_page`).
+    extra_page_grants: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 ROLES: tuple[EditorRole, ...] = (
@@ -67,6 +71,9 @@ ROLES: tuple[EditorRole, ...] = (
         name=PAGE_EDITORS,
         page_models=PAGE_EDITOR_MODELS,
         page_permissions=(CHANGE, LOCK, UNLOCK),
+        # `change_page` only on every language's event index (inherited by its events): no
+        # publish, lock or delete. Publishing an event stays with the event review workflow.
+        extra_page_grants=(("events.EventIndexPage", (CHANGE,)),),
     ),
     EditorRole(
         name=BLOG_EDITORS,
@@ -150,7 +157,10 @@ DEFAULT_GROUP_SUCCESSORS: dict[str, tuple[str, ...]] = {
 
 # Page models whose nodes a role is bound to, for the creation signal.
 ROLE_PAGE_MODELS: tuple[str, ...] = tuple(
-    sorted({label for role in ROLES for label in role.page_models})
+    sorted(
+        {label for role in ROLES for label in role.page_models}
+        | {label for role in ROLES for label, _codenames in role.extra_page_grants}
+    )
 )
 
 # Top-level Wagtail admin menu items allowed (by `MenuItem.name`). No vendor, product, order,
