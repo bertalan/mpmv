@@ -109,6 +109,22 @@ jobs:
             -o cyclonedx-json=/out/mpmv-image-${{ matrix.arch }}.cdx.json
       - name: Image SBOM present
         run: test -s build/sbom/mpmv-image-${{ matrix.arch }}.cdx.json
+      # OPS.16: scan the built image (before it is pushed) and fail on a fixable critical or high
+      # finding that security/scan-exceptions.yml does not list with an unexpired entry.
+      - name: Image vulnerability scan (Grype)
+        id: scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: mpmv-app:release
+          output-format: json
+          fail-build: false
+      - name: Image scan gate
+        env:
+          SCAN_JSON: ${{ steps.scan.outputs.json }}
+        run: |
+          mkdir -p build/scan
+          cp "$SCAN_JSON" build/scan/grype-${{ matrix.arch }}.json
+          python3 tools/image_scan_check.py build/scan/grype-${{ matrix.arch }}.json security/scan-exceptions.yml
       # Same arguments as the build, so every layer comes from the builder cache. The image gets
       # no tag here: the publish job tags the manifest list once both architectures are pushed.
       - name: Push by digest
