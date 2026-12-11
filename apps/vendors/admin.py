@@ -421,6 +421,15 @@ class VendorAdmin(admin.ModelAdmin[Vendor]):
         "created_at",
         "updated_at",
     )
+
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: Vendor | None = None
+    ) -> list[str] | tuple[str, ...]:
+        # VEN.37: an existing vendor's slug changes only through `change_vendor_slug` (the Manager
+        # page), which keeps the history and asks for a fresh second factor.
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "slug") if obj is not None else tuple(fields)
+
     fieldsets = (
         (
             None,
@@ -842,7 +851,7 @@ class VendorAdmin(admin.ModelAdmin[Vendor]):
         form: type[forms.ModelForm[Vendor]] = super().get_form(request, obj, change, **kwargs)
         if is_recently_verified(request):
             return form
-        verify_url = reverse("mfa:verify") + "?" + urlencode({"next": request.get_full_path()})
+        verify_url = reverse("mfa:verify") + "?" + urlencode({"next": request.path})
 
         class StepUpForm(form):  # type: ignore[valid-type,misc]
             def clean(self) -> dict[str, Any]:

@@ -1,0 +1,14 @@
+{% extends "manager/layout.html" %}
+{% load i18n %}
+{% comment %}
+Withdraw a pending tax regime request (VEN.11): a confirmation before the POST. No inline script or style.
+{% endcomment %}
+{% block manager_content %}
+  <h1>{{ title }}</h1>
+  <p>{% blocktranslate with regime=regime_request.get_regime_display date=regime_request.effective_from|date:"DATE_FORMAT" %}Withdraw your request for {{ regime }} from {{ date }}? Nothing changes in your tax settings, and you can ask again.{% endblocktranslate %}</p>
+  <form method="post">
+    {% csrf_token %}
+    {% include "components/button.html" with label=_("Withdraw the request") type="submit" variant="danger" only %}
+  </form>
+  <p><a href="{{ list_url }}">{% translate "Keep the request" %}</a></p>
+{% endblock %}
