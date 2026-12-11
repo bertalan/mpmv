@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         ("catalog", "0021_ai_transparency"),
-        ("seo", "0003_seo_sharing_image"),
+        ("seo", "0004_feed_pair"),
     ]
 
     operations = [

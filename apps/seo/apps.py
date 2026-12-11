@@ -5,7 +5,7 @@ from django.core.checks import Tags, register
 class SeoConfig(AppConfig):
     name = "apps.seo"
     label = "seo"
-    audited_models = ("seosettings", "feedexclusion")
+    audited_models = ("seosettings", "feedpair", "feedexclusion")
     unaudited_models = {
         "consentlog": (
             "the visitor's own consent decision, itself the append-only proof log; it holds no "

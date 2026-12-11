@@ -171,6 +171,10 @@ msgstr "%(country)r no es un país en el que pueda estar la dirección."
 msgid "%(country)s is not a country code (two letters, for example DE)."
 msgstr "%(country)s no es un código de país (dos letras, por ejemplo DE)."
 
+#: apps/seo/feed_pairs.py
+msgid "%(country)s is not an EU country: feed pairs are limited to EU countries."
+msgstr "%(country)s no es un país de la UE: los pares del feed se limitan a los países de la UE."
+
 #: apps/cms/templates/cms/blocks/product_grid.html
 #: apps/cms/templates/cms/includes/product_tiles.html
 msgid "%(currency)s %(amount)s"
@@ -12569,6 +12573,14 @@ msgstr ""
 "El tipo de objeto del catálogo al que corresponde el término. Déjelo vacío cuando el término "
 "corresponda a un valor simple."
 
+#: apps/seo/feed_pairs.py
+msgid "The language %(language)s cannot be turned on: its translations have not been reviewed yet."
+msgstr "El idioma %(language)s no se puede activar: sus traducciones aún no se han revisado."
+
+#: apps/seo/feed_pairs.py
+msgid "The language %(language)s is not a language of this site."
+msgstr "El idioma %(language)s no es un idioma de este sitio."
+
 #: apps/vendors/models.py
 msgid ""
 "The language of the order emails we send you, for example a new order to ship. Leave it empty to "
@@ -15956,6 +15968,10 @@ msgid "To cancel the rest, contact our customer support with the order number %(
 msgstr ""
 "Para cancelar el resto, contacta con nuestro servicio de atención al cliente indicando el número "
 "de pedido %(order_number)s."
+
+#: apps/seo/feed_pairs.py
+msgid "To change the feed pairs, please confirm your identity with your second factor again."
+msgstr "Para modificar los pares del feed, confirme de nuevo su identidad con su segundo factor."
 
 #: apps/manager/templates/manager/platform/sessions_panic.html
 msgid "To confirm, type <strong>%(word)s</strong>."
