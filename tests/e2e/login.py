@@ -4,6 +4,7 @@ The labels follow the primary language (I18N.15): the steps look them up in its 
 """
 
 from playwright.sync_api import Page
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from tests.i18n import translated
 
@@ -16,15 +17,34 @@ def admin_login(page: Page, base_url: str, email: str, password: str) -> None:
     page.get_by_role("button", name=translated("Log in")).click()
 
 
-def verify_with_totp(page: Page, token: str, *, window: bool = False) -> None:
+def verify_with_totp(
+    page: Page, token: str, *, window: bool = False, expect_error: bool = False
+) -> None:
     """Answer the MFA verification page with an authenticator-app code.
 
-    `window=True` then opens the passkey window (see `open_passkey_window`).
+    `window=True` then opens the passkey window (see `open_passkey_window`). A refused code raises
+    with the page's error text, unless `expect_error=True` (a test of the error itself).
     """
     page.get_by_label(translated("Authentication code")).fill(token)
     page.get_by_role("button", name=translated("Verify"), exact=True).click()
+    # Wait for the page to move on or for the error: a refused code leaves the page in place, and
+    # waiting on the navigation alone would burn the whole 30 s timeout without saying why.
+    error = page.locator("#mfa-error")
+    try:
+        page.wait_for_function(
+            "() => !location.pathname.includes('/account/mfa/verify')"
+            " || document.getElementById('mfa-error')",
+            timeout=10_000,
+        )
+    except PlaywrightTimeoutError:
+        raise AssertionError(
+            f"The MFA page neither moved on nor showed an error: {page.url}"
+        ) from None
+    if "/account/mfa/verify" in page.url and error.count():
+        if not expect_error:
+            raise AssertionError(f"The MFA code was refused: {error.inner_text()!r}")
+        return
     if window:
-        page.wait_for_url(lambda url: "/account/mfa/verify" not in url)
         open_passkey_window(page)
 
 
