@@ -79,6 +79,7 @@ SCOPES = (
     "apps/vendors/admin.py",  # help texts of the plan and commission rule forms (ARC.30)
     "apps/cms/models.py",  # HelpEntry (ARC.32): its help texts are translated
     "apps/vendors/models.py",
+    "apps/vendors/return_services.py",  # the no-return-policy notice for the vendor (VEN.45), formal
     "apps/vendors/templates/vendors/terms",  # the public sales terms page (VEN.35)
     "apps/vendors/templates/documents/vendors",  # the sales terms PDF (VEN.36), same strings as the page
     "apps/vendors/templates/vendors/apply",  # the vendor application pages (VEN.22), formal

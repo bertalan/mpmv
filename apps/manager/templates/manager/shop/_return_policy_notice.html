@@ -1,0 +1,9 @@
+{% load i18n %}{% comment %}
+VEN.45: a vendor without an approved return policy pays the return shipping (VEN.40 default). The
+sentence is the one of the onboarding checklist. The link goes to the owner's form; staff, who
+cannot open it, get the sentence only. Needs `return_policy_missing` and `return_policy_link`.
+{% endcomment %}{% if return_policy_missing %}
+  {% blocktranslate asvar return_policy_text %}Without a return policy you pay the return shipping (14 days). Set your policy if you want the customer to pay it.{% endblocktranslate %}
+  {% include "components/alert.html" with level="warning" message=return_policy_text id="return-policy-notice" only %}
+  {% if return_policy_link %}<p><a href="{% url 'manager:shop:return_policy' %}">{% translate "Set your return policy" %}</a></p>{% endif %}
+{% endif %}
