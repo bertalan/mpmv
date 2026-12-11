@@ -5,9 +5,22 @@ class IngestConfig(AppConfig):
     name = "apps.ingest"
     label = "ingest"
 
+    def ready(self) -> None:
+        from django.core import checks
+
+        from .checks import check_enricher_settings
+
+        checks.register(check_enricher_settings)
+
     # Audit policy (SEC.4, docs/dev/audit-trail.md). Sources, mappings, runs and review
     # decisions change what the catalogue imports: written through the audited services.
-    audited_models = ("suppliersource", "importrun", "reviewitem", "mappingtable")
+    audited_models = (
+        "suppliersource",
+        "importrun",
+        "reviewitem",
+        "mappingtable",
+        "enrichmentversion",
+    )
     unaudited_models = {
         "sourceitem": "staging row rebuilt from the supplier feed on every run",
         "sourceobservation": "append-only copy of what the supplier published",

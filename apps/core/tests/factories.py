@@ -13,6 +13,7 @@ from apps.core import flags
 from apps.core.i18n import primary_language
 from apps.core.models import (
     AuditLog,
+    CacheGeneration,
     EmailSuppression,
     FeatureFlag,
     GeocodeCacheEntry,
@@ -301,6 +302,13 @@ class LanguageRedirectFactory(DjangoModelFactory[LanguageRedirect]):
 
     old_prefix = factory.Sequence(lambda n: f"/x{n}/")
     new_prefix = "/"
+
+
+class CacheGenerationFactory(DjangoModelFactory[CacheGeneration]):
+    class Meta:
+        model = CacheGeneration
+
+    name = factory.Sequence(lambda n: f"test.cache.{n}")
 
 
 class SiteLanguagesFactory(DjangoModelFactory[SiteLanguages]):

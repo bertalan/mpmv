@@ -1,0 +1,38 @@
+{% extends "manager/layout.html" %}
+{% load i18n %}
+{% comment %}
+Tax regime change requests (VEN.11): the open request, the form for a new one and the history.
+A request changes nothing until staff approve it. No inline script or style.
+{% endcomment %}
+{% block manager_content %}
+  <h1>{% translate "VAT regime" %}</h1>
+  <p class="manager-lead">{% translate "Ask for a change of your VAT regime here. Our staff review every request, and nothing changes until they approve it. You can withdraw a request while it waits." %}</p>
+  {% if pending %}
+    <h2>{% translate "Request waiting for review" %}</h2>
+    <p>{% blocktranslate with regime=pending.get_regime_display date=pending.effective_from|date:"DATE_FORMAT" %}You asked for {{ regime }} from {{ date }}.{% endblocktranslate %}
+      {% if pending.document_reference %}({{ pending.document_reference }}){% endif %}
+      <a href="{{ withdraw_url }}">{% translate "Withdraw the request" %}</a></p>
+  {% else %}
+    <h2>{% translate "Ask for a change" %}</h2>
+    {% include "components/error_summary.html" with form=form autofocus=True only %}
+    <form method="post" action="{{ form_action }}" class="manager-form" novalidate>
+      {% csrf_token %}
+      {% for field in form.visible_fields %}{% include "components/field.html" with field=field only %}{% endfor %}
+      {% include "components/button.html" with label=_("Send the request") type="submit" only %}
+    </form>
+  {% endif %}
+  <h2>{% translate "Earlier requests" %}</h2>
+  {% if history %}
+    <ul class="manager-list">
+      {% for item in history %}
+        <li>
+          {% blocktranslate with regime=item.get_regime_display date=item.effective_from|date:"DATE_FORMAT" status=item.get_status_display %}{{ regime }} from {{ date }}: {{ status }}.{% endblocktranslate %}
+          {% if item.document_reference %}{{ item.document_reference }}{% endif %}
+          {% if item.review_reason %}<br>{{ item.review_reason }}{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>{% translate "You have not sent any request yet." %}</p>
+  {% endif %}
+{% endblock %}

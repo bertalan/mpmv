@@ -54,6 +54,7 @@ from .services import (
     rate_table,
     territory_rules,
     vendor_tax_snapshot,
+    vendor_territory,
 )
 
 # The owner's wording (2026-11-16) under every consumer price.
@@ -168,7 +169,7 @@ def _vendor_profile(tables: _Tables, vendor: Vendor) -> engine.VendorTaxProfileS
         try:
             if profile is None:
                 raise NoVendorTaxProfile(f"vendor {vendor.public_id} has no valid tax profile")
-            known = vendor_tax_snapshot(vendor, tables.at, tables.territories, profile=profile)
+            known = vendor_tax_snapshot(vendor, tables.at, profile=profile)
         except (NoValidRow, engine.BlockingTaxError) as exc:
             known = exc
         tables.vendors[vendor.pk] = known
@@ -261,6 +262,7 @@ def _decide(
             on=tables.at.date(),
             platform_country=tables.operator_country,
             territories=tables.territories,
+            vendor_territory=vendor_territory(vendor, tables.territories),
         )
         return engine.resolve_goods_tax(ctx, fiscal_category), normalize_country(country)
     except (engine.BlockingTaxError, InvalidCountry, ValueError) as exc:

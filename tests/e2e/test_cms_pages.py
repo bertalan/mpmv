@@ -59,7 +59,7 @@ def test_visitor_reads_home_and_static_pages_in_two_languages(
     shot(f"{primary}-about")
 
     texts = seed_text(other)
-    page.locator(f'button[value="{other}"]').click()
+    page.locator(f'nav.language-switcher [lang="{other}"]').click()
     expect(page).to_have_url(re.compile(rf"{language_prefix(other)}/{texts.about.slug}/$"))
     expect(page.locator("html")).to_have_attribute("lang", other)
     expect(page.get_by_role("heading", level=1)).to_have_text(texts.about.title)

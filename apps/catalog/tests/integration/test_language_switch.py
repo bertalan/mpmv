@@ -13,6 +13,7 @@ import pytest
 from django.test import Client
 from django.urls import reverse
 
+from apps.accounts.tests.factories import UserFactory
 from apps.catalog.tests.factories import BrandFactory, BrandTranslationFactory
 from apps.catalog.tests.integration.test_listing_views import compat, listed  # noqa: F401
 from apps.core.i18n import configured_languages, primary_language
@@ -22,6 +23,14 @@ from apps.vendors.tests.factories import VendorFactory, VendorTranslationFactory
 from tests.i18n import fallback_notice, language_prefix, localized, other_language, third_language
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _signed_in(client: Client) -> None:
+    """The POST switcher (and its notice flow) is the signed-in one; an anonymous visitor's is
+    plain links (SEO.6 3/3, tests/integration/test_language_switcher_everywhere.py)."""
+    client.force_login(UserFactory.create())
+
 
 PUBLISHED = TranslationStatus.PUBLISHED
 

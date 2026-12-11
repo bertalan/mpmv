@@ -228,9 +228,19 @@ msgid_plural "%(n)s products selected."
 msgstr[0] "%(n)s producto seleccionado."
 msgstr[1] "%(n)s productos seleccionados."
 
+#: apps/manager/templates/manager/platform/ingest_source_new.html
+msgid "%(n)s row read."
+msgid_plural "%(n)s rows read."
+msgstr[0] "%(n)s fila leída."
+msgstr[1] "%(n)s filas leídas."
+
 #: apps/fitment/garage_views.py
 msgid "%(name)s is deleted."
 msgstr "%(name)s se ha eliminado."
+
+#: apps/ingest/onboarding.py
+msgid "%(name)s is not a field a column can map to."
+msgstr "%(name)s no es un campo al que pueda asociarse una columna."
 
 #: apps/fitment/garage_views.py apps/fitment/views.py
 msgid "%(name)s is now your active vehicle."
@@ -255,6 +265,10 @@ msgstr "%(qty)s x %(unit)s"
 #: apps/orders/templates/orders/_package.html themes/ride/templates/orders/_package.html
 msgid "%(quantity)s × %(unit_price)s"
 msgstr "%(quantity)s × %(unit_price)s"
+
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "%(regime)s from %(date)s: %(status)s."
+msgstr "%(regime)s desde el %(date)s: %(status)s."
 
 #: apps/manager/templates/manager/shop/fitment_product.html
 msgid "%(sku)s: %(state)s."
@@ -421,6 +435,22 @@ msgstr "24 meses para los consumidores."
 msgid "A blocking case stops its run from ending as succeeded until it is decided."
 msgstr "Un caso bloqueante impide que su ejecución termine como correcta hasta que se resuelva."
 
+#: apps/catalog/bundles.py
+msgid "A bundle cannot contain another bundle."
+msgstr "Un paquete no puede contener otro paquete."
+
+#: apps/catalog/bundle_services.py apps/catalog/bundles.py
+msgid "A bundle cannot contain itself."
+msgstr "Un paquete no puede contenerse a sí mismo."
+
+#: apps/catalog/bundle_services.py
+msgid "A bundle needs at least two components."
+msgstr "Un paquete necesita al menos dos componentes."
+
+#: apps/catalog/bundle_services.py
+msgid "A bundle needs its list price and discount terms."
+msgstr "Un paquete necesita su precio de lista y sus condiciones de descuento."
+
 #: apps/orders/amendments.py
 msgid "A cancellation the customer asked for needs the request's %(fields)s."
 msgstr ""
@@ -460,12 +490,26 @@ msgstr ""
 msgid "A closure that has ended stays here as history and cannot be changed."
 msgstr "Un cierre terminado queda aquí como historial y no se puede modificar."
 
+#: apps/ingest/onboarding.py
+msgid "A column name cannot be empty."
+msgstr "El nombre de una columna no puede estar vacío."
+
+#: apps/compliance/models.py
+msgid "A consignment counts as small when its Swiss import tax is this many francs or less."
+msgstr ""
+"Un envío cuenta como pequeño cuando su impuesto suizo de importación es igual o inferior a este "
+"importe en francos."
+
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
 #: apps/compliance/templates/email/compliance/termination_notice/body.html
 #: apps/compliance/templates/email/compliance/termination_notice/body.txt
 msgid "A court"
 msgstr "Un tribunal"
+
+#: apps/catalog/bundles.py
+msgid "A discount needs a type and a value above 0; no type means no value."
+msgstr "Un descuento necesita un tipo y un valor superior a 0; sin tipo no hay valor."
 
 #: apps/ingest/models.py
 msgid ""
@@ -531,6 +575,10 @@ msgstr ""
 #: apps/ingest/models.py
 msgid "A fingerprint of the data. The same data is stored once per item."
 msgstr "Una huella digital de los datos. Los mismos datos se guardan una sola vez por artículo."
+
+#: apps/catalog/bundles.py
+msgid "A fixed discount must be below the list price."
+msgstr "Un descuento fijo debe ser inferior al precio de lista."
 
 #: apps/manager/event_forms.py
 msgid "A free event has no price: leave it empty."
@@ -598,6 +646,16 @@ msgstr ""
 "oficiales. Los buscadores los usan para reconocer a la empresa. Ejemplo: "
 "[\"https://www.wikidata.org/wiki/Q7\"]."
 
+#: apps/catalog/models.py
+msgid "A machine text cannot be reviewed or published until a person has read and checked it."
+msgstr ""
+"Un texto escrito por una máquina no puede revisarse ni publicarse hasta que una persona lo haya "
+"leído y comprobado."
+
+#: apps/events/models.py
+msgid "A make covers all its models. Leave the list empty for an event for everyone."
+msgstr "Una marca incluye todos sus modelos. Deje la lista vacía para un evento abierto a todos."
+
 #: apps/events/templates/email/events/event_changes_requested/body.html
 #: apps/events/templates/email/events/event_changes_requested/body.txt
 msgid "A moderator asked for changes to your event %(title)s before it can be published."
@@ -637,6 +695,10 @@ msgid ""
 msgstr ""
 "Un documento PDF, por ejemplo su política de devoluciones. Se guarda en la colección de su propia "
 "tienda y ninguna otra tienda puede verlo."
+
+#: apps/catalog/bundles.py
+msgid "A percentage discount cannot exceed 100."
+msgstr "Un descuento porcentual no puede superar 100."
 
 #: apps/vendors/models.py
 msgid ""
@@ -704,6 +766,15 @@ msgstr ""
 "Un recordatorio privado de por qué existe la regla, de hasta 200 caracteres. Los visitantes nunca "
 "lo ven."
 
+#: apps/events/services.py
+msgid "A product grid can show only your own products."
+msgstr "Una cuadrícula de productos solo puede mostrar sus propios productos."
+
+#: apps/catalog/bundles.py
+msgid "A product of this shop or of another shop that agreed to bundles. Not the bundle itself."
+msgstr ""
+"Un producto de esta tienda o de otra tienda que ha aceptado los paquetes. No el paquete en sí."
+
 #: apps/fitment/garage_views.py
 msgid "A profile name has at most %(max)d characters."
 msgstr "El nombre de un perfil tiene como máximo %(max)d caracteres."
@@ -752,6 +823,12 @@ msgstr "No se puede guardar un periodo que ya ha terminado."
 msgid "A range that has ended stays as history."
 msgstr "Un periodo terminado queda en el historial."
 
+#: apps/manager/ingest_views.py
+msgid "A real export of the supplier. It is read once to show you the result and is not kept."
+msgstr ""
+"Una exportación real del proveedor. Se lee una sola vez para mostrarle el resultado y no se "
+"conserva."
+
 #: apps/manager/amendment_views.py
 msgid "a refund to the customer"
 msgstr "un reembolso al cliente"
@@ -759,6 +836,14 @@ msgstr "un reembolso al cliente"
 #: apps/manager/amendment_views.py
 msgid "a refund to the customer by platform staff"
 msgstr "un reembolso al cliente por parte del personal de la plataforma"
+
+#: apps/manager/regime_views.py
+msgid "A request is already waiting for review. Withdraw it first."
+msgstr "Ya hay una solicitud pendiente de revisión. Retírela primero."
+
+#: apps/ingest/onboarding.py
+msgid "A sample was read without errors with the current mapping"
+msgstr "Se leyó una muestra sin errores con la asignación actual"
 
 #: apps/manager/templates/manager/platform/fitment_scheme.html
 msgid "A scheme has at most %(max)s levels. The new level goes last."
@@ -928,6 +1013,10 @@ msgstr ""
 msgid "A short name without spaces that is unique, for example 'dhl'."
 msgstr "Un nombre breve, sin espacios y único, por ejemplo «dhl»."
 
+#: apps/manager/ingest_views.py
+msgid "A short name without spaces, for example price-list."
+msgstr "Un nombre corto sin espacios, por ejemplo lista-de-precios."
+
 #: apps/vendors/admin.py
 msgid ""
 "A short reason shown to staff when the commission is zero, for example 'Launch promo'. Leave it "
@@ -975,6 +1064,14 @@ msgid ""
 msgstr ""
 "Un texto breve que se muestra encima de los productos de esta categoría o etiqueta. Si no añade "
 "ninguno, la página empieza directamente con los productos."
+
+#: apps/manager/templates/manager/platform/ingest_sources.html
+msgid ""
+"A source reads one supplier's price list or feed. Add a new vendor from a sample file without "
+"writing code."
+msgstr ""
+"Una fuente lee la lista de precios o el flujo de un proveedor. Añada un vendedor nuevo a partir de"
+" un archivo de muestra, sin escribir código."
 
 #: apps/manager/money_views.py
 msgid "A statement needs a start and an end date. The current month is shown."
@@ -1044,6 +1141,10 @@ msgstr ""
 "Un título que se muestra sobre los productos, por ejemplo «Nuestros favoritos». Hasta 120 "
 "caracteres. Si lo deja vacío, no se muestra ningún título."
 
+#: apps/manager/config_views.py
+msgid "A vendor may be based in one of these countries"
+msgstr "El vendedor puede tener su sede en uno de los siguientes países"
+
 #: apps/accounts/templates/email/accounts/breached_password/subject.txt
 msgid "A vendor or staff account signed in with a breached password"
 msgstr "Una cuenta de vendedor o del personal inició sesión con una contraseña filtrada"
@@ -1054,6 +1155,16 @@ msgstr ""
 "Los primeros eventos de un vendedor, hasta este número, pasan por revisión antes de publicarse. "
 "Ejemplo: 3. Obligatorio."
 
+#: apps/manager/config_views.py
+msgid ""
+"A vendor's registered office or permanent establishment must be in one of these countries. This "
+"does not limit where goods ship from or to. Only the platform owner changes the list; removing a "
+"country suspends no vendor already there, staff review them."
+msgstr ""
+"La sede o el establecimiento permanente del vendedor debe estar en uno de estos países. No limita "
+"los países de envío ni de entrega. Solo el propietario de la plataforma cambia la lista; quitar un"
+" país no suspende a ningún vendedor ya establecido, el equipo los revisa."
+
 #: apps/manager/templates/manager/platform/terminations.html
 msgid ""
 "A vendor's service ends at least %(min_days)s days after the notice, unless one of the listed "
@@ -1062,6 +1173,10 @@ msgstr ""
 "El servicio de un vendedor termina al menos %(min_days)s días después del preaviso, salvo que se "
 "aplique una de las excepciones indicadas. Hasta entonces el vendedor sigue vendiendo y puede "
 "descargar sus datos."
+
+#: apps/catalog/bundles.py
+msgid "A window or a usage limit needs a discount."
+msgstr "Un periodo o un límite de uso necesita un descuento."
 
 #: apps/compliance/views.py
 msgid "A withdrawal for that part was already recorded."
@@ -1154,10 +1269,20 @@ msgstr "Medida adoptada"
 msgid "Actions"
 msgstr "Acciones"
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Activate the source"
+msgstr "Activar la fuente"
+
 #: apps/fitment/templates/fitment/garage_account.html apps/manager/fitment_forms.py
+#: apps/manager/templates/manager/platform/ingest_sources.html
 #: themes/ride/templates/fitment/garage_account.html
 msgid "Active"
 msgstr "Activo"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Active vendors with no shipping method"
+msgstr "Vendedores activos sin método de envío"
 
 #: apps/manager/templates/manager/shop/_event_blocks.html
 #: themes/base/templates/components/garage_merge_notice.html
@@ -1214,6 +1339,10 @@ msgstr "Añade otro factor antes de eliminar el último."
 #: themes/ride/templates/accounts/mfa/_passkey_register_form.html
 msgid "Add another passkey"
 msgstr "Añadir otra clave de acceso (passkey)"
+
+#: apps/orders/simulator_views.py
+msgid "Add at least one line."
+msgstr "Añada al menos una línea."
 
 #: apps/manager/event_block_forms.py
 msgid "Add at least one question with its answer."
@@ -1335,6 +1464,10 @@ msgstr ""
 msgid "Age in days"
 msgstr "Antigüedad en días"
 
+#: apps/compliance/subprocessors.py
+msgid "AI provider"
+msgstr "Proveedor de IA"
+
 #: themes/base/templates/components/ai_image_label.html
 msgid "AI-edited image"
 msgstr "Imagen editada con IA"
@@ -1347,6 +1480,14 @@ msgstr "Imagen generada con IA"
 #: apps/core/templates/email/core/ops_alert/body.txt
 msgid "Alert"
 msgstr "Alerta"
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Alert levels"
+msgstr "Niveles de alerta"
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Alerts sent this year"
+msgstr "Alertas enviadas este año"
 
 #: apps/manager/fitment_forms.py
 msgid "Alias"
@@ -1363,6 +1504,10 @@ msgstr "Alias"
 #: apps/manager/templates/manager/shop/orders.html
 msgid "All"
 msgstr "Todos"
+
+#: apps/compliance/subprocessors.py
+msgid "All data the platform holds, encrypted at rest"
+msgstr "Todos los datos que guarda la plataforma, cifrados en reposo"
 
 #: apps/manager/event_forms.py
 msgid "All day"
@@ -1502,6 +1647,10 @@ msgstr ""
 "Una dirección de correo electrónico o una dirección web (que empiece por https://) en la que los "
 "compradores puedan hacer preguntas sobre seguridad."
 
+#: apps/events/services.py
+msgid "An event links only its vendor's products."
+msgstr "Un evento solo enlaza productos de su propio vendedor."
+
 #: apps/shipping/models.py
 msgid "An extra amount added to the price of the band, without VAT. Use 0 for none."
 msgstr "Un importe adicional que se suma al precio del tramo, sin IVA. Use 0 si no hay ninguno."
@@ -1585,6 +1734,8 @@ msgstr[1] "Y %(counter)s más."
 
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.html
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.txt
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
 msgid "And %(more)s more."
 msgstr "Y %(more)s más."
 
@@ -1642,6 +1793,10 @@ msgstr "Aplicada"
 msgid "Applied filters"
 msgstr "Filtros aplicados"
 
+#: apps/manager/regime_forms.py
+msgid "Applies from"
+msgstr "Se aplica desde"
+
 #: apps/cms/models.py
 msgid "applies to"
 msgstr "se aplica a"
@@ -1688,13 +1843,17 @@ msgstr "Aprobar las políticas de devolución pendientes seleccionadas"
 msgid "Approve the selected proposals"
 msgstr "Aprobar las propuestas seleccionadas"
 
-#: apps/catalog/taxonomy.py apps/vendors/models.py
+#: apps/catalog/taxonomy.py apps/tax/models.py apps/vendors/models.py
 msgid "Approved"
 msgstr "Aprobada"
 
 #: apps/orders/templates/orders/_legal_boxes.html themes/ride/templates/orders/_legal_boxes.html
 msgid "Article %(article)s: %(title)s"
 msgstr "Artículo %(article)s: %(title)s"
+
+#: apps/cms/services.py
+msgid "Articles"
+msgstr "Artículos"
 
 #: apps/cms/models.py
 msgid "Articles or pages to suggest under the products. If you add none, nothing is suggested."
@@ -1723,6 +1882,18 @@ msgstr ""
 msgid "Ask %(vendor)s about this product: it is not sold online."
 msgstr "Pregunta a %(vendor)s por este producto: no se vende en línea."
 
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "Ask for a change"
+msgstr "Solicitar un cambio"
+
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid ""
+"Ask for a change of your VAT regime here. Our staff review every request, and nothing changes "
+"until they approve it. You can withdraw a request while it waits."
+msgstr ""
+"Solicite aquí un cambio de su régimen de IVA. Nuestro personal revisa cada solicitud y nada cambia"
+" hasta que la apruebe. Puede retirar una solicitud mientras está pendiente."
+
 #: apps/catalog/templates/catalog/product.html themes/ride/templates/catalog/product.html
 msgid "Ask the seller about this product: it is not sold online."
 msgstr "Pregunte al vendedor por este producto: no se vende en línea."
@@ -1730,6 +1901,14 @@ msgstr "Pregunte al vendedor por este producto: no se vende en línea."
 #: apps/manager/forms.py
 msgid "At a drop-off point"
 msgstr "En un punto de entrega"
+
+#: apps/events/services.py
+msgid "At most %(max)d exclusions."
+msgstr "Como máximo %(max)d exclusiones."
+
+#: apps/orders/simulator_views.py
+msgid "At most %(max)d lines."
+msgstr "Como máximo %(max)d líneas."
 
 #: apps/orders/amendment_engine.py
 msgid "at the new address %(why)s"
@@ -1746,6 +1925,10 @@ msgstr "Intentos"
 #: apps/events/templates/events/event_page.html apps/manager/event_forms.py
 msgid "Attendance"
 msgstr "Asistencia"
+
+#: apps/manager/country_names.py
+msgid "Austria"
+msgstr "Austria"
 
 #: apps/accounts/templates/accounts/mfa/totp.html apps/accounts/templates/accounts/mfa/verify.html
 #: apps/vendors/templates/vendors/claim/account.html
@@ -1846,9 +2029,17 @@ msgstr "Volver al carrito"
 msgid "Back to the change"
 msgstr "Volver al cambio"
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Back to the checklist"
+msgstr "Volver a la lista de comprobación"
+
 #: apps/manager/templates/manager/shop/closure_form.html
 msgid "Back to the closures"
 msgstr "Volver a los cierres"
+
+#: apps/manager/templates/manager/platform/config_form.html
+msgid "Back to the configuration"
+msgstr "Volver a la configuración"
 
 #: apps/events/templates/events/admin/confirm.html apps/events/templates/events/admin/hide.html
 #: apps/manager/templates/manager/shop/event_block_form.html
@@ -1901,6 +2092,11 @@ msgstr "Volver a los productos"
 #: apps/manager/templates/manager/forbidden.html
 msgid "Back to the site"
 msgstr "Volver al sitio"
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+#: apps/manager/templates/manager/platform/ingest_source_new.html
+msgid "Back to the sources"
+msgstr "Volver a las fuentes"
 
 #: apps/manager/templates/manager/platform/termination_detail.html
 msgid "Back to the terminations"
@@ -1961,6 +2157,10 @@ msgstr "Antes de abrir la plataforma"
 msgid "Being prepared"
 msgstr "En preparación"
 
+#: apps/manager/country_names.py
+msgid "Belgium"
+msgstr "Bélgica"
+
 #: apps/manager/fitment_shop_forms.py
 msgid "Belongs under"
 msgstr "Pertenece a"
@@ -1969,13 +2169,22 @@ msgstr "Pertenece a"
 msgid "block %(number)s, %(label)s"
 msgstr "bloque %(number)s, %(label)s"
 
-#: apps/manager/templates/manager/platform/orders.html
+#: apps/manager/templates/manager/platform/orders.html apps/orders/simulator_views.py
 msgid "Blocked"
 msgstr "Bloqueado"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "blocking"
+msgstr "bloqueantes"
 
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Body text with a %(link)s."
 msgstr "Texto del cuerpo con un %(link)s."
+
+#: apps/tax/models.py
+msgid "Books"
+msgstr "Libros"
 
 #: apps/events/templates/events/event_page.html
 msgid "Booth %(booth)s"
@@ -2001,6 +2210,10 @@ msgstr "Marca no aprobada: sus productos necesitan otra marca"
 msgid "Breadcrumb"
 msgstr "Ruta de navegación"
 
+#: apps/manager/country_names.py
+msgid "Bulgaria"
+msgstr "Bulgaria"
+
 #: apps/manager/money_views.py
 msgid "Bundle discount funded by the platform"
 msgstr "Descuento por paquete a cargo de la plataforma"
@@ -2017,6 +2230,10 @@ msgstr "Compradores profesionales: los tribunales de %(court)s."
 #: apps/orders/templates/orders/checkout.html themes/ride/templates/orders/checkout.html
 msgid "Business purchase"
 msgstr "Compra para una empresa"
+
+#: apps/manager/config_views.py
+msgid "Business time zone"
+msgstr "Zona horaria de la empresa"
 
 #: apps/cms/forms_pages.py
 msgid "button label"
@@ -2183,6 +2400,10 @@ msgstr "Pie de imagen"
 msgid "Caption %(number)d"
 msgstr "Pie de imagen %(number)d"
 
+#: apps/compliance/subprocessors.py
+msgid "Card and wallet payments, payouts to vendors"
+msgstr "Pagos con tarjeta y monedero, pagos a los vendedores"
+
 #: apps/manager/forms.py apps/manager/templates/manager/shop/order.html
 msgid "Carrier"
 msgstr "Transportista"
@@ -2202,6 +2423,10 @@ msgstr "Transportista: %(carrier)s. Número de seguimiento: %(tracking_number)s.
 msgid "Cart"
 msgstr "Carrito"
 
+#: apps/orders/simulator_views.py
+msgid "Cart lines"
+msgstr "Líneas del carrito"
+
 #: apps/orders/ui/views.py
 msgid "Cart updated."
 msgstr "Carrito actualizado."
@@ -2218,6 +2443,10 @@ msgstr ""
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.txt
 msgid "Case"
 msgstr "Caso"
+
+#: apps/compliance/subprocessors.py
+msgid "Catalogue and page texts; no customer account data"
+msgstr "Textos del catálogo y de las páginas; ningún dato de cuentas de clientes"
 
 #: apps/seo/site_links.py
 msgid "Catalogue: %(taxonomy)s"
@@ -2276,6 +2505,14 @@ msgstr "Cambiar"
 msgid "Change details"
 msgstr "Modificar los datos"
 
+#: apps/manager/config_views.py
+msgid "Change identity and contact"
+msgstr "Cambiar identidad y contacto"
+
+#: apps/accounts/templates/accounts/password/reset_set.html
+msgid "Change my password"
+msgstr "Cambiar mi contraseña"
+
 #: apps/manager/templates/manager/amendment.html
 msgid "Change order %(number)s"
 msgstr "Modificar el pedido %(number)s"
@@ -2284,6 +2521,10 @@ msgstr "Modificar el pedido %(number)s"
 #: themes/ride/templates/accounts/password/change.html
 msgid "Change password"
 msgstr "Cambiar la contraseña"
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Change the address"
+msgstr "Cambiar la dirección"
 
 #: apps/orders/amendment_engine.py
 msgid ""
@@ -2312,6 +2553,14 @@ msgstr "Modificar este pedido"
 #: themes/base/templates/components/garage_menu.html
 msgid "Change vehicle"
 msgstr "Cambiar vehículo"
+
+#: apps/manager/templates/manager/platform/config_form.html
+msgid ""
+"Change what you need. The result is a new version from the date you choose; the version in force "
+"ends then and is never edited. You see the change before anything is saved."
+msgstr ""
+"Cambie lo que necesite. El resultado es una versión nueva desde la fecha que elija; la versión en "
+"vigor termina entonces y nunca se modifica. Verá el cambio antes de que se guarde nada."
 
 #: apps/accounts/templates/accounts/password/change.html
 #: themes/ride/templates/accounts/password/change.html
@@ -2371,10 +2620,15 @@ msgstr ""
 msgid "Check the rule."
 msgstr "Revise la regla."
 
+#: apps/manager/templates/manager/platform/ingest_source_new.html
+msgid "Check the sample"
+msgstr "Comprobar la muestra"
+
 #: apps/catalog/templates/catalog/search.html themes/ride/templates/catalog/search.html
 msgid "Check the spelling, try fewer words or a part of the product code."
 msgstr "Revisa la ortografía, prueba con menos palabras o con una parte del código del producto."
 
+#: apps/accounts/templates/accounts/password/reset_sent.html
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid "Check your email"
 msgstr "Revise su correo electrónico"
@@ -2382,6 +2636,10 @@ msgstr "Revise su correo electrónico"
 #: apps/manager/templates/manager/platform/stray_payments.html
 msgid "Checked"
 msgstr "Comprobado"
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Checklist"
+msgstr "Lista de comprobación"
 
 #: apps/orders/models.py apps/orders/templates/orders/checkout.html
 #: themes/ride/templates/orders/checkout.html
@@ -2426,6 +2684,16 @@ msgstr ""
 #: apps/manager/event_image_form.py
 msgid "Choose a licence"
 msgstr "Elija una licencia"
+
+#: apps/events/services.py
+msgid "Choose a moderation mode."
+msgstr "Elija un modo de moderación."
+
+#: apps/accounts/templates/accounts/password/reset_set.html
+#: apps/accounts/templates/email/accounts/activation_link/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+msgid "Choose a new password"
+msgstr "Elige una nueva contraseña"
 
 #: apps/cms/blocks.py
 msgid "Choose a page of this site to link to. Fill in this or the web address below, not both."
@@ -2486,7 +2754,7 @@ msgstr ""
 "Elige un vehículo mientras navegas por la tienda y guárdalo: la tienda te mostrará entonces lo que"
 " le encaja."
 
-#: apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/ingest_views.py apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/shop/vendor_picker.html
 msgid "Choose a vendor"
 msgstr "Elija un vendedor"
@@ -2539,6 +2807,14 @@ msgstr "Elija como máximo 12 productos."
 msgid "Choose categories"
 msgstr "Elija las categorías"
 
+#: apps/events/services.py
+msgid "Choose existing categories."
+msgstr "Elija categorías existentes."
+
+#: apps/events/services.py
+msgid "Choose existing products."
+msgstr "Elija productos existentes."
+
 #: apps/manager/event_forms.py
 msgid "Choose how the event repeats."
 msgstr "Elija cómo se repite el evento."
@@ -2551,6 +2827,22 @@ msgstr "Elija cómo se repite el evento. Los campos de abajo dependen de la elec
 msgid "Choose how you will confirm it is you after your password."
 msgstr "Elija cómo confirmará su identidad después de la contraseña."
 
+#: apps/events/services.py
+msgid "Choose images from your own image library."
+msgstr "Elija imágenes de su propia biblioteca de imágenes."
+
+#: apps/manager/ingest_views.py
+msgid "Choose it when the prices use a separator that is easy to misread."
+msgstr "Elíjalo cuando los precios usen un separador fácil de malinterpretar."
+
+#: apps/ingest/onboarding.py
+msgid "Choose one of the listed adapters."
+msgstr "Elija uno de los adaptadores de la lista."
+
+#: apps/compliance/privacy_views.py
+msgid "Choose one of the listed reasons."
+msgstr "Elige uno de los motivos indicados."
+
 #: apps/orders/ui/present.py
 msgid "Choose one of the shipping options."
 msgstr "Elige una de las opciones de envío."
@@ -2558,6 +2850,18 @@ msgstr "Elige una de las opciones de envío."
 #: apps/orders/ui/views.py
 msgid "Choose one of the versions of this product."
 msgstr "Elige una de las versiones de este producto."
+
+#: apps/events/services.py
+msgid "Choose one of your own events."
+msgstr "Elija uno de sus propios eventos."
+
+#: apps/events/forms.py
+msgid "Choose only products of the event's vendor."
+msgstr "Elija solo productos del vendedor del evento."
+
+#: apps/events/services.py
+msgid "Choose only your own products."
+msgstr "Elija solo sus propios productos."
 
 #: apps/cms/blocks.py
 msgid "Choose the category or tag the card leads to. A card to a hidden one is left out."
@@ -2650,7 +2954,8 @@ msgstr "Elegir: {label}"
 msgid "Chosen: {name}"
 msgstr "Elegido: {name}"
 
-#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/ui/forms.py
+#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/simulator_views.py
+#: apps/orders/ui/forms.py
 msgid "City"
 msgstr "Ciudad"
 
@@ -2734,12 +3039,28 @@ msgstr "Color"
 msgid "colour picker"
 msgstr "selector de color"
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Column"
+msgstr "Columna"
+
+#: apps/manager/templates/manager/platform/ingest_source_new.html
+msgid "Columns found:"
+msgstr "Columnas encontradas:"
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Columns of the sample"
+msgstr "Columnas de la muestra"
+
+#: apps/manager/ingest_views.py
+msgid "Comma"
+msgstr "Coma"
+
 #: apps/events/templates/email/events/event_changes_requested/body.html
 #: apps/events/templates/email/events/event_changes_requested/body.txt
 msgid "Comment"
 msgstr "Comentario"
 
-#: apps/manager/money_views.py
+#: apps/cms/templates/cms/blocks/commission_terms.html apps/manager/money_views.py
 msgid "Commission"
 msgstr "Comisión"
 
@@ -2820,11 +3141,20 @@ msgstr "Completado"
 msgid "completed"
 msgstr "completada"
 
+#: apps/manager/config_forms.py
+msgid "Compliance email"
+msgstr "Correo de cumplimiento"
+
 #: apps/manager/templates/manager/amendment.html
 msgid "Compute the change"
 msgstr "Calcular el cambio"
 
+#: apps/manager/sections.py apps/manager/site_map.py
+msgid "Configuration and tax"
+msgstr "Configuración e impuestos"
+
 #: apps/accounts/templates/accounts/mfa/totp.html apps/manager/templates/manager/bulk_preview.html
+#: apps/manager/templates/manager/platform/config_preview.html
 #: apps/manager/templates/manager/platform/fitment_preview.html
 #: apps/manager/templates/manager/platform/product.html
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
@@ -2923,6 +3253,10 @@ msgstr ""
 msgid "Contact"
 msgstr "Contacto"
 
+#: apps/manager/config_forms.py
+msgid "Contact email for authorities"
+msgstr "Correo de contacto para las autoridades"
+
 #: apps/compliance/templates/compliance/contact_points.html
 #: themes/ride/templates/compliance/contact_points.html
 msgid "Contact form"
@@ -2983,6 +3317,10 @@ msgstr "Ajustes de cookies"
 msgid "Cookies and your privacy"
 msgstr "Cookies y su privacidad"
 
+#: apps/compliance/subprocessors.py
+msgid "Coordinates of event places entered by editors"
+msgstr "Coordenadas de los lugares de eventos introducidos por la redacción"
+
 #: apps/manager/fitment_shop_forms.py apps/manager/templates/manager/shop/fitment_product.html
 msgid "Copy from another product"
 msgstr "Copiar de otro producto"
@@ -3009,7 +3347,8 @@ msgstr "Corregido como pidió el cliente"
 msgid "Countries served"
 msgstr "Países atendidos"
 
-#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/ui/forms.py
+#: apps/manager/amendment_forms.py apps/manager/config_views.py apps/manager/event_forms.py
+#: apps/orders/simulator_views.py apps/orders/ui/forms.py
 msgid "Country"
 msgstr "País"
 
@@ -3020,6 +3359,10 @@ msgstr "país"
 #: apps/catalog/product_pages.py
 msgid "Country of origin"
 msgstr "País de origen"
+
+#: apps/manager/regime_forms.py
+msgid "Country of the exemption law"
+msgstr "País de la ley de exención"
 
 #: apps/manager/forms.py
 msgid "Country returns are sent to"
@@ -3045,6 +3388,10 @@ msgstr "Tribunal para los compradores profesionales"
 msgid "Court of %(court)s"
 msgstr "Tribunales de %(court)s"
 
+#: apps/manager/templates/manager/platform/ingest_source_new.html
+msgid "Create the source"
+msgstr "Crear la fuente"
+
 #: apps/manager/event_image_form.py
 msgid "Credit line"
 msgstr "Línea de crédito"
@@ -3052,6 +3399,14 @@ msgstr "Línea de crédito"
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "Credits"
 msgstr "Abonos"
+
+#: apps/manager/country_names.py
+msgid "Croatia"
+msgstr "Croacia"
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Current address"
+msgstr "Dirección actual"
 
 #: apps/manager/templates/manager/shop/closures.html
 msgid "Current and upcoming closures"
@@ -3064,6 +3419,10 @@ msgstr "Saldo actual"
 #: apps/orders/customer_views.py
 msgid "current step"
 msgstr "paso actual"
+
+#: apps/manager/templates/manager/platform/config_preview.html
+msgid "Current value"
+msgstr "Valor actual"
 
 #: apps/manager/templates/manager/amendment.html
 msgid "Current version"
@@ -3078,6 +3437,14 @@ msgstr "Cliente"
 msgid "Customer account"
 msgstr "Cuenta de cliente"
 
+#: apps/compliance/privacy_views.py
+msgid "Customer asked in writing"
+msgstr "El cliente lo pidió por escrito"
+
+#: apps/compliance/privacy_views.py
+msgid "Customer asked through a support case"
+msgstr "El cliente lo pidió mediante un caso de soporte"
+
 #: apps/manager/templates/manager/platform/orders.html
 msgid "Customer: rest cancelled"
 msgstr "Cliente: resto cancelado"
@@ -3086,6 +3453,23 @@ msgstr "Cliente: resto cancelado"
 msgid "Customers see this text. A change is live at once and the moderators are told."
 msgstr ""
 "Los clientes ven este texto. Un cambio es visible de inmediato y se avisa a los moderadores."
+
+#: apps/manager/country_names.py
+msgid "Cyprus"
+msgstr "Chipre"
+
+#: apps/manager/country_names.py
+msgid "Czechia"
+msgstr "Chequia"
+
+#: apps/manager/config_views.py
+msgid "DAC7 reporting country"
+msgstr "País de declaración DAC7"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Daily shipping health check. Fix the problems in the staff admin."
+msgstr "Control diario de envíos. Corrija los problemas en la administración."
 
 #: apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/platform/dashboard.html
@@ -3103,6 +3487,10 @@ msgstr "Datos"
 #: themes/ride/templates/orders/customer_orders.html
 msgid "Date"
 msgstr "Fecha"
+
+#: apps/manager/config_forms.py
+msgid "Date and time in the business time zone, %(zone)s."
+msgstr "Fecha y hora en la zona horaria de la empresa, %(zone)s."
 
 #: apps/events/models.py
 msgid ""
@@ -3124,6 +3512,10 @@ msgstr "Día y hora de fin del evento, posterior al inicio. No para eventos de t
 #: apps/manager/event_forms.py
 msgid "Day of the month"
 msgstr "Día del mes"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "days"
+msgstr "días"
 
 #: apps/vendors/models.py
 msgid "Days a consumer has to send goods back. Never fewer than 14."
@@ -3149,6 +3541,16 @@ msgstr "Días de antelación"
 msgid "Days of notice before deletion"
 msgstr "Días de aviso antes de la eliminación"
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "Dear %(customer_name)s,"
+msgstr "Hola %(customer_name)s,"
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "Dear customer,"
+msgstr "Hola,"
+
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "Debits"
 msgstr "Cargos"
@@ -3156,6 +3558,10 @@ msgstr "Cargos"
 #: apps/manager/templates/manager/platform/notice_detail.html
 msgid "Decided"
 msgstr "Decidido"
+
+#: apps/manager/ingest_views.py
+msgid "Decimal separator of the numbers"
+msgstr "Separador decimal de los números"
 
 #: apps/compliance/templates/email/compliance/notice_decision/body.html
 #: apps/compliance/templates/email/compliance/notice_decision/body.txt
@@ -3236,6 +3642,10 @@ msgstr "Dirección de entrega corregida a petición del cliente"
 msgid "Delivery details"
 msgstr "Datos de entrega"
 
+#: apps/compliance/subprocessors.py
+msgid "Delivery of the parcels the vendors send"
+msgstr "Entrega de los paquetes que envían los vendedores"
+
 #: apps/orders/templates/orders/_legal_recap.html themes/ride/templates/orders/_legal_recap.html
 msgid "Delivery time"
 msgstr "Plazo de entrega"
@@ -3248,6 +3658,10 @@ msgstr "Plazo de entrega en días"
 #: apps/vendors/templates/vendors/terms/read.html
 msgid "Delivery, returns and law"
 msgstr "Entrega, devoluciones y legislación"
+
+#: apps/manager/country_names.py
+msgid "Denmark"
+msgstr "Dinamarca"
 
 #: apps/cms/blocks.py
 msgid ""
@@ -3343,6 +3757,10 @@ msgstr "Descripción del logotipo"
 msgid "Details"
 msgstr "Datos"
 
+#: apps/manager/ingest_views.py
+msgid "Detect it"
+msgstr "Detectarlo"
+
 #: apps/seo/site_links.py
 msgid "Developer and system"
 msgstr "Desarrollo y sistema"
@@ -3411,9 +3829,17 @@ msgstr "No envíe estos artículos:"
 msgid "Does not repeat"
 msgstr "No se repite"
 
+#: apps/tax/models.py
+msgid "Domestic only (vendor-country VAT)"
+msgstr "Solo nacional (IVA del país del vendedor)"
+
 #: apps/orders/customer_views.py
 msgid "done"
 msgstr "completado"
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Done:"
+msgstr "Hecho:"
 
 #: apps/compliance/templates/compliance/privacy_account.html
 #: themes/ride/templates/compliance/privacy_account.html
@@ -3447,6 +3873,18 @@ msgid "Download your shop profile, products and order amounts as a JSON file."
 msgstr ""
 "Descargue el perfil de su tienda, los productos y los importes de los pedidos en un archivo JSON."
 
+#: apps/compliance/subprocessors.py
+msgid "DPA"
+msgstr "Acuerdo de encargo del tratamiento (DPA)"
+
+#: apps/compliance/subprocessors.py
+msgid "DPA and standard contractual clauses"
+msgstr "DPA y cláusulas contractuales tipo"
+
+#: apps/compliance/subprocessors.py
+msgid "DPA of each carrier"
+msgstr "DPA de cada transportista"
+
 #: apps/manager/product_views.py
 msgid "draft"
 msgstr "borrador"
@@ -3462,6 +3900,10 @@ msgstr "Borrador: este texto aún no ha sido revisado por un asesor jurídico y 
 #: apps/manager/templates/manager/shop/dashboard.html
 msgid "Drafts"
 msgstr "Borradores"
+
+#: apps/compliance/subprocessors.py
+msgid "Drafts of translations and product texts reviewed by staff"
+msgstr "Borradores de traducciones y textos de productos, revisados por el personal"
 
 #: apps/catalog/product_pages.py
 msgid "Drop-off point"
@@ -3520,6 +3962,10 @@ msgstr ""
 msgid "Each seller in your order is a separate contract. Choose the parts you withdraw from."
 msgstr "Cada vendedor de tu pedido es un contrato distinto. Elige las partes de las que desistes."
 
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "Earlier requests"
+msgstr "Solicitudes anteriores"
+
 #: apps/manager/fitment_forms.py
 msgid "Earliest year"
 msgstr "Año más antiguo"
@@ -3532,6 +3978,11 @@ msgstr "Se obtiene con"
 msgid "Earned at or below"
 msgstr "Se obtiene con como máximo"
 
+#: apps/tax/models.py
+msgid "EC TEDB"
+msgstr "EC TEDB"
+
+#: apps/manager/templates/manager/platform/config_preview.html
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 #: apps/manager/templates/manager/shop/_event_blocks.html
 #: apps/manager/templates/manager/shop/closures.html
@@ -3558,6 +4009,10 @@ msgstr "Editar el cambio"
 msgid "Edit the event"
 msgstr "Editar el evento"
 
+#: apps/catalog/models.py apps/core/models.py
+msgid "Edited with AI"
+msgstr "Editada con IA"
+
 #: apps/manager/site_map.py
 msgid "Editors' admin"
 msgstr "Administración editorial"
@@ -3583,7 +4038,8 @@ msgstr "Efectos del desistimiento"
 msgid "Either remove the line or change its quantity, not both."
 msgstr "Elimine la línea o cambie su cantidad, pero no ambas cosas."
 
-#: apps/manager/amendment_forms.py apps/manager/templates/manager/login.html
+#: apps/accounts/password_reset_forms.py apps/manager/amendment_forms.py
+#: apps/manager/templates/manager/login.html
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
 #: themes/base/templates/components/seller_details.html
@@ -3598,6 +4054,10 @@ msgstr "Dirección de correo electrónico"
 #: apps/compliance/forms.py
 msgid "Email address of the order"
 msgstr "Dirección de correo electrónico del pedido"
+
+#: apps/compliance/subprocessors.py
+msgid "Email address, name and the content of the message"
+msgstr "Dirección de correo electrónico, nombre y contenido del mensaje"
 
 #: apps/vendors/templates/vendors/apply/confirmed.html
 msgid "Email confirmed"
@@ -3740,6 +4200,11 @@ msgstr "Solicitudes de supresión"
 msgid "Error"
 msgstr "Error"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "errors"
+msgstr "errores"
+
 #: apps/orders/ui/present.py
 msgid "estimated delivery from %(first)s to %(last)s"
 msgstr "entrega prevista del %(first)s al %(last)s"
@@ -3747,6 +4212,23 @@ msgstr "entrega prevista del %(first)s al %(last)s"
 #: apps/orders/ui/present.py
 msgid "estimated delivery on %(day)s"
 msgstr "entrega prevista el %(day)s"
+
+#: apps/manager/country_names.py
+msgid "Estonia"
+msgstr "Estonia"
+
+#: apps/compliance/subprocessors.py
+msgid "EU"
+msgstr "UE"
+
+#: apps/compliance/subprocessors.py
+msgid "EU and USA"
+msgstr "UE y Estados Unidos"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "EU countries that no shipping zone covers"
+msgstr "Países de la UE que ninguna zona de envío cubre"
 
 #: apps/events/templates/events/admin/review.html apps/manager/templates/manager/shop/events.html
 msgid "Event"
@@ -3760,8 +4242,8 @@ msgstr "Punto del evento"
 msgid "Event views"
 msgstr "Vistas de los eventos"
 
-#: apps/events/feeds.py apps/events/templates/events/_results.html apps/manager/sections.py
-#: apps/manager/site_map.py apps/manager/templates/manager/shop/events.html
+#: apps/events/feeds.py apps/events/services.py apps/events/templates/events/_results.html
+#: apps/manager/sections.py apps/manager/site_map.py apps/manager/templates/manager/shop/events.html
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Events"
 msgstr "Eventos"
@@ -3769,6 +4251,14 @@ msgstr "Eventos"
 #: apps/events/templates/events/admin/review.html
 msgid "Events awaiting review"
 msgstr "Eventos pendientes de revisión"
+
+#: apps/events/services.py
+msgid "Events cannot be written in this language."
+msgstr "Los eventos no pueden escribirse en este idioma."
+
+#: apps/events/templates/events/_filters.html
+msgid "Events for everyone, with no vehicle, are left out."
+msgstr "Los eventos para todos, sin vehículo, no se muestran."
 
 #: apps/events/templates/events/event_calendar.html
 msgid "Events in %(month)s"
@@ -3844,9 +4334,17 @@ msgstr "Cada año, en las mismas fechas"
 msgid "Every year."
 msgstr "Cada año."
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Everything needed is in place."
+msgstr "Todo lo necesario está en su sitio."
+
 #: apps/manager/templates/manager/platform/notice_detail.html
 msgid "Exact location"
 msgstr "Ubicación exacta"
+
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "Example fee, set by the operator."
+msgstr "Comisión de ejemplo, fijada por el operador."
 
 #: apps/orders/ui/present.py apps/tax/prices.py
 msgid "excl. VAT"
@@ -3863,6 +4361,10 @@ msgstr "Exclusiones y extinción anticipada del derecho de desistimiento"
 #: apps/manager/templates/manager/shop/fitment_report.html
 msgid "Exclusions with nothing to exclude from"
 msgstr "Exclusiones sin nada que excluir"
+
+#: apps/tax/models.py
+msgid "Exempt (no VAT charged)"
+msgstr "Exento (sin IVA)"
 
 #: apps/manager/fitment_views.py
 msgid "Expect fitment"
@@ -3883,6 +4385,10 @@ msgstr "Caducado"
 #: apps/manager/templates/manager/platform/notice_detail.html
 msgid "Explanation"
 msgstr "Explicación"
+
+#: apps/manager/regime_forms.py
+msgid "Explanation for the review"
+msgstr "Explicación para la revisión"
 
 #: apps/manager/templates/manager/shop/money_transactions.html
 msgid "Export"
@@ -3919,6 +4425,11 @@ msgstr "Hechos y circunstancias en los que se basa la decisión"
 msgid "Fail"
 msgstr "No conforme"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "failed"
+msgstr "fallidas"
+
 #: apps/catalog/templates/catalog/admin/rendition_monitor.html
 msgid "Failed render jobs"
 msgstr "Procesos de imagen fallidos"
@@ -3928,6 +4439,7 @@ msgstr "Procesos de imagen fallidos"
 msgid "Featured products"
 msgstr "Productos destacados"
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
 #: apps/manager/templates/manager/platform/profile_changes.html
 msgid "Field"
 msgstr "Campo"
@@ -4003,6 +4515,10 @@ msgstr "Buscar el pedido"
 msgid "Fingerprint %(hash)s."
 msgstr "Huella digital %(hash)s."
 
+#: apps/manager/country_names.py
+msgid "Finland"
+msgstr "Finlandia"
+
 #: apps/manager/forms.py
 msgid "First closed day"
 msgstr "Primer día de cierre"
@@ -4015,9 +4531,17 @@ msgstr "Primer día de cierre."
 msgid "First day"
 msgstr "Primer día"
 
+#: apps/manager/templates/manager/platform/ingest_source_new.html
+msgid "First rows"
+msgstr "Primeras filas"
+
 #: apps/manager/product_views.py apps/manager/templates/manager/platform/product.html
 msgid "Fiscal category"
 msgstr "Categoría fiscal"
+
+#: apps/manager/regime_forms.py
+msgid "Fiscal regime on invoices"
+msgstr "Régimen fiscal en las facturas"
 
 #: apps/manager/fitment_shop_views.py apps/manager/fitment_views.py apps/manager/sections.py
 #: apps/manager/site_map.py
@@ -4058,9 +4582,21 @@ msgstr "Compatible con todo."
 msgid "Fix"
 msgstr "Corrección"
 
+#: apps/catalog/bundles.py
+msgid "Fixed amount"
+msgstr "Importe fijo"
+
+#: apps/tax/models.py
+msgid "Flat-rate scheme (IT forfettario, RF19)"
+msgstr "Régimen a tanto alzado (IT forfettario, RF19)"
+
 #: themes/base/templates/components/footer.html themes/ride/templates/components/footer.html
 msgid "Footer"
 msgstr "Pie de página"
+
+#: apps/events/templates/events/_fitment_badge.html
+msgid "For %(name)s owners"
+msgstr "Para propietarios de %(name)s"
 
 #: apps/manager/event_image_form.py
 msgid "For a licence that needs a written permission: where it is kept."
@@ -4091,6 +4627,10 @@ msgstr "Para las autoridades"
 msgid "For disputes with the marketplace operator: %(court)s."
 msgstr "Para las controversias con el gestor del marketplace: %(court)s."
 
+#: apps/manager/regime_forms.py
+msgid "For example an OSS registration or a tax office reference. Optional."
+msgstr "Por ejemplo, un registro OSS o una referencia de la administración tributaria. Opcional."
+
 #: apps/compliance/templates/compliance/contact_points.html
 #: themes/ride/templates/compliance/contact_points.html
 msgid "For users of the service"
@@ -4099,6 +4639,11 @@ msgstr "Para los usuarios del servicio"
 #: apps/fitment/templates/fitment/_garage_saver.html
 msgid "Forget my garage"
 msgstr "Olvidar mi garaje"
+
+#: apps/accounts/templates/accounts/password/reset_request.html
+#: apps/manager/templates/manager/login.html
+msgid "Forgot your password?"
+msgstr "¿Has olvidado tu contraseña?"
 
 #: apps/accounts/templates/accounts/admin/login.html
 msgid "Forgotten your login credentials?"
@@ -4115,6 +4660,14 @@ msgstr "Campos del formulario"
 #: apps/cms/forms_pages.py
 msgid "form page"
 msgstr "página de formulario"
+
+#: apps/manager/country_names.py
+msgid "France"
+msgstr "Francia"
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Francs for one euro"
+msgstr "Francos por un euro"
 
 #: apps/events/templates/events/event_page.html apps/manager/event_forms.py
 msgid "Free entry"
@@ -4150,6 +4703,16 @@ msgstr "Del %(start)s al %(end)s."
 msgid "from %(year)s"
 msgstr "desde %(year)s"
 
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.html
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.txt
+msgid ""
+"From the limit the platform becomes the Swiss VAT supplier of these sales (article 20a of the "
+"Swiss VAT act). Decide the response with the tax advisor before it is reached."
+msgstr ""
+"A partir del límite la plataforma pasa a ser el proveedor de estas ventas a efectos del IVA suizo "
+"(artículo 20a de la ley suiza del IVA). Decida la respuesta con el asesor fiscal antes de "
+"alcanzarlo."
+
 #: apps/manager/fitment_shop_forms.py apps/manager/templates/manager/shop/_fitment_rows.html
 msgid "From year"
 msgstr "Desde el año"
@@ -4183,6 +4746,10 @@ msgstr "General (cualquier otra pantalla)"
 msgid "Generate new codes"
 msgstr "Generar nuevos códigos"
 
+#: apps/catalog/models.py apps/core/models.py
+msgid "Generated by AI"
+msgstr "Generada por IA"
+
 #: apps/accounts/templates/accounts/mfa/recovery_codes.html
 #: themes/ride/templates/accounts/mfa/recovery_codes.html
 msgid "Generating new codes makes every previous code stop working."
@@ -4191,6 +4758,14 @@ msgstr "Al generar nuevos códigos, todos los códigos anteriores dejan de funci
 #: apps/fitment/templates/fitment/garage_choose.html
 msgid "Generic (show all)"
 msgstr "Genérico (mostrar todo)"
+
+#: apps/compliance/subprocessors.py
+msgid "Geocoding provider"
+msgstr "Proveedor de geocodificación"
+
+#: apps/manager/country_names.py
+msgid "Germany"
+msgstr "Alemania"
 
 #: apps/compliance/templates/compliance/privacy_account.html
 #: themes/ride/templates/compliance/privacy_account.html
@@ -4241,6 +4816,10 @@ msgstr "Indique el último día."
 msgid "Give the legal ground or the term of the terms."
 msgstr "Indique el fundamento jurídico o la cláusula de las condiciones."
 
+#: apps/events/services.py
+msgid "Give the reason for hiding the event."
+msgstr "Indique el motivo para ocultar el evento."
+
 #: apps/orders/amendments.py
 msgid "Give the reason for the cancellation; the customer will read it."
 msgstr "Indique el motivo de la cancelación; el cliente lo leerá."
@@ -4265,6 +4844,10 @@ msgstr "Ir a la diapositiva %(count)s de %(total)s"
 #: themes/ride/templates/layouts/error_display.html
 msgid "Go to the home page"
 msgstr "Ir a la página de inicio"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Goods (net)"
+msgstr "Mercancía (neto)"
 
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid ""
@@ -4291,6 +4874,42 @@ msgstr "Legislación aplicable"
 #: apps/vendors/templates/vendors/terms/read.html
 msgid "Governing law: %(country)s."
 msgstr "Legislación aplicable: %(country)s."
+
+#: apps/compliance/services.py
+msgid "GPSR: the email or web address of the EU responsible person is missing."
+msgstr "GPSR: falta la dirección de correo electrónico o web de la persona responsable en la UE."
+
+#: apps/compliance/services.py
+msgid "GPSR: the manufacturer is outside the EU; the EU responsible person is missing."
+msgstr "GPSR: el fabricante está fuera de la UE; falta la persona responsable en la UE."
+
+#: apps/compliance/services.py
+msgid "GPSR: the manufacturer's country is missing."
+msgstr "GPSR: falta el país del fabricante."
+
+#: apps/compliance/services.py
+msgid "GPSR: the manufacturer's email or web address is missing."
+msgstr "GPSR: falta la dirección de correo electrónico o web del fabricante."
+
+#: apps/compliance/services.py
+msgid "GPSR: the manufacturer's name is missing."
+msgstr "GPSR: falta el nombre del fabricante."
+
+#: apps/compliance/services.py
+msgid "GPSR: the manufacturer's postal address is missing."
+msgstr "GPSR: falta la dirección postal del fabricante."
+
+#: apps/compliance/services.py
+msgid "GPSR: the postal address of the EU responsible person is missing."
+msgstr "GPSR: falta la dirección postal de la persona responsable en la UE."
+
+#: apps/compliance/services.py
+msgid "GPSR: the product needs an identifier (GTIN, MPN, model or batch number)."
+msgstr "GPSR: el producto necesita un identificador (GTIN, MPN, modelo o número de lote)."
+
+#: apps/manager/country_names.py
+msgid "Greece"
+msgstr "Grecia"
 
 #: apps/manager/event_block_forms.py
 msgid "Grid"
@@ -4465,10 +5084,14 @@ msgstr "Destacados"
 msgid "Holidays and closures"
 msgstr "Vacaciones y cierres"
 
-#: apps/cms/templatetags/cms_tags.py apps/manager/site_map.py apps/seo/page_builders.py
-#: apps/seo/product_jsonld.py
+#: apps/catalog/views.py apps/cms/templatetags/cms_tags.py apps/manager/site_map.py
+#: apps/seo/page_builders.py apps/seo/product_jsonld.py
 msgid "Home"
 msgstr "Inicio"
+
+#: apps/compliance/subprocessors.py
+msgid "Hosting provider"
+msgstr "Proveedor de alojamiento"
 
 #: apps/manager/forms.py
 msgid ""
@@ -4632,6 +5255,10 @@ msgstr ""
 "Cuántos productos se muestran, desde 1 hasta el máximo permitido. Si lo deja vacío, se usa el "
 "número predeterminado."
 
+#: apps/catalog/bundles.py
+msgid "How many units of the product the bundle holds, at least 1."
+msgstr "Cuántas unidades del producto contiene el paquete, al menos 1."
+
 #: apps/catalog/models.py
 msgid "How many units of this version you have now, for example 5. Not negative."
 msgstr "Cuántas unidades de esta versión tiene ahora, por ejemplo 5. No puede ser negativo."
@@ -4762,6 +5389,10 @@ msgstr ""
 "Bajo petición se aplica a todos sus productos, incluso a los configurados para la compra. Mientras"
 " su cuenta de cobros no esté lista, su tienda funciona bajo petición, elija lo que elija."
 
+#: apps/manager/country_names.py
+msgid "Hungary"
+msgstr "Hungría"
+
 #: apps/orders/ui/forms.py
 msgid "I am buying for a business"
 msgstr "Compro para una empresa"
@@ -4792,6 +5423,26 @@ msgid ""
 msgstr ""
 "Por la presente le comunico/comunicamos (*) que desisto/desistimos (*) de mi/nuestro (*) contrato "
 "de venta del siguiente bien (*)"
+
+#: apps/manager/config_views.py
+msgid "Identity and contact"
+msgstr "Identidad y contacto"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Identity anomalies"
+msgstr "Anomalías de identidad"
+
+#: apps/accounts/templates/accounts/password/reset_sent.html
+msgid "If an account exists for that address, we sent you a link. It works once and expires soon."
+msgstr ""
+"Si existe una cuenta con esa dirección, te hemos enviado un enlace. Funciona una sola vez y caduca"
+" pronto."
+
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid "If it was not you, ignore this email: your password stays as it is."
+msgstr "Si no fuiste tú, ignora este correo: tu contraseña sigue como estaba."
 
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid ""
@@ -4838,6 +5489,11 @@ msgstr ""
 msgid "If you did not ask for this cart, ignore this email: nothing happens."
 msgstr "Si no pediste este carrito, ignora este correo: no pasa nada."
 
+#: apps/accounts/templates/email/accounts/activation_link/body.html
+#: apps/accounts/templates/email/accounts/activation_link/body.txt
+msgid "If you did not expect this message, you can ignore it."
+msgstr "Si no esperabas este mensaje, puedes ignorarlo."
+
 #: apps/compliance/templates/compliance/includes/model_withdrawal_information.html
 msgid ""
 "If you order several goods in one order and they are delivered separately, the withdrawal period "
@@ -4867,6 +5523,10 @@ msgstr ""
 "contrato. Procederemos a efectuar dicho reembolso utilizando el mismo medio de pago empleado por "
 "usted para la transacción inicial, a no ser que haya dispuesto expresamente lo contrario; en todo "
 "caso, no incurrirá en ningún gasto como consecuencia del reembolso."
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Ignore this column"
+msgstr "Ignorar esta columna"
 
 #: apps/compliance/templates/email/compliance/termination_notice/body.html
 #: apps/compliance/templates/email/compliance/termination_notice/body.txt
@@ -4903,6 +5563,10 @@ msgstr "Imágenes sin todas sus variantes"
 msgid "import batch"
 msgstr "lote de importación"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Import VAT"
+msgstr "IVA de importación"
+
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.html
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.txt
 #: apps/orders/templates/email/orders/vendor_package_cancelled/body.html
@@ -4910,6 +5574,16 @@ msgstr "lote de importación"
 msgid "Important:"
 msgstr "Importante:"
 
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.html
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/body.txt
+msgid ""
+"In %(year)s the platform has sold CHF %(total_chf)s of small consignments to consumers in "
+"Switzerland (%(share_percent)s%% of CHF %(threshold_chf)s, %(small_consignments)s consignments)."
+msgstr ""
+"En %(year)s la plataforma ha vendido CHF %(total_chf)s en envíos pequeños a consumidores en Suiza "
+"(%(share_percent)s%% de CHF %(threshold_chf)s, %(small_consignments)s envíos)."
+
+#: apps/manager/templates/manager/platform/config.html
 #: apps/manager/templates/manager/platform/trust_rules.html
 #: apps/manager/templates/manager/platform/trust_rules_detail.html
 msgid "In force"
@@ -4941,11 +5615,12 @@ msgstr "En tienda"
 
 #: apps/shipping/models.py
 msgid ""
-"In the rate calculation, shipping is free when the goods in the package are worth at least this "
-"amount, without VAT. Leave it empty for no free shipping."
+"In the rate calculation, shipping is free when the goods in a vendor's package are worth at least "
+"this amount, VAT included and before any coupon. Leave it empty for no free shipping."
 msgstr ""
-"En el cálculo de tarifas, el envío es gratuito cuando la mercancía del paquete vale al menos este "
-"importe, sin IVA. Déjelo vacío si no desea envío gratuito."
+"En el cálculo de las tarifas, el envío es gratuito cuando la mercancía del paquete de un vendedor "
+"vale al menos este importe, con IVA incluido y antes de cualquier cupón. Deje el campo vacío si no"
+" desea envío gratuito."
 
 #: apps/manager/forms.py
 msgid "In the store"
@@ -4985,9 +5660,24 @@ msgstr "Precio orientativo. Importe final al finalizar la compra."
 msgid "Information"
 msgstr "Información"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Ingest report for %(day)s"
+msgstr "Informe de importación del %(day)s"
+
+#: apps/ingest/templates/email/ingest/daily_report/subject.txt
+msgid "Ingest report for %(day)s: %(runs_total)s runs, %(anomaly_count)s identity anomalies"
+msgstr ""
+"Informe de importación del %(day)s: %(runs_total)s ejecuciones, %(anomaly_count)s anomalías de "
+"identidad"
+
 #: apps/manager/templates/manager/shop/link_dialog.html
 msgid "Insert link"
 msgstr "Insertar enlace"
+
+#: apps/tax/models.py
+msgid "Inside the VAT area, with rates of its own"
+msgstr "Dentro del área del IVA, con tipos propios"
 
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
@@ -5006,6 +5696,10 @@ msgstr ""
 msgid "introduction"
 msgstr "introducción"
 
+#: apps/tax/models.py
+msgid "Invalid"
+msgstr "No válido"
+
 #: apps/accounts/mfa_views.py apps/vendors/views.py
 msgid "Invalid code. Check the time on your device and try again."
 msgstr "Código no válido. Comprueba la hora de tu dispositivo e inténtalo de nuevo."
@@ -5017,6 +5711,10 @@ msgstr "Código no válido. Inténtalo de nuevo."
 #: apps/manager/templates/manager/shop/order.html
 msgid "Invoice"
 msgstr "Factura"
+
+#: apps/manager/country_names.py
+msgid "Ireland"
+msgstr "Irlanda"
 
 #: apps/accounts/templates/accounts/levels/_banner.html
 msgid "It also closes when you sign out or after inactivity."
@@ -5041,6 +5739,10 @@ msgid "It is critical: it asks for a passkey of its own each time, even with a p
 msgstr ""
 "Es crítica: pide cada vez una clave de acceso (passkey) propia, incluso con una ventana de clave "
 "de acceso abierta."
+
+#: apps/manager/country_names.py
+msgid "Italy"
+msgstr "Italia"
 
 #: apps/vendors/models.py
 msgid ""
@@ -5095,9 +5797,19 @@ msgstr "Artículos a los precios de hoy (netos)"
 msgid "Items in the current version"
 msgstr "Artículos de la versión actual"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Items missing from the feed"
+msgstr "Artículos ausentes del feed"
+
 #: apps/manager/fitment_forms.py
 msgid "Items reveal sensitive information"
 msgstr "Los artículos revelan información sensible"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Items seen"
+msgstr "Artículos leídos"
 
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.html
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.txt
@@ -5133,6 +5845,10 @@ msgstr "Mantener el cierre"
 #: apps/manager/templates/manager/shop/event_cancel.html
 msgid "Keep the event"
 msgstr "Mantener el evento"
+
+#: apps/manager/templates/manager/shop/tax_regime_withdraw.html
+msgid "Keep the request"
+msgstr "Mantener la solicitud"
 
 #: apps/orders/templates/orders/customer_order.html themes/ride/templates/orders/customer_order.html
 msgid "Keep the rest"
@@ -5207,6 +5923,10 @@ msgstr "Último día de la repetición"
 msgid "Last error"
 msgstr "Último error"
 
+#: apps/compliance/privacy_views.py
+msgid "Last open order is closed"
+msgstr "El último pedido abierto está cerrado"
+
 #: apps/manager/templates/manager/platform/user_sessions.html
 msgid "Last used"
 msgstr "Último uso"
@@ -5236,6 +5956,10 @@ msgstr "Último año, en años a partir de ahora"
 msgid "Latitude"
 msgstr "Latitud"
 
+#: apps/manager/country_names.py
+msgid "Latvia"
+msgstr "Letonia"
+
 #: apps/cms/blocks.py
 msgid "Launch countdown"
 msgstr "Cuenta atrás del lanzamiento"
@@ -5243,6 +5967,10 @@ msgstr "Cuenta atrás del lanzamiento"
 #: apps/cms/blocks.py
 msgid "Launch date and time"
 msgstr "Fecha y hora del lanzamiento"
+
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "Launch promo"
+msgstr "Promoción de lanzamiento"
 
 #: apps/manager/event_block_forms.py
 msgid "Layout"
@@ -5320,6 +6048,10 @@ msgstr "Fuera del carrito"
 msgid "Legal"
 msgstr "Aviso legal"
 
+#: apps/compliance/privacy_views.py
+msgid "Legal deadline is near"
+msgstr "El plazo legal está cerca"
+
 #: apps/orders/templates/orders/_legal_recap.html themes/ride/templates/orders/_legal_recap.html
 msgid "Legal guarantee"
 msgstr "Garantía legal"
@@ -5327,6 +6059,10 @@ msgstr "Garantía legal"
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid "Legal guarantee of conformity"
 msgstr "Garantía legal de conformidad"
+
+#: apps/manager/config_forms.py apps/manager/templates/manager/platform/config.html
+msgid "Legal name"
+msgstr "Razón social"
 
 #: apps/catalog/taxonomy.py
 msgid "legal name"
@@ -5365,6 +6101,15 @@ msgstr "Niveles del esquema"
 msgid "Licence"
 msgstr "Licencia"
 
+#: apps/orders/simulator_views.py
+msgid "Line %(number)d: expected a product id, a quantity and optionally a variant id."
+msgstr ""
+"Línea %(number)d: se esperan un id de producto, una cantidad y, opcionalmente, un id de variante."
+
+#: apps/orders/simulator_views.py
+msgid "Line %(number)d: the quantity must be 1 to %(max)d."
+msgstr "Línea %(number)d: la cantidad debe estar entre 1 y %(max)d."
+
 #: apps/orders/templates/orders/_cart_mini.html apps/orders/templates/orders/_package.html
 #: themes/base/templates/components/cart_line.html themes/ride/templates/components/cart_line.html
 #: themes/ride/templates/orders/_cart_mini.html themes/ride/templates/orders/_package.html
@@ -5374,6 +6119,10 @@ msgstr "Total de la línea"
 #: apps/manager/templates/manager/platform/order_drafts.html
 msgid "Lines"
 msgstr "Líneas"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Lines of %(vendor)s"
+msgstr "Líneas de %(vendor)s"
 
 #: apps/manager/templates/manager/platform/order_draft.html
 #: apps/manager/templates/manager/platform/order_drafts.html
@@ -5388,6 +6137,7 @@ msgstr "enlace"
 msgid "Link after the launch"
 msgstr "Enlace tras el lanzamiento"
 
+#: apps/accounts/templates/accounts/password/reset_invalid.html
 #: apps/vendors/templates/vendors/apply/invalid.html
 #: apps/vendors/templates/vendors/claim/invalid.html
 msgid "Link not valid"
@@ -5408,6 +6158,14 @@ msgstr "Enlace a uno de sus propios eventos en lugar de una dirección web."
 #: apps/manager/event_block_forms.py
 msgid "Link to the full listing"
 msgstr "Enlace al listado completo"
+
+#: apps/events/services.py
+msgid "Links must not use javascript: or data: addresses."
+msgstr "Los enlaces no pueden usar direcciones javascript: ni data:."
+
+#: apps/manager/country_names.py
+msgid "Lithuania"
+msgstr "Lituania"
 
 #: apps/seo/site_links.py
 msgid "Liveness probe"
@@ -5506,6 +6264,10 @@ msgstr "Letras minúsculas, dígitos, - y _. No se puede cambiar después."
 msgid "Lowest price in the last 30 days:"
 msgstr "Precio más bajo de los últimos 30 días:"
 
+#: apps/manager/country_names.py
+msgid "Luxembourg"
+msgstr "Luxemburgo"
+
 #: apps/catalog/templates/catalog/includes/brand_profile.html
 msgid "Made by %(name)s"
 msgstr "Fabricado por %(name)s"
@@ -5518,6 +6280,10 @@ msgstr "Principal"
 #: themes/ride/templates/fitment/garage_account.html
 msgid "Make active"
 msgstr "Activar"
+
+#: apps/manager/country_names.py
+msgid "Malta"
+msgstr "Malta"
 
 #: apps/accounts/templates/accounts/mfa/overview.html
 #: themes/ride/templates/accounts/mfa/overview.html
@@ -5544,6 +6310,10 @@ msgstr "Secciones del Manager"
 msgid "Manager shop space: %(vendor)s"
 msgstr "Espacio de tienda del Manager: %(vendor)s"
 
+#: apps/tax/models.py
+msgid "Manual"
+msgstr "Manual"
+
 #: apps/catalog/taxonomy.py
 msgid "manufacturer"
 msgstr "fabricante"
@@ -5556,9 +6326,22 @@ msgstr "Fabricante"
 msgid "Manufacturer part number"
 msgstr "Referencia del fabricante"
 
+#: apps/compliance/subprocessors.py
+msgid "Map images shown on event pages"
+msgstr "Imágenes de mapa que se muestran en las páginas de eventos"
+
 #: apps/events/templates/events/_index_map.html
 msgid "Map of the listed events"
 msgstr "Mapa de los eventos de la lista"
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Map the columns"
+msgstr "Asignar las columnas"
+
+#: apps/compliance/subprocessors.py
+msgid "Map tile provider"
+msgstr "Proveedor de teselas de mapa"
 
 #: apps/events/templates/events/_event_map.html
 msgid "Map: %(name)s"
@@ -5589,6 +6372,10 @@ msgid "Marketplace work across vendors. The menu lists the sections you may open
 msgstr ""
 "Tareas del marketplace que afectan a todos los vendedores. El menú enumera las secciones que puede"
 " abrir."
+
+#: apps/manager/templates/manager/shop/order.html
+msgid "Masked: the buyer's personal data are hidden on this order."
+msgstr "Ocultos: los datos personales del comprador están ocultos en este pedido."
 
 #: apps/catalog/product_pages.py
 msgid "Material"
@@ -5660,10 +6447,15 @@ msgstr "Grupos que faltan"
 msgid "Missing in %(language)s"
 msgstr "Falta en %(language)s"
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Missing:"
+msgstr "Falta:"
+
 #: apps/compliance/templates/compliance/includes/product_safety.html
 msgid "Model or type"
 msgstr "Modelo o tipo"
 
+#: apps/compliance/documents.py
 #: apps/compliance/templates/compliance/includes/model_withdrawal_form.html
 msgid "Model withdrawal form"
 msgstr "Modelo de formulario de desistimiento"
@@ -5705,6 +6497,25 @@ msgstr "Más ayuda"
 msgid "More items exist than are shown."
 msgstr "Hay más elementos de los que se muestran."
 
+#: apps/manager/templates/manager/platform/config.html
+msgid ""
+"More than one version is in force now, which must never happen: everything that needs the operator"
+" (checkout, invoices, tax) stops with an error until the overlap is fixed. These are the values of"
+" the latest version; the overlapping versions are marked below."
+msgstr ""
+"Ahora hay más de una versión en vigor, algo que nunca debe ocurrir: todo lo que usa el operador "
+"(pago del pedido, facturas, impuestos) se detiene con un error hasta que se corrija el "
+"solapamiento. Estos son los valores de la última versión; las versiones solapadas se señalan "
+"abajo."
+
+#: apps/catalog/bundles.py
+msgid "Most times one customer can use the discount."
+msgstr "Número máximo de veces que un cliente puede usar el descuento."
+
+#: apps/catalog/bundles.py
+msgid "Most times the discount can be used in total."
+msgstr "Número máximo de veces que el descuento se puede usar en total."
+
 #: apps/manager/templates/manager/shop/_event_blocks.html
 msgid "Move down"
 msgstr "Mover hacia abajo"
@@ -5717,6 +6528,10 @@ msgstr "Mover hacia arriba"
 #: themes/ride/templates/catalog/product.html
 msgid "MPN"
 msgstr "MPN"
+
+#: apps/orders/ui/forms.py
+msgid "My address is correct as written"
+msgstr "Mi dirección es correcta tal como está"
 
 #: apps/fitment/templates/fitment/garage_account.html
 #: apps/fitment/templates/fitment/garage_choose.html apps/manager/site_map.py
@@ -5752,6 +6567,10 @@ msgstr "Nombre del/de los consumidor(es)"
 msgid "Name of the missing item"
 msgstr "Nombre del elemento que falta"
 
+#: apps/manager/ingest_views.py apps/manager/templates/manager/platform/ingest_sources.html
+msgid "Name of the source"
+msgstr "Nombre de la fuente"
+
 #: apps/vendors/forms.py
 msgid "Name of your business or shop"
 msgstr "Nombre de su actividad o de su tienda"
@@ -5776,6 +6595,10 @@ msgstr "Necesario para revisar o publicar un texto escrito por una máquina."
 msgid "Needed with this product"
 msgstr "Necesario con este producto"
 
+#: apps/manager/country_names.py
+msgid "Netherlands"
+msgstr "Países Bajos"
+
 #: apps/manager/templates/manager/platform/user_sessions.html
 msgid "Network"
 msgstr "Red"
@@ -5797,6 +6620,10 @@ msgstr "nunca usada"
 #: themes/base/templates/components/badge.html
 msgid "New"
 msgstr "Novedad"
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "New address"
+msgstr "Nueva dirección"
 
 #: apps/manager/event_views.py apps/manager/templates/manager/shop/events.html
 msgid "New event"
@@ -5823,6 +6650,14 @@ msgstr "Nuevo nodo"
 msgid "New paid order %(order_number)s"
 msgstr "Nuevo pedido pagado %(order_number)s"
 
+#: apps/accounts/password_reset_forms.py
+msgid "New password"
+msgstr "Nueva contraseña"
+
+#: apps/accounts/password_reset_forms.py
+msgid "New password, again"
+msgstr "Nueva contraseña, otra vez"
+
 #: apps/manager/amendment_forms.py
 msgid "New quantity of %(title)s (now %(quantity)s)"
 msgstr "Nueva cantidad de %(title)s (ahora %(quantity)s)"
@@ -5831,6 +6666,15 @@ msgstr "Nueva cantidad de %(title)s (ahora %(quantity)s)"
 #: themes/ride/templates/accounts/mfa/recovery_codes_new.html
 msgid "New recovery codes"
 msgstr "Nuevos códigos de recuperación"
+
+#: apps/manager/forms.py
+msgid "New shop address"
+msgstr "Nueva dirección de la tienda"
+
+#: apps/manager/templates/manager/platform/ingest_source_new.html
+#: apps/manager/templates/manager/platform/ingest_sources.html
+msgid "New source from a sample"
+msgstr "Nueva fuente a partir de una muestra"
 
 #: apps/orders/templates/orders/customer_order.html themes/ride/templates/orders/customer_order.html
 msgid "New total %(total)s."
@@ -5854,9 +6698,14 @@ msgstr "Nueva versión de las reglas de confianza"
 msgid "New unit price of %(title)s, EUR net of VAT (now %(price)s)"
 msgstr "Nuevo precio unitario de %(title)s, EUR sin IVA (ahora %(price)s)"
 
+#: apps/manager/templates/manager/platform/config_preview.html
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "New value"
 msgstr "Nuevo valor"
+
+#: apps/manager/regime_forms.py
+msgid "New VAT regime"
+msgstr "Nuevo régimen de IVA"
 
 #: apps/manager/templates/manager/platform/trust_rules.html
 msgid "New version"
@@ -5889,6 +6738,7 @@ msgstr "Diapositiva siguiente"
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
 #: apps/manager/fitment_views.py apps/manager/templates/manager/platform/fitment_scheme.html
+#: apps/manager/templates/manager/platform/ingest_sources.html
 #: apps/manager/templates/manager/platform/stray_payments.html
 msgid "No"
 msgstr "No"
@@ -5901,6 +6751,10 @@ msgstr "Sin acceso"
 #: apps/compliance/templates/email/compliance/notice_decision/body.txt
 msgid "No action"
 msgstr "Ninguna medida"
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "No alert yet this year."
+msgstr "Ninguna alerta este año."
 
 #: apps/cms/templates/cms/blog_author_page.html themes/ride/templates/cms/blog_author_page.html
 msgid "No articles by this author yet."
@@ -5921,6 +6775,12 @@ msgstr "Sin cambios"
 #: apps/manager/templates/manager/shop/closures.html
 msgid "No closure is planned."
 msgstr "No hay ningún cierre previsto."
+
+#: apps/manager/ingest_views.py
+msgid "No column was received. The sample is not kept: choose the file again to list its columns."
+msgstr ""
+"No se recibió ninguna columna. La muestra no se conserva: elija de nuevo el archivo para listar "
+"sus columnas."
 
 #: apps/manager/event_block_forms.py
 msgid "No event"
@@ -5970,6 +6830,10 @@ msgstr "No se ha reembolsado ningún importe."
 #: apps/manager/templates/manager/shop/money_statement.html
 msgid "No movements in this period."
 msgstr "No hay movimientos en este periodo."
+
+#: apps/manager/templates/manager/platform/config.html
+msgid "No operator version is configured yet."
+msgstr "Todavía no hay ninguna versión del operador configurada."
 
 #: apps/manager/templates/manager/platform/orders.html
 msgid "No order has this number."
@@ -6055,6 +6919,10 @@ msgstr "El vendedor no ha publicado condiciones de venta."
 msgid "No session is recorded yet."
 msgstr "Todavía no hay ninguna sesión registrada."
 
+#: apps/manager/templates/manager/platform/config_preview.html
+msgid "No setting differs from the latest version: confirming saves nothing."
+msgstr "Ningún ajuste difiere de la última versión: confirmar no guarda nada."
+
 #: apps/manager/templates/manager/platform/shop_closures.html
 msgid "No shop matches."
 msgstr "Ninguna tienda coincide."
@@ -6071,10 +6939,18 @@ msgstr "No hay ninguna alerta de pago huérfano abierta."
 msgid "No threshold differs from the version in force."
 msgstr "Ningún umbral difiere de la versión en vigor."
 
+#: apps/manager/config_views.py
+msgid "No VAT on commissions and fees"
+msgstr "Sin IVA sobre comisiones y tarifas"
+
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
 msgid "No vehicle is active: the shop shows everything."
 msgstr "Ningún vehículo está activo: la tienda lo muestra todo."
+
+#: apps/manager/templates/manager/platform/config.html
+msgid "No version is in force now. These are the values of the latest version."
+msgstr "Ahora no hay ninguna versión en vigor. Estos son los valores de la última versión."
 
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid "No version is published yet. Until you publish one, your products are sold on request only."
@@ -6135,6 +7011,7 @@ msgstr "No para"
 msgid "not for sale"
 msgstr "no está a la venta"
 
+#: apps/manager/templates/manager/platform/config.html
 #: apps/manager/templates/manager/platform/trust_rules.html
 #: apps/manager/templates/manager/platform/trust_rules_detail.html
 msgid "Not in force"
@@ -6143,6 +7020,10 @@ msgstr "No está en vigor"
 #: apps/manager/amendment_views.py
 msgid "not in the order"
 msgstr "no está en el pedido"
+
+#: apps/catalog/models.py apps/core/models.py
+msgid "Not made with AI"
+msgstr "No creada con IA"
 
 #: themes/base/templates/components/garage_merge_notice.html
 msgid "Not now"
@@ -6241,6 +7122,7 @@ msgstr "Aún no disponible en este idioma; se muestra en %(endonym)s"
 msgid "Note"
 msgstr "Nota"
 
+#: apps/accounts/templates/accounts/password/reset_sent.html
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid "Nothing arrived after a few minutes? Check your spam folder."
 msgstr "¿No ha llegado nada tras unos minutos? Revise su carpeta de correo no deseado."
@@ -6249,6 +7131,10 @@ msgstr "¿No ha llegado nada tras unos minutos? Revise su carpeta de correo no d
 msgid "Nothing changed."
 msgstr "Sin cambios."
 
+#: apps/manager/config_views.py
+msgid "Nothing changed: no new version was saved."
+msgstr "Nada ha cambiado: no se ha guardado ninguna versión nueva."
+
 #: apps/manager/views.py
 msgid "Nothing changed: this text is still a draft. Edit it to publish it."
 msgstr "Sin cambios: este texto sigue siendo un borrador. Edítelo para publicarlo."
@@ -6256,6 +7142,10 @@ msgstr "Sin cambios: este texto sigue siendo un borrador. Edítelo para publicar
 #: apps/catalog/templates/catalog/search.html themes/ride/templates/catalog/search.html
 msgid "Nothing found"
 msgstr "No se ha encontrado nada"
+
+#: apps/manager/templates/manager/platform/config_preview.html
+msgid "Nothing has changed yet. Check the change below, then confirm."
+msgstr "Todavía no ha cambiado nada. Revise el cambio de abajo y luego confirme."
 
 #: apps/manager/templates/manager/bulk_preview.html
 #: apps/manager/templates/manager/platform/fitment_preview.html
@@ -6281,7 +7171,8 @@ msgstr ""
 msgid "Nothing is waiting"
 msgstr "No hay nada pendiente"
 
-#: apps/manager/templates/manager/list.html apps/manager/templates/manager/platform/notices.html
+#: apps/manager/templates/manager/list.html apps/manager/templates/manager/platform/config.html
+#: apps/manager/templates/manager/platform/notices.html
 #: apps/manager/templates/manager/platform/terminations.html
 #: apps/manager/templates/manager/platform/trust_rules.html
 #: apps/manager/templates/manager/shop/_money_table.html
@@ -6348,6 +7239,14 @@ msgstr "Número de productos"
 msgid "Number of times"
 msgstr "Número de veces"
 
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "of the goods and shipping, net of VAT"
+msgstr "sobre la mercancía y el envío, sin IVA"
+
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid "of the goods, net of VAT"
+msgstr "sobre la mercancía, sin IVA"
+
 #: apps/orders/ui/present.py
 msgid "Of which VAT"
 msgstr "De los cuales IVA"
@@ -6413,6 +7312,10 @@ msgstr "URL oficial"
 #: apps/catalog/templates/catalog/includes/brand_profile.html
 msgid "Official website"
 msgstr "Sitio web oficial"
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Old address"
+msgstr "Dirección antigua"
 
 #: apps/accounts/templates/accounts/mfa/setup.html themes/ride/templates/accounts/mfa/setup.html
 msgid "on"
@@ -6492,6 +7395,14 @@ msgstr ""
 msgid "One or two sentences under the title. If you leave it empty, only the title."
 msgstr "Una o dos frases bajo el título. Si las deja vacías, solo se muestra el título."
 
+#: apps/orders/simulator_views.py
+msgid ""
+"One per line: product id, quantity, and optionally a variant id. Draft and archived products can "
+"be simulated too."
+msgstr ""
+"Una por línea: id de producto, cantidad y, opcionalmente, id de variante. También se pueden "
+"simular productos en borrador y archivados."
+
 #: apps/manager/forms.py
 msgid "Onerous clauses"
 msgstr "Cláusulas onerosas"
@@ -6513,6 +7424,10 @@ msgstr ""
 #: apps/manager/templates/manager/shop/payments.html
 msgid "Online sale"
 msgstr "Venta en línea"
+
+#: apps/catalog/bundles.py
+msgid "Only a bundle product has bundle terms."
+msgstr "Solo un producto paquete tiene condiciones de paquete."
 
 #: apps/orders/amendments.py
 msgid "Only a draft can be applied; this one is %(state)s."
@@ -6539,6 +7454,14 @@ msgstr "Solo se puede retirar un preaviso en curso."
 msgid "Only a postponed event has a previous start."
 msgstr "Solo un evento aplazado tiene un inicio anterior."
 
+#: apps/events/services.py
+msgid "Only a published event can be cancelled."
+msgstr "Solo un evento publicado puede cancelarse."
+
+#: apps/catalog/bundles.py
+msgid "Only a published product can be added to a bundle."
+msgstr "Solo un producto publicado puede añadirse a un paquete."
+
 #: apps/catalog/taxonomy.py
 msgid ""
 "Only approved brands have a public page and can be picked by every vendor. Use the approve, reject"
@@ -6546,6 +7469,10 @@ msgid ""
 msgstr ""
 "Solo las marcas aprobadas tienen una página pública y pueden ser elegidas por cualquier vendedor. "
 "Para revisar una propuesta, use las acciones de aprobación, rechazo y fusión. Ejemplo: Aprobada."
+
+#: apps/events/templates/events/_filters.html
+msgid "Only events for my garage"
+msgstr "Solo eventos para mi garaje"
 
 #: apps/events/templates/events/_filters.html
 msgid "Only events in %(language)s"
@@ -6566,6 +7493,14 @@ msgstr ""
 "Solo para una exención «Otra»: el país de la ley citada en la nota legal, como código de dos "
 "letras. Debe ser el país del número de IVA del vendedor. Consulte a su asesor fiscal si no está "
 "seguro."
+
+#: apps/manager/regime_forms.py
+msgid ""
+"Only for an 'Other' exemption: the country of the law named in the legal note, as a two-letter "
+"code. It must be the country of your VAT number."
+msgstr ""
+"Solo para una exención «Otra»: el país de la ley citada en la nota legal, como código de dos "
+"letras. Debe ser el país de su número de IVA."
 
 #: apps/tax/models.py
 msgid ""
@@ -6604,6 +7539,10 @@ msgstr ""
 "aprueban una por una al finalizar la compra cuando el gestor está establecido en Italia. Cada "
 "versión publicada conserva su propia lista."
 
+#: apps/manager/regime_forms.py
+msgid "Only for the exempt regime: the legal basis of the exemption."
+msgstr "Solo para el régimen exento: la base legal de la exención."
+
 #: apps/tax/models.py
 msgid ""
 "Only for the exempt regime: why the vendor charges no VAT, the flat-rate scheme or another reason."
@@ -6615,6 +7554,10 @@ msgstr ""
 #: apps/tax/models.py
 msgid "Only for the OSS regime: the date the vendor registered for OSS."
 msgstr "Solo para el régimen OSS: la fecha en que el vendedor se registró en el OSS."
+
+#: apps/manager/regime_forms.py
+msgid "Only for the OSS regime: the date you registered for OSS."
+msgstr "Solo para el régimen OSS: la fecha en que se registró en el OSS."
 
 #: apps/tax/models.py
 msgid "Only for the rate of a territory of the country. Leave it empty for the country's own rate."
@@ -6657,6 +7600,14 @@ msgid ""
 msgstr ""
 "Solo a petición del cliente, dentro del mismo país y territorio fiscal. Registre cómo y cuándo lo "
 "pidió el cliente, y sus palabras."
+
+#: apps/core/forms.py
+msgid ""
+"Only platform staff may lower an image's AI origin. Please keep the current value or ask the "
+"platform team."
+msgstr ""
+"Solo el personal de la plataforma puede rebajar el origen IA de una imagen. Mantenga el valor "
+"actual o consulte al equipo de la plataforma."
 
 #: apps/payments/stray.py
 msgid "Only Support or the platform owner may check this refund."
@@ -6709,6 +7660,7 @@ msgstr "El preaviso solo se puede dar a vendedores activos o suspendidos."
 msgid "Only when the event is hidden after a notice."
 msgstr "Solo cuando el evento se oculta a raíz de un aviso."
 
+#: apps/manager/templates/manager/platform/config.html
 #: apps/manager/templates/manager/platform/trust_rules.html
 msgid "Open"
 msgstr "Abierta"
@@ -6795,6 +7747,12 @@ msgstr "Gestionada por %(name)s."
 msgid "Operations alert: %(summary)s"
 msgstr "Alerta operativa: %(summary)s"
 
+#: apps/manager/templates/manager/platform/config.html
+msgid "Operator versions, newest first. Dates and times are in the business time zone, %(zone)s."
+msgstr ""
+"Versiones del operador, la más reciente primero. Las fechas y horas están en la zona horaria de la"
+" empresa, %(zone)s."
+
 #: apps/seo/templates/seo/consent/preferences.html
 msgid "Optional cookies on:"
 msgstr "Cookies opcionales activadas:"
@@ -6806,6 +7764,10 @@ msgstr "Texto opcional que sustituye a la línea de crédito generada. Ejemplo: 
 #: apps/themes/styleguide.py
 msgid "Optional, charged at checkout."
 msgstr "Opcional, se cobra al finalizar la compra."
+
+#: apps/cms/blocks.py
+msgid "Optional, shown above the terms."
+msgstr "Opcional, se muestra encima de las condiciones."
 
 #: apps/manager/forms.py
 msgid ""
@@ -6887,6 +7849,10 @@ msgstr "Pedido %(order_number)s: confirmación de %(vendor_name)s"
 msgid "Order %(order_number)s: part of your order was cancelled"
 msgstr "Pedido %(order_number)s: una parte de tu pedido se ha cancelado"
 
+#: apps/orders/templates/email/orders/payment_incomplete/subject.txt
+msgid "Order %(order_number)s: payment not completed"
+msgstr "Pedido %(order_number)s: pago no completado"
+
 #: apps/orders/templates/email/orders/rest_cancelled/subject.txt
 msgid "Order %(order_number)s: the rest of your order was cancelled, full refund"
 msgstr "Pedido %(order_number)s: se ha cancelado el resto de tu pedido, reembolso íntegro"
@@ -6903,8 +7869,12 @@ msgstr "Pedido %(order_number)s: tu pedido con %(vendor_name)s ha sido modificad
 msgid "Order again"
 msgstr "Pedir de nuevo"
 
-#: apps/manager/sections.py apps/manager/site_map.py
-#: apps/manager/templates/manager/platform/amendment_settings.html
+#: apps/compliance/subprocessors.py
+msgid "Order and account emails"
+msgstr "Correos de pedidos y de cuentas"
+
+#: apps/manager/site_map.py apps/manager/templates/manager/platform/amendment_settings.html
+#: apps/manager/templates/manager/platform/config.html
 msgid "Order change settings"
 msgstr "Ajustes de los cambios de pedidos"
 
@@ -7025,7 +7995,15 @@ msgstr "Pedidos necesarios"
 msgid "Orders needed per country"
 msgstr "Pedidos necesarios por país"
 
-#: apps/events/models.py apps/manager/amendment_forms.py
+#: apps/tax/models.py
+msgid "OSS (destination-country VAT for EU consumers)"
+msgstr "OSS (IVA del país de destino para consumidores de la UE)"
+
+#: apps/manager/regime_forms.py
+msgid "OSS registered since"
+msgstr "Registrado en el OSS desde"
+
+#: apps/events/models.py apps/manager/amendment_forms.py apps/tax/models.py
 msgid "Other"
 msgstr "Otro"
 
@@ -7053,6 +8031,10 @@ msgstr ""
 #: themes/ride/templates/catalog/includes/other_sellers.html
 msgid "Other sellers of this product"
 msgstr "Otros vendedores de este producto"
+
+#: apps/manager/templates/manager/platform/config.html
+msgid "Other settings"
+msgstr "Otros ajustes"
 
 #: apps/ingest/models.py
 msgid "Other ways the supplier writes the same term, as a JSON list."
@@ -7116,9 +8098,17 @@ msgstr "desactualizada"
 msgid "Outdated"
 msgstr "Desactualizada"
 
+#: apps/tax/models.py
+msgid "Outside the EU VAT area"
+msgstr "Fuera del área del IVA de la UE"
+
 #: apps/compliance/templates/email/compliance/safety_case_overdue/subject.txt
 msgid "Overdue GPSR safety case: %(kind)s %(reference)s"
 msgstr "Caso de seguridad GPSR vencido: %(kind)s %(reference)s"
+
+#: apps/manager/templates/manager/platform/config.html
+msgid "Overlapping"
+msgstr "Solapada"
 
 #: apps/core/models.py
 msgid "Own work"
@@ -7301,7 +8291,7 @@ msgstr "Pausar la cuenta atrás"
 msgid "Pay now"
 msgstr "Pagar ahora"
 
-#: apps/manager/money_views.py
+#: apps/cms/templates/cms/blocks/commission_terms.html apps/manager/money_views.py
 msgid "Payment fee"
 msgstr "Coste de cobro"
 
@@ -7331,6 +8321,10 @@ msgstr "Pago recibido. Gracias."
 #: apps/manager/templates/manager/platform/stray_payments.html
 msgid "Payment reference"
 msgstr "Referencia del pago"
+
+#: apps/compliance/subprocessors.py
+msgid "Payment references, amount, country, billing name and email"
+msgstr "Referencias de pago, importe, país, nombre de facturación y correo electrónico"
 
 #: apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/shop/payments.html
@@ -7368,13 +8362,32 @@ msgstr "PDF o imagen, 5 MB como máximo."
 msgid "Pending"
 msgstr "Pendiente"
 
-#: apps/catalog/taxonomy.py
+#: apps/catalog/taxonomy.py apps/tax/models.py
 msgid "Pending review"
 msgstr "Pendiente de revisión"
+
+#: apps/catalog/bundles.py
+msgid "Percentage of the list price"
+msgstr "Porcentaje del precio de lista"
+
+#: apps/catalog/bundles.py
+msgid "Percentage of the list price or a fixed amount. Leave empty for no discount."
+msgstr "Porcentaje del precio de lista o importe fijo. Déjelo vacío para no tener descuento."
+
+#: apps/compliance/models.py
+msgid ""
+"Percentages of the yearly limit at which the owner and staff get an email, for example 70 and 90."
+msgstr ""
+"Porcentajes del límite anual en los que el propietario y el equipo reciben un correo electrónico, "
+"por ejemplo 70 y 90."
 
 #: apps/manager/event_image_form.py
 msgid "Permission reference"
 msgstr "Referencia del permiso"
+
+#: apps/manager/templates/manager/shop/order.html
+msgid "Personal data"
+msgstr "Datos personales"
 
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
@@ -7427,6 +8440,10 @@ msgstr ""
 "Elija una de sus propias imágenes. Suba primero las nuevas a la biblioteca de imágenes. "
 "Obligatorio."
 
+#: apps/accounts/password_reset_forms.py
+msgid "Pick one you do not use anywhere else. A longer phrase is better."
+msgstr "Elige una que no uses en ningún otro sitio. Una frase más larga es mejor."
+
 #: apps/cms/blocks.py
 msgid "Pick the picture from the library or upload a new one. Required."
 msgstr "Elija la imagen de la biblioteca o suba una nueva. Obligatorio."
@@ -7438,6 +8455,10 @@ msgstr "Pista del selector"
 #: apps/manager/templates/manager/shop/event_form.html
 msgid "Pictures for the event page come from"
 msgstr "Las imágenes de la página del evento proceden de"
+
+#: apps/compliance/subprocessors.py
+msgid "Place address text; no customer data"
+msgstr "Texto de la dirección del lugar; ningún dato de clientes"
 
 #: apps/manager/templates/manager/platform/orders.html
 #: apps/manager/templates/manager/shop/order.html apps/manager/templates/manager/shop/orders.html
@@ -7607,6 +8628,10 @@ msgstr "Reproducir"
 msgid "Play video"
 msgstr "Reproducir el vídeo"
 
+#: apps/compliance/privacy_views.py
+msgid "Please confirm your password."
+msgstr "Confirma tu contraseña."
+
 #: apps/accounts/templates/accounts/admin/login.html
 msgid "Please correct the error below."
 msgid_plural "Please correct the errors below."
@@ -7658,6 +8683,10 @@ msgstr ""
 "PNG, JPEG, WebP o GIF (no se acepta SVG). La imagen se comprueba y se vuelve a guardar sin los "
 "datos ocultos. Obligatorio."
 
+#: apps/manager/ingest_views.py
+msgid "Point"
+msgstr "Punto"
+
 #: apps/manager/templates/manager/shop/event_form.html
 msgid "Point on the map"
 msgstr "Punto en el mapa"
@@ -7675,11 +8704,20 @@ msgstr "Punto definido a partir del lugar elegido."
 msgid "Points of contact"
 msgstr "Puntos de contacto"
 
+#: apps/manager/country_names.py
+msgid "Poland"
+msgstr "Polonia"
+
+#: apps/manager/country_names.py
+msgid "Portugal"
+msgstr "Portugal"
+
 #: apps/catalog/taxonomy_admin.py apps/manager/templates/manager/platform/fitment_scheme.html
 msgid "Position"
 msgstr "Posición"
 
-#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/ui/forms.py
+#: apps/manager/amendment_forms.py apps/manager/event_forms.py apps/orders/simulator_views.py
+#: apps/orders/ui/forms.py
 msgid "Postcode"
 msgstr "Código postal"
 
@@ -7721,10 +8759,12 @@ msgstr "Carrito preparado a partir del pedido %(number)s"
 msgid "Prepared carts"
 msgstr "Carritos preparados"
 
-#: apps/manager/templates/manager/list.html apps/manager/templates/manager/platform/product.html
+#: apps/manager/templates/manager/list.html apps/manager/templates/manager/platform/config_form.html
+#: apps/manager/templates/manager/platform/product.html
 #: apps/manager/templates/manager/platform/trust_rule_new.html
 #: apps/manager/templates/manager/shop/fitment_bulk.html
 #: apps/manager/templates/manager/shop/fitment_product.html
+#: apps/manager/templates/manager/shop/shop_slug.html
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Preview"
 msgstr "Vista previa"
@@ -7733,7 +8773,7 @@ msgstr "Vista previa"
 msgid "Preview delete"
 msgstr "Vista previa de la eliminación"
 
-#: apps/manager/fitment_views.py
+#: apps/manager/config_views.py apps/manager/fitment_views.py
 msgid "Preview of the change"
 msgstr "Vista previa del cambio"
 
@@ -7819,6 +8859,10 @@ msgstr "Versiones anteriores"
 msgid "Previously"
 msgstr "Antes"
 
+#: apps/manager/templates/manager/platform/ingest_source_new.html
+msgid "Price"
+msgstr "Precio"
+
 #: apps/catalog/templates/catalog/includes/listing_filters.html
 #: themes/ride/templates/catalog/includes/listing_filters.html
 msgid "Price (%(currency)s)"
@@ -7890,6 +8934,7 @@ msgid "Producer: we make the products"
 msgstr "Productor: fabricamos los productos"
 
 #: apps/manager/templates/manager/amendment.html apps/manager/templates/manager/shop/order.html
+#: apps/orders/templates/orders/staff/simulator.html
 msgid "Product"
 msgstr "Producto"
 
@@ -7993,6 +9038,10 @@ msgstr "Proveedor"
 msgid "Province or state"
 msgstr "Provincia o estado"
 
+#: apps/compliance/subprocessors.py
+msgid "Public data only"
+msgstr "Solo datos públicos"
+
 #: apps/manager/forms.py
 msgid "Public returns page"
 msgstr "Página pública de devoluciones"
@@ -8021,6 +9070,15 @@ msgstr ""
 "Se publica en la base de datos de transparencia de la UE: sin nombres, correos electrónicos, "
 "direcciones web ni números de teléfono. Déjelo vacío para el texto estándar."
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Published products without a weight"
+msgstr "Productos publicados sin peso"
+
+#: apps/tax/models.py
+msgid "Publishing (IT art. 74)"
+msgstr "Edición (IT art. 74)"
+
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid ""
 "Publishing adds a new version and puts it in force. Orders already placed keep the version they "
@@ -8048,6 +9106,7 @@ msgstr ""
 #: apps/manager/templates/manager/amendment.html
 #: apps/manager/templates/manager/platform/order_draft.html
 #: apps/manager/templates/manager/shop/order.html apps/orders/templates/orders/customer_order.html
+#: apps/orders/templates/orders/staff/simulator.html
 #: themes/base/templates/components/quantity_stepper.html
 #: themes/ride/templates/components/quantity_stepper.html
 #: themes/ride/templates/orders/customer_order.html
@@ -8082,9 +9141,17 @@ msgstr "de nuevo en cola"
 msgid "Quote in progress"
 msgstr "Presupuesto en curso"
 
+#: apps/orders/simulator_views.py
+msgid "Quote needed"
+msgstr "Presupuesto necesario"
+
 #: apps/orders/customer_views.py
 msgid "Quote requested"
 msgstr "Presupuesto solicitado"
+
+#: apps/orders/simulator_views.py
+msgid "Quotes enabled"
+msgstr "Presupuestos activados"
 
 #: themes/base/templates/components/rating.html
 msgid "Rated %(value)s out of 5"
@@ -8098,6 +9165,14 @@ msgstr "Relación de contraste"
 msgid "Read more and choose"
 msgstr "Más información y elegir"
 
+#: apps/manager/config_views.py
+msgid "Read only on this page for now."
+msgstr "Por ahora solo de lectura en esta página."
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Read the columns"
+msgstr "Leer las columnas"
+
 #: apps/cms/templates/cms/legal_page_version.html themes/ride/templates/cms/legal_page_version.html
 msgid "Read the current version"
 msgstr "Lee la versión actual"
@@ -8109,6 +9184,10 @@ msgstr "Lee la política de devoluciones"
 #: apps/compliance/templates/compliance/includes/destination_notice.html
 msgid "Read the safety warnings in:"
 msgstr "Lee las advertencias de seguridad en:"
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Read the sample again"
+msgstr "Volver a leer la muestra"
 
 #: apps/events/templates/email/events/event_hidden/body.html
 #: apps/events/templates/email/events/event_hidden/body.txt
@@ -8131,15 +9210,21 @@ msgstr "Leer esta versión en línea:"
 msgid "Readiness probe"
 msgstr "Comprobación de disponibilidad"
 
+#: apps/orders/simulator_views.py
+msgid "Ready"
+msgstr "Listo"
+
 #: apps/compliance/templates/compliance/privacy_requests.html
 #: apps/compliance/templates/email/compliance/notice_decision/body.html
 #: apps/compliance/templates/email/compliance/notice_decision/body.txt
 #: apps/compliance/templates/email/compliance/termination_withdrawn/body.html
 #: apps/compliance/templates/email/compliance/termination_withdrawn/body.txt
 #: apps/events/templates/email/events/event_hidden/body.html
-#: apps/events/templates/email/events/event_hidden/body.txt apps/manager/fitment_forms.py
-#: apps/manager/forms.py apps/manager/templates/email/manager/role_self_assigned/body.html
+#: apps/events/templates/email/events/event_hidden/body.txt apps/manager/config_forms.py
+#: apps/manager/fitment_forms.py apps/manager/forms.py
+#: apps/manager/templates/email/manager/role_self_assigned/body.html
 #: apps/manager/templates/email/manager/role_self_assigned/body.txt
+#: apps/manager/templates/manager/platform/config_preview.html
 #: apps/manager/templates/manager/platform/notice_detail.html
 #: apps/manager/templates/manager/platform/profile_changes.html
 #: apps/manager/templates/manager/platform/termination_detail.html
@@ -8164,6 +9249,10 @@ msgstr "Motivo de la cancelación"
 msgid "Reason for the change"
 msgstr "Motivo del cambio"
 
+#: apps/manager/regime_forms.py
+msgid "Reason for the exemption"
+msgstr "Motivo de la exención"
+
 #: apps/orders/templates/email/orders/amendment_applied/body.html
 #: apps/orders/templates/email/orders/amendment_applied/body.txt
 #: apps/orders/templates/email/orders/item_unavailable/body.html
@@ -8186,6 +9275,10 @@ msgstr "Recibido"
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.txt
 msgid "Received on"
 msgstr "Recibido el"
+
+#: apps/compliance/subprocessors.py
+msgid "Recipient name, delivery address, phone number and email"
+msgstr "Nombre del destinatario, dirección de entrega, número de teléfono y correo electrónico"
 
 #: apps/orders/amendments.py
 msgid ""
@@ -8231,6 +9324,10 @@ msgstr "Código de recuperación"
 #: themes/ride/templates/accounts/mfa/recovery_codes_new.html
 msgid "Recovery codes"
 msgstr "Códigos de recuperación"
+
+#: apps/tax/models.py
+msgid "Reduced"
+msgstr "Reducido"
 
 #: apps/compliance/templates/compliance/notice_received.html
 #: apps/compliance/templates/email/compliance/notice_decision/body.html
@@ -8314,7 +9411,7 @@ msgstr "Rechazar las políticas de devolución pendientes seleccionadas"
 msgid "Reject the selected proposals"
 msgstr "Rechazar las propuestas seleccionadas"
 
-#: apps/catalog/taxonomy.py apps/vendors/models.py
+#: apps/catalog/taxonomy.py apps/tax/models.py apps/vendors/models.py
 msgid "Rejected"
 msgstr "Rechazada"
 
@@ -8334,6 +9431,10 @@ msgstr "Recuerda las elecciones que hace, como su garaje o la disposición de la
 #: apps/vendors/templates/email/vendors/application_reminder/subject.txt
 msgid "Reminder: confirm your email address to finish your application"
 msgstr "Recordatorio: confirme su dirección de correo electrónico para terminar su solicitud"
+
+#: apps/accounts/templates/email/accounts/activation_link/subject.txt
+msgid "Reminder: set a new password for your account"
+msgstr "Recordatorio: define una nueva contraseña para tu cuenta"
 
 #: apps/accounts/templates/accounts/mfa/overview.html
 #: apps/accounts/templates/accounts/mfa/setup.html
@@ -8469,6 +9570,10 @@ msgstr "Solicitud"
 msgid "Request a quote"
 msgstr "Solicitar un presupuesto"
 
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "Request waiting for review"
+msgstr "Solicitud pendiente de revisión"
+
 #: apps/compliance/templates/compliance/privacy_requests.html
 msgid "Requested"
 msgstr "Solicitada el"
@@ -8502,6 +9607,10 @@ msgstr "Revendedor: compramos los productos para revenderlos"
 msgid "Reset only switches the active vehicle off. Your profiles are kept."
 msgstr "Restablecer solo desactiva el vehículo activo. Tus perfiles se conservan."
 
+#: apps/accounts/templates/email/accounts/password_reset/subject.txt
+msgid "Reset your password"
+msgstr "Restablece tu contraseña"
+
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
 msgid "Reset: show everything"
@@ -8524,9 +9633,14 @@ msgstr "Restringir y enviar la exposición de motivos"
 msgid "Restriction"
 msgstr "Restricción"
 
+#: apps/orders/templates/orders/staff/simulator.html
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Result"
 msgstr "Resultado"
+
+#: apps/manager/templates/manager/platform/ingest_source_new.html
+msgid "Result of the sample"
+msgstr "Resultado de la muestra"
 
 #: themes/base/templates/components/launch_countdown.html
 #: themes/ride/templates/components/launch_countdown.html
@@ -8637,6 +9751,16 @@ msgstr "Resumen y pago"
 msgid "Review excerpt length"
 msgstr "Longitud del extracto de la reseña"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Review items opened today"
+msgstr "Elementos de revisión abiertos hoy"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Review items still open"
+msgstr "Elementos de revisión aún abiertos"
+
 #: apps/manager/product_views.py
 msgid "reviewed"
 msgstr "revisada"
@@ -8657,6 +9781,10 @@ msgstr "Reseñas"
 msgid "Revoke %(role)s"
 msgstr "Revocar %(role)s"
 
+#: apps/events/services.py
+msgid "Rich text cannot embed media or link documents."
+msgstr "El texto enriquecido no puede incrustar contenido multimedia ni enlazar documentos."
+
 #: apps/compliance/templates/compliance/includes/model_withdrawal_information.html
 msgid "Right of withdrawal"
 msgstr "Derecho de desistimiento"
@@ -8674,17 +9802,47 @@ msgstr "Rol"
 msgid "Roles"
 msgstr "Roles"
 
+#: apps/manager/country_names.py
+msgid "Romania"
+msgstr "Rumanía"
+
 #: apps/manager/event_block_forms.py
 msgid "Row"
 msgstr "Fila"
+
+#: apps/manager/templates/manager/platform/ingest_source_new.html
+msgid "Row %(n)s:"
+msgstr "Fila %(n)s:"
 
 #: apps/manager/templates/manager/shop/fitment_report.html
 msgid "Rows waiting on an item that is not approved"
 msgstr "Filas a la espera de un elemento no aprobado"
 
+#: apps/manager/templates/manager/platform/ingest_source_new.html
+msgid "Rows with errors"
+msgstr "Filas con errores"
+
 #: apps/events/templates/events/_subscribe.html
 msgid "RSS feed"
 msgstr "Canal RSS"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Runs"
+msgstr "Ejecuciones"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid ""
+"Runs a virtual cart through the checkout: the same shipping quote and VAT as a real order. Nothing"
+" is saved."
+msgstr ""
+"Pasa un carrito virtual por el checkout: el mismo presupuesto de envío y el mismo IVA que un "
+"pedido real. No se guarda nada."
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Runs with errors"
+msgstr "Ejecuciones con errores"
 
 #: apps/compliance/templates/compliance/subprocessors.html
 msgid "Safeguard"
@@ -8723,9 +9881,23 @@ msgstr "Condiciones de venta de %(name)s (versión %(number)s del %(date)s), imp
 msgid "Sales terms of %(name)s (version %(number)s)"
 msgstr "Condiciones de venta de %(name)s (versión %(number)s)"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid ""
+"Sales to consumers in Switzerland whose import tax is small. From the yearly limit the platform "
+"becomes the Swiss VAT supplier of these sales; the owner and staff get an email at each alert "
+"level."
+msgstr ""
+"Ventas a consumidores en Suiza con un impuesto de importación reducido. A partir del límite anual "
+"la plataforma pasa a ser el proveedor de estas ventas a efectos del IVA suizo; el propietario y el"
+" equipo reciben un correo electrónico en cada nivel de alerta."
+
 #: apps/catalog/taxonomy.py
 msgid "sameAs links"
 msgstr "Enlaces sameAs"
+
+#: apps/manager/ingest_views.py
+msgid "Sample file"
+msgstr "Archivo de muestra"
 
 #: apps/manager/event_forms.py
 msgid "Saturday"
@@ -8772,6 +9944,10 @@ msgstr "Guardar el cierre"
 msgid "Save the event first: then you can add text, pictures and other blocks to its page."
 msgstr "Guarde primero el evento: después podrá añadir texto, imágenes y otros bloques a su página."
 
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "Save the mapping"
+msgstr "Guardar la asignación"
+
 #: apps/manager/templates/manager/platform/fitment_node.html
 msgid "Save the name"
 msgstr "Guardar el nombre"
@@ -8808,14 +9984,27 @@ msgstr ""
 msgid "Saved."
 msgstr "Guardado."
 
+#: apps/core/models.py
+msgid ""
+"Say so when AI made the image or changed what it shows (CMP.8). Product pages and the CMS image "
+"and gallery blocks then show an 'AI-generated image' or 'AI-edited image' label with it; hero, "
+"card, video poster and page header images do not yet. Editors may raise this value, only platform "
+"staff lower it."
+msgstr ""
+"Indique si la IA creó la imagen o cambió lo que muestra (CMP.8). Las páginas de producto y los "
+"bloques CMS de imagen y galería mostrarán entonces la etiqueta «Imagen generada con IA» o «Imagen "
+"editada con IA»; las imágenes de portada, tarjetas, carteles de vídeo y cabeceras de página "
+"todavía no. Los editores pueden subir este valor; solo el personal de la plataforma lo rebaja."
+
 #: apps/catalog/models.py
 msgid ""
 "Say so when AI made the image or changed what it shows. The product page then shows an 'AI-"
-"generated image' or 'AI-edited image' label next to it."
+"generated image' or 'AI-edited image' label next to it. The library image's own flag counts too: "
+"'Not made with AI' here does not lower it."
 msgstr ""
-"Indíquelo cuando la IA haya creado la imagen o cambiado lo que muestra. La página del producto "
-"mostrará entonces junto a la imagen la etiqueta «Imagen generada con IA» o «Imagen editada con "
-"IA»."
+"Indique si la IA creó la imagen o cambió lo que muestra. La página del producto mostrará entonces "
+"junto a la imagen la etiqueta «Imagen generada con IA» o «Imagen editada con IA». También cuenta "
+"la marca de la imagen de la biblioteca: «No creada con IA» aquí no la rebaja."
 
 #: apps/compliance/forms.py
 msgid "Say whether the content is illegal or only against the platform terms."
@@ -8951,9 +10140,21 @@ msgstr "Enviar"
 msgid "Send for review"
 msgstr "Enviar para revisión"
 
+#: apps/accounts/templates/accounts/password/reset_invalid.html
+msgid "Send me a new link"
+msgstr "Envíame un nuevo enlace"
+
+#: apps/accounts/templates/accounts/password/reset_request.html
+msgid "Send me the link"
+msgstr "Envíame el enlace"
+
 #: apps/vendors/templates/vendors/apply/form.html
 msgid "Send my application"
 msgstr "Enviar mi solicitud"
+
+#: apps/events/services.py
+msgid "Send the body as a list of blocks."
+msgstr "Envíe el contenido como una lista de bloques."
 
 #: apps/manager/templates/manager/platform/order_draft.html
 msgid "Send the link"
@@ -8970,6 +10171,10 @@ msgstr "Enviar la propuesta"
 #: apps/compliance/templates/compliance/notice_form.html
 msgid "Send the report"
 msgstr "Enviar la notificación"
+
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "Send the request"
+msgstr "Enviar la solicitud"
 
 #: apps/manager/templates/manager/platform/order_draft.html
 msgid "Sends left today"
@@ -9014,6 +10219,10 @@ msgstr "Ajustes de SEO guardados."
 msgid "SEO title"
 msgstr "Título SEO"
 
+#: apps/compliance/subprocessors.py
+msgid "Servers, database, file storage and backups"
+msgstr "Servidores, base de datos, almacenamiento de archivos y copias de seguridad"
+
 #: apps/core/models.py
 msgid ""
 "Session settings that replace the defaults: how long customer and staff sessions last, the passkey"
@@ -9039,6 +10248,10 @@ msgstr ""
 msgid "Set a vendor's policy"
 msgstr "Definir la política de un vendedor"
 
+#: apps/manager/config_views.py
+msgid "Set by the platform owner"
+msgstr "Fijado por el propietario de la plataforma"
+
 #: apps/accounts/templates/accounts/mfa/totp.html themes/ride/templates/accounts/mfa/totp.html
 msgid "Set up an authenticator app"
 msgstr "Configurar una app de autenticación"
@@ -9048,9 +10261,17 @@ msgstr "Configurar una app de autenticación"
 msgid "Set up two-factor authentication"
 msgstr "Configurar la verificación en dos pasos"
 
+#: apps/manager/templates/manager/platform/config_preview.html
+msgid "Setting"
+msgstr "Ajuste"
+
 #: apps/manager/templates/manager/platform/fitment_scheme.html
 msgid "Settings"
 msgstr "Ajustes"
+
+#: apps/manager/templates/manager/platform/config_preview.html
+msgid "Settings that differ from the latest version"
+msgstr "Ajustes que difieren de la última versión"
 
 #: apps/manager/site_map.py
 msgid "Setup"
@@ -9089,9 +10310,31 @@ msgstr "Enviado"
 msgid "Shipping"
 msgstr "Envío"
 
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Shipping (net)"
+msgstr "Envío (neto)"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Shipping and cart simulator"
+msgstr "Simulador de envío y carrito"
+
+#: apps/compliance/subprocessors.py
+msgid "Shipping carriers"
+msgstr "Transportistas"
+
 #: apps/manager/templates/manager/amendment.html
 msgid "Shipping cost the shop absorbs"
 msgstr "Coste de envío a cargo de la tienda"
+
+#: apps/shipping/templates/email/shipping/health_report/subject.txt
+msgid "Shipping health check: %(counter)s problem"
+msgid_plural "Shipping health check: %(counter)s problems"
+msgstr[0] "Control de envíos: %(counter)s problema"
+msgstr[1] "Control de envíos: %(counter)s problemas"
+
+#: apps/shipping/templates/email/shipping/health_report/subject.txt
+msgid "Shipping health check: all clear"
+msgstr "Control de envíos: todo en orden"
 
 #: apps/manager/templates/manager/amendment.html
 msgid "Shipping held until"
@@ -9112,6 +10355,20 @@ msgstr "Método de envío"
 #: apps/orders/amendment_notices.py
 msgid "Shipping method changed to %(method)s"
 msgstr "Método de envío cambiado a %(method)s"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Shipping methods with gaps between weight bands"
+msgstr "Métodos de envío con huecos entre los tramos de peso"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Shipping methods without weight bands"
+msgstr "Métodos de envío sin tramos de peso"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Shipping option"
+msgstr "Opción de envío"
 
 #: apps/manager/forms.py
 msgid "Shipping policy"
@@ -9150,6 +10407,11 @@ msgstr "Envío: %(shipping)s EUR"
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Shop"
 msgstr "Tienda"
+
+#: apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "Shop address"
+msgstr "Dirección de la tienda"
 
 #: apps/cms/templates/cms/includes/term_landing_before.html
 msgid "Shop by category"
@@ -9246,9 +10508,9 @@ msgstr "Mostrar solo los productos de una categoría y de las categorías que de
 msgid "Show only the products of one vendor."
 msgstr "Mostrar solo los productos de un vendedor."
 
-#: apps/accounts/forms.py apps/accounts/templates/accounts/password/change.html
-#: apps/manager/templates/manager/login.html apps/vendors/forms.py
-#: apps/vendors/templates/vendors/claim/account.html
+#: apps/accounts/forms.py apps/accounts/password_reset_forms.py
+#: apps/accounts/templates/accounts/password/change.html apps/manager/templates/manager/login.html
+#: apps/vendors/forms.py apps/vendors/templates/vendors/claim/account.html
 #: apps/vendors/templates/vendors/claim/sign_in.html
 #: themes/ride/templates/accounts/password/change.html themes/ride/templates/manager/login.html
 msgid "Show password"
@@ -9360,6 +10622,10 @@ msgstr ""
 "Simple es un producto con un solo precio y una sola existencia. Variable existe en varias "
 "versiones, como tallas o colores, que añade una por una como variantes."
 
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Simulate"
+msgstr "Simular"
+
 #: apps/ingest/models.py
 msgid "Since when the item is no longer in the feed. Empty while it is there."
 msgstr "Desde cuándo el artículo ya no está en el flujo. Vacío mientras esté."
@@ -9394,6 +10660,11 @@ msgstr "Saltar el mapa"
 msgid "Skip to main content"
 msgstr "Saltar al contenido principal"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "skipped"
+msgstr "omitidos"
+
 #: apps/catalog/templates/catalog/product.html apps/manager/fitment_shop_views.py
 #: apps/manager/product_views.py apps/manager/templates/manager/platform/product.html
 #: apps/manager/templates/manager/shop/order.html themes/ride/templates/catalog/product.html
@@ -9416,6 +10687,22 @@ msgid ""
 msgstr ""
 "Solo carrusel con cambio automático: cuánto tiempo permanece una diapositiva, en milisegundos, "
 "entre 3000 y 20000. Ejemplo: 6000 son seis segundos."
+
+#: apps/manager/country_names.py
+msgid "Slovakia"
+msgstr "Eslovaquia"
+
+#: apps/manager/country_names.py
+msgid "Slovenia"
+msgstr "Eslovenia"
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Small consignments"
+msgstr "Envíos pequeños"
+
+#: apps/manager/config_views.py
+msgid "Small-business / flat-rate scheme (no VAT charged)"
+msgstr "Régimen de pequeña empresa / tarifa plana (sin IVA)"
 
 #: apps/manager/trust_views.py
 msgid "Smallest gap between two orders"
@@ -9493,6 +10780,15 @@ msgstr "Resuelve los puntos anteriores para continuar."
 msgid "Solve the points above to place the order."
 msgstr "Resuelve los puntos anteriores para confirmar el pedido."
 
+#: apps/accounts/templates/email/accounts/password_reset/body.html
+#: apps/accounts/templates/email/accounts/password_reset/body.txt
+msgid ""
+"Someone asked to reset the password of your account. If it was you, open the link below within "
+"%(expires_minutes)s minutes and choose a new one."
+msgstr ""
+"Alguien ha pedido restablecer la contraseña de tu cuenta. Si fuiste tú, abre el enlace de abajo en"
+" los próximos %(expires_minutes)s minutos y elige una nueva."
+
 #: apps/vendors/templates/email/vendors/application_exists/body.html
 #: apps/vendors/templates/email/vendors/application_exists/body.txt
 msgid ""
@@ -9514,6 +10810,10 @@ msgstr ""
 "con nosotros. Para continuar, abra este enlace, confirme su dirección de correo electrónico y "
 "elija una contraseña."
 
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "Something is still missing. Fix the items marked as missing."
+msgstr "Aún falta algo. Corrija los puntos marcados como faltantes."
+
 #: themes/base/templates/500.html themes/ride/templates/500.html
 msgid "Something went wrong"
 msgstr "Algo ha salido mal"
@@ -9525,6 +10825,19 @@ msgstr "origen"
 #: apps/manager/event_image_form.py
 msgid "Source address"
 msgstr "Dirección de la fuente"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Sources that could not be read"
+msgstr "Fuentes que no se pudieron leer"
+
+#: apps/manager/country_names.py
+msgid "Spain"
+msgstr "España"
+
+#: apps/tax/models.py
+msgid "Special status, handled by an explicit tax engine rule"
+msgstr "Estatus especial, tratado por una regla explícita del motor fiscal"
 
 #: apps/orders/templates/orders/_legal_boxes.html themes/ride/templates/orders/_legal_boxes.html
 msgid "Specific approval of onerous clauses (articles 1341 and 1342 of the Italian Civil Code)"
@@ -9560,9 +10873,22 @@ msgstr ""
 "Solo para el personal: el número de usuario del vendedor en el sistema antiguo, que se conserva "
 "para vincular los datos migrados. Déjelo como está."
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Stale review items"
+msgstr "Elementos de revisión obsoletos"
+
+#: apps/tax/models.py
+msgid "Standard"
+msgstr "General"
+
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid "Standard clause on applicable law and court"
 msgstr "Cláusula tipo sobre legislación aplicable y tribunal competente"
+
+#: apps/manager/config_views.py
+msgid "Standard VAT regime"
+msgstr "Régimen general de IVA"
 
 #: apps/manager/trust_views.py
 msgid "Stars from which a review is shown"
@@ -9617,7 +10943,7 @@ msgstr "Estadísticas"
 
 #: apps/catalog/templates/catalog/admin/rendition_monitor.html apps/manager/fitment_forms.py
 #: apps/manager/fitment_views.py apps/manager/product_views.py
-#: apps/manager/templates/manager/amendment.html
+#: apps/manager/templates/manager/amendment.html apps/manager/templates/manager/platform/config.html
 #: apps/manager/templates/manager/platform/fitment_node.html
 #: apps/manager/templates/manager/platform/notice_detail.html
 #: apps/manager/templates/manager/platform/notices.html
@@ -9754,9 +11080,18 @@ msgstr "Resumen"
 msgid "Sunday"
 msgstr "Domingo"
 
+#: apps/tax/models.py
+msgid "Super-reduced"
+msgstr "Superreducido"
+
 #: apps/orders/models.py
 msgid "Superseded"
 msgstr "Sustituido"
+
+#: apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/templates/manager/platform/ingest_sources.html
+msgid "Supplier sources"
+msgstr "Fuentes de proveedores"
 
 #: apps/orders/customer_views.py
 msgid "Support changed this cart after sending the link. Use the newest link we emailed you."
@@ -9764,9 +11099,38 @@ msgstr ""
 "Soporte ha cambiado este carrito después de enviar el enlace. Usa el enlace más reciente que te "
 "enviamos por correo."
 
+#: apps/manager/config_forms.py
+msgid "Support email"
+msgstr "Correo de soporte"
+
+#: apps/manager/regime_forms.py
+msgid "Supporting document"
+msgstr "Documento justificativo"
+
 #: apps/manager/templates/manager/platform/notice_detail.html
 msgid "Suspected criminal offence (DSA article 18)"
 msgstr "Sospecha de infracción penal (artículo 18 del DSA)"
+
+#: apps/manager/country_names.py
+msgid "Sweden"
+msgstr "Suecia"
+
+#: apps/compliance/models.py
+msgid ""
+"Swiss francs for one euro, as published by the Swiss tax administration for the period, for "
+"example 0.94."
+msgstr ""
+"Francos suizos por un euro, según los publica la administración tributaria suiza para el periodo, "
+"por ejemplo 0,94."
+
+#: apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Swiss small consignments"
+msgstr "Envíos pequeños a Suiza"
+
+#: apps/compliance/templates/email/compliance/swiss_counter_alert/subject.txt
+msgid "Swiss small consignments at %(level)s%% of the yearly limit (%(year)s)"
+msgstr "Envíos pequeños a Suiza al %(level)s%% del límite anual (%(year)s)"
 
 #: apps/manager/templates/manager/layout.html
 msgid "Switch"
@@ -9776,9 +11140,23 @@ msgstr "Cambiar"
 msgid "Switch names by language"
 msgstr "Cambiar los nombres por idioma"
 
+#: apps/events/panels.py
+msgid ""
+"Tag the event with the vehicles it is for. Visitors whose garage matches see a badge. Leave it "
+"empty for an event for everyone. Edit the tags on the page in the original language: translations "
+"follow it."
+msgstr ""
+"Indique los vehículos a los que va dirigido el evento. Los visitantes cuyo garaje coincida verán "
+"una insignia. Déjela vacía para un evento abierto a todos. Edite los vehículos en la página del "
+"idioma original: las traducciones la siguen."
+
 #: apps/manager/forms.py
 msgid "Tagline"
 msgstr "Eslogan"
+
+#: apps/manager/config_views.py
+msgid "Tax position"
+msgstr "Situación fiscal"
 
 #: apps/seo/site_links.py
 msgid "Technical admin (Django)"
@@ -9816,6 +11194,10 @@ msgstr ""
 "Explique a los compradores hasta cuándo y cómo pueden cancelar un pedido, por ejemplo «antes de "
 "que el paquete se entregue al transportista». Los compradores lo leen en su tienda antes de pedir."
 
+#: apps/manager/regime_forms.py
+msgid "Tell our staff why the regime changes. Optional."
+msgstr "Explique a nuestro personal por qué cambia el régimen. Opcional."
+
 #: apps/vendors/templates/vendors/apply/form.html
 msgid ""
 "Tell us who you are and the name of your business. We send you an email to confirm your address; "
@@ -9829,6 +11211,10 @@ msgstr ""
 #: apps/compliance/forms.py
 msgid "Tell us why you think the content is illegal. Required."
 msgstr "Díganos por qué considera que el contenido es ilegal. Obligatorio."
+
+#: apps/accounts/templates/accounts/password/reset_request.html
+msgid "Tell us your email address and we send you a link to choose a new password."
+msgstr "Dinos tu dirección de correo y te enviamos un enlace para elegir una nueva contraseña."
 
 #: apps/manager/sections.py apps/manager/site_map.py
 msgid "Termination notice"
@@ -9895,6 +11281,10 @@ msgstr ""
 "La fecha es demasiado próxima: el preaviso es de al menos 30 días, salvo que se aplique una "
 "excepción."
 
+#: apps/manager/slug_views.py
+msgid "That is already the address of your shop."
+msgstr "Esa ya es la dirección de su tienda."
+
 #: apps/compliance/views.py
 msgid "That part does not belong to this order."
 msgstr "Esa parte no pertenece a este pedido."
@@ -9949,6 +11339,18 @@ msgstr ""
 msgid "The address of the item in the supplier's feed. It identifies the item in that feed."
 msgstr "La dirección del artículo en el flujo del proveedor. Identifica el artículo en ese flujo."
 
+#: apps/manager/slug_views.py
+msgid "The address of your shop is changed."
+msgstr "La dirección de su tienda ha sido cambiada."
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid ""
+"The address of your shop page. Change it with care: links and bookmarks to the old address are "
+"forwarded to the new one, but the old address can never be used again."
+msgstr ""
+"La dirección de la página de su tienda. Cámbiela con cuidado: los enlaces y favoritos a la "
+"dirección antigua se redirigen a la nueva, pero la dirección antigua no podrá usarse nunca más."
+
 #: apps/ingest/models.py
 msgid "The address that answered."
 msgstr "La dirección que respondió."
@@ -9989,9 +11391,17 @@ msgstr ""
 "La dirección que indicó al hacer el pedido. Demuestra que el pedido es suyo y a ella se envía la "
 "confirmación de su desistimiento. Obligatorio."
 
+#: apps/accounts/password_reset_forms.py
+msgid "The address you signed up with. If we know it, we send you a link there."
+msgstr "La dirección con la que te registraste. Si la conocemos, te enviamos allí un enlace."
+
 #: apps/manager/stray_views.py
 msgid "The alert is closed. Support gets no more reminders."
 msgstr "La alerta está cerrada. Soporte no recibirá más recordatorios."
+
+#: apps/ingest/models.py
+msgid "The answer of the provider, as it came."
+msgstr "La respuesta del proveedor, tal como llegó."
 
 #: apps/ingest/models.py
 msgid "The answer, e.g. 404."
@@ -10079,6 +11489,10 @@ msgstr ""
 "El título grande en la parte superior de la página, de hasta 120 caracteres. Obligatorio: sin él "
 "no se puede guardar el banner."
 
+#: apps/events/services.py
+msgid "The body is nested too deeply."
+msgstr "El contenido tiene demasiados niveles anidados."
+
 #: apps/catalog/taxonomy.py
 msgid ""
 "The brand as customers know it; it is the same in every language. Names that differ only in case, "
@@ -10120,6 +11534,14 @@ msgid ""
 msgstr ""
 "El sitio web propio de la marca, una dirección https. Se enlaza desde la página de la marca y se "
 "comunica a los buscadores. Ejemplo: https://acme.example/."
+
+#: apps/catalog/bundles.py
+msgid "The bundle product these terms belong to. It must be of kind bundle."
+msgstr "El producto paquete al que se refieren estas condiciones. Debe ser de tipo paquete."
+
+#: apps/catalog/bundles.py
+msgid "The bundle this product is part of."
+msgstr "El paquete del que forma parte este producto."
 
 #: apps/cms/blocks.py
 msgid "The button visitors click. Required."
@@ -10237,6 +11659,10 @@ msgid "The check could not be reached. Save is off until it works again."
 msgstr ""
 "No se puede acceder a la comprobación. El guardado sigue desactivado hasta que vuelva a funcionar."
 
+#: apps/ingest/onboarding.py
+msgid "The checklist is not met: %(missing)s."
+msgstr "La lista de comprobación no se cumple: %(missing)s."
+
 #: apps/vendors/models.py
 msgid ""
 "The city of the court that decides disputes with business buyers. Empty means the court of your "
@@ -10289,6 +11715,10 @@ msgid ""
 msgstr ""
 "La paleta de colores de todo el sitio. Déjala vacía para usar los colores del tema (Rojo para "
 "ride)."
+
+#: apps/ingest/onboarding.py
+msgid "The columns for the SKU and the title are mapped"
+msgstr "Las columnas de SKU y título están asignadas"
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -10352,6 +11782,11 @@ msgstr ""
 #: apps/vendors/models.py
 msgid "The contract version that was accepted."
 msgstr "La versión del contrato que se aceptó."
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "The counter has no rate data for this year yet. Ask a developer to add it."
+msgstr ""
+"El contador aún no tiene los datos de tipos para este año. Pida a un desarrollador que los añada."
 
 #: apps/shipping/models.py
 msgid ""
@@ -10480,6 +11915,14 @@ msgstr ""
 msgid "The court for any dispute is the one of your own place of residence."
 msgstr "Para cualquier controversia, el tribunal competente es el de tu lugar de residencia."
 
+#: apps/orders/legal.py
+msgid "the court of the seat of %(operator)s"
+msgstr "el tribunal de la sede de %(operator)s"
+
+#: apps/orders/legal.py
+msgid "the court of your own place of residence"
+msgstr "el tribunal de tu propio lugar de residencia"
+
 #: apps/manager/forms.py apps/vendors/models.py
 msgid "The customer"
 msgstr "El cliente"
@@ -10606,6 +12049,10 @@ msgstr ""
 "El día a partir del cual rige este texto, por ejemplo 2026-12-01. No puede ser anterior a la fecha"
 " de la versión anterior. Obligatorio."
 
+#: apps/ingest/onboarding.py
+msgid "The decimal separator is a comma or a point."
+msgstr "El separador decimal es la coma o el punto."
+
 #: apps/manager/notice_views.py
 msgid "The decision is recorded and the notifier is told."
 msgstr "La decisión queda registrada y se informa al notificante."
@@ -10623,9 +12070,25 @@ msgid "The destination country, as a two-letter code such as 'IT'. Each country 
 msgstr ""
 "El país de destino, como código de dos letras, por ejemplo «IT». Cada país tiene una sola fila."
 
+#: apps/catalog/bundles.py
+msgid "The discount ends at this time. Empty: no end."
+msgstr "El descuento termina en este momento. Vacío: sin final."
+
+#: apps/catalog/bundles.py
+msgid "The discount must end after it starts."
+msgstr "El descuento debe terminar después de empezar."
+
+#: apps/catalog/bundles.py
+msgid "The discount starts at this time. Empty: no start."
+msgstr "El descuento empieza en este momento. Vacío: sin inicio."
+
 #: apps/manager/amendment_views.py
 msgid "The draft is discarded. Nothing changed in the order."
 msgstr "El borrador se ha descartado. No ha cambiado nada en el pedido."
+
+#: apps/ingest/models.py
+msgid "The draft this text was written for."
+msgstr "El borrador para el que se escribió este texto."
 
 #: apps/events/models.py
 msgid ""
@@ -10670,9 +12133,37 @@ msgstr "La fecha de fin no puede ser anterior a la fecha de inicio."
 msgid "The event"
 msgstr "El evento"
 
+#: apps/events/services.py
+msgid "The event already has a translation in this language."
+msgstr "El evento ya tiene una traducción en este idioma."
+
+#: apps/events/services.py
+msgid "The event is already awaiting review."
+msgstr "El evento ya está pendiente de revisión."
+
+#: apps/events/services.py
+msgid "The event is already cancelled."
+msgstr "El evento ya está cancelado."
+
+#: apps/events/services.py
+msgid "The event is already hidden."
+msgstr "El evento ya está oculto."
+
+#: apps/events/services.py
+msgid "The event is already written in this language."
+msgstr "El evento ya está escrito en este idioma."
+
+#: apps/events/services.py
+msgid "The event is awaiting review and cannot be edited."
+msgstr "El evento está pendiente de revisión y no puede editarse."
+
 #: apps/manager/event_views.py
 msgid "The event is cancelled. Its page shows a cancellation."
 msgstr "El evento está cancelado. Su página muestra la cancelación."
+
+#: apps/events/services.py
+msgid "The event is not hidden."
+msgstr "El evento no está oculto."
 
 #: apps/manager/event_views.py
 msgid "The event is saved as a draft. Submit it when it is ready."
@@ -10693,6 +12184,14 @@ msgid ""
 msgstr ""
 "Los eventos de %(vendor)s: promociones, ferias y reuniones. Un evento nuevo se revisa antes de "
 "publicarse."
+
+#: apps/cms/services.py
+msgid "The expiry date must be after the go-live date."
+msgstr "La fecha de caducidad debe ser posterior a la fecha de publicación."
+
+#: apps/cms/services.py
+msgid "The expiry date must be in the future."
+msgstr "La fecha de caducidad debe estar en el futuro."
 
 #: apps/manager/templates/manager/shop/money_transactions.html
 msgid ""
@@ -10733,6 +12232,14 @@ msgstr ""
 msgid "The fields this change sets, as true flags."
 msgstr "Los campos que establece este cambio, como indicadores verdaderos."
 
+#: apps/manager/ingest_views.py
+msgid "The file has no columns."
+msgstr "El archivo no tiene columnas."
+
+#: apps/manager/ingest_views.py
+msgid "The file is larger than the allowed size."
+msgstr "El archivo supera el tamaño permitido."
+
 #: apps/manager/event_forms.py
 msgid "The first day of an all-day event."
 msgstr "El primer día de un evento de todo el día."
@@ -10740,6 +12247,10 @@ msgstr "El primer día de un evento de todo el día."
 #: apps/events/models.py
 msgid "The first day of an all-day event. Required when 'All day' is ticked."
 msgstr "El primer día de un evento de todo el día. Obligatorio cuando «Todo el día» está marcado."
+
+#: apps/manager/regime_forms.py
+msgid "The first day on which the new regime applies. Required."
+msgstr "El primer día en que se aplica el nuevo régimen. Obligatorio."
 
 #: apps/manager/forms.py
 msgid "The first day on which the shop is closed. Required."
@@ -10752,6 +12263,14 @@ msgid ""
 msgstr ""
 "La categoría fiscal de esta línea no se registró cuando se vendió, por lo que su impuesto no puede"
 " volver a determinarse; la línea solo puede reducirse o eliminarse."
+
+#: apps/manager/regime_forms.py
+msgid ""
+"The fiscal regime you will declare on invoices. Leave it unchanged unless the new VAT regime needs"
+" another one, for example when you leave the flat-rate scheme."
+msgstr ""
+"El régimen fiscal que declarará en las facturas. Déjelo sin cambios salvo que el nuevo régimen de "
+"IVA exija otro, por ejemplo al salir del régimen de tarifa plana."
 
 #: apps/manager/fitment_shop_views.py
 msgid "The fitment is added to the selected products."
@@ -10768,6 +12287,10 @@ msgid ""
 msgstr ""
 "La parte fija de la comisión de reembolso en EUR, que se suma al coste real del proveedor de pagos"
 " y se redondea por exceso al euro entero. El plan de un vendedor puede fijar un importe propio."
+
+#: apps/cms/footer_forms.py
+msgid "The footer shows at most four widget columns for each language (%(code)s)."
+msgstr "El pie de página muestra como máximo cuatro columnas de widgets por idioma (%(code)s)."
 
 #: themes/base/templates/403_csrf.html
 msgid "The form was sent from an old or expired page. Go back, reload the page and send it again."
@@ -10977,6 +12500,15 @@ msgstr ""
 "El elemento junto al que colocar este. Déjelo vacío para colocarlo en el nivel superior de la "
 "lista."
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid ""
+"The items are held for you until %(deadline)s. After that time the items are released and the "
+"order may be cancelled."
+msgstr ""
+"Los artículos están reservados para ti hasta el %(deadline)s. Transcurrido ese plazo, los "
+"artículos se liberan y el pedido puede cancelarse."
+
 #: apps/ingest/models.py
 msgid ""
 "The kind of catalogue object this term stands for. Leave it empty when the term stands for a plain"
@@ -10996,6 +12528,10 @@ msgstr ""
 #: apps/vendors/models.py
 msgid "The language of the text that was shown when the contract was accepted."
 msgstr "El idioma del texto que se mostró en el momento de aceptar el contrato."
+
+#: apps/ingest/models.py
+msgid "The language of the text."
+msgstr "El idioma del texto."
 
 #: apps/manager/event_forms.py
 msgid "The language of the translation. Required."
@@ -11117,6 +12653,16 @@ msgstr ""
 "La última parte de la dirección web en este idioma, por ejemplo «bolsos-verano». Obligatorio: use "
 "letras minúsculas, dígitos y guiones sencillos. Debe ser distinta de las demás del mismo nivel."
 
+#: apps/manager/forms.py
+msgid ""
+"The last part of your shop's web address: lowercase letters, digits and hyphens. The old address "
+"keeps working and forwards visitors to the new one, but you cannot go back to an address you have "
+"used before. Required."
+msgstr ""
+"La última parte de la dirección web de su tienda: letras minúsculas, cifras y guiones. La "
+"dirección antigua sigue funcionando y redirige a los visitantes a la nueva, pero no puede volver a"
+" una dirección que ya haya usado. Obligatorio."
+
 #: apps/events/models.py
 msgid "The last time a change that matters to calendars was published. The platform fills it in."
 msgstr ""
@@ -11195,6 +12741,10 @@ msgstr ""
 msgid "The link goes to"
 msgstr "El enlace se envía a"
 
+#: apps/accounts/templates/accounts/password/reset_invalid.html
+msgid "The link has expired or was already used. Ask for a new one."
+msgstr "El enlace ha caducado o ya se usó. Pide uno nuevo."
+
 #: apps/vendors/templates/vendors/apply/invalid.html
 msgid ""
 "The link has expired, was already used, or does not belong to a pending application. Open the link"
@@ -11270,6 +12820,18 @@ msgstr ""
 "Los enlaces del menú, en el orden en que aparecen. Añada una página de este sitio o un enlace a "
 "otro sitio web. Si no añade ninguno, el menú queda vacío."
 
+#: apps/manager/templates/manager/platform/config.html
+msgid ""
+"The list of countries where a vendor may be based holds countries outside the EU: "
+"%(stray_countries)s. They are not accepted. A platform owner should remove them."
+msgstr ""
+"La lista de países donde un vendedor puede estar establecido contiene países fuera de la UE: "
+"%(stray_countries)s. No se aceptan. El titular de la plataforma debe eliminarlos."
+
+#: apps/catalog/bundles.py
+msgid "The list price must be above 0.00."
+msgstr "El precio de lista debe ser superior a 0,00."
+
 #: apps/catalog/models.py
 msgid "The longest side of the packed product in centimetres, for example 30. Optional."
 msgstr "El lado más largo del producto embalado en centímetros, por ejemplo 30. Opcional."
@@ -11317,6 +12879,19 @@ msgstr "La dirección postal del fabricante, con calle, ciudad y país."
 #: apps/events/templates/events/admin/map_picker_panel.html
 msgid "The map shows the typed point."
 msgstr "El mapa muestra el punto escrito."
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "The mapping belongs to the vendor: it applies to all of this vendor's sources."
+msgstr "La asignación pertenece al vendedor: se aplica a todas las fuentes de este vendedor."
+
+#: apps/manager/ingest_views.py
+msgid ""
+"The mapping is saved. The sample is not kept: choose the file again on this page and read it to "
+"confirm the mapping."
+msgstr ""
+"La asociación está guardada. La muestra no se conserva: elija de nuevo el archivo en esta página y"
+" léalo para confirmar la asociación."
 
 #: apps/compliance/models.py
 msgid ""
@@ -11528,6 +13103,10 @@ msgstr ""
 "La nueva dirección en este sitio, por ejemplo /it/. Nunca otro sitio web. Rellénelo solo cuando el"
 " destino sea una ruta."
 
+#: apps/manager/config_views.py
+msgid "The new configuration version is saved."
+msgstr "La nueva versión de la configuración está guardada."
+
 #: apps/orders/amendment_engine.py
 msgid "the new delivery time is not known, so it cannot be shown to be comparable to the old one"
 msgstr ""
@@ -11549,6 +13128,14 @@ msgstr "La nueva versión de las reglas de confianza está guardada."
 #: apps/manager/trust_forms.py
 msgid "The new version starts then and the one in force ends. Not in the past."
 msgstr "La nueva versión empieza entonces y la que está en vigor termina. No en el pasado."
+
+#: apps/manager/config_forms.py
+msgid ""
+"The new version starts then and the one in force ends; it is never edited. A start in the past "
+"needs a reason."
+msgstr ""
+"La nueva versión empieza entonces y la que está en vigor termina; nunca se modifica. Un inicio en "
+"el pasado necesita un motivo."
 
 #: apps/manager/fitment_views.py
 msgid "The node is added."
@@ -11681,6 +13268,14 @@ msgstr ""
 "La apertura de la página, construida con bloques: explique por qué un vendedor debería unirse a "
 "ustedes. Si no añade ninguno, la página empieza con los planes."
 
+#: apps/cms/templates/cms/blocks/commission_terms.html
+msgid ""
+"The operator of this marketplace sets the commission on each sale and any plan fee. The figures "
+"that apply to you are in the contract you accept before you start selling."
+msgstr ""
+"El operador de este marketplace fija la comisión de cada venta y la cuota del plan, si la hay. Las"
+" cifras que se aplican a ti figuran en el contrato que aceptas antes de empezar a vender."
+
 #: apps/orders/amendment_engine.py
 msgid "The order already has a line %(key)r."
 msgstr "El pedido ya tiene una línea %(key)r."
@@ -11720,14 +13315,6 @@ msgid ""
 msgstr ""
 "El orden de las versiones: los números más bajos van primero, por ejemplo 1, 2, 3. Deje 0 para "
 "mantener el orden en que se añadieron."
-
-#: apps/orders/tz.py
-msgid ""
-"The order records still compute their retention dates in %(zone)s, so the business time zone must "
-"stay %(zone)s until a developer updates them (ORD.41)."
-msgstr ""
-"Los datos de los pedidos aún calculan sus fechas de conservación en %(zone)s, así que la zona "
-"horaria del negocio debe seguir siendo %(zone)s hasta que un desarrollador los actualice (ORD.41)."
 
 #: apps/manager/views.py
 msgid "The order was updated."
@@ -11825,6 +13412,16 @@ msgstr "la clave de acceso (passkey) no ha sido aceptada"
 msgid "The password or the authentication code is not correct."
 msgstr "La contraseña o el código de autenticación no es correcto."
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid ""
+"The payment for order %(order_number)s was not completed and the order is still waiting for "
+"payment. If your bank shows a pending amount, it is a temporary hold that is released "
+"automatically."
+msgstr ""
+"El pago del pedido %(order_number)s no se ha completado y el pedido sigue pendiente de pago. Si tu"
+" banco muestra un importe pendiente, es una retención temporal que se libera automáticamente."
+
 #: apps/orders/templates/orders/confirmation.html themes/ride/templates/orders/confirmation.html
 msgid "The payment form could not be loaded. Please reload this page in a moment."
 msgstr "No se ha podido cargar el formulario de pago. Vuelve a cargar la página en un momento."
@@ -11851,6 +13448,14 @@ msgstr ""
 #: apps/compliance/views.py
 msgid "The PDF is not available right now. Please try again later."
 msgstr "El PDF no está disponible en este momento. Inténtalo más tarde."
+
+#: apps/catalog/bundles.py
+msgid ""
+"The percentage (above 0 up to 100) or the amount in EUR (above 0.00, below the list price). Set "
+"together with the discount type."
+msgstr ""
+"El porcentaje (por encima de 0 hasta 100) o el importe en EUR (por encima de 0,00 y por debajo del"
+" precio de lista). Se fija junto con el tipo de descuento."
 
 #: apps/compliance/models.py
 msgid ""
@@ -12053,6 +13658,10 @@ msgstr ""
 "El precio de una entrada en euros. Si lo dejas vacío, no se muestra ningún precio. Para entrada "
 "gratuita, marca en cambio «Entrada gratuita»."
 
+#: apps/catalog/bundles.py
+msgid "The price of the whole bundle before any discount, above 0.00. Required."
+msgstr "El precio de todo el paquete antes de cualquier descuento, por encima de 0,00. Obligatorio."
+
 #: apps/orders/templates/email/orders/staff_draft_link/body.html
 #: apps/orders/templates/email/orders/staff_draft_link/body.txt
 msgid ""
@@ -12143,6 +13752,19 @@ msgstr "No se pudo duplicar el perfil."
 msgid "The profile is deleted for good. This cannot be undone."
 msgstr "El perfil se elimina para siempre. No se puede deshacer."
 
+#: apps/orders/ui/present.py
+msgid "The province does not match the postcode of the delivery address. Correct one of them."
+msgstr ""
+"La provincia no coincide con el código postal de la dirección de entrega. Corrige uno de los dos."
+
+#: apps/orders/amendments.py
+msgid ""
+"The province of the new address does not match its postcode, so the address cannot be changed to "
+"it."
+msgstr ""
+"La provincia de la nueva dirección no coincide con su código postal, por lo que la dirección no se"
+" puede cambiar."
+
 #: apps/orders/ui/forms.py
 msgid "The province or state, where your country uses one. Optional."
 msgstr "La provincia o el estado, si tu país utiliza uno. Opcional."
@@ -12159,6 +13781,14 @@ msgid ""
 msgstr ""
 "El id público del contenido, tal como aparece en el Manager (un código largo con letras, números y"
 " guiones)."
+
+#: apps/catalog/bundle_services.py apps/catalog/bundles.py
+msgid "The quantity must be at least 1."
+msgstr "La cantidad debe ser al menos 1."
+
+#: apps/orders/simulator_views.py
+msgid "The quantity of one item must be 1 to %(max)d, summing repeated lines."
+msgstr "La cantidad de un artículo debe estar entre 1 y %(max)d, sumando las líneas repetidas."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -12253,9 +13883,17 @@ msgstr "No se ha podido entender la solicitud. Comprueba la dirección e intént
 msgid "The request failed."
 msgstr "La solicitud ha fallado."
 
+#: apps/manager/regime_views.py
+msgid "The request is sent. Our staff will review it."
+msgstr "La solicitud está enviada. Nuestro personal la revisará."
+
 #: apps/orders/ui/views.py
 msgid "The request is too large."
 msgstr "La solicitud es demasiado grande."
+
+#: apps/manager/regime_views.py
+msgid "The request is withdrawn."
+msgstr "La solicitud está retirada."
 
 #: apps/orders/customer_views.py
 msgid ""
@@ -12313,6 +13951,22 @@ msgstr "El informe de la ejecución, en texto sin formato."
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid "The sales terms of %(vendor)s. Buyers read them before they pay."
 msgstr "Las condiciones de venta de %(vendor)s. Los compradores las leen antes de pagar."
+
+#: apps/manager/templates/manager/platform/ingest_source.html
+msgid "The sample is not kept. Choose the file again each time you read it."
+msgstr "La muestra no se conserva. Elija de nuevo el archivo cada vez que lo lea."
+
+#: apps/manager/templates/manager/platform/ingest_source_mapping.html
+msgid "The sample is not kept. Choose the file again to list its columns."
+msgstr "La muestra no se conserva. Elija de nuevo el archivo para listar sus columnas."
+
+#: apps/manager/ingest_views.py
+msgid "The sample is not kept. Choose the file again."
+msgstr "La muestra no se conserva. Elija de nuevo el archivo."
+
+#: apps/manager/ingest_views.py
+msgid "The sample was read again with the current mapping."
+msgstr "La muestra se volvió a leer con la asignación actual."
 
 #: apps/manager/fitment_views.py
 msgid "The scheme is updated."
@@ -12477,6 +14131,14 @@ msgstr ""
 "El nombre de la tienda que ven sus clientes, por ejemplo «Cerámicas Rossi». Obligatorio: sin "
 "nombre no se puede mostrar la tienda."
 
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid ""
+"The shop page and its products move to the new address. The old address forwards to it "
+"permanently."
+msgstr ""
+"La página de la tienda y sus productos pasan a la nueva dirección. La dirección antigua redirige a"
+" ella de forma permanente."
+
 #: apps/events/models.py
 msgid ""
 "The shop that organises the event. Leave it empty for an event of the platform itself, which only "
@@ -12560,6 +14222,34 @@ msgstr ""
 "La única dirección de contacto para las autoridades. La ley (artículo 11 del DSA) exige una; se "
 "publica en la página pública de contacto."
 
+#: apps/accounts/templates/email/accounts/service_notice/subject.txt
+msgid "The site has changed"
+msgstr "El sitio ha cambiado"
+
+#: apps/accounts/templates/email/accounts/activation_link/body.html
+#: apps/accounts/templates/email/accounts/activation_link/body.txt
+msgid ""
+"The site has changed and your account needs a new password. Open the link below within "
+"%(expires_hours)s hours and choose one."
+msgstr ""
+"El sitio ha cambiado y tu cuenta necesita una nueva contraseña. Abre el enlace de abajo en un "
+"plazo de %(expires_hours)s horas y elige una."
+
+#: apps/accounts/templates/email/accounts/service_notice/body.html
+#: apps/accounts/templates/email/accounts/service_notice/body.txt
+msgid ""
+"The site has changed. Your account is still here, but you need to set a new password before you "
+"sign in again. Go to the sign-in page, choose \"Forgot password\" and we will send you a link at "
+"once."
+msgstr ""
+"El sitio ha cambiado. Tu cuenta sigue ahí, pero debes definir una nueva contraseña antes de volver"
+" a iniciar sesión. Ve a la página de acceso, elige «Contraseña olvidada» y te enviaremos un enlace"
+" enseguida."
+
+#: apps/accounts/templates/email/accounts/activation_link/subject.txt
+msgid "The site has changed: set a new password for your account"
+msgstr "El sitio ha cambiado: define una nueva contraseña para tu cuenta"
+
 #: apps/seo/admin_views.py
 msgid "The site these settings belong to; each site has its own switch."
 msgstr "El sitio al que pertenecen estos ajustes; cada sitio tiene su propio interruptor."
@@ -12579,6 +14269,21 @@ msgid ""
 msgstr ""
 "El slug '%(slug)s' está reservado para las páginas de ayuda del sitio y no puede usarse para una "
 "página situada directamente bajo la página de inicio. Elige otro slug."
+
+#: apps/ingest/onboarding.py
+msgid "The source is active"
+msgstr "La fuente está activa"
+
+#: apps/manager/ingest_views.py
+msgid "The source is active. Runs stay dry until writing is enabled."
+msgstr ""
+"La fuente está activa. Las ejecuciones siguen siendo de prueba hasta que se habilite la "
+"escritura.La fuente está activa. Las ejecuciones siguen siendo de prueba hasta que se habilite la "
+"escritura."
+
+#: apps/manager/ingest_views.py
+msgid "The source is created. It stays inactive until the checklist is met."
+msgstr "La fuente está creada. Sigue inactiva hasta que se cumpla la lista de comprobación."
 
 #: apps/shipping/models.py
 msgid "The special area this treatment is for. A method has one treatment per area."
@@ -12689,6 +14394,10 @@ msgstr ""
 #: apps/shipping/models.py
 msgid "The surcharge: an amount without VAT for a fixed or per-kg surcharge, or a percentage."
 msgstr "El suplemento: un importe sin IVA para un suplemento fijo o por kg, o un porcentaje."
+
+#: apps/compliance/models.py
+msgid "The Swiss import VAT percentage, for example 8.1 for 8.1%."
+msgstr "El porcentaje del IVA suizo de importación, por ejemplo 8.1 para el 8,1 %."
 
 #: apps/orders/amendment_engine.py
 msgid "The tax of the increase of line %(sku)s is not known."
@@ -12861,9 +14570,17 @@ msgstr "La traducción"
 msgid "The translation is saved as a draft. Submit it when it is ready."
 msgstr "La traducción se ha guardado como borrador. Envíela cuando esté lista."
 
+#: apps/accounts/password_reset_forms.py
+msgid "The two passwords are not the same."
+msgstr "Las dos contraseñas no coinciden."
+
 #: apps/vendors/views.py
 msgid "The two passwords do not match."
 msgstr "Las dos contraseñas no coinciden."
+
+#: apps/ingest/onboarding.py
+msgid "The type of file is one we can read"
+msgstr "El tipo de archivo es uno que sabemos leer"
 
 #: apps/catalog/attributes.py
 msgid ""
@@ -12876,6 +14593,14 @@ msgstr ""
 #: apps/orders/amendment_engine.py
 msgid "The unit price must be an amount above zero, in cents."
 msgstr "El precio unitario debe ser un importe superior a cero, en céntimos."
+
+#: apps/catalog/bundles.py
+msgid "The usage limit must be above 0."
+msgstr "El límite de uso debe ser superior a 0."
+
+#: apps/catalog/bundles.py
+msgid "The usage limit per customer must be above 0."
+msgstr "El límite de uso por cliente debe ser superior a 0."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -12919,6 +14644,10 @@ msgstr ""
 msgid "The VAT regime this note belongs to."
 msgstr "El régimen de IVA al que pertenece esta nota."
 
+#: apps/manager/regime_forms.py
+msgid "The VAT regime you ask to apply from the date below. Required."
+msgstr "El régimen de IVA que solicita aplicar desde la fecha indicada abajo. Obligatorio."
+
 #: apps/catalog/models.py
 msgid ""
 "The VAT treatment of the product: Standard rate for most goods, Reduced rate for goods that "
@@ -12928,6 +14657,10 @@ msgstr ""
 "El tratamiento de IVA del producto: Tipo general para la mayoría de los bienes, Tipo reducido para"
 " los bienes que cumplen los requisitos, Libros para los libros con el régimen especial. Si no está"
 " seguro de cuál se aplica, consulte a su asesor fiscal."
+
+#: apps/ingest/onboarding.py
+msgid "The vendor is active"
+msgstr "El vendedor está activo"
 
 #: apps/manager/templates/manager/platform/termination_detail.html
 msgid "The vendor is closed. %(count)s open orders and its payouts wait for review."
@@ -12980,6 +14713,10 @@ msgid "The vendor this consent belongs to."
 msgstr "El vendedor al que pertenece este consentimiento."
 
 #: apps/vendors/models.py
+msgid "The vendor this session policy belongs to."
+msgstr "El vendedor al que pertenece esta política de sesión."
+
+#: apps/vendors/models.py
 msgid "The vendor this setting applies to."
 msgstr "El vendedor al que se aplica este ajuste."
 
@@ -13009,6 +14746,15 @@ msgstr ""
 "Los productos más recientes del vendedor que se muestran después de la historia; con 0 no se "
 "muestra ninguno."
 
+#: apps/vendors/models.py
+msgid ""
+"The vendor's tightening of the platform session policy: shorter passkey-window timers and actions "
+"moved to a stricter group. Empty means the platform policy."
+msgstr ""
+"El endurecimiento por parte del vendedor de la política de sesión de la plataforma: temporizadores"
+" más cortos para la ventana de clave de acceso (passkey) y acciones trasladadas a un grupo más "
+"estricto. Vacía significa la política de la plataforma."
+
 #: apps/accounts/decorators.py apps/compliance/views.py apps/orders/ui/views.py
 msgid "The verification failed. Please reload the page and try again."
 msgstr "La verificación no se ha completado. Vuelve a cargar la página e inténtalo de nuevo."
@@ -13030,6 +14776,10 @@ msgstr "El número de versión de estas condiciones para este vendedor: 1, 2, 3 
 msgid "The version number of this policy for this seller: 1, 2, 3 and so on."
 msgstr "El número de versión de esta política para este vendedor: 1, 2, 3 y así sucesivamente."
 
+#: apps/ingest/models.py
+msgid "The version of the instructions the model was given."
+msgstr "La versión de las instrucciones dadas al modelo."
+
 #: apps/vendors/models.py
 msgid "The version of the seller's sales terms that is in force."
 msgstr "La versión de las condiciones de venta del vendedor que está en vigor."
@@ -13037,6 +14787,10 @@ msgstr "La versión de las condiciones de venta del vendedor que está en vigor.
 #: apps/ingest/models.py
 msgid "The version of the state it records."
 msgstr "La versión del estado que registra."
+
+#: apps/compliance/subprocessors.py
+msgid "The visitor's IP address and the tiles requested"
+msgstr "La dirección IP del visitante y las teselas solicitadas"
 
 #: apps/compliance/models.py
 msgid ""
@@ -13217,6 +14971,10 @@ msgstr ""
 "No hay ninguna solicitud pendiente para este enlace: se canceló, se confirmó o ha caducado. No hay"
 " nada más que hacer."
 
+#: apps/manager/templates/manager/platform/ingest_sources.html
+msgid "There is no source yet."
+msgstr "Todavía no hay ninguna fuente."
+
 #: apps/manager/templates/manager/shop/termination.html
 msgid "There is no termination notice for your shop."
 msgstr "No hay ningún preaviso de baja para su tienda."
@@ -13238,6 +14996,10 @@ msgstr ""
 "Estos son los navegadores y dispositivos conectados a tu cuenta. Si no reconoces alguno, ciérralo "
 "y cambia tu contraseña."
 
+#: apps/events/services.py
+msgid "These blocks are not available: %s."
+msgstr "Estos bloques no están disponibles: %s."
+
 #: apps/catalog/templates/admin/catalog/brand/merge.html
 msgid ""
 "These brands are removed. Their products move to the brand you choose, and their old page "
@@ -13245,6 +15007,23 @@ msgid ""
 msgstr ""
 "Estas marcas se eliminan. Sus productos pasan a la marca que elija y las direcciones antiguas de "
 "sus páginas redirigen a ella."
+
+#: apps/events/services.py
+msgid ""
+"These coordinates are not a “Find coordinates” result for this address: choose “Placed on the map”"
+" or “Typed by hand”, or find the coordinates again."
+msgstr ""
+"Estas coordenadas no son un resultado de «Buscar coordenadas» para esta dirección: elija «Colocado"
+" en el mapa» o «Escrito a mano», o busque de nuevo las coordenadas."
+
+#: apps/compliance/services.py
+msgid ""
+"These defaults would remove mandatory GPSR data from published products that use them: "
+"%(skus)s%(more)s. Complete those products' own GPSR data or unpublish them first."
+msgstr ""
+"Estos valores predeterminados eliminarían datos GPSR obligatorios de los productos publicados que "
+"los usan: %(skus)s%(more)s. Complete antes los datos GPSR propios de esos productos o retírelos de"
+" la publicación."
 
 #: apps/compliance/templates/compliance/subprocessors.html
 msgid ""
@@ -13288,6 +15067,10 @@ msgstr ""
 "compradores profesionales las resuelven los tribunales de [ciudad]. Para los consumidores es "
 "siempre competente el tribunal de su lugar de residencia."
 
+#: apps/compliance/privacy_views.py
+msgid "This account belongs to a vendor."
+msgstr "Esta cuenta pertenece a un vendedor."
+
 #: apps/manager/templates/manager/platform/user_sessions.html
 msgid "This account is not signed in anywhere."
 msgstr "Esta cuenta no tiene sesiones iniciadas."
@@ -13305,6 +15088,10 @@ msgstr ""
 #: apps/manager/templates/manager/shop/fitment_product.html
 msgid "This action changes nothing."
 msgstr "Esta acción no modifica nada."
+
+#: apps/events/services.py
+msgid "This address is reserved for the events index."
+msgstr "Esta dirección está reservada para el índice de eventos."
 
 #: apps/manager/stray_views.py
 msgid "This alert was already closed."
@@ -13380,13 +15167,17 @@ msgstr ""
 msgid "This draft was started by the shop: only that side may change or apply it."
 msgstr "Este borrador lo inició la tienda: solo ese lado puede modificarlo o aplicarlo."
 
-#: apps/manager/event_block_views.py
+#: apps/events/services.py apps/manager/event_block_views.py
 msgid ""
 "This event was changed by someone else since you opened it. Reload the page and make your change "
 "again."
 msgstr ""
 "Este evento ha sido modificado por otra persona desde que lo abrió. Vuelva a cargar la página y "
 "repita el cambio."
+
+#: apps/events/services.py
+msgid "This field cannot be set."
+msgstr "Este campo no se puede establecer."
 
 #: apps/events/templates/email/events/event_hidden/body.html
 #: apps/events/templates/email/events/event_hidden/body.txt
@@ -13400,6 +15191,11 @@ msgid ""
 msgstr ""
 "Este es un pedido de empresa, por lo que la dirección no puede trasladarse a %(place)s sin una "
 "nueva comprobación del número de IVA para ese destino, que las modificaciones todavía no admiten."
+
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "This is a service message about an order you placed. It is not an advertisement."
+msgstr "Este es un mensaje de servicio sobre un pedido que realizaste. No es publicidad."
 
 #: apps/orders/amendments.py
 msgid "This is a substantial change: it needs the customer's acceptance first."
@@ -13488,6 +15284,7 @@ msgstr "Este enlace ha caducado. Pide uno nuevo a soporte."
 msgid "This link is for another customer. Sign out, then open it again."
 msgstr "Este enlace es para otro cliente. Cierra la sesión y vuelve a abrirlo."
 
+#: apps/accounts/templates/accounts/password/reset_invalid.html
 #: apps/vendors/templates/vendors/apply/invalid.html
 msgid "This link is not valid"
 msgstr "Este enlace no es válido"
@@ -13611,6 +15408,18 @@ msgstr "Este padre no existe."
 msgid "This password has appeared in a known data breach. Please choose a different one."
 msgstr "Esta contraseña ha aparecido en una filtración de datos conocida. Elija otra."
 
+#: apps/catalog/bundle_services.py
+msgid "This product cannot be added to the bundle."
+msgstr "Este producto no puede añadirse al paquete."
+
+#: apps/compliance/services.py
+msgid ""
+"This product cannot be shipped to %(country)s: its safety warnings are not available in a language"
+" of that country (%(languages)s)."
+msgstr ""
+"Este producto no se puede enviar a %(country)s: sus advertencias de seguridad no están disponibles"
+" en un idioma de ese país (%(languages)s)."
+
 #: apps/compliance/templates/compliance/includes/destination_notice.html
 msgid ""
 "This product cannot be shipped to %(country)s: its safety warnings are not yet available in a "
@@ -13620,9 +15429,54 @@ msgstr ""
 "disponibles en un idioma de ese país (%(languages)s). Aun así, puedes comprarlo para su entrega en"
 " otros países."
 
+#: apps/catalog/services.py
+msgid "This product is a component of a bundle: remove it there first."
+msgstr "Este producto es un componente de un paquete: retírelo primero de allí."
+
+#: apps/catalog/bundle_services.py
+msgid "This product is already in the bundle."
+msgstr "Este producto ya está en el paquete."
+
 #: apps/catalog/templates/catalog/product.html themes/ride/templates/catalog/product.html
 msgid "This product is no longer available."
 msgstr "Este producto ya no está disponible."
+
+#: apps/compliance/services.py
+msgid ""
+"This product is published: the change would remove mandatory GPSR data. Unpublish it first or keep"
+" the data complete."
+msgstr ""
+"Este producto está publicado: el cambio eliminaría datos GPSR obligatorios. Retírelo antes de la "
+"publicación o mantenga los datos completos."
+
+#: apps/compliance/services.py
+msgid ""
+"This product is restricted by a statement of reasons; only platform staff can lift the "
+"restriction."
+msgstr ""
+"Este producto está restringido por una exposición de motivos; solo el personal de la plataforma "
+"puede levantar la restricción."
+
+#: apps/catalog/bundles.py
+msgid "This product's shop has not agreed to bundles."
+msgstr "La tienda de este producto no ha aceptado los paquetes."
+
+#: apps/catalog/bundles.py
+msgid "This product's shop is not active."
+msgstr "La tienda de este producto no está activa."
+
+#: apps/orders/ui/forms.py
+msgid ""
+"This province does not match the postcode. Check both: the postcode decides the shipping. If your "
+"address is correct as written, tick the box below and the seller will quote the shipping."
+msgstr ""
+"Esta provincia no coincide con el código postal. Revisa ambos: el código postal decide el envío. "
+"Si tu dirección es correcta tal como está, marca la casilla de abajo y el vendedor te enviará un "
+"presupuesto del envío."
+
+#: apps/manager/regime_views.py
+msgid "This request was already reviewed: it cannot be withdrawn."
+msgstr "Esta solicitud ya fue revisada: no puede retirarse."
 
 #: apps/orders/ui/present.py
 msgid ""
@@ -13667,6 +15521,10 @@ msgstr "Este envío es demasiado grande."
 msgid "This vendor already has a notice of termination."
 msgstr "Este vendedor ya tiene un preaviso de baja."
 
+#: apps/ingest/onboarding.py
+msgid "This vendor already has a source with this name."
+msgstr "Este vendedor ya tiene una fuente con este nombre."
+
 #: apps/orders/ui/present.py
 msgid "This vendor does not ship to your address."
 msgstr "Este vendedor no envía a tu dirección."
@@ -13694,6 +15552,14 @@ msgstr ""
 #: apps/cms/templates/cms/legal_page.html themes/ride/templates/cms/legal_page.html
 msgid "This version comes into effect on %(date)s."
 msgstr "Esta versión entra en vigor el %(date)s."
+
+#: apps/manager/templates/manager/platform/config_preview.html
+msgid ""
+"This version starts in the past. Orders, ledger lines and DAC7 figures already computed keep their"
+" snapshot and are not recomputed."
+msgstr ""
+"Esta versión empieza en el pasado. Los pedidos, las líneas contables y las cifras DAC7 ya "
+"calculados conservan su instantánea y no se recalculan."
 
 #: themes/ride/templates/components/video_modal.html
 msgid "This video is hosted by another site. It loads only if you accept marketing cookies."
@@ -13896,9 +15762,29 @@ msgstr ""
 "Márquelo cuando falte la mercancía: no vuelve ninguna unidad al almacén. Déjelo vacío cuando la "
 "retire por otro motivo: las unidades vuelven al almacén."
 
+#: apps/orders/legal.py
+msgid "Tick the box to accept the terms before you place the order."
+msgstr "Marca la casilla para aceptar las condiciones antes de hacer el pedido."
+
 #: apps/compliance/forms.py
 msgid "Tick the box to confirm the statement. Without it the report cannot be sent."
 msgstr "Marque la casilla para confirmar la declaración. Sin ella no se puede enviar la denuncia."
+
+#: apps/compliance/privacy_views.py
+msgid "Tick the confirmation to erase your account."
+msgstr "Marca la confirmación para eliminar tu cuenta."
+
+#: apps/orders/legal.py
+msgid "Tick the second box to approve the listed clauses before you place the order."
+msgstr "Marca la segunda casilla para aprobar las cláusulas indicadas antes de hacer el pedido."
+
+#: apps/orders/ui/forms.py
+msgid ""
+"Tick this only if we tell you that the province does not match the postcode and your address is "
+"right. The seller then confirms the shipping price before you pay."
+msgstr ""
+"Marca esta casilla solo si te indicamos que la provincia no coincide con el código postal y tu "
+"dirección es correcta. El vendedor confirma entonces el coste del envío antes de que pagues."
 
 #: apps/cms/models.py
 msgid ""
@@ -13953,6 +15839,10 @@ msgstr "Entradas"
 msgid "Tickets and changes"
 msgstr "Entradas y cambios"
 
+#: apps/compliance/subprocessors.py
+msgid "Tiles are proxied through the platform; no cookies"
+msgstr "Las teselas pasan por la plataforma; sin cookies"
+
 #: themes/base/templates/components/launch_countdown.html
 #: themes/ride/templates/components/launch_countdown.html
 msgid "Time left:"
@@ -13974,7 +15864,8 @@ msgstr "Las horas de arriba se interpretan en esta zona horaria, por ejemplo Eur
 #: apps/catalog/templates/catalog/admin/rendition_monitor.html
 #: apps/cms/templates/cms/admin/image_review.html apps/manager/event_forms.py
 #: apps/manager/event_image_form.py apps/manager/fitment_shop_views.py apps/manager/media.py
-#: apps/manager/product_views.py apps/manager/templates/manager/platform/product.html
+#: apps/manager/product_views.py apps/manager/templates/manager/platform/ingest_source_new.html
+#: apps/manager/templates/manager/platform/product.html
 msgid "Title"
 msgstr "Título"
 
@@ -14058,6 +15949,11 @@ msgstr ""
 "Para cumplir el plazo de desistimiento, basta con que la comunicación relativa al ejercicio por su"
 " parte de este derecho sea enviada antes de que venza el plazo correspondiente."
 
+#: apps/orders/templates/email/orders/payment_incomplete/body.html
+#: apps/orders/templates/email/orders/payment_incomplete/body.txt
+msgid "To try the payment again, open your order here:"
+msgstr "Para volver a intentar el pago, abre tu pedido aquí:"
+
 #: apps/compliance/templates/compliance/consumer_information.html
 msgid ""
 "To withdraw online, use the button below at any time during the withdrawal period. You enter the "
@@ -14088,10 +15984,15 @@ msgid_plural "Too many attempts. Please try again in %(minutes)s minutes."
 msgstr[0] "Demasiados intentos. Vuelva a intentarlo en %(minutes)s minuto."
 msgstr[1] "Demasiados intentos. Vuelva a intentarlo en %(minutes)s minutos."
 
-#: apps/accounts/action_link_views.py apps/accounts/decorators.py apps/manager/stray_views.py
-#: apps/orders/customer_views.py apps/vendors/views.py
+#: apps/accounts/action_link_views.py apps/accounts/decorators.py
+#: apps/accounts/password_reset_views.py apps/compliance/privacy_views.py
+#: apps/manager/stray_views.py apps/orders/customer_views.py apps/vendors/views.py
 msgid "Too many attempts. Please try again later."
 msgstr "Demasiados intentos. Inténtelo de nuevo más tarde."
+
+#: apps/ingest/onboarding.py
+msgid "Too many columns."
+msgstr "Demasiadas columnas."
 
 #: apps/manager/termination_views.py
 msgid "Too many downloads. Try again later."
@@ -14105,9 +16006,17 @@ msgstr "Demasiadas denuncias desde esta dirección. Inténtalo más tarde."
 msgid "Too many requests from this address. Try again later."
 msgstr "Demasiadas solicitudes desde esta dirección. Inténtalo de nuevo más tarde."
 
+#: apps/catalog/search_page.py
+msgid "Too many searches, try again shortly."
+msgstr "Demasiadas búsquedas, inténtalo de nuevo en breve."
+
 #: apps/cms/forms_pages.py
 msgid "Too many submissions, try again shortly."
 msgstr "Demasiados envíos, inténtalo de nuevo en un momento."
+
+#: apps/events/services.py
+msgid "Too many uploads: try again in %(minutes)d minutes."
+msgstr "Demasiadas subidas: inténtelo de nuevo en %(minutes)d minutos."
 
 #: apps/manager/fitment_shop_forms.py
 msgid "Top level"
@@ -14115,8 +16024,10 @@ msgstr "Nivel superior"
 
 #: apps/manager/templates/manager/platform/order_draft.html
 #: apps/manager/templates/manager/platform/orders.html
+#: apps/manager/templates/manager/platform/swiss_counter.html
 #: apps/manager/templates/manager/shop/orders.html apps/orders/templates/orders/customer_order.html
 #: apps/orders/templates/orders/customer_orders.html
+#: apps/orders/templates/orders/staff/simulator.html
 #: themes/base/templates/components/order_summary.html
 #: themes/ride/templates/components/order_summary.html
 #: themes/ride/templates/orders/customer_order.html
@@ -14135,6 +16046,10 @@ msgstr "Total después"
 #: apps/manager/templates/manager/amendment.html
 msgid "Total before"
 msgstr "Total antes"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "Total of the ready packages"
+msgstr "Total de los paquetes listos"
 
 #: apps/manager/templates/manager/amendment.html
 msgid "Total with VAT"
@@ -14173,6 +16088,10 @@ msgstr "Número de seguimiento: %(number)s"
 #: apps/events/models.py
 msgid "Trade fair or meeting"
 msgstr "Feria o encuentro"
+
+#: apps/compliance/subprocessors.py
+msgid "Transactional email provider"
+msgstr "Proveedor de correo transaccional"
 
 #: apps/manager/site_map.py apps/manager/templates/manager/shop/_money_nav.html
 #: apps/manager/templates/manager/shop/money_transactions.html
@@ -14259,9 +16178,17 @@ msgstr "Ajustes de la verificación en dos pasos"
 msgid "Type"
 msgstr "Tipo"
 
+#: apps/manager/ingest_views.py
+msgid "Type of file"
+msgstr "Tipo de archivo"
+
 #: apps/cms/choosers.py
 msgid "Type part of a product name, SKU, brand or vendor name."
 msgstr "Escriba una parte del nombre del producto, del SKU, de la marca o del nombre del vendedor."
+
+#: apps/accounts/password_reset_forms.py
+msgid "Type the same password once more."
+msgstr "Escribe la misma contraseña otra vez."
 
 #: apps/manager/session_views.py
 msgid "Type the words exactly as shown."
@@ -14270,6 +16197,15 @@ msgstr "Escriba las palabras exactamente como se indican."
 #: apps/manager/forms.py
 msgid "Type the words shown above, in capitals, to end every session."
 msgstr "Escriba en mayúsculas las palabras indicadas arriba para cerrar todas las sesiones."
+
+#: apps/manager/regime_forms.py
+msgid "Unchanged"
+msgstr "Sin cambios"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "unchanged"
+msgstr "sin cambios"
 
 #: apps/manager/fitment_views.py
 msgid "Under"
@@ -14283,7 +16219,7 @@ msgstr "Bajo %(name)s. El nivel viene de su lugar en el árbol."
 msgid "Under which licence you may use the image. Your own photo is Own work. Required."
 msgstr "Con qué licencia puede usar la imagen. Una foto suya es Obra propia. Obligatorio."
 
-#: apps/manager/templates/manager/amendment.html
+#: apps/manager/templates/manager/amendment.html apps/orders/templates/orders/staff/simulator.html
 msgid "Unit price net"
 msgstr "Precio unitario neto"
 
@@ -14302,6 +16238,10 @@ msgstr "Desconocido"
 #: apps/orders/amendment_engine.py
 msgid "unknown"
 msgstr "desconocido"
+
+#: apps/events/services.py
+msgid "Unknown blocks: %s."
+msgstr "Bloques desconocidos: %s."
 
 #: apps/accounts/templates/accounts/sessions/list.html
 #: apps/manager/templates/manager/platform/user_sessions.html
@@ -14371,6 +16311,11 @@ msgstr "Actualizar el carrito"
 #: apps/orders/templates/orders/_review_body.html themes/ride/templates/orders/_review_body.html
 msgid "Update shipping"
 msgstr "Actualizar el envío"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "updated"
+msgstr "actualizados"
 
 #: apps/manager/media.py apps/manager/templates/manager/shop/event_images.html
 msgid "Upload"
@@ -14456,10 +16401,20 @@ msgstr ""
 msgid "User sessions"
 msgstr "Sesiones de usuario"
 
+#: apps/manager/config_forms.py
+msgid "Users' contact form"
+msgstr "Formulario de contacto de los usuarios"
+
 #: apps/manager/fitment_forms.py
 msgid "Uses a year"
 msgstr "Usa un año"
 
+#: apps/tax/models.py
+msgid "Valid"
+msgstr "Válido"
+
+#: apps/manager/config_forms.py apps/manager/templates/manager/platform/config.html
+#: apps/manager/templates/manager/platform/config_preview.html
 #: apps/manager/templates/manager/platform/trust_rules.html apps/manager/trust_forms.py
 msgid "Valid from"
 msgstr "Válida desde"
@@ -14468,6 +16423,7 @@ msgstr "Válida desde"
 msgid "Valid from %(start)s"
 msgstr "Válida desde el %(start)s"
 
+#: apps/manager/templates/manager/platform/config.html
 #: apps/manager/templates/manager/platform/trust_rules.html
 msgid "Valid to"
 msgstr "Válida hasta"
@@ -14480,7 +16436,8 @@ msgstr "Válido hasta"
 msgid "Value in force"
 msgstr "Valor en vigor"
 
-#: apps/orders/ui/present.py apps/orders/ui/views.py
+#: apps/orders/templates/orders/staff/simulator.html apps/orders/ui/present.py
+#: apps/orders/ui/views.py
 msgid "VAT"
 msgstr "IVA"
 
@@ -14504,8 +16461,8 @@ msgstr "No se puede determinar el IVA para este paquete (%(why)s)."
 msgid "VAT included in the total"
 msgstr "IVA incluido en el total"
 
-#: apps/orders/templates/orders/_legal_recap.html apps/orders/ui/forms.py
-#: themes/ride/templates/orders/_legal_recap.html
+#: apps/manager/config_views.py apps/orders/templates/orders/_legal_recap.html
+#: apps/orders/ui/forms.py themes/ride/templates/orders/_legal_recap.html
 msgid "VAT number"
 msgstr "Número de IVA"
 
@@ -14513,12 +16470,30 @@ msgstr "Número de IVA"
 msgid "VAT number or TIN"
 msgstr "Número de IVA o identificación fiscal (TIN)"
 
+#: apps/manager/config_views.py
+msgid "VAT on commissions and fees"
+msgstr "IVA sobre comisiones y tarifas"
+
+#: apps/manager/config_views.py
+msgid "VAT on commissions and fees under the general rules"
+msgstr "IVA sobre comisiones y tarifas según las reglas generales"
+
+#: apps/orders/templates/orders/staff/simulator.html
+msgid "VAT rate"
+msgstr "Tipo de IVA"
+
+#: apps/manager/config_views.py apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "VAT regime"
+msgstr "Régimen de IVA"
+
 #: apps/catalog/templates/catalog/includes/listing_filters.html
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.html
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.txt
 #: apps/events/templates/events/_filters.html apps/events/templates/events/admin/policies.html
 #: apps/events/templates/events/admin/review.html apps/events/templates/events/event_page.html
-#: apps/manager/templates/manager/layout.html
+#: apps/manager/ingest_views.py apps/manager/templates/manager/layout.html
+#: apps/manager/templates/manager/platform/ingest_sources.html
 #: apps/manager/templates/manager/platform/terminations.html
 #: apps/manager/templates/manager/shop/dashboard.html
 #: themes/ride/templates/catalog/includes/listing_filters.html
@@ -14541,9 +16516,23 @@ msgstr "Guía para vendedores"
 msgid "Vendor moderation policies"
 msgstr "Políticas de moderación de los vendedores"
 
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Vendor zones with no default shipping method"
+msgstr "Zonas de vendedores sin método de envío predeterminado"
+
+#: apps/catalog/search_page.py
+msgid "Vendors"
+msgstr "Vendedores"
+
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "Vendors checked"
 msgstr "Vendedores comprobados"
+
+#: apps/shipping/templates/email/shipping/health_report/body.html
+#: apps/shipping/templates/email/shipping/health_report/body.txt
+msgid "Vendors that are not active but still have shipping methods"
+msgstr "Vendedores no activos que aún tienen métodos de envío"
 
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "Vendors whose badges would change"
@@ -14619,6 +16608,7 @@ msgstr "Versión %(number)s, en vigor desde el %(date)s."
 msgid "Version %(number)s: %(status)s"
 msgstr "Versión %(number)s: %(status)s"
 
+#: apps/manager/templates/manager/platform/config.html
 #: apps/manager/templates/manager/shop/return_policy.html
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid "Versions"
@@ -14627,6 +16617,10 @@ msgstr "Versiones"
 #: apps/orders/ui/views.py
 msgid "VIES says this VAT number is not valid. VAT is charged on your order."
 msgstr "VIES indica que este número de IVA no es válido. Se aplica IVA a tu pedido."
+
+#: apps/tax/models.py
+msgid "VIES unavailable"
+msgstr "VIES no disponible"
 
 #: themes/ride/templates/components/product_tile.html
 msgid "View"
@@ -14778,6 +16772,10 @@ msgstr "No hemos encontrado este producto."
 msgid "We could not open your cart."
 msgstr "No hemos podido abrir tu carrito."
 
+#: apps/accounts/password_reset_views.py
+msgid "We could not verify that you are human. Please try again."
+msgstr "No hemos podido comprobar que eres una persona. Inténtalo de nuevo."
+
 #: apps/orders/templates/email/orders/item_unavailable/body.html
 #: apps/orders/templates/email/orders/item_unavailable/body.txt
 msgctxt "(L)"
@@ -14916,6 +16914,10 @@ msgstr "Días de la semana"
 #: apps/catalog/product_pages.py
 msgid "Weight"
 msgstr "Peso"
+
+#: apps/ingest/models.py
+msgid "What a job has finished so far, so a retry resumes where it stopped."
+msgstr "Lo que un trabajo ya ha terminado, para que un reintento continúe donde se detuvo."
 
 #: apps/cms/models.py
 msgid ""
@@ -15077,6 +17079,10 @@ msgstr "Qué es la tienda para sus productos"
 msgid "What the supplier published for the item, as it was read."
 msgstr "Lo que el proveedor ha publicado para el artículo, tal como se leyó."
 
+#: apps/ingest/models.py
+msgid "What the text broke, as a list. Empty if accepted."
+msgstr "Lo que el texto incumplió, como lista. Vacío si se aceptó."
+
 #: apps/cms/models.py
 msgid ""
 "What the text is for: one screen, every page of one page type, or every screen that has no text of"
@@ -15092,6 +17098,10 @@ msgid ""
 msgstr ""
 "Qué obtienen los visitantes: 301 los envía a una nueva dirección, 410 les indica que la página ya "
 "no existe. Un 410 no tiene destino."
+
+#: apps/manager/templates/manager/shop/shop_slug.html
+msgid "What will change"
+msgstr "Qué cambiará"
 
 #: apps/orders/templates/orders/customer_order.html themes/ride/templates/orders/customer_order.html
 msgid "What you bought from %(name)s"
@@ -15473,6 +17483,10 @@ msgstr ""
 "Si el territorio está fuera del área del IVA de la UE, dentro con tipos propios, o es especial y "
 "se gestiona mediante una regla aparte. Consulte a su asesor fiscal si no está seguro."
 
+#: apps/ingest/models.py
+msgid "Whether the text was accepted, outside the policy or not in the right shape."
+msgstr "Si el texto fue aceptado, está fuera de las reglas o no tiene la forma correcta."
+
 #: apps/core/models.py
 msgid ""
 "Whether VAT is added to the platform's commissions and fees. Ask your accountant if you are not "
@@ -15492,6 +17506,10 @@ msgstr ""
 "Déjelo vacío si no está seguro: entonces nunca diremos que usted fabrica el producto. Un producto "
 "concreto puede tener otro valor."
 
+#: apps/ingest/models.py
+msgid "Which AI provider wrote the text."
+msgstr "Qué proveedor de IA escribió el texto."
+
 #: apps/tax/models.py
 msgid "Which kind of goods the rate is for: standard, reduced, super-reduced, zero or books."
 msgstr "Para qué tipo de mercancía es el tipo: general, reducido, superreducido, cero o libros."
@@ -15503,6 +17521,10 @@ msgid ""
 msgstr ""
 "Qué texto legal es esta página, por ejemplo «Política de privacidad». El sitio la enlaza en los "
 "lugares en que se necesita ese texto."
+
+#: apps/ingest/models.py
+msgid "Which model of the provider wrote it."
+msgstr "Qué modelo del proveedor lo escribió."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -15566,6 +17588,24 @@ msgstr "Quién paga la devolución"
 #: apps/manager/forms.py
 msgid "Who pays the return shipping"
 msgstr "Quién paga el envío de la devolución"
+
+#: apps/manager/config_views.py
+msgid ""
+"Who runs the platform and how people and authorities reach it, as shown on the public contact "
+"page; staff alerts go to these addresses. No vendor, cart or order is recalculated."
+msgstr ""
+"Quién gestiona la plataforma y cómo la contactan las personas y las autoridades, tal como aparece "
+"en la página pública de contacto; los avisos al personal van a estas direcciones. No se recalcula "
+"ningún vendedor, carrito ni pedido."
+
+#: apps/manager/templates/manager/platform/config.html
+msgid ""
+"Who runs the platform and its tax position. A change is a new version from a date; an old version "
+"is never edited, so every order and document keeps the values it was made with."
+msgstr ""
+"Quién gestiona la plataforma y su situación fiscal. Un cambio es una versión nueva desde una "
+"fecha; una versión antigua nunca se modifica, de modo que cada pedido y documento conserva los "
+"valores con los que se creó."
 
 #: apps/cms/blocks.py
 msgid "Who said it, for example 'Ada'. Required."
@@ -15654,6 +17694,14 @@ msgstr ""
 "Por qué terminan las sesiones, por ejemplo una sospecha de toma de control de la cuenta. Se "
 "conserva en el registro de auditoría; no escriba datos personales en él."
 
+#: apps/manager/config_forms.py
+msgid ""
+"Why the settings change, kept in the audit log. Required when the start is in the past, for "
+"example: the registry entry was corrected on 1 March."
+msgstr ""
+"Por qué cambian los ajustes, guardado en el registro de auditoría. Obligatorio si el inicio está "
+"en el pasado, por ejemplo: la inscripción en el registro se corrigió el 1 de marzo."
+
 #: apps/vendors/models.py
 msgid "Why this country issues no TIN."
 msgstr "Por qué este país no expide TIN."
@@ -15694,6 +17742,10 @@ msgstr "Periodo"
 msgid "Window of the per-buyer cap"
 msgstr "Periodo del límite por comprador"
 
+#: apps/manager/regime_views.py
+msgid "Withdraw a request"
+msgstr "Retirar una solicitud"
+
 #: apps/manager/templates/manager/platform/termination_detail.html
 msgid "Withdraw and tell the vendor"
 msgstr "Retirar y avisar al vendedor"
@@ -15705,6 +17757,19 @@ msgstr "Desistir del pedido %(number)s"
 #: apps/manager/templates/manager/platform/termination_detail.html
 msgid "Withdraw the notice"
 msgstr "Retirar el preaviso"
+
+#: apps/manager/templates/manager/shop/tax_regime.html
+#: apps/manager/templates/manager/shop/tax_regime_withdraw.html
+msgid "Withdraw the request"
+msgstr "Retirar la solicitud"
+
+#: apps/manager/templates/manager/shop/tax_regime_withdraw.html
+msgid ""
+"Withdraw your request for %(regime)s from %(date)s? Nothing changes in your tax settings, and you "
+"can ask again."
+msgstr ""
+"¿Retirar su solicitud de %(regime)s desde el %(date)s? No cambia nada en su configuración fiscal y"
+" puede volver a solicitarlo."
 
 #: apps/manager/site_map.py apps/orders/templates/orders/_legal_recap.html
 #: themes/ride/templates/orders/_legal_recap.html
@@ -15736,6 +17801,7 @@ msgid "Withdrawal window"
 msgstr "Plazo de desistimiento"
 
 #: apps/manager/templates/manager/platform/termination_detail.html apps/orders/models.py
+#: apps/tax/models.py
 msgid "Withdrawn"
 msgstr "Retirado"
 
@@ -15779,6 +17845,14 @@ msgstr ""
 "Escriba aquí su texto. Use la barra de herramientas para títulos, negrita, listas y enlaces. Un "
 "título hace que la página sea más fácil de leer."
 
+#: apps/catalog/models.py
+msgid "Written by a machine"
+msgstr "Escrito por una máquina"
+
+#: apps/catalog/models.py
+msgid "Written by a person"
+msgstr "Escrito por una persona"
+
 #: apps/cms/models.py
 msgid "Written in the admin"
 msgstr "Escrito en la administración"
@@ -15787,9 +17861,24 @@ msgstr "Escrito en la administración"
 msgid "Wrong payment reference"
 msgstr "Referencia de pago errónea"
 
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Year"
+msgstr "Año"
+
+#: apps/compliance/models.py
+msgid "Yearly francs of small consignments from which the platform becomes the Swiss VAT supplier."
+msgstr ""
+"Importe anual en francos de envíos pequeños a partir del cual la plataforma pasa a ser el "
+"proveedor a efectos del IVA suizo."
+
+#: apps/manager/templates/manager/platform/swiss_counter.html
+msgid "Yearly limit"
+msgstr "Límite anual"
+
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
 #: apps/manager/fitment_views.py apps/manager/templates/manager/platform/fitment_scheme.html
+#: apps/manager/templates/manager/platform/ingest_sources.html
 #: apps/manager/templates/manager/platform/stray_payments.html
 msgid "Yes"
 msgstr "Sí"
@@ -15834,6 +17923,10 @@ msgstr "Has cerrado todas las demás sesiones."
 #: apps/manager/templates/manager/shop/dashboard.html
 msgid "You are working on %(vendor)s."
 msgstr "Está trabajando con %(vendor)s."
+
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "You asked for %(regime)s from %(date)s."
+msgstr "Ha solicitado %(regime)s desde el %(date)s."
 
 #: apps/compliance/templates/compliance/includes/other_ways.html
 msgid ""
@@ -15949,6 +18042,10 @@ msgstr "Todavía no tienes pedidos"
 msgid "You have no saved vehicles yet"
 msgstr "Aún no tienes vehículos guardados"
 
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "You have not sent any request yet."
+msgstr "Todavía no ha enviado ninguna solicitud."
+
 #: apps/manager/templates/manager/shop/return_policy.html
 msgid "You have not set a policy yet. The standard one applies: the shop pays the return shipping."
 msgstr ""
@@ -16008,6 +18105,10 @@ msgstr ""
 #: themes/ride/templates/compliance/privacy_account.html
 msgid "You will be asked to confirm with your second factor."
 msgstr "Se te pedirá que confirmes con tu segundo factor."
+
+#: apps/compliance/privacy_views.py
+msgid "Your account belongs to a vendor. Contact support to close it."
+msgstr "Tu cuenta pertenece a un vendedor. Contacta con el soporte para cerrarla."
 
 #: apps/compliance/templates/compliance/privacy_erased.html
 #: themes/ride/templates/compliance/privacy_erased.html
@@ -16261,6 +18362,10 @@ msgstr ""
 "Su contraseña aparece en una filtración de datos conocida, así que otras personas podrían "
 "conocerla. Elija una nueva contraseña antes de continuar."
 
+#: apps/accounts/password_reset_views.py
+msgid "Your password is changed. Sign in with the new one."
+msgstr "Tu contraseña ha cambiado. Inicia sesión con la nueva."
+
 #: apps/accounts/breach.py
 msgid "Your password must not appear in a known data breach."
 msgstr "La contraseña no debe aparecer en ninguna filtración de datos conocida."
@@ -16418,6 +18523,10 @@ msgstr ""
 #: apps/fitment/templates/fitment/_garage_saver.html
 msgid "Your vehicles"
 msgstr "Tus vehículos"
+
+#: apps/tax/models.py
+msgid "Zero"
+msgstr "Cero"
 
 #: apps/manager/templates/manager/shop/_fitment_rows.html
 msgid "{n} choices"

@@ -18,6 +18,7 @@ import hashlib
 import json
 from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
+from decimal import Decimal
 from html import unescape
 from typing import Any
 
@@ -30,6 +31,7 @@ from django.http import HttpRequest
 from django.template.loader import render_to_string
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
+from django.utils.formats import number_format
 from django.utils.html import strip_tags
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
@@ -54,9 +56,12 @@ from apps.core.i18n import configured_languages, hreflang_alternates, primary_la
 from apps.core.image_licences import Credit
 from apps.core.money import CURRENCY
 from apps.core.nfc_forms import nfc_stream_value
+from apps.core.public_cache import purge_public_pages
 from apps.core.services import business_tz, run_mutation
 from apps.core.site_url import absolute_url
 from apps.core.text import nfc_deep
+from apps.vendors import engine as engine_commission
+from apps.vendors import services as vendors_services
 from apps.vendors.models import Vendor
 from apps.vendors.seller_name import public_name
 
@@ -91,6 +96,8 @@ def sync_locales(using: str = DEFAULT_DB_ALIAS) -> list[str]:
     existing = set(locales.values_list("language_code", flat=True))
     missing = [code for code in configured_languages() if code not in existing]
     locales.bulk_create([Locale(language_code=code) for code in missing])
+    if missing:
+        purge_public_pages("locale")  # a bulk create sends no signal (SEO.6 2c)
     return missing
 
 
@@ -1334,3 +1341,61 @@ def live_snippet_copy(snippet: Any, language: str, *, memo: Any = None) -> Any:
     if store is not None:
         store[cache_key] = found
     return found
+
+
+# --- The operator's default commission terms on a page (CMS.19, VEN.2)
+
+
+@dataclass(frozen=True)
+class CommissionTerms:
+    """The default rule's figures as text in the visitor's number format (Decimal only)."""
+
+    percent: str
+    base: str  # the rule's base code; the template words it
+    fee_percent: str
+    fee_fixed: str
+    promo_label: str
+
+
+def _plain_number(value: Decimal) -> str:
+    """`20` for 20.00 and `4.5` for 4.50, grouped and separated as the language asks."""
+    shown = value.quantize(Decimal(1)) if value == value.to_integral_value() else value.normalize()
+    return number_format(shown, decimal_pos=max(0, -int(shown.as_tuple().exponent)), use_l10n=True)
+
+
+def default_commission_terms(
+    *, at: dt.datetime | None = None, memo: Any = None
+) -> CommissionTerms | None:
+    """The default `CommissionRule` in force now as display text, or None: no rule, or a rule
+    whose base or fee base this block cannot word yet (the block then shows its placeholder
+    rather than a wrong sentence). One query per call; `memo` (the request) shares the answer
+    between blocks of one page. A new rule shows on the next request."""
+    store: dict[str, Any] | None = None
+    if memo is not None and at is None:
+        store = memo.__dict__.setdefault("_commission_terms_memo", {})
+        if "terms" in store:
+            return store["terms"]  # type: ignore[no-any-return]
+    terms = _commission_terms_from(
+        vendors_services.default_commission_rule(at=at or timezone.now())
+    )
+    if store is not None:
+        store["terms"] = terms
+    return terms
+
+
+def _commission_terms_from(rule: Any) -> CommissionTerms | None:
+    if rule is None:
+        return None
+    # The wording knows these bases only; a new one needs a new sentence, not a wrong one.
+    known_bases = (engine_commission.NET_GOODS, engine_commission.NET_GOODS_AND_SHIPPING)
+    if rule.base not in known_bases or rule.fee_base != engine_commission.GROSS_PAID:
+        return None
+    sign = "\u20ac" if CURRENCY == "EUR" else CURRENCY
+    fixed = number_format(rule.fee_fixed, decimal_pos=2, use_l10n=True, force_grouping=True)
+    return CommissionTerms(
+        percent=_plain_number(rule.percent),
+        base=rule.base,
+        fee_percent=_plain_number(rule.fee_percent),
+        fee_fixed=f"{sign}\N{NO-BREAK SPACE}{fixed}",
+        promo_label=rule.promo_label,
+    )

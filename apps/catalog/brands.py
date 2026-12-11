@@ -28,6 +28,7 @@ from apps.core import translations
 from apps.core.audit import AuditContext
 from apps.core.changeset import ChangeSet
 from apps.core.models import ImageLicence, MediaImage
+from apps.core.public_cache import purge_public_pages
 from apps.core.services import audit_changes, enqueue_email, run_mutation, save_audited
 from apps.vendors import engine as vendors_engine
 from apps.vendors.models import Vendor, VendorMember
@@ -455,6 +456,7 @@ def _review(
                 Product.objects.filter(brand=brand).select_related("vendor").order_by("pk")
             )
             Product.objects.filter(brand=brand).update(brand=None)
+            purge_public_pages("brand")  # a bulk update sends no signal (SEO.6 2b)
             _notify_rejected([(brand, affected)], key=str(brand.public_id))
         brand.status = status
         brand.save(update_fields=["status", "updated_at"])
@@ -513,11 +515,13 @@ def _review_batch(
                 .order_by("brand_id", "pk")
             )
             Product.objects.filter(brand__in=pending).update(brand=None)
+            purge_public_pages("brand")  # a bulk update sends no signal (SEO.6 2b)
             _notify_rejected(
                 [(b, [p for p in used if p.brand_id == b.pk]) for b in pending],
                 key=str(batch.public_id),
             )
         Brand.objects.filter(pk__in=[brand.pk for brand in pending]).update(status=status)
+        purge_public_pages("brand")  # a bulk update sends no signal (SEO.6 2b)
         BrandBatch.objects.filter(pk=batch.pk).update(status=status)
         batch.status = status
         audit_changes(batch_changes, ctx=ctx, action=batch_action)
@@ -636,6 +640,7 @@ def merge_brands(
         if dry_run:
             return result
         Product.objects.filter(brand=source).update(brand=target)
+        purge_public_pages("brand")  # a bulk update sends no signal (SEO.6 2b)
         for rule in rules:
             rule.save()
         source.delete()
@@ -779,6 +784,7 @@ def set_brand_logo(
             Brand.objects.filter(pk=locked.pk).update(
                 logo=image, logo_alt=alt, updated_at=timezone.now()
             )
+            purge_public_pages("brand")  # a bulk update sends no signal (SEO.6 2b)
             audit_changes(changes, ctx=ctx, action=BRAND_LOGO_CHANGED)
     except BaseException:
         if stored is not None:  # the row rolls back; the file would stay on disk
