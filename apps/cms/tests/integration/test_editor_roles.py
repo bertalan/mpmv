@@ -265,3 +265,21 @@ def test_the_vendor_policies_entry_is_not_in_the_events_menu() -> None:
     names = {name for name, _ in _menu(UserFactory.create(superuser=True))}
     assert "events/vendor-policies" not in names
     assert "events/awaiting-review" in names
+
+
+def test_the_translate_flag_gives_translation_without_images() -> None:
+    """EVT.19: Event moderators translate but never upload images; the image roles do both."""
+    moderators = Group.objects.get(name=roles.EVENT_MODERATORS)
+    assert moderators.permissions.filter(codename="submit_translation").exists()
+    assert not moderators.permissions.filter(codename__in=["add_image", "change_image"]).exists()
+    assert not GroupCollectionPermission.objects.filter(group=moderators).exists()
+    editors = Group.objects.get(name=roles.LEGAL_EDITORS)
+    assert editors.permissions.filter(codename="submit_translation").exists()
+
+
+@pytest.mark.parametrize("role", roles.ROLES, ids=lambda role: role.name)
+def test_submit_translation_follows_images_or_translate(role: roles.EditorRole) -> None:
+    group = Group.objects.get(name=role.name)
+    expected = role.images or role.translate
+    assert group.permissions.filter(codename="submit_translation").exists() is expected
+    assert GroupCollectionPermission.objects.filter(group=group).exists() is role.images

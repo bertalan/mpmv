@@ -26,6 +26,7 @@ from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.mfa import verified_login
 from apps.cms import roles
 from apps.cms.services import translate_page
+from apps.cms.tests.factories import StandardPageFactory, editor_user
 from apps.core.i18n import primary_language
 from apps.events.models import EventPage, PolicyMode, VendorEventPolicy
 from apps.events.services import hide_event, restore_event, save_event_draft, submit_event
@@ -94,6 +95,15 @@ def _editor() -> User:
     staff status, no publish permission."""
     user: User = UserFactory.create(password=secrets.token_urlsafe(16))
     user.groups.add(Group.objects.get(name=roles.PAGE_EDITORS))
+    assert user.has_perm("wagtail_localize.submit_translation")
+    return user
+
+
+def _moderator() -> User:
+    """A plain member of "Event moderators" (EVT.19): change and publish on the events tree,
+    `submit_translation`, no staff status, no image rights."""
+    user: User = UserFactory.create(password=secrets.token_urlsafe(16))
+    user.groups.add(Group.objects.get(name=roles.EVENT_MODERATORS))
     assert user.has_perm("wagtail_localize.submit_translation")
     return user
 
@@ -291,4 +301,71 @@ def test_a_non_staff_publisher_cannot_publish_from_the_translation_editor_withou
     edit = reverse("wagtailadmin_pages:edit", args=(english.pk,))
     response = client.post(edit, {"action": "publish"})
     assert _refused(response)
+    assert english.get_latest_revision().pk == before
+
+
+# --- EVT.19: Event moderators translate events
+
+
+def test_an_event_moderator_opens_and_updates_translations_of_an_event(client: Client) -> None:
+    page, _english = _live_translated()
+    moderator = _moderator()
+    assert page.permissions_for_user(moderator).can_edit()
+    verified_login(client, moderator)
+    submit = reverse("wagtail_localize:submit_page_translation", args=(page.pk,))
+    assert client.get(submit).status_code == 200
+    assert client.get(_update_url(page)).status_code == 200
+    response = client.post(_update_url(page), {})
+    assert response.status_code == 302
+    assert not _refused(response)
+
+
+def test_an_event_moderator_cannot_upload_images(client: Client) -> None:
+    moderator = _moderator()
+    assert not moderator.has_perm("wagtailimages.add_image")
+    assert not moderator.has_perm("wagtailimages.change_image")
+    verified_login(client, moderator)
+    assert client.get(reverse("wagtailimages:add_multiple")).status_code != 200
+
+
+def test_an_event_moderator_cannot_translate_a_page_outside_the_events_tree(
+    client: Client,
+) -> None:
+    about = StandardPageFactory.create(title="About us")
+    verified_login(client, _moderator())
+    submit = reverse("wagtail_localize:submit_page_translation", args=(about.pk,))
+    assert _refused(client.get(submit))
+
+
+def test_an_editor_with_submit_translation_but_no_edit_right_on_events_is_refused(
+    client: Client,
+) -> None:
+    """Legal page editors hold `submit_translation` and no grant on the events tree."""
+    page, _english = _live_translated()
+    editor = editor_user(roles.LEGAL_EDITORS)
+    assert editor.has_perm("wagtail_localize.submit_translation")
+    assert not page.permissions_for_user(editor).can_edit()
+    verified_login(client, editor)
+    submit = reverse("wagtail_localize:submit_page_translation", args=(page.pk,))
+    assert _refused(client.get(submit))
+    assert _refused(client.get(_update_url(page)))
+
+
+def test_a_non_staff_event_moderator_is_refused_on_a_hidden_event(client: Client) -> None:
+    page, _english = _hidden_translated()
+    verified_login(client, _moderator())
+    assert _refused(client.get(_update_url(page)))
+    assert _refused(client.post(_update_url(page), {"publish_translations": "on"}))
+    assert not _fresh(page).live
+
+
+def test_an_event_moderator_cannot_publish_a_translation_of_a_review_needed_event(
+    client: Client,
+) -> None:
+    page, english = _live_translated()
+    assert page.vendor is not None
+    VendorEventPolicy.objects.filter(vendor=page.vendor).update(mode=PolicyMode.ALWAYS_REVIEW)
+    before = english.get_latest_revision().pk
+    verified_login(client, _moderator())
+    assert _refused(client.post(_update_url(page), {"publish_translations": "on"}))
     assert english.get_latest_revision().pk == before

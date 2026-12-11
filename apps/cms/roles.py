@@ -60,6 +60,7 @@ class EditorRole:
     page_permissions: tuple[str, ...]
     model_permissions: tuple[str, ...] = ()  # "app_label.codename" (snippets)
     images: bool = True  # choose and upload images, translate pages
+    translate: bool = False  # translate pages without images (EVT.19); `images` implies it
     # Narrower grants on other tree nodes: ("app_label.ModelName", (codenames,)). Used when the
     # role needs only part of `page_permissions` there (owner decision, 8 Dec 2026: Page editors
     # update event translations, which wagtail-localize 1.15 allows only with `change_page`).
@@ -140,6 +141,7 @@ ROLES: tuple[EditorRole, ...] = (
         page_models=("events.EventIndexPage",),
         page_permissions=(CHANGE, PUBLISH),
         images=False,
+        translate=True,  # EVT.19: translates events in the admin, still no image upload
     ),
 )
 

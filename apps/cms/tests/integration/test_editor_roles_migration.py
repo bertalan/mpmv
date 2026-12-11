@@ -143,3 +143,35 @@ def test_the_reverse_and_forward_run_with_the_editor_role_hooks_active() -> None
     executor.loader.build_graph()
     executor.migrate(executor.loader.graph.leaf_nodes())
     assert "cms_editorroleseed" in connection.introspection.table_names()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_existing_event_moderators_group_gets_submit_translation_and_loses_it_back() -> None:
+    """EVT.19 (cms 0032): a group seeded before the `translate` flag gets the permission once."""
+    executor = MigrationExecutor(connection)
+    before = [("cms", "0031_commission_terms_block")]
+    executor.migrate(before)
+    old = executor.loader.project_state(before).apps
+    group, _ = old.get_model("auth", "Group").objects.get_or_create(name=roles.EVENT_MODERATORS)
+    permission = old.get_model("auth", "Permission").objects.get(
+        content_type__app_label="wagtail_localize", codename="submit_translation"
+    )
+    group.permissions.remove(permission)
+
+    executor.loader.build_graph()
+    after = [("cms", "0032_event_moderators_translate")]
+    executor.migrate(after)
+    new = executor.loader.project_state(after).apps
+    NewGroup = new.get_model("auth", "Group")
+    granted = NewGroup.objects.get(name=roles.EVENT_MODERATORS).permissions
+    assert granted.filter(codename="submit_translation").exists()
+    assert not granted.filter(codename__in=["add_image", "change_image"]).exists()
+
+    executor.loader.build_graph()
+    executor.migrate(before)
+    back = executor.loader.project_state(before).apps
+    reverted = back.get_model("auth", "Group").objects.get(name=roles.EVENT_MODERATORS)
+    assert not reverted.permissions.filter(codename="submit_translation").exists()
+
+    executor.loader.build_graph()
+    executor.migrate(executor.loader.graph.leaf_nodes())
