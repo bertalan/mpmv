@@ -1189,6 +1189,10 @@ ENDPOINTS: dict[str, Access] = {
         "Product list of the platform (CAT.11): Catalogue and moderation writes, the owner reads, "
         "Finance, Support and a vendor member get 404; rows come from for_actor."
     ),
+    "manager:platform:translation_queue": StaffOnly(
+        "Translation queue of the platform (I18N.4): Catalogue and moderation, Support and the "
+        "owner read, Finance and a vendor member get 404; rows come from for_actor."
+    ),
     "manager:platform:catalog_product": StaffOnly(
         "One product, preview and audited fields (CAT.11): same roles as the list.",
         kwargs={"public_id": "00000000-0000-0000-0000-000000000000"},

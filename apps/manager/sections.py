@@ -37,6 +37,7 @@ from .swiss_counter_views import SECTION as SWISS_COUNTER_SECTION
 from .termination_views import PLATFORM_SECTION as TERMINATIONS_SECTION
 from .termination_views import SHOP_SECTION as TERMINATION_SECTION
 from .termination_views import can_give_notice
+from .translation_queue_views import SECTION as TRANSLATIONS_SECTION
 from .trust_views import SECTION as TRUST_RULES_SECTION
 
 
@@ -234,6 +235,15 @@ BUILT_IN = (
         "manager:platform:catalog_products",
         order=44,
         allowed=platform_role(PRODUCTS_SECTION),
+    ),
+    # I18N.4: the translation queue, same roles as the products.
+    Section(
+        TRANSLATIONS_SECTION,
+        Space.PLATFORM,
+        _("Translation queue"),
+        "manager:platform:translation_queue",
+        order=45,
+        allowed=platform_role(TRANSLATIONS_SECTION),
     ),
     Section(
         NOTICES_SECTION,
