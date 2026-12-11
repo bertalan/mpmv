@@ -7995,12 +7995,11 @@ msgstr "Ordini necessari per paese"
 msgid "OSS (destination-country VAT for EU consumers)"
 msgstr "OSS (IVA del paese di destinazione per i consumatori UE)"
 
-#: apps/events/models.py apps/manager/amendment_forms.py apps/tax/models.py
 #: apps/manager/regime_forms.py
 msgid "OSS registered since"
 msgstr "Registrato all'OSS dal"
 
-#: apps/events/models.py apps/manager/amendment_forms.py
+#: apps/events/models.py apps/manager/amendment_forms.py apps/tax/models.py
 msgid "Other"
 msgstr "Altro"
 

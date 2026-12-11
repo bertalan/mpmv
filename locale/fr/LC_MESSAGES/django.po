@@ -8061,12 +8061,11 @@ msgstr "Commandes nécessaires par pays"
 msgid "OSS (destination-country VAT for EU consumers)"
 msgstr "OSS (TVA du pays de destination pour les consommateurs de l'UE)"
 
-#: apps/events/models.py apps/manager/amendment_forms.py apps/tax/models.py
 #: apps/manager/regime_forms.py
 msgid "OSS registered since"
 msgstr "Inscrit à l'OSS depuis"
 
-#: apps/events/models.py apps/manager/amendment_forms.py
+#: apps/events/models.py apps/manager/amendment_forms.py apps/tax/models.py
 msgid "Other"
 msgstr "Autre"
 
