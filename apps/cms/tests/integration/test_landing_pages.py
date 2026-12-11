@@ -410,16 +410,15 @@ def test_the_vendor_page_switch_targets_equal_its_hreflang_set(seeded: SeedRepor
         for link in html.find_all("link", rel="alternate")
         if link["hreflang"] != "x-default"
     }
-    forms = {
-        form.find("button")["value"]: (form.find("input", attrs={"name": "next"})["value"],
-                                       form.find("input", attrs={"name": "notice"})["value"])
-        for form in html.select("nav.language-switcher form")
-    }  # fmt: skip
+    # An anonymous visitor's switcher is plain links (SEO.6 3/3): the hreflang set, and the
+    # home for a language with no translation.
+    links = {a["lang"]: a["href"] for a in html.select("nav.language-switcher a[href]")}
     for code, url in alternates.items():
-        assert url.endswith(forms[code][0])
-    for code, (target, _notice) in forms.items():  # no translation: the page stays (I18N.22)
+        if code in links:  # the current language is not a link
+            assert url.endswith(links[code])
+    for code, target in links.items():
         if code not in alternates:
-            assert target != f"{language_prefix(code)}/"
+            assert target == f"{language_prefix(code)}/"
 
 
 def test_the_page_of_a_vendor_no_longer_active_is_gone(seeded: SeedReport) -> None:

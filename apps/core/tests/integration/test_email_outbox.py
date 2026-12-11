@@ -128,7 +128,7 @@ def test_the_context_snapshot_is_encrypted_at_rest() -> None:
         cursor.execute("SELECT context FROM core_outboxemail WHERE id = %s", [email.pk])
         (raw,) = cursor.fetchone()
     assert "482913" not in raw
-    assert raw.startswith("enc1:")
+    assert raw.startswith("enc2:")
 
 
 @pytest.mark.django_db

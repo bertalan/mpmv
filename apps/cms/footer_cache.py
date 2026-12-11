@@ -1,23 +1,22 @@
 """The cached footer content (CMS.17): one answer per site and language, dropped when a footer
 setting, column or profile changes, or when a page is published or unpublished (the links
-show page titles and only live pages)."""
+show page titles and only live pages).
+
+The generation lives in the database (ARC.40, `apps.core.cache_generations`), so a change made
+in one worker reaches every worker within a few seconds, not after the hour of the cache."""
 
 from typing import Any
 
-from django.core.cache import cache
+from apps.core import cache_generations
 
-GENERATION_KEY = "cms:footer:generation"
+GENERATION = "cms.footer"
 FOOTER_CACHE_SECONDS = 3600
 
 
-def _generation() -> int:
-    return int(cache.get_or_set(GENERATION_KEY, 1, None) or 1)
-
-
 def footer_cache_key(site_id: int, language: str) -> str:
-    return f"cms:footer:{_generation()}:{site_id}:{language}"
+    return f"cms:footer:{cache_generations.generation(GENERATION)}:{site_id}:{language}"
 
 
 def drop_footer_cache(**kwargs: Any) -> None:
     """Start a new generation of cached footers."""
-    cache.set(GENERATION_KEY, _generation() + 1, None)
+    cache_generations.bump(GENERATION)

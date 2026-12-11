@@ -1,6 +1,7 @@
 """ORD.2: order creation with snapshots, numbering and audited, dry-run-able transitions."""
 
 import datetime as dt
+import json
 import threading
 import time
 from decimal import Decimal
@@ -406,6 +407,35 @@ def test_the_vendor_identity_is_snapshotted() -> None:
     vendor.save()
     sub.refresh_from_db()
     assert sub.vendor_snapshot["display_name"] == "Cups Ltd"
+
+
+@pytest.mark.django_db
+def test_the_registered_office_and_contact_email_are_snapshotted() -> None:
+    """CMP.12: the article 54c(2) postal and electronic address as they were at the order."""
+    vendor = VendorFactory.create(italian_sole_proprietor=True, contact_email="shop@example.com")
+    sub = place(vendor_orders=[vendor_input(vendor)]).vendor_orders.get()
+    assert sub.vendor_snapshot["contact_email"] == "shop@example.com"
+    assert sub.vendor_snapshot["registered_office"] == {
+        "street": "Via Example",
+        "street_number": vendor.registered_street_number,
+        "postal_code": "20100",
+        "city": "Milan",
+        "province": "MI",
+        "country": "IT",
+    }
+
+
+@pytest.mark.django_db
+def test_the_vendor_snapshot_never_holds_the_tax_code_or_the_iban() -> None:
+    """SEC.3: the tax code and the IBAN are encrypted at rest, never copied into order JSON."""
+    vendor = VendorFactory.create(italian_sole_proprietor=True)
+    assert vendor.tax_code
+    assert vendor.iban
+    sub = place(vendor_orders=[vendor_input(vendor)]).vendor_orders.get()
+    frozen = json.dumps(sub.vendor_snapshot)
+    assert not {"tax_code", "iban"} & set(sub.vendor_snapshot)
+    assert vendor.tax_code not in frozen
+    assert vendor.iban not in frozen
 
 
 @pytest.mark.django_db

@@ -547,6 +547,10 @@
     color: var(--color-text);
   }
 
+  .site-header .language-menu__list a.language-menu__item {
+    text-decoration: none;
+  }
+
   .site-header .language-menu__list .language-menu__item:hover:not(:disabled) {
     background: var(--color-accent-tint);
   }
