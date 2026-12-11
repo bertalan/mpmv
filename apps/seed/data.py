@@ -126,9 +126,9 @@ SEED_SLUG_PREFIX: Final = "demo-"
 
 def _root(key: str, names: Texts, slugs: Texts, *children: Node) -> Node:
     prefixed = {lang: f"{SEED_SLUG_PREFIX}{slug}" for lang, slug in {"en": key, **slugs}.items()}
-    return Node(
-        key=prefixed["en"], names=names, slugs=prefixed, children=children
-    )  # language-literal: the EN slug is the stable key
+    # language-literal: the EN slug is the stable key
+    key = prefixed["en"]
+    return Node(key=key, names=names, slugs=prefixed, children=children)
 
 
 CATEGORIES: Final = (
@@ -660,9 +660,9 @@ class SalesTermsSeed:
 
     def values(self, language: str = TEXT_FALLBACK) -> dict[str, Any]:
         """The terms form values; clause titles in `language`, else English."""
-        body = "\n\n".join(
-            self.body[code] for code in ("it", "en")
-        )  # language-literal: demo text, IT then EN
+        # language-literal: demo text, IT then EN
+        order = ("it", "en")
+        body = "\n\n".join(self.body[code] for code in order)
         return {
             "body": body,
             "clauses": [
