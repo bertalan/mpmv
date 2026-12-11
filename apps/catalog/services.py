@@ -13,7 +13,7 @@ import datetime as dt
 import logging
 import re
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any
@@ -28,6 +28,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, Validatio
 from django.db import connection, models, transaction
 from django.db.models import Case, Min, Prefetch, Q, QuerySet, Value, When
 from django.db.models.functions import Length
+from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.module_loading import import_string
@@ -55,7 +56,7 @@ from apps.vendors.scoping import VendorScopedQuerySet, is_platform_staff
 from apps.vendors.seller_name import public_name
 from apps.vendors.services import ensure_vendor_can_write, vendors_in_suggestions
 
-from . import ai_labels, engine, listings, publishing, slugs
+from . import ai_labels, engine, listing_predicates, listings, publishing, slugs
 from .models import (
     Attribute,
     AttributeValue,
@@ -1843,9 +1844,16 @@ NO_FILTER = ListingFilter()
 
 
 def listing_products(
-    scope: ListingScope = NO_SCOPE, filters: ListingFilter = NO_FILTER
+    scope: ListingScope = NO_SCOPE,
+    filters: ListingFilter = NO_FILTER,
+    *,
+    request: HttpRequest | None = None,
+    keep: Collection[int] = (),
 ) -> "QuerySet[Product]":
-    """The listed products of `scope` matching `filters`, newest first. Slice it for a grid."""
+    """The listed products of `scope` matching `filters`, newest first. Slice it for a grid.
+
+    With a `request`, the predicates other apps registered (`listing_predicates`) narrow the
+    result; they never change the order. `keep` are the pks no predicate may remove."""
     scoped = listed_products()
     if filters.matches_nothing:
         return scoped.none()
@@ -1875,6 +1883,7 @@ def listing_products(
             products = products.filter(price_net__gte=filters.price_min)
         if filters.price_max is not None:
             products = products.filter(price_net__lte=filters.price_max)
+    products = listing_predicates.apply_listing_predicates(products, request, keep=keep)
     return products.order_by(*LISTING_ORDER)
 
 
@@ -2007,13 +2016,14 @@ def listing_page(
     language: str,
     *,
     per_page: int = LISTING_PER_PAGE,
+    request: HttpRequest | None = None,
 ) -> ListingPage:
     """One page of a listing: its products, the page window and the unknown filter keys.
 
     A page past the end has no products and `window.out_of_range` (the adapter answers 404).
     """
     resolved = resolve_listing_filter(params, language)
-    products = listing_products(scope, resolved.filters)
+    products = listing_products(scope, resolved.filters, request=request)
     window = listings.page_window(total=products.count(), page=params.page, per_page=per_page)
     rows: list[Product] = []
     if not window.out_of_range:

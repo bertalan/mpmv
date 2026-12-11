@@ -160,7 +160,9 @@ def _listing(
     if request.path_info != location or given != canonical_query:
         return HttpResponsePermanentRedirect(listings.join_query(location, canonical_query, other))
 
-    page = services.listing_page(anchor.scope, params, language, per_page=services.LISTING_PER_PAGE)
+    page = services.listing_page(
+        anchor.scope, params, language, per_page=services.LISTING_PER_PAGE, request=request
+    )
     if page.unknown or page.window.out_of_range:
         raise Http404("No such listing page.")
     window = page.window
