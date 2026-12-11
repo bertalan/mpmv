@@ -11,8 +11,8 @@ from wagtail.models import Site
 
 from apps.core.countries import EU_MEMBER_STATES
 from apps.core.i18n import primary_language
-from apps.seo import engine
-from apps.seo.models import ConsentLog, FeedPair, SeoSettings
+from apps.seo import engine, feed_exclusion_engine
+from apps.seo.models import ConsentLog, FeedExclusion, FeedPair, SeoSettings
 
 
 class SeoSettingsFactory(DjangoModelFactory[SeoSettings]):
@@ -48,6 +48,18 @@ class ConsentLogFactory(DjangoModelFactory[ConsentLog]):
     banner_version = engine.BANNER_VERSION
     provider = "self-hosted"
     language = factory.LazyFunction(primary_language)
+
+
+class FeedExclusionFactory(DjangoModelFactory[FeedExclusion]):
+    """A rule on a new product ("never in the feed" unless asked); pass `category=` and
+    `product=None` for a category rule."""
+
+    class Meta:
+        model = FeedExclusion
+
+    category = None
+    product = factory.SubFactory("apps.catalog.tests.factories.ProductFactory")
+    mode = feed_exclusion_engine.NEVER
 
 
 class FeedPairFactory(DjangoModelFactory[FeedPair]):
