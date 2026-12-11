@@ -34,6 +34,9 @@ and go through the same step (see the notes in `shipping.engine`).
 package's consumer gross goods (VAT included, before coupons; `free_shipping_applies` in
 `shipping.engine`), so the feed publishes the same figure with no VAT step: converting it again
 would move the threshold above the one checkout applies.
+`price_free` is what the consumer pays once the goods reach the method's threshold (0.00, or an
+area's surcharge alone) at the same rate; the SEO.3 feed shows it on an item whose own gross price
+reaches the threshold, as checkout charges that item alone.
 """
 
 import datetime as dt
@@ -45,7 +48,7 @@ from apps.catalog.models import Product, ProductStatus, SalesMode
 from apps.core.postcodes import PostcodePattern, match_postcode
 from apps.shipping.engine import MerchantShipping, SkippedMethod, unit_weight_kg
 from apps.shipping.services import merchant_shipping_export
-from apps.tax.engine import POSTCODE_LENGTH
+from apps.tax.engine import POSTCODE_LENGTH, gross_amount
 from apps.tax.prices import ConsumerPrice, PriceUnavailable, consumer_price
 from apps.tax.services import territory_rules
 from apps.vendors.models import Vendor
@@ -69,6 +72,7 @@ class GrossMerchantShipping:
     free_above: Decimal | None  # the vendor's gross threshold, as checkout compares it (SHP.17)
     vat_rate: Decimal  # the percentage applied (0 for a vendor that charges none)
     postal_codes: tuple[str, ...] = ()
+    price_free: Decimal | None = None  # `entry.price_net_free` at the same rate (gross)
 
 
 @dataclass(frozen=True)
@@ -284,6 +288,7 @@ def merchant_shipping_gross(
         except PriceUnavailable:
             skip(entry, SKIP_TAX_UNAVAILABLE)
             continue
+        free = entry.price_net_free
         base = priced[0][1]
         for index, (group, worst) in enumerate(priced):
             if (
@@ -299,6 +304,7 @@ def merchant_shipping_gross(
                     free_above=entry.free_above,
                     vat_rate=worst.rate,
                     postal_codes=group.codes,
+                    price_free=None if free is None else gross_amount(free, worst.rate),
                 )
             )
     return GrossMerchantExport(tuple(entries), tuple(skipped))

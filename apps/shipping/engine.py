@@ -1163,6 +1163,12 @@ class MerchantShipping:
     # The parsed form of `postal_codes`, same order, so the feed adapter never re-parses Merchant's
     # text (a range and a postcode with a dash look alike there).
     patterns: tuple[PostcodePattern, ...] = field(default=(), compare=False)
+    # The method's free-shipping threshold, the gross one of SHP.17 (area entries too, unlike
+    # `free_above`) and what checkout charges, net, once a package reaches it
+    # (`free_shipping_applies`): 0.00, or in a surcharged area the surcharge on a base of 0.00.
+    # Both None for a method without a threshold. The feed prices an item with them (SEO.3).
+    goods_threshold: Decimal | None = None
+    price_net_free: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -1398,7 +1404,12 @@ def merchant_shipping(
                 blocked: tuple[str, ...] = (),
             ) -> MerchantShipping:
                 price, low, high = band.price, method.min_delivery_days, method.max_delivery_days
-                threshold = method.free_shipping_threshold
+                threshold = goods_threshold = method.free_shipping_threshold
+                free: Decimal | None = None
+                if goods_threshold is not None:  # as `_price_method`: a base of 0.00
+                    free = ZERO_AMOUNT
+                    if treatment is not None:
+                        free = surcharged_cost(ZERO_AMOUNT, weight, treatment)
                 if treatment is not None:
                     price = surcharged_cost(band.price, weight, treatment)
                     low = None if low is None else low + treatment.extra_days
@@ -1422,6 +1433,8 @@ def merchant_shipping(
                     ship_from=ship_from,
                     not_deliverable_postal_codes=blocked,
                     area_code=area_code,
+                    goods_threshold=goods_threshold,
+                    price_net_free=free,
                 )
 
             entries.extend(
