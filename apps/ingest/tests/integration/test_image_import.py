@@ -228,3 +228,23 @@ def test_a_variant_row_with_the_same_hash_is_never_taken_as_the_new_cover(licenc
     neutral = ProductImage.objects.get(product=product, variant=None)
     assert neutral.is_cover
     assert not ProductImage.objects.get(product=product, variant=variant).is_cover
+
+
+def test_a_dry_run_returns_the_change_set_it_would_apply_and_writes_nothing(licence) -> None:  # type: ignore[no-untyped-def]
+    product = ProductFactory.create()
+    run(product, [photo("a", "red")], licence)
+    result = run(product, [photo("a", "blue"), photo("b", "green")], licence, dry_run=True)
+    summary = result.changes.summary()
+    assert summary == {"create": 2, "update": 0, "delete": 1}
+    assert ProductImage.objects.filter(product=product).count() == 1
+
+
+def test_a_real_run_returns_the_change_set_of_the_gallery_changes(licence) -> None:  # type: ignore[no-untyped-def]
+    product = ProductFactory.create()
+    first = run(product, [photo("a", "red")], licence)
+    assert first.changes.summary()["create"] == 1
+    again = run(product, [photo("a", "red")], licence)
+    assert again.changes.is_empty
+    replaced = run(product, [photo("a", "blue")], licence)
+    assert replaced.changes.summary()["create"] == 1
+    assert replaced.changes.summary()["delete"] == 1

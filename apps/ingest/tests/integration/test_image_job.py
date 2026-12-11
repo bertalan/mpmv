@@ -173,12 +173,37 @@ def test_a_dry_run_retires_and_stores_nothing() -> None:
     assert "retired: 1" in run2.log  # reported as what would happen
 
 
-def test_the_default_fetcher_refuses_until_the_guarded_client_exists() -> None:
+def test_the_default_fetcher_is_the_guarded_one() -> None:
+    from apps.ingest.image_fetch import GuardedImageFetcher
+
+    assert isinstance(image_job.get_fetcher(), GuardedImageFetcher)
+
+
+def test_a_private_address_in_a_batch_counts_as_an_error_and_the_rest_goes_on() -> None:
     licence, product, run = setup()
-    with pytest.raises(PermanentJobError):
-        tasks.images.func(run_id=run.pk, batch=batch(product, ["a"]), licence_code=licence.code)
-    run.refresh_from_db()
-    assert run.status == "failed"
+    ref = "https://127.0.0.1/p/1/a.png"
+    entries = [(product.pk, [(ref, "a"), (REF.format("b"), "b")], False)]
+    fetcher = FakeFetcher({REF.format("b"): png("blue")})
+
+    class Mixed:
+        def fetch(self, r: str) -> bytes:
+            from apps.ingest.image_fetch import GuardedImageFetcher
+
+            return GuardedImageFetcher().fetch(r) if r == ref else fetcher.fetch(r)
+
+    totals = image_job.import_batch(run, entries, fetcher=Mixed(), licence=licence, ctx=CTX)
+    assert (totals.counters["errors"], totals.counters["created"]) == (1, 1)
+    assert "not fetched (BlockedAddress)" in totals.text()
+
+
+def test_the_batch_returns_the_change_set_of_what_it_did() -> None:
+    licence, product, run = setup()
+    entries = [(product.pk, [(REF.format("a"), "a")], False)]
+    totals = image_job.import_batch(
+        run, entries, fetcher=FakeFetcher({REF.format("a"): png("red")}), licence=licence, ctx=CTX
+    )
+    assert totals.changes.summary()["create"] >= 1
+    assert any(c.model == "catalog.productimage" for c in totals.changes.changes)
 
 
 def test_an_undecodable_batch_is_permanent_and_fails_the_run() -> None:

@@ -1,6 +1,6 @@
 """Image import service (ING.6, spec 08): hash, storage, rendition, cover protection.
 
-Takes photo bytes (fetching them is a later slice, through the SSRF-guarded client) and puts them
+Takes photo bytes (`image_fetch` fetches them through the SSRF-guarded client) and puts them
 through `apps.catalog.media`: the vendor's dedup by SHA-256, the SEC.2 image checks, the
 `MediaImage` storage and the `core.render_image` job that makes the renditions. Nothing here
 stores a file or renders by itself. A changed photo (same source reference, other hash) replaces
@@ -20,6 +20,7 @@ from PIL import Image, UnidentifiedImageError
 from apps.catalog import media
 from apps.catalog.models import Product, ProductImage
 from apps.core.audit import AuditContext
+from apps.core.changeset import ChangeSet
 from apps.core.models import ImageLicence
 
 from . import image_engine as engine
@@ -32,6 +33,9 @@ class ImageImportResult:
     plan: list[engine.PlannedImage]
     rejected: list[str] = field(default_factory=list)  # source references that failed the checks
     reasons: dict[str, str] = field(default_factory=dict)  # source reference -> why it failed
+    # What the run changed, or in a dry run would change: the gallery rows created and removed
+    # (the catalog media services' own change sets, merged; a dry run lists them from the plan).
+    changes: ChangeSet = field(default_factory=ChangeSet)
 
     @property
     def counts(self) -> Counter[str]:
@@ -80,14 +84,15 @@ def import_product_images(
 ) -> ImageImportResult:
     """Bring the product's source-fed gallery in line with `incoming`.
 
-    A dry run returns the plan and writes nothing. A file that fails the image checks, or cannot
-    be decoded (a decompression bomb included), is rejected and the rest
+    A dry run returns the plan and its `ChangeSet` and writes nothing. A file that fails the
+    image checks, or cannot be decoded (a decompression bomb included), is rejected and the rest
     go on. Gallery changes are audited by the catalog media services.
     """
     result = ImageImportResult(
         plan=engine.plan_import(incoming, known_images(product), held_hashes(product))
     )
     if dry_run:
+        _describe_plan(result)
         return result
     kept: list[engine.PlannedImage] = []
     with transaction.atomic():
@@ -95,7 +100,9 @@ def import_product_images(
             if item.action in (engine.UNCHANGED, engine.DUPLICATE):
                 kept.append(item)
                 continue
-            reason = _apply(product, item, licence=licence, author=author, ctx=ctx)
+            reason = _apply(
+                product, item, licence=licence, author=author, ctx=ctx, changes=result.changes
+            )
             if reason:
                 result.rejected.append(item.incoming.source_ref)
                 result.reasons[item.incoming.source_ref] = reason
@@ -103,6 +110,23 @@ def import_product_images(
             kept.append(item)
     result.plan = kept
     return result
+
+
+def _describe_plan(result: ImageImportResult) -> None:
+    """The dry run's `ChangeSet`: a row per photo that would be added or replaced, and a delete
+    for the row a replacement drops. The photo itself is not decoded here, so one that would
+    fail the image checks still shows up (the real run rejects it)."""
+    for item in result.plan:
+        if item.action not in (engine.ADD, engine.REPLACE):
+            continue
+        photo = item.incoming
+        result.changes.create(
+            media.IMAGE_MODEL,
+            photo.source_ref,
+            {"source_url": photo.source_ref, "source_hash": item.source_hash},
+        )
+        if item.drop_old and item.replaces is not None:
+            result.changes.delete(media.IMAGE_MODEL, f"#{item.replaces}", {"id": item.replaces})
 
 
 _MAGIC = (
@@ -132,12 +156,14 @@ def _apply(
     licence: ImageLicence | None,
     author: str,
     ctx: AuditContext,
+    changes: ChangeSet,
 ) -> str:
-    """Carry out one planned photo; returns why it was rejected, or "" when it went in."""
+    """Carry out one planned photo; returns why it was rejected, or "" when it went in. The
+    change sets of the media services it calls are added to `changes`."""
     photo = item.incoming
     try:
         with transaction.atomic():
-            media.upload_image(
+            uploaded = media.upload_image(
                 product,
                 file=ContentFile(photo.data, name=_file_name(item)),
                 title=photo.title,
@@ -161,16 +187,17 @@ def _apply(
         )
         logger.info("ingest image rejected: %s (%s)", photo.source_ref, reason)
         return reason
+    changes.changes.extend(uploaded.changes)
     # The gallery refuses a second row with the same bytes, so this is exactly the new row.
     new = ProductImage.objects.get(
         product=product, variant=None, language=None, source_hash=item.source_hash
     )
     if item.takes_cover:
-        media.set_cover(new, ctx=ctx, automatic=True)
+        changes.changes.extend(media.set_cover(new, ctx=ctx, automatic=True).changes)
     if item.drop_old and item.replaces is not None:
         old = ProductImage.objects.filter(pk=item.replaces).first()
         if old is not None:
-            media.delete_image(old, ctx=ctx)
+            changes.changes.extend(media.delete_image(old, ctx=ctx).changes)
     return ""
 
 

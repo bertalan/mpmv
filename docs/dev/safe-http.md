@@ -42,3 +42,6 @@ allow-list for internal hosts; add one only with an owner decision.
 
 New outbound call sites are registered in `OUTBOUND_CALL_SITES` in
 `tests/security/test_integration_attacks.py`.
+
+Callers: `apps/ingest/image_fetch.py` (ING.6, vendor photo references: https only, 3 redirects, the
+upload size cap). It calls `safe_get`, so it needs no `OUTBOUND_CALL_SITES` line.
