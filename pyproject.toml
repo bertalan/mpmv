@@ -384,6 +384,13 @@ source_modules = [
 forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
 ignore_imports = ["apps.core.text -> django"]
 
+# FIT.4: the fitment CSV engine is a pure module of fitment too (same rule as ARC.18).
+[[tool.importlinter.contracts]]
+name = "The fitment CSV engine is pure: no Django, models or services (ARC.18, FIT.4)"
+type = "forbidden"
+source_modules = ["apps.fitment.csv_engine"]
+forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
+
 # ORD.20: the order amendment engine is a pure module of orders too (same rule as ARC.18).
 [[tool.importlinter.contracts]]
 name = "The order amendment engine is pure: no Django, models or services (ARC.18, ORD.20)"
