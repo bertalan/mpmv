@@ -1831,7 +1831,7 @@ msgstr "Approva le politiche di reso in attesa selezionate"
 msgid "Approve the selected proposals"
 msgstr "Approva le proposte selezionate"
 
-#: apps/catalog/taxonomy.py apps/vendors/models.py
+#: apps/catalog/taxonomy.py apps/tax/models.py apps/vendors/models.py
 msgid "Approved"
 msgstr "Approvata"
 
@@ -2159,6 +2159,10 @@ msgstr "bloccanti"
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Body text with a %(link)s."
 msgstr "Testo del corpo con un %(link)s."
+
+#: apps/tax/models.py
+msgid "Books"
+msgstr "Libri"
 
 #: apps/events/templates/events/event_page.html
 msgid "Booth %(booth)s"
@@ -3796,6 +3800,10 @@ msgstr "Non spedire questi articoli:"
 msgid "Does not repeat"
 msgstr "Non si ripete"
 
+#: apps/tax/models.py
+msgid "Domestic only (vendor-country VAT)"
+msgstr "Solo nazionale (IVA del paese del venditore)"
+
 #: apps/orders/customer_views.py
 msgid "done"
 msgstr "completato"
@@ -3936,6 +3944,10 @@ msgstr "Ottenuto al"
 #: apps/manager/trust_views.py
 msgid "Earned at or below"
 msgstr "Ottenuto al massimo al"
+
+#: apps/tax/models.py
+msgid "EC TEDB"
+msgstr "EC TEDB"
 
 #: apps/manager/templates/manager/platform/config_preview.html
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
@@ -4316,6 +4328,10 @@ msgstr "Esclusioni e cessazione anticipata del diritto di recesso"
 msgid "Exclusions with nothing to exclude from"
 msgstr "Esclusioni senza nulla da escludere"
 
+#: apps/tax/models.py
+msgid "Exempt (no VAT charged)"
+msgstr "Esente (nessuna IVA addebitata)"
+
 #: apps/manager/fitment_views.py
 msgid "Expect fitment"
 msgstr "Richiedi la compatibilità"
@@ -4527,6 +4543,10 @@ msgstr "Correzione"
 #: apps/catalog/bundles.py
 msgid "Fixed amount"
 msgstr "Importo fisso"
+
+#: apps/tax/models.py
+msgid "Flat-rate scheme (IT forfettario, RF19)"
+msgstr "Regime forfettario (IT, RF19)"
 
 #: themes/base/templates/components/footer.html themes/ride/templates/components/footer.html
 msgid "Footer"
@@ -5279,8 +5299,8 @@ msgid ""
 "of the vendor's own country) or exempt (no VAT charged). Ask your accountant if you are not sure."
 msgstr ""
 "Come il venditore applica l'IVA: OSS (IVA del paese di chi compra per i consumatori UE), solo "
-"nazionale (IVA del paese del venditore) oppure esente (nessuna IVA addebitata). Se non sei sicuro,"
-" chiedi al tuo commercialista."
+"nazionale (IVA del paese del venditore) oppure esente (nessuna IVA addebitata). Se non è sicuro, "
+"chieda al Suo commercialista."
 
 #: apps/events/admin_views.py
 msgid ""
@@ -5612,6 +5632,10 @@ msgstr ""
 msgid "Insert link"
 msgstr "Inserisci link"
 
+#: apps/tax/models.py
+msgid "Inside the VAT area, with rates of its own"
+msgstr "Dentro l'area IVA, con aliquote proprie"
+
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
 #: apps/compliance/templates/email/compliance/termination_notice/body.html
@@ -5628,6 +5652,10 @@ msgstr ""
 #: apps/cms/forms_pages.py
 msgid "introduction"
 msgstr "introduzione"
+
+#: apps/tax/models.py
+msgid "Invalid"
+msgstr "Non valido"
 
 #: apps/accounts/mfa_views.py apps/vendors/views.py
 msgid "Invalid code. Check the time on your device and try again."
@@ -6232,6 +6260,10 @@ msgstr "Sezioni del Manager"
 #: apps/manager/site_map.py
 msgid "Manager shop space: %(vendor)s"
 msgstr "Spazio negozio del Manager: %(vendor)s"
+
+#: apps/tax/models.py
+msgid "Manual"
+msgstr "Manuale"
 
 #: apps/catalog/taxonomy.py
 msgid "manufacturer"
@@ -7402,7 +7434,7 @@ msgid ""
 "code. It must be the country of the vendor's VAT number. Ask your accountant if you are not sure."
 msgstr ""
 "Solo per un'esenzione 'Altro': il paese della legge citata nella nota legale, come codice di due "
-"lettere. Deve essere il paese della partita IVA del venditore. Se non sei sicuro, chiedi al tuo "
+"lettere. Deve essere il paese della partita IVA del venditore. Se non è sicuro, chieda al Suo "
 "commercialista."
 
 #: apps/tax/models.py
@@ -7410,7 +7442,7 @@ msgid ""
 "Only for an 'Other' exemption: the nature code that the e-invoice needs. Ask your accountant which"
 " one applies."
 msgstr ""
-"Solo per un'esenzione 'Altro': il codice natura richiesto dalla fattura elettronica. Chiedi al tuo"
+"Solo per un'esenzione 'Altro': il codice natura richiesto dalla fattura elettronica. Chieda al Suo"
 " commercialista quale vale."
 
 #: apps/events/models.py
@@ -7447,7 +7479,7 @@ msgid ""
 " Ask your accountant if you are not sure."
 msgstr ""
 "Solo per il regime esente: perché il venditore non applica l'IVA, il regime forfettario o un altro"
-" motivo. Se non sei sicuro, chiedi al tuo commercialista."
+" motivo. Se non è sicuro, chieda al Suo commercialista."
 
 #: apps/tax/models.py
 msgid "Only for the OSS regime: the date the vendor registered for OSS."
@@ -7891,7 +7923,11 @@ msgstr "Ordini necessari"
 msgid "Orders needed per country"
 msgstr "Ordini necessari per paese"
 
-#: apps/events/models.py apps/manager/amendment_forms.py
+#: apps/tax/models.py
+msgid "OSS (destination-country VAT for EU consumers)"
+msgstr "OSS (IVA del paese di destinazione per i consumatori UE)"
+
+#: apps/events/models.py apps/manager/amendment_forms.py apps/tax/models.py
 msgid "Other"
 msgstr "Altro"
 
@@ -7984,6 +8020,10 @@ msgstr "non aggiornata"
 #: apps/manager/product_views.py
 msgid "Outdated"
 msgstr "Non aggiornata"
+
+#: apps/tax/models.py
+msgid "Outside the EU VAT area"
+msgstr "Fuori dall'area IVA dell'UE"
 
 #: apps/compliance/templates/email/compliance/safety_case_overdue/subject.txt
 msgid "Overdue GPSR safety case: %(kind)s %(reference)s"
@@ -8245,7 +8285,7 @@ msgstr "PDF o immagine, al massimo 5 MB."
 msgid "Pending"
 msgstr "In attesa"
 
-#: apps/catalog/taxonomy.py
+#: apps/catalog/taxonomy.py apps/tax/models.py
 msgid "Pending review"
 msgstr "In attesa di revisione"
 
@@ -8954,6 +8994,10 @@ msgstr ""
 msgid "Published products without a weight"
 msgstr "Prodotti pubblicati senza peso"
 
+#: apps/tax/models.py
+msgid "Publishing (IT art. 74)"
+msgstr "Editoria (IT art. 74)"
+
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid ""
 "Publishing adds a new version and puts it in force. Orders already placed keep the version they "
@@ -9197,6 +9241,10 @@ msgstr "Codice di recupero"
 msgid "Recovery codes"
 msgstr "Codici di recupero"
 
+#: apps/tax/models.py
+msgid "Reduced"
+msgstr "Ridotta"
+
 #: apps/compliance/templates/compliance/notice_received.html
 #: apps/compliance/templates/email/compliance/notice_decision/body.html
 #: apps/compliance/templates/email/compliance/notice_decision/body.txt
@@ -9279,7 +9327,7 @@ msgstr "Rifiuta le politiche di reso in attesa selezionate"
 msgid "Reject the selected proposals"
 msgstr "Rifiuta le proposte selezionate"
 
-#: apps/catalog/taxonomy.py apps/vendors/models.py
+#: apps/catalog/taxonomy.py apps/tax/models.py apps/vendors/models.py
 msgid "Rejected"
 msgstr "Rifiutata"
 
@@ -10695,6 +10743,10 @@ msgstr "Fonti che non è stato possibile leggere"
 msgid "Spain"
 msgstr "Spagna"
 
+#: apps/tax/models.py
+msgid "Special status, handled by an explicit tax engine rule"
+msgstr "Stato speciale, gestito da una regola esplicita del motore fiscale"
+
 #: apps/orders/templates/orders/_legal_boxes.html themes/ride/templates/orders/_legal_boxes.html
 msgid "Specific approval of onerous clauses (articles 1341 and 1342 of the Italian Civil Code)"
 msgstr "Approvazione specifica delle clausole onerose (artt. 1341 e 1342 del codice civile)"
@@ -10732,6 +10784,10 @@ msgstr ""
 #: apps/ingest/templates/email/ingest/daily_report/body.txt
 msgid "Stale review items"
 msgstr "Voci di revisione obsolete"
+
+#: apps/tax/models.py
+msgid "Standard"
+msgstr "Ordinaria"
 
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid "Standard clause on applicable law and court"
@@ -10930,6 +10986,10 @@ msgstr "Riassunto"
 #: apps/manager/event_forms.py
 msgid "Sunday"
 msgstr "Domenica"
+
+#: apps/tax/models.py
+msgid "Super-reduced"
+msgstr "Super ridotta"
 
 #: apps/orders/models.py
 msgid "Superseded"
@@ -12552,7 +12612,7 @@ msgid ""
 "The legal note printed on order documents for this regime, in this language. Ask your accountant "
 "for the exact wording."
 msgstr ""
-"La nota legale stampata sui documenti d'ordine per questo regime, in questa lingua. Chiedi al tuo "
+"La nota legale stampata sui documenti d'ordine per questo regime, in questa lingua. Chieda al Suo "
 "commercialista la formulazione esatta."
 
 #: apps/cms/models.py
@@ -14463,7 +14523,7 @@ msgstr ""
 #: apps/tax/models.py
 msgid "The VAT percentage, for example 25.5 for 25.5%. Ask your accountant if you are not sure."
 msgstr ""
-"La percentuale di IVA, per esempio 25,5 per il 25,5%. Se non sei sicuro, chiedi al tuo "
+"La percentuale di IVA, per esempio 25,5 per il 25,5%. Se non è sicuro, chieda al Suo "
 "commercialista."
 
 #: apps/tax/models.py
@@ -16223,6 +16283,10 @@ msgstr "Modulo di contatto per gli utenti"
 msgid "Uses a year"
 msgstr "Usa un anno"
 
+#: apps/tax/models.py
+msgid "Valid"
+msgstr "Valido"
+
 #: apps/manager/config_forms.py apps/manager/templates/manager/platform/config.html
 #: apps/manager/templates/manager/platform/config_preview.html
 #: apps/manager/templates/manager/platform/trust_rules.html apps/manager/trust_forms.py
@@ -16426,6 +16490,10 @@ msgstr "Versioni"
 #: apps/orders/ui/views.py
 msgid "VIES says this VAT number is not valid. VAT is charged on your order."
 msgstr "VIES dice che questa partita IVA non è valida. Sul tuo ordine viene applicata l'IVA."
+
+#: apps/tax/models.py
+msgid "VIES unavailable"
+msgstr "VIES non disponibile"
 
 #: themes/ride/templates/components/product_tile.html
 msgid "View"
@@ -17285,7 +17353,7 @@ msgid ""
 "handled by its own rule. Ask your accountant if you are not sure."
 msgstr ""
 "Se il territorio è fuori dall'area IVA dell'UE, dentro con aliquote proprie, oppure speciale e "
-"gestito da una regola a parte. Se non sei sicuro, chiedi al tuo commercialista."
+"gestito da una regola a parte. Se non è sicuro, chieda al Suo commercialista."
 
 #: apps/ingest/models.py
 msgid "Whether the text was accepted, outside the policy or not in the right shape."
@@ -17588,6 +17656,7 @@ msgid "Withdrawal window"
 msgstr "Periodo di recesso"
 
 #: apps/manager/templates/manager/platform/termination_detail.html apps/orders/models.py
+#: apps/tax/models.py
 msgid "Withdrawn"
 msgstr "Ritirato"
 
@@ -18302,6 +18371,10 @@ msgstr ""
 #: apps/fitment/templates/fitment/_garage_saver.html
 msgid "Your vehicles"
 msgstr "I tuoi veicoli"
+
+#: apps/tax/models.py
+msgid "Zero"
+msgstr "Zero"
 
 #: apps/manager/templates/manager/shop/_fitment_rows.html
 msgid "{n} choices"

@@ -1856,7 +1856,7 @@ msgstr "Ausgewählte ausstehende Rückgaberichtlinien genehmigen"
 msgid "Approve the selected proposals"
 msgstr "Die ausgewählten Vorschläge genehmigen"
 
-#: apps/catalog/taxonomy.py apps/vendors/models.py
+#: apps/catalog/taxonomy.py apps/tax/models.py apps/vendors/models.py
 msgid "Approved"
 msgstr "Genehmigt"
 
@@ -2183,6 +2183,10 @@ msgstr "blockierend"
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Body text with a %(link)s."
 msgstr "Fließtext mit einem %(link)s."
+
+#: apps/tax/models.py
+msgid "Books"
+msgstr "Bücher"
 
 #: apps/events/templates/events/event_page.html
 msgid "Booth %(booth)s"
@@ -3839,6 +3843,10 @@ msgstr "Versenden Sie diese Artikel nicht:"
 msgid "Does not repeat"
 msgstr "Wiederholt sich nicht"
 
+#: apps/tax/models.py
+msgid "Domestic only (vendor-country VAT)"
+msgstr "Nur national (Umsatzsteuer des Verkäuferlands)"
+
 #: apps/orders/customer_views.py
 msgid "done"
 msgstr "erledigt"
@@ -3983,6 +3991,10 @@ msgstr "Erreicht bei"
 #: apps/manager/trust_views.py
 msgid "Earned at or below"
 msgstr "Erreicht bei höchstens"
+
+#: apps/tax/models.py
+msgid "EC TEDB"
+msgstr "EC TEDB"
 
 #: apps/manager/templates/manager/platform/config_preview.html
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
@@ -4364,6 +4376,10 @@ msgstr "Ausschluss bzw. vorzeitiges Erlöschen des Widerrufsrechts"
 msgid "Exclusions with nothing to exclude from"
 msgstr "Ausschlüsse ohne etwas zum Ausschließen"
 
+#: apps/tax/models.py
+msgid "Exempt (no VAT charged)"
+msgstr "Befreit (keine Umsatzsteuer berechnet)"
+
 #: apps/manager/fitment_views.py
 msgid "Expect fitment"
 msgstr "Fahrzeugzuordnung erwarten"
@@ -4576,6 +4592,10 @@ msgstr "Korrektur"
 #: apps/catalog/bundles.py
 msgid "Fixed amount"
 msgstr "Fester Betrag"
+
+#: apps/tax/models.py
+msgid "Flat-rate scheme (IT forfettario, RF19)"
+msgstr "Pauschalregelung (IT forfettario, RF19)"
 
 #: themes/base/templates/components/footer.html themes/ride/templates/components/footer.html
 msgid "Footer"
@@ -5663,6 +5683,10 @@ msgstr "Importbericht vom %(day)s: %(runs_total)s Läufe, %(anomaly_count)s Iden
 msgid "Insert link"
 msgstr "Link einfügen"
 
+#: apps/tax/models.py
+msgid "Inside the VAT area, with rates of its own"
+msgstr "Innerhalb des Mehrwertsteuergebiets, mit eigenen Sätzen"
+
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
 #: apps/compliance/templates/email/compliance/termination_notice/body.html
@@ -5679,6 +5703,10 @@ msgstr ""
 #: apps/cms/forms_pages.py
 msgid "introduction"
 msgstr "Einleitung"
+
+#: apps/tax/models.py
+msgid "Invalid"
+msgstr "Ungültig"
 
 #: apps/accounts/mfa_views.py apps/vendors/views.py
 msgid "Invalid code. Check the time on your device and try again."
@@ -6289,6 +6317,10 @@ msgstr "Manager-Bereiche"
 #: apps/manager/site_map.py
 msgid "Manager shop space: %(vendor)s"
 msgstr "Manager-Shopbereich: %(vendor)s"
+
+#: apps/tax/models.py
+msgid "Manual"
+msgstr "Manuell"
 
 #: apps/catalog/taxonomy.py
 msgid "manufacturer"
@@ -7964,7 +7996,11 @@ msgstr "Benötigte Bestellungen"
 msgid "Orders needed per country"
 msgstr "Benötigte Bestellungen pro Land"
 
-#: apps/events/models.py apps/manager/amendment_forms.py
+#: apps/tax/models.py
+msgid "OSS (destination-country VAT for EU consumers)"
+msgstr "OSS (Umsatzsteuer des Bestimmungslands für EU-Verbraucher)"
+
+#: apps/events/models.py apps/manager/amendment_forms.py apps/tax/models.py
 msgid "Other"
 msgstr "Sonstiges"
 
@@ -8058,6 +8094,10 @@ msgstr "veraltet"
 #: apps/manager/product_views.py
 msgid "Outdated"
 msgstr "Veraltet"
+
+#: apps/tax/models.py
+msgid "Outside the EU VAT area"
+msgstr "Außerhalb des EU-Mehrwertsteuergebiets"
 
 #: apps/compliance/templates/email/compliance/safety_case_overdue/subject.txt
 msgid "Overdue GPSR safety case: %(kind)s %(reference)s"
@@ -8319,7 +8359,7 @@ msgstr "PDF oder Bild, höchstens 5 MB."
 msgid "Pending"
 msgstr "Ausstehend"
 
-#: apps/catalog/taxonomy.py
+#: apps/catalog/taxonomy.py apps/tax/models.py
 msgid "Pending review"
 msgstr "Prüfung ausstehend"
 
@@ -9034,6 +9074,10 @@ msgstr ""
 msgid "Published products without a weight"
 msgstr "Veröffentlichte Produkte ohne Gewicht"
 
+#: apps/tax/models.py
+msgid "Publishing (IT art. 74)"
+msgstr "Verlagswesen (IT Art. 74)"
+
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid ""
 "Publishing adds a new version and puts it in force. Orders already placed keep the version they "
@@ -9277,6 +9321,10 @@ msgstr "Wiederherstellungscode"
 msgid "Recovery codes"
 msgstr "Wiederherstellungscodes"
 
+#: apps/tax/models.py
+msgid "Reduced"
+msgstr "Ermäßigt"
+
 #: apps/compliance/templates/compliance/notice_received.html
 #: apps/compliance/templates/email/compliance/notice_decision/body.html
 #: apps/compliance/templates/email/compliance/notice_decision/body.txt
@@ -9359,7 +9407,7 @@ msgstr "Ausgewählte ausstehende Rückgaberichtlinien ablehnen"
 msgid "Reject the selected proposals"
 msgstr "Die ausgewählten Vorschläge ablehnen"
 
-#: apps/catalog/taxonomy.py apps/vendors/models.py
+#: apps/catalog/taxonomy.py apps/tax/models.py apps/vendors/models.py
 msgid "Rejected"
 msgstr "Abgelehnt"
 
@@ -10786,6 +10834,10 @@ msgstr "Quellen, die nicht gelesen werden konnten"
 msgid "Spain"
 msgstr "Spanien"
 
+#: apps/tax/models.py
+msgid "Special status, handled by an explicit tax engine rule"
+msgstr "Sonderstatus, über eine eigene Regel der Steuerengine behandelt"
+
 #: apps/orders/templates/orders/_legal_boxes.html themes/ride/templates/orders/_legal_boxes.html
 msgid "Specific approval of onerous clauses (articles 1341 and 1342 of the Italian Civil Code)"
 msgstr ""
@@ -10825,6 +10877,10 @@ msgstr ""
 #: apps/ingest/templates/email/ingest/daily_report/body.txt
 msgid "Stale review items"
 msgstr "Veraltete Prüfvorgänge"
+
+#: apps/tax/models.py
+msgid "Standard"
+msgstr "Normal"
 
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid "Standard clause on applicable law and court"
@@ -11024,6 +11080,10 @@ msgstr "Zusammenfassung"
 #: apps/manager/event_forms.py
 msgid "Sunday"
 msgstr "Sonntag"
+
+#: apps/tax/models.py
+msgid "Super-reduced"
+msgstr "Stark ermäßigt"
 
 #: apps/orders/models.py
 msgid "Superseded"
@@ -16412,6 +16472,10 @@ msgstr "Kontaktformular für Nutzer"
 msgid "Uses a year"
 msgstr "Verwendet ein Jahr"
 
+#: apps/tax/models.py
+msgid "Valid"
+msgstr "Gültig"
+
 #: apps/manager/config_forms.py apps/manager/templates/manager/platform/config.html
 #: apps/manager/templates/manager/platform/config_preview.html
 #: apps/manager/templates/manager/platform/trust_rules.html apps/manager/trust_forms.py
@@ -16616,6 +16680,10 @@ msgstr "Versionen"
 msgid "VIES says this VAT number is not valid. VAT is charged on your order."
 msgstr ""
 "VIES meldet, dass diese USt-IdNr. nicht gültig ist. Auf deine Bestellung wird MwSt. berechnet."
+
+#: apps/tax/models.py
+msgid "VIES unavailable"
+msgstr "VIES nicht verfügbar"
 
 #: themes/ride/templates/components/product_tile.html
 msgid "View"
@@ -17798,6 +17866,7 @@ msgid "Withdrawal window"
 msgstr "Widerrufsfrist"
 
 #: apps/manager/templates/manager/platform/termination_detail.html apps/orders/models.py
+#: apps/tax/models.py
 msgid "Withdrawn"
 msgstr "Zurückgenommen"
 
@@ -18520,6 +18589,10 @@ msgstr ""
 #: apps/fitment/templates/fitment/_garage_saver.html
 msgid "Your vehicles"
 msgstr "Deine Fahrzeuge"
+
+#: apps/tax/models.py
+msgid "Zero"
+msgstr "Null"
 
 #: apps/manager/templates/manager/shop/_fitment_rows.html
 msgid "{n} choices"
