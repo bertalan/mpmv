@@ -1,7 +1,7 @@
 """The `ingest.images` job body (ING.6): fetch, import, count, retire.
 
-The photo bytes come through an `ImageFetcher`. The production fetcher is a placeholder that
-refuses until the SSRF-guarded client (#1145) exists; the job never opens a connection by itself.
+The photo bytes come through an `ImageFetcher`. The production fetcher is `image_fetch`'s, which
+goes through the SSRF-guarded client (MIG.12); the job never opens a connection by itself.
 Run counters reuse the run's columns: seen = photos offered, created = added,
 updated = replaced, unchanged, skipped = duplicates, errors = rejected or not fetched. The
 retired count and the rejection reasons go in the run's log (control characters escaped, long
@@ -29,6 +29,7 @@ from django.db import transaction
 
 from apps.catalog.models import Product
 from apps.core.audit import AuditContext
+from apps.core.changeset import ChangeSet
 from apps.core.models import ImageLicence
 
 from . import image_engine as engine
@@ -55,17 +56,12 @@ class ImageFetcher(Protocol):
     def fetch(self, ref: str) -> bytes: ...
 
 
-class UnavailableFetcher:
-    """The only fetcher until the SSRF-guarded outbound client lands (#1145): refuses."""
-
-    def fetch(self, ref: str) -> bytes:
-        raise FetcherUnavailable("no image fetcher yet: it needs the SSRF-guarded client")
-
-
 def get_fetcher() -> ImageFetcher:
     """The fetcher of the job, chosen by server code only: a job argument never selects it.
-    The one place to wire the SSRF-guarded client (#1145); tests patch this function."""
-    return UnavailableFetcher()
+    Tests patch this function."""
+    from .image_fetch import GuardedImageFetcher  # image_fetch imports FetchError from here
+
+    return GuardedImageFetcher()
 
 
 _COUNTER_OF = {
@@ -95,6 +91,9 @@ class BatchTotals:
     lines: list[str] = field(default_factory=list)
     more: int = 0  # lines dropped after MAX_LOG_LINES
     done: dict[int, int] = field(default_factory=dict)  # product id -> photos it retired
+    # What this attempt changed (or, in a dry run, would change); not saved with the run, so a
+    # resumed attempt reports only its own products.
+    changes: ChangeSet = field(default_factory=ChangeSet)
 
     @classmethod
     def resume(cls, run: ImportRun) -> "BatchTotals":
@@ -179,6 +178,7 @@ def import_batch(
 ) -> BatchTotals:
     totals = BatchTotals.resume(run)
     vendor = run.source.vendor
+    changes = ChangeSet()
     for product_id, offered, full in entries:
         with transaction.atomic():
             # Lock the run and re-read its progress: a duplicate delivery that works at the same
@@ -188,11 +188,12 @@ def import_batch(
             if product_id in totals.done:
                 continue
             retired = _import_product(
-                run, totals, product_id, offered, full, fetcher, licence, ctx, vendor
+                run, totals, product_id, offered, full, fetcher, licence, ctx, vendor, changes
             )
             totals.retired += retired
             totals.done[product_id] = retired
             _save_progress(run, totals)
+    totals.changes = changes
     return totals
 
 
@@ -206,6 +207,7 @@ def _import_product(
     licence: ImageLicence | None,
     ctx: AuditContext,
     vendor: Any,
+    changes: ChangeSet,
 ) -> int:
     """One product of the batch; returns how many photos it retired."""
     product = Product.objects.filter(pk=product_id, vendor=vendor).first()
@@ -229,6 +231,7 @@ def _import_product(
         ctx=ctx,
         dry_run=run.dry_run,
     )
+    changes.changes.extend(result.changes.changes)
     for action, name in _COUNTER_OF.items():
         totals.add(name, result.counts[action])
     for ref, reason in result.reasons.items():
