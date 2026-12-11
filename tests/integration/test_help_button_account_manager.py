@@ -28,14 +28,17 @@ from apps.catalog.tests.factories import ProductFactory
 from apps.cms import engine
 from apps.cms.tests.factories import HelpEntryFactory
 from apps.compliance.tests.factories import NoticeFactory, TerminationNoticeFactory
+from apps.core.tests.factories import PlatformOperatorFactory
 from apps.events.tests.factories import EventPageFactory, primary_index
 from apps.fitment.tests.factories import FitmentNodeFactory
+from apps.ingest.tests.factories import SupplierSourceFactory
 from apps.manager.checks import manager_routes
 from apps.orders.tests.factories import (
     StaffDraftFactory,
     StaffDraftLineFactory,
     paid_vendor_order,
 )
+from apps.tax.tests.factories import TaxRegimeChangeRequestFactory
 from apps.trust.tests.factories import TrustRulesFactory
 from apps.vendors.tests.factories import (
     VendorClosureFactory,
@@ -161,10 +164,13 @@ def _manager_pages() -> dict[str, str]:
         "manager:shop:termination": "shop",
         "manager:shop:statements": "shop",
         "manager:shop:sales_terms": "shop",
+        "manager:shop:shop_slug": "shop",  # VEN.37
         "manager:shop:return_policy": "shop",
         "manager:shop:closures": "shop",  # VEN.20
         "manager:shop:closure_edit": "shop",
         "manager:shop:closure_remove": "shop",
+        "manager:shop:tax_regime": "shop",  # VEN.11
+        "manager:shop:tax_regime_withdraw": "shop",
         "manager:shop:events": "shop",  # EVT.4
         "manager:shop:event_new": "shop",
         "manager:shop:event_edit": "shop",
@@ -181,6 +187,11 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:order": "platform",
         "manager:platform:order_drafts": "platform",  # ORD.32
         "manager:platform:stray_payments": "platform",  # PAY.4
+        "manager:platform:swiss_counter": "platform",  # CMP.15
+        "manager:platform:ingest_sources": "platform",  # ING.13
+        "manager:platform:ingest_source": "platform",
+        "manager:platform:ingest_source_new": "platform",
+        "manager:platform:ingest_source_mapping": "platform",
         "manager:platform:shop_closures": "platform",  # VEN.20
         "manager:platform:shop_closures_vendor": "platform",
         "manager:platform:shop_closure_edit": "platform",
@@ -190,6 +201,8 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:trust_rules": "platform",  # TRU.1 part 2
         "manager:platform:trust_rule": "platform",
         "manager:platform:trust_rule_new": "platform",
+        "manager:platform:config": "platform",  # ARC.24
+        "manager:platform:config_identity": "platform",
     }
 
 
@@ -203,6 +216,8 @@ def _open(name: str) -> tuple[Client, str]:
             kwargs = {"public_id": ProductFactory.create(vendor=vendor).public_id}
         if name in ("manager:shop:closure_edit", "manager:shop:closure_remove"):
             kwargs = {"public_id": VendorClosureFactory.create(vendor=vendor).public_id}
+        if name == "manager:shop:tax_regime_withdraw":
+            kwargs = {"public_id": TaxRegimeChangeRequestFactory.create(vendor=vendor).public_id}
         if name in (
             "manager:shop:event_edit",
             "manager:shop:event_cancel",
@@ -231,10 +246,15 @@ def _open(name: str) -> tuple[Client, str]:
             kwargs = {"public_id": FitmentNodeFactory.create().public_id}
         if name == "manager:platform:catalog_product":
             kwargs = {"public_id": ProductFactory.create().public_id}
+        if name == "manager:platform:config_identity":  # the configuration role edits it
+            user = UserFactory.create(platform_role="config")
+            PlatformOperatorFactory.create(open_ended=True)
         if name == "manager:platform:trust_rule":
             kwargs = {"version": TrustRulesFactory.create().version}  # type: ignore[dict-item]
         if name == "manager:platform:order":
             kwargs = {"public_id": paid_vendor_order().public_id}
+        if name in ("manager:platform:ingest_source", "manager:platform:ingest_source_mapping"):
+            kwargs = {"public_id": SupplierSourceFactory.create().public_id}
         if name.startswith("manager:platform:shop_closure"):
             closure = VendorClosureFactory.create()
             kwargs = {"vendor_id": closure.vendor.public_id}

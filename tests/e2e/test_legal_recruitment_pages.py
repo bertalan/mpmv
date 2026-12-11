@@ -75,7 +75,7 @@ def test_visitor_reads_the_terms_their_archive_and_the_translated_version(
     shot("en-terms-version-1")
 
     page.goto(f"{live_server.url}/terms-of-sale/")
-    page.locator(f'button[value="{other}"]').click()
+    page.locator(f'nav.language-switcher [lang="{other}"]').click()
     expect(page).to_have_url(re.compile(rf"{language_prefix(other)}/condizioni-di-vendita/$"))
     expect(page.get_by_role("heading", level=1)).to_have_text("Condizioni di vendita")
     expect(page.locator('time[datetime="2026-03-01"]').first).to_be_visible()

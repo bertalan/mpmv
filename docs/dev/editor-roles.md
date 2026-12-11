@@ -6,7 +6,7 @@ Wagtail's default "Editors" and "Moderators" groups are removed by migration
 
 | Role | Works on | Page permissions |
 | --- | --- | --- |
-| Page editors | standard pages, term and vendor landing pages, the vendor recruitment page | change, lock, unlock |
+| Page editors | standard pages, term and vendor landing pages, the vendor recruitment page; the events index and every event (change only) | change, lock, unlock (events: change) |
 | Blog editors | the blog index and every post under it; blog authors (snippet) | add, change, lock, unlock |
 | Legal page editors | the customer legal and checkout pages | change, lock, unlock |
 | Page publishers, Blog publishers, Legal page publishers | the same parts as the editor role of that name | change, publish, lock, unlock |
@@ -18,8 +18,18 @@ default workflow task; only staff assign them, and the migration puts nobody in 
 Event moderators are assigned by staff too.
 
 All roles open the Wagtail admin; the three editor roles also choose and upload images and
-submit pages for translation. The home page is in no role: a Wagtail page grant inherits
-downwards and would reach the whole tree. Whoever must edit it is a superuser for now.
+submit pages for translation.
+
+Page editors also hold `change_page`, and nothing else, on every language's events index,
+which events inherit (owner decision, 2026-12-08). wagtail-localize 1.15 lets a user update a
+page's translations only if they can edit its source page, and Page editors translate events.
+The grant is `extra_page_grants` in `roles.py`; migration
+`apps/cms/migrations/0030_page_editors_event_translations.py` adds it once to a database whose
+role was seeded before. It gives no publish, lock or delete
+on events: publishing an event stays with the "Event review" workflow and Event moderators. The home pages and the generic content pages belong to the
+site editor role (CORE.21, `apps/manager/site_editor.py`): it holds `change_page` only, on the home pages and on
+`StandardPage` pages that sit under home or other standard pages, decided by page type and section and never by
+`show_in_menus`. A narrower in `apps/cms/page_permissions.py` refuses it every other page and action.
 
 ## How grants are kept
 

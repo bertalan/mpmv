@@ -479,8 +479,9 @@ class ShippingMethod(BaseModel):
         null=True,
         blank=True,
         help_text=_(
-            "In the rate calculation, shipping is free when the goods in the package are worth at "
-            "least this amount, without VAT. Leave it empty for no free shipping."
+            "In the rate calculation, shipping is free when the goods in a vendor's package are "
+            "worth at least this amount, VAT included and before any coupon. Leave it empty for "
+            "no free shipping."
         ),
     )
     # Shipping VAT always follows the goods (TAX.17, D-03 decided): the only value is

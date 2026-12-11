@@ -37,6 +37,7 @@ from apps.api.engine import KEY_NAMESPACE, SECRET_BYTES, generate_key, parse_rat
 from apps.api.models import ApiRateCounter
 from apps.api.tests.factories import ApiClientFactory
 from apps.core.models import Throttle
+from tests.i18n import translated
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("admin_open")]  # OPS.5
 
@@ -183,7 +184,7 @@ def _use_up_action_links(client: Client, *, ip: str = IP, **extra: Any) -> None:
 def _assert_too_many(response: Any) -> None:
     assert response.status_code == 429
     assert int(response["Retry-After"]) > 0
-    assert response.content.decode() == "Too many attempts. Please try again later."
+    assert response.content.decode() == translated("Too many attempts. Please try again later.")
 
 
 @pytest.fixture

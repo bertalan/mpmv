@@ -172,6 +172,7 @@ def language_menu(languages: Any, current_language: object = "") -> dict[str, An
                 "url": _field(language, "url") or "",
                 "available": _field(language, "available"),
                 "notice": _field(language, "notice"),
+                "plain": bool(_field(language, "plain")),
                 "current": bool(_field(language, "current")) or code == current_language,
                 "flag": static(path) if path else "",
             }

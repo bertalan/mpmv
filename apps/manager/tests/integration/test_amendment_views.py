@@ -10,8 +10,11 @@ Every outcome assertion says in plain words what was expected and what happened.
 
 import datetime as dt
 import json
+import re
+import secrets
 from decimal import Decimal
 from typing import Any
+from urllib.parse import urlencode
 
 import pytest
 from django.test import Client
@@ -563,3 +566,39 @@ def test_a_stranger_cannot_cancel_the_rest(client: Client, seeded: VendorOrder) 
     assert client.post(f"{base}keep-rest/").status_code == 404
     seeded.refresh_from_db()
     assert seeded.cancel_rest_offered_at is not None
+
+
+# --- CORE.36: the passkey prompt never replays a secret query -----------------------------------
+
+
+SWITCHER = re.compile(r'<nav class="language-switcher.*?</nav>', re.DOTALL)
+
+
+@pytest.mark.parametrize("secret", ["token", "next"])
+def test_the_passkey_prompt_never_replays_a_secret_query(
+    client: Client, seeded: VendorOrder, secret: str
+) -> None:
+    shop_login(client, member(seeded))
+    remove_b(client, seeded)
+    apply_url = f"{amend_url(seeded)}{draft_of(seeded).public_id}/apply/"
+    value = secrets.token_urlsafe(24)
+    query = {"token": value} if secret == "token" else {"next": f"/account/link/{value}/"}
+    prompt = client.post(f"{apply_url}?{urlencode({'page': '2', **query})}")
+    assert prompt.status_code == 403
+    # The language switcher keeps a query that holds no secret path (CORE.34): read without it.
+    page = prompt.text if secret == "next" else SWITCHER.sub("", prompt.text)
+    assert value not in page, plainly(
+        "the prompt must not carry the secret of the query", "it does"
+    )
+    assert f'id="replay-form" method="post" action="{apply_url}"' in prompt.text
+
+
+def test_the_passkey_prompt_replays_an_ordinary_query(client: Client, seeded: VendorOrder) -> None:
+    shop_login(client, member(seeded))
+    remove_b(client, seeded)
+    apply_url = f"{amend_url(seeded)}{draft_of(seeded).public_id}/apply/"
+    prompt = client.post(f"{apply_url}?page=2&q=x")
+    assert prompt.status_code == 403
+    assert f'action="{apply_url}?page=2&amp;q=x"' in prompt.text, plainly(
+        "an ordinary query must still be replayed", "it was dropped"
+    )

@@ -121,6 +121,9 @@ class TransferReversal:
 
     transfer_ref: str
     amount: Decimal
+    # PAY.9: the refund's public id, sent to the provider as the reversal's metadata so a
+    # read-back can tell whose reversal it is ("" for a reversal not tied to one refund).
+    refund_ref: str = ""
 
 
 @dataclass(frozen=True)
@@ -161,6 +164,31 @@ class TransferReversalFailed(ProviderError):
 
 
 @dataclass(frozen=True)
+class ReversalRecord:
+    """One reversal the provider holds on a transfer (PAY.9 read-back): what staff resolving a
+    stale reversal are checked against."""
+
+    ref: str
+    transfer_ref: str
+    amount: Decimal
+    currency: str
+    created_at: datetime
+    # The refund public id the reversal was made for (its metadata); "" for a reversal made
+    # before the metadata was sent, matched by amount and currency only.
+    refund_ref: str = ""
+
+
+@runtime_checkable
+class ReversalReader(Protocol):
+    """Optional capability (PAY.9): read back the reversals of one transfer. A provider without
+    it cannot confirm a staff resolution, so a re-arm of a stale reversal is refused on it."""
+
+    def list_transfer_reversals(self, *, transfer_ref: str) -> Sequence[ReversalRecord]:
+        """Every reversal of `transfer_ref`, oldest first; raises `ProviderError` on failure."""
+        ...
+
+
+@dataclass(frozen=True)
 class PayoutRecord:
     """One line the provider reports for reconciliation with the ledger (PAY.3)."""
 
@@ -170,6 +198,37 @@ class PayoutRecord:
     currency: str
     paid_at: datetime
     payment_ref: str = ""
+
+
+class MovementKind(StrEnum):
+    TRANSFER = "transfer"
+    REVERSAL = "transfer_reversal"
+
+
+@dataclass(frozen=True)
+class TransferMovement:
+    """Money the platform sent to a vendor's payout account (a transfer) or took back from it (a
+    reversal of `transfer_ref`), as the provider reports it (VEN.8). `amount` is positive."""
+
+    ref: str
+    kind: MovementKind
+    account_ref: str
+    amount: Decimal
+    currency: str
+    created_at: datetime
+    transfer_ref: str = ""
+
+
+@runtime_checkable
+class TransferMovementReader(Protocol):
+    """Optional capability (VEN.8): list transfers and reversals for the nightly ledger
+    reconciliation. A provider without it is not reconciled; the job logs that every night."""
+
+    def list_transfer_movements(
+        self, *, since: datetime, until: datetime
+    ) -> Sequence[TransferMovement]:
+        """Every transfer and reversal created in `[since, until)`; raises `ProviderError`."""
+        ...
 
 
 @dataclass(frozen=True)
