@@ -8,7 +8,8 @@ from django.db.models.signals import post_migrate
 
 def _grant_site_editor_pages(using: str = DEFAULT_DB_ALIAS, **kwargs: Any) -> None:
     """`post_migrate` (CORE.21): the site editor's page grant, once the page tree and the
-    permission rows exist (a fresh or flushed database gets them after migration 0008)."""
+    permission rows exist (a fresh or flushed database gets them after migration
+    `0009_site_editor_role`)."""
     from django.contrib.auth.models import Group, Permission
     from django.contrib.contenttypes.models import ContentType
     from django.db import connections
