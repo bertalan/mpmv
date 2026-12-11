@@ -24,6 +24,7 @@ from .navigation import Registry, Section, anyone, platform_role, vendor_action
 from .notice_views import SECTION as NOTICES_SECTION
 from .notice_views import can_review
 from .product_views import SECTION as PRODUCTS_SECTION
+from .regime_views import SECTION as TAX_REGIME_SECTION
 from .return_policy_views import SECTION as RETURN_POLICY_SECTION
 from .sales_terms_views import SECTION as SALES_TERMS_SECTION
 from .session_views import PANIC_SECTION, USER_SESSIONS_SECTION
@@ -97,6 +98,15 @@ BUILT_IN = (
         "manager:shop:closures",
         order=24,
         allowed=vendor_action("orders"),
+    ),
+    # The vendor's tax regime change requests (VEN.11): owners only, by the `tax_regime` action.
+    Section(
+        TAX_REGIME_SECTION,
+        Space.SHOP,
+        _("VAT regime"),
+        "manager:shop:tax_regime",
+        order=25,
+        allowed=vendor_action("tax_regime"),
     ),
     # The vendor's own events (EVT.4): owners and staff, by the `events` action of the matrix.
     Section(
