@@ -364,6 +364,7 @@ source_modules = [
   "apps.cms.retention_engine",
   "apps.compliance.supply_records_engine",
   "apps.core.language_engine",
+  "apps.fitment.csv_engine",
   "apps.ingest.enrich_engine",
   "apps.ingest.image_engine",
   "apps.ingest.legacy_engine",
