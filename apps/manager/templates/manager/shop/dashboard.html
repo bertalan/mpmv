@@ -15,6 +15,7 @@ with ORD.6 and VEN.9. No inline script or style (strict CSP).
     {% translate "Your shop has no phone number. Sellers who sell to consumers must give one: buyers see it in the withdrawal information and the order confirmation. Please send it to the platform staff; until then you cannot publish products." as phone_text %}
     {% include "components/alert.html" with level="warning" message=phone_text id="consumer-phone-notice" only %}
   {% endif %}
+  {% include "manager/shop/_return_policy_notice.html" %}
   <dl class="manager-facts">
     <dt>{% translate "Vendor" %}</dt><dd>{{ manager.vendor.display_name }}</dd>
     <dt>{% translate "Your role" %}</dt><dd>{% if manager.role == "owner" %}{% translate "Owner" %}{% else %}{% translate "Staff" %}{% endif %}</dd>

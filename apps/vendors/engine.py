@@ -1576,6 +1576,7 @@ CONTRACT: Final = "contract"
 DAC7: Final = "dac7"
 PLATFORM_DUTIES: Final = "platform_duties"  # CMP.25
 PAYOUT_DATA: Final = "payout_data"
+RETURN_POLICY: Final = "return_policy"  # VEN.45: listed only, never blocks
 
 # Statuses whose owners may accept the contract: approved vendors, also to accept a new version.
 ACCEPTING_STATUSES: Final = frozenset({ONBOARDING, ACTIVE, SUSPENDED})
@@ -1649,13 +1650,15 @@ def onboarding_checklist(
     dac7_missing: Sequence[str],
     payout: Completeness,
     platform_duties_missing: Sequence[str] = (),
+    return_policy_approved: bool = True,
 ) -> OnboardingChecklist:
     """The onboarding checklist of a vendor.
 
     `contract_version` is the version the vendor accepted, if it accepted the one in force
     (`current_contract_version`); the DAC7 and payout items come from `dac7_missing` and the
     payout `completeness` of the legal profile. `platform_duties_missing` (CMP.25, see
-    `platform_duties_missing`) blocks activation; DAC7 and payout data never do.
+    `platform_duties_missing`) blocks activation; DAC7, payout data and a missing approved return
+    policy (`return_policy_approved`, VEN.45) never do.
     """
     if current_contract_version is None:
         contract = ChecklistItem(CONTRACT, False, True, ("no contract is in force",))
@@ -1671,6 +1674,7 @@ def onboarding_checklist(
             ),
             ChecklistItem(DAC7, not dac7_missing, False, tuple(dac7_missing)),
             ChecklistItem(PAYOUT_DATA, payout.complete, False, payout.missing + payout.invalid),
+            ChecklistItem(RETURN_POLICY, return_policy_approved, False),
         ),
         current_contract_version=current_contract_version,
     )

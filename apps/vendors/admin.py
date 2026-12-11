@@ -556,6 +556,10 @@ class VendorAdmin(admin.ModelAdmin[Vendor]):
                     else f"Contract version {version}: "
                     + ("accepted" if item.done else "not accepted")
                 )
+            elif item.key == engine.RETURN_POLICY:
+                text = (
+                    "Return policy: set" if item.done else str(return_policy.RETURN_POLICY_NOTICE)
+                )
             else:
                 name = {
                     engine.DAC7: "DAC7 data",
