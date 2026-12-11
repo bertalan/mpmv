@@ -35,7 +35,7 @@ def test_the_export_has_the_level_codes_and_reads_back_unchanged(
     rows = [
         RowInput(tree["a"], 2016, 2021),
         RowInput(tree["v2"], is_exclusion=True),
-        RowInput(tree["make"], 2019),
+        RowInput(tree["make"], 2019, 2020),
     ]
     services.set_product_fitment(specific, "specific", rows, "manual", ctx=CTX)
     services.set_product_fitment(universal, "universal", [], "csv", ctx=CTX)
@@ -47,7 +47,7 @@ def test_the_export_has_the_level_codes_and_reads_back_unchanged(
     parsed = csv_engine.parse_csv(text, codes)
     assert parsed.errors == []
     assert [row.content() for row in parsed.rows] == [
-        ("A-100", "specific", ("Make One",), 2019, None, False),
+        ("A-100", "specific", ("Make One",), 2019, 2020, False),
         ("A-100", "specific", ("Make One", "Model A"), 2016, 2021, False),
         ("A-100", "specific", ("Make One", "Model A", "Variant 2"), None, None, True),
         ("A-200", "universal", (), None, None, False),
