@@ -38,11 +38,17 @@ class VendorsConfig(AppConfig):
     def ready(self) -> None:
         from django.core import checks
 
-        from apps.core.public_cache import purge_on_change
+        from apps.core.public_cache import purge_on_change, register_boundary, versioned_boundary
 
         from . import services
         from .checks import check_self_certification_texts
-        from .models import Vendor, VendorClosure, VendorFeatureFlag, VendorTranslation
+        from .models import (
+            CommissionRule,
+            Vendor,
+            VendorClosure,
+            VendorFeatureFlag,
+            VendorTranslation,
+        )
 
         # SEO.6 2b: save_vendor, delete_vendor, set_business_only and the vendor flags all end in
         # a row save or delete; the storefront and every product page of the vendor change.
@@ -51,6 +57,11 @@ class VendorsConfig(AppConfig):
         purge_on_change(VendorTranslation, "vendor text")
         # VEN.20: also from the admin and the import, not only from the closure services.
         purge_on_change(VendorClosure, "vendor closure")
+        # SEO.6 follow-up: the commission_terms block (CMS.19) reads the default CommissionRule on
+        # each request. A new or closed rule purges; a rule starting or ending at a clock time with
+        # no write expires a cached page at that moment (every scope: coarse but safe).
+        purge_on_change(CommissionRule, "commission rule")
+        register_boundary(versioned_boundary(CommissionRule))
 
         checks.register(check_self_certification_texts)  # CMP.25 texts, I18N.19 review gate
 
