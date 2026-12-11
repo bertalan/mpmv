@@ -102,7 +102,7 @@ ATTRIBUTES: Final[dict[str, tuple[Texts, list[tuple[str, Texts]]]]] = {
 }
 
 # The language every seed text exists in: the fallback when a language has no text (I18N.15).
-TEXT_FALLBACK: Final = "en"
+TEXT_FALLBACK: Final = "en"  # language-literal: the language every seed text exists in
 
 
 @dataclass(frozen=True)
@@ -126,7 +126,9 @@ SEED_SLUG_PREFIX: Final = "demo-"
 
 def _root(key: str, names: Texts, slugs: Texts, *children: Node) -> Node:
     prefixed = {lang: f"{SEED_SLUG_PREFIX}{slug}" for lang, slug in {"en": key, **slugs}.items()}
-    return Node(key=prefixed["en"], names=names, slugs=prefixed, children=children)
+    return Node(
+        key=prefixed["en"], names=names, slugs=prefixed, children=children
+    )  # language-literal: the EN slug is the stable key
 
 
 CATEGORIES: Final = (
@@ -658,7 +660,9 @@ class SalesTermsSeed:
 
     def values(self, language: str = TEXT_FALLBACK) -> dict[str, Any]:
         """The terms form values; clause titles in `language`, else English."""
-        body = "\n\n".join(self.body[code] for code in ("it", "en"))
+        body = "\n\n".join(
+            self.body[code] for code in ("it", "en")
+        )  # language-literal: demo text, IT then EN
         return {
             "body": body,
             "clauses": [
@@ -1249,16 +1253,20 @@ PRODUCTS: Final[dict[str, tuple[ProductSeed, ...]]] = {
 def product_description(title: Texts, vendor: VendorSeed) -> tuple[Texts, Texts]:
     """Short description and description (HTML) of a product, in EN and IT."""
     short = {
+        # language-literal: demo text table
         "en": f"{title['en']} by {vendor.display_name}. Synthetic demo product.",
+        # language-literal: demo text table
         "it": f"{title['it']} di {vendor.display_name}. Prodotto dimostrativo.",
     }
     long = {
         "en": (
+            # language-literal: demo text table
             f"<p>{title['en']}, made in small batches by {vendor.display_name}.</p>"
             "<p>This is demo content for a test marketplace: the product, its price and its "
             "stock are invented.</p>"
         ),
         "it": (
+            # language-literal: demo text table
             f"<p>{title['it']}, prodotto in piccoli lotti da {vendor.display_name}.</p>"
             "<p>Questo è un contenuto dimostrativo di un marketplace di prova: prodotto, prezzo "
             "e disponibilità sono inventati.</p>"
@@ -1476,6 +1484,7 @@ LEGAL_PAGES: Final[dict[str, PageSeed]] = {
         title=title,
         body={
             "en": "<p><strong>DEMO PLACEHOLDER, NOT A LEGAL TEXT.</strong> The real "
+            # language-literal: demo text table
             f"{title['en'].lower().removesuffix(' (demo)')} will be published here before "
             "launch.</p>",
             "it": "<p><strong>SEGNAPOSTO DIMOSTRATIVO, NON È UN TESTO LEGALE.</strong> Il testo "
