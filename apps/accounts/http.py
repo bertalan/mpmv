@@ -1,7 +1,5 @@
 """Request helpers shared by the MFA views, decorators and admin (CORE.4)."""
 
-import re
-from typing import Final
 from urllib.parse import unquote, urlsplit
 
 from django.conf import settings
@@ -9,7 +7,7 @@ from django.http import HttpRequest
 from django.urls import Resolver404, resolve
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from mpmv.log_redaction import has_secret_path
+from mpmv.log_redaction import has_secret_path, has_secret_query_name
 
 from .engine import RelyingParty
 
@@ -29,53 +27,6 @@ def safe_next(request: HttpRequest, default: str = "/") -> str:
     return default
 
 
-# Query parameters named like a credential (CORE.36). A name is secret when it holds one of
-# `_SECRET_NAME_PARTS` anywhere (`resetToken`, `client_secret`, `x-authorization`), or when one of
-# its words is in `_SECRET_NAME_WORDS` (`key` but not `keyword`, `code` but not `postcode`, `pass`
-# but not `passport`, `pin` but not `spinner`). The log redaction knows secret paths only, so
-# these lists live here.
-_SECRET_NAME_PARTS: Final = (
-    "token",
-    "secret",
-    "passw",
-    "signature",
-    "credential",
-    "apikey",
-    "authoriz",
-    "authoris",
-)
-_SECRET_NAME_WORDS: Final = frozenset(
-    {"key", "code", "otp", "sig", "auth", "pwd", "pass", "pin", "jwt", "hmac"}
-)
-# The words of a name. Boundary rule: any character other than a letter or digit separates words
-# (snake, kebab, dotted names), and so does a camelCase step: a capital after a lowercase letter
-# or digit starts a word (`accessKey` is `access` + `Key`, `pin2` is `pin` + `2`), and a run of
-# capitals is one word, its last capital starting the next word when a lowercase letter follows
-# (`HTTPAuth` is `HTTP` + `Auth`). Each branch is one character class run, nothing nested, so
-# the scan stays linear.
-_NAME_WORD: Final = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
-_DECODE_PASSES: Final = 3  # a name percent-encoded again, as `has_secret_path` decodes
-
-
-def _is_secret_name(name: str) -> bool:
-    lowered = name.lower()
-    return any(part in lowered for part in _SECRET_NAME_PARTS) or any(
-        word.lower() in _SECRET_NAME_WORDS for word in _NAME_WORD.findall(name)
-    )
-
-
-def _has_secret_query_name(request: HttpRequest) -> bool:
-    for name in request.GET:
-        for _ in range(_DECODE_PASSES + 1):
-            if _is_secret_name(name):
-                return True
-            decoded = unquote(name)
-            if decoded == name:
-                break
-            name = decoded
-    return False
-
-
 def replay_url(request: HttpRequest, default: str = "/") -> str:
     """The URL a passkey prompt replays (CORE.36): the full path, so a replayed request keeps its
     query; the path alone when the query holds a secret (a parameter named like a credential, or a
@@ -84,7 +35,7 @@ def replay_url(request: HttpRequest, default: str = "/") -> str:
     if has_secret_path(request.path):
         return default
     full_path = request.get_full_path()
-    if has_secret_path(full_path) or _has_secret_query_name(request):
+    if has_secret_path(full_path) or has_secret_query_name(request.GET):
         return request.path
     return full_path
 

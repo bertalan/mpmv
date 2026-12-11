@@ -38,6 +38,7 @@ from apps.orders.tests.factories import (
     StaffDraftLineFactory,
     paid_vendor_order,
 )
+from apps.tax.tests.factories import TaxRegimeChangeRequestFactory
 from apps.trust.tests.factories import TrustRulesFactory
 from apps.vendors.tests.factories import (
     VendorClosureFactory,
@@ -168,6 +169,8 @@ def _manager_pages() -> dict[str, str]:
         "manager:shop:closures": "shop",  # VEN.20
         "manager:shop:closure_edit": "shop",
         "manager:shop:closure_remove": "shop",
+        "manager:shop:tax_regime": "shop",  # VEN.11
+        "manager:shop:tax_regime_withdraw": "shop",
         "manager:shop:events": "shop",  # EVT.4
         "manager:shop:event_new": "shop",
         "manager:shop:event_edit": "shop",
@@ -213,6 +216,8 @@ def _open(name: str) -> tuple[Client, str]:
             kwargs = {"public_id": ProductFactory.create(vendor=vendor).public_id}
         if name in ("manager:shop:closure_edit", "manager:shop:closure_remove"):
             kwargs = {"public_id": VendorClosureFactory.create(vendor=vendor).public_id}
+        if name == "manager:shop:tax_regime_withdraw":
+            kwargs = {"public_id": TaxRegimeChangeRequestFactory.create(vendor=vendor).public_id}
         if name in (
             "manager:shop:event_edit",
             "manager:shop:event_cancel",

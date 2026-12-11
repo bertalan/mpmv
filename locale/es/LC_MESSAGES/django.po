@@ -266,6 +266,10 @@ msgstr "%(qty)s x %(unit)s"
 msgid "%(quantity)s × %(unit_price)s"
 msgstr "%(quantity)s × %(unit_price)s"
 
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "%(regime)s from %(date)s: %(status)s."
+msgstr "%(regime)s desde el %(date)s: %(status)s."
+
 #: apps/manager/templates/manager/shop/fitment_product.html
 msgid "%(sku)s: %(state)s."
 msgstr "%(sku)s: %(state)s."
@@ -832,6 +836,10 @@ msgstr "un reembolso al cliente"
 #: apps/manager/amendment_views.py
 msgid "a refund to the customer by platform staff"
 msgstr "un reembolso al cliente por parte del personal de la plataforma"
+
+#: apps/manager/regime_views.py
+msgid "A request is already waiting for review. Withdraw it first."
+msgstr "Ya hay una solicitud pendiente de revisión. Retírela primero."
 
 #: apps/ingest/onboarding.py
 msgid "A sample was read without errors with the current mapping"
@@ -1785,6 +1793,10 @@ msgstr "Aplicada"
 msgid "Applied filters"
 msgstr "Filtros aplicados"
 
+#: apps/manager/regime_forms.py
+msgid "Applies from"
+msgstr "Se aplica desde"
+
 #: apps/cms/models.py
 msgid "applies to"
 msgstr "se aplica a"
@@ -1869,6 +1881,18 @@ msgstr ""
 #: apps/catalog/templates/catalog/product.html themes/ride/templates/catalog/product.html
 msgid "Ask %(vendor)s about this product: it is not sold online."
 msgstr "Pregunta a %(vendor)s por este producto: no se vende en línea."
+
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "Ask for a change"
+msgstr "Solicitar un cambio"
+
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid ""
+"Ask for a change of your VAT regime here. Our staff review every request, and nothing changes "
+"until they approve it. You can withdraw a request while it waits."
+msgstr ""
+"Solicite aquí un cambio de su régimen de IVA. Nuestro personal revisa cada solicitud y nada cambia"
+" hasta que la apruebe. Puede retirar una solicitud mientras está pendiente."
 
 #: apps/catalog/templates/catalog/product.html themes/ride/templates/catalog/product.html
 msgid "Ask the seller about this product: it is not sold online."
@@ -3336,6 +3360,10 @@ msgstr "país"
 msgid "Country of origin"
 msgstr "País de origen"
 
+#: apps/manager/regime_forms.py
+msgid "Country of the exemption law"
+msgstr "País de la ley de exención"
+
 #: apps/manager/forms.py
 msgid "Country returns are sent to"
 msgstr "País al que se envían las devoluciones"
@@ -3934,6 +3962,10 @@ msgstr ""
 msgid "Each seller in your order is a separate contract. Choose the parts you withdraw from."
 msgstr "Cada vendedor de tu pedido es un contrato distinto. Elige las partes de las que desistes."
 
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "Earlier requests"
+msgstr "Solicitudes anteriores"
+
 #: apps/manager/fitment_forms.py
 msgid "Earliest year"
 msgstr "Año más antiguo"
@@ -4354,6 +4386,10 @@ msgstr "Caducado"
 msgid "Explanation"
 msgstr "Explicación"
 
+#: apps/manager/regime_forms.py
+msgid "Explanation for the review"
+msgstr "Explicación para la revisión"
+
 #: apps/manager/templates/manager/shop/money_transactions.html
 msgid "Export"
 msgstr "Exportación"
@@ -4503,6 +4539,10 @@ msgstr "Primeras filas"
 msgid "Fiscal category"
 msgstr "Categoría fiscal"
 
+#: apps/manager/regime_forms.py
+msgid "Fiscal regime on invoices"
+msgstr "Régimen fiscal en las facturas"
+
 #: apps/manager/fitment_shop_views.py apps/manager/fitment_views.py apps/manager/sections.py
 #: apps/manager/site_map.py
 msgid "Fitment"
@@ -4586,6 +4626,10 @@ msgstr "Para las autoridades"
 #: apps/orders/templates/orders/_legal_recap.html themes/ride/templates/orders/_legal_recap.html
 msgid "For disputes with the marketplace operator: %(court)s."
 msgstr "Para las controversias con el gestor del marketplace: %(court)s."
+
+#: apps/manager/regime_forms.py
+msgid "For example an OSS registration or a tax office reference. Optional."
+msgstr "Por ejemplo, un registro OSS o una referencia de la administración tributaria. Opcional."
 
 #: apps/compliance/templates/compliance/contact_points.html
 #: themes/ride/templates/compliance/contact_points.html
@@ -5802,6 +5846,10 @@ msgstr "Mantener el cierre"
 msgid "Keep the event"
 msgstr "Mantener el evento"
 
+#: apps/manager/templates/manager/shop/tax_regime_withdraw.html
+msgid "Keep the request"
+msgstr "Mantener la solicitud"
+
 #: apps/orders/templates/orders/customer_order.html themes/ride/templates/orders/customer_order.html
 msgid "Keep the rest"
 msgstr "Conservar el resto"
@@ -6655,6 +6703,10 @@ msgstr "Nuevo precio unitario de %(title)s, EUR sin IVA (ahora %(price)s)"
 msgid "New value"
 msgstr "Nuevo valor"
 
+#: apps/manager/regime_forms.py
+msgid "New VAT regime"
+msgstr "Nuevo régimen de IVA"
+
 #: apps/manager/templates/manager/platform/trust_rules.html
 msgid "New version"
 msgstr "Nueva versión"
@@ -7442,6 +7494,14 @@ msgstr ""
 "letras. Debe ser el país del número de IVA del vendedor. Consulte a su asesor fiscal si no está "
 "seguro."
 
+#: apps/manager/regime_forms.py
+msgid ""
+"Only for an 'Other' exemption: the country of the law named in the legal note, as a two-letter "
+"code. It must be the country of your VAT number."
+msgstr ""
+"Solo para una exención «Otra»: el país de la ley citada en la nota legal, como código de dos "
+"letras. Debe ser el país de su número de IVA."
+
 #: apps/tax/models.py
 msgid ""
 "Only for an 'Other' exemption: the nature code that the e-invoice needs. Ask your accountant which"
@@ -7479,6 +7539,10 @@ msgstr ""
 "aprueban una por una al finalizar la compra cuando el gestor está establecido en Italia. Cada "
 "versión publicada conserva su propia lista."
 
+#: apps/manager/regime_forms.py
+msgid "Only for the exempt regime: the legal basis of the exemption."
+msgstr "Solo para el régimen exento: la base legal de la exención."
+
 #: apps/tax/models.py
 msgid ""
 "Only for the exempt regime: why the vendor charges no VAT, the flat-rate scheme or another reason."
@@ -7490,6 +7554,10 @@ msgstr ""
 #: apps/tax/models.py
 msgid "Only for the OSS regime: the date the vendor registered for OSS."
 msgstr "Solo para el régimen OSS: la fecha en que el vendedor se registró en el OSS."
+
+#: apps/manager/regime_forms.py
+msgid "Only for the OSS regime: the date you registered for OSS."
+msgstr "Solo para el régimen OSS: la fecha en que se registró en el OSS."
 
 #: apps/tax/models.py
 msgid "Only for the rate of a territory of the country. Leave it empty for the country's own rate."
@@ -7930,6 +7998,10 @@ msgstr "Pedidos necesarios por país"
 #: apps/tax/models.py
 msgid "OSS (destination-country VAT for EU consumers)"
 msgstr "OSS (IVA del país de destino para consumidores de la UE)"
+
+#: apps/manager/regime_forms.py
+msgid "OSS registered since"
+msgstr "Registrado en el OSS desde"
 
 #: apps/events/models.py apps/manager/amendment_forms.py apps/tax/models.py
 msgid "Other"
@@ -9177,6 +9249,10 @@ msgstr "Motivo de la cancelación"
 msgid "Reason for the change"
 msgstr "Motivo del cambio"
 
+#: apps/manager/regime_forms.py
+msgid "Reason for the exemption"
+msgstr "Motivo de la exención"
+
 #: apps/orders/templates/email/orders/amendment_applied/body.html
 #: apps/orders/templates/email/orders/amendment_applied/body.txt
 #: apps/orders/templates/email/orders/item_unavailable/body.html
@@ -9493,6 +9569,10 @@ msgstr "Solicitud"
 #: apps/orders/templates/orders/_package.html themes/ride/templates/orders/_package.html
 msgid "Request a quote"
 msgstr "Solicitar un presupuesto"
+
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "Request waiting for review"
+msgstr "Solicitud pendiente de revisión"
 
 #: apps/compliance/templates/compliance/privacy_requests.html
 msgid "Requested"
@@ -10091,6 +10171,10 @@ msgstr "Enviar la propuesta"
 #: apps/compliance/templates/compliance/notice_form.html
 msgid "Send the report"
 msgstr "Enviar la notificación"
+
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "Send the request"
+msgstr "Enviar la solicitud"
 
 #: apps/manager/templates/manager/platform/order_draft.html
 msgid "Sends left today"
@@ -11019,6 +11103,10 @@ msgstr ""
 msgid "Support email"
 msgstr "Correo de soporte"
 
+#: apps/manager/regime_forms.py
+msgid "Supporting document"
+msgstr "Documento justificativo"
+
 #: apps/manager/templates/manager/platform/notice_detail.html
 msgid "Suspected criminal offence (DSA article 18)"
 msgstr "Sospecha de infracción penal (artículo 18 del DSA)"
@@ -11105,6 +11193,10 @@ msgid ""
 msgstr ""
 "Explique a los compradores hasta cuándo y cómo pueden cancelar un pedido, por ejemplo «antes de "
 "que el paquete se entregue al transportista». Los compradores lo leen en su tienda antes de pedir."
+
+#: apps/manager/regime_forms.py
+msgid "Tell our staff why the regime changes. Optional."
+msgstr "Explique a nuestro personal por qué cambia el régimen. Opcional."
 
 #: apps/vendors/templates/vendors/apply/form.html
 msgid ""
@@ -12156,6 +12248,10 @@ msgstr "El primer día de un evento de todo el día."
 msgid "The first day of an all-day event. Required when 'All day' is ticked."
 msgstr "El primer día de un evento de todo el día. Obligatorio cuando «Todo el día» está marcado."
 
+#: apps/manager/regime_forms.py
+msgid "The first day on which the new regime applies. Required."
+msgstr "El primer día en que se aplica el nuevo régimen. Obligatorio."
+
 #: apps/manager/forms.py
 msgid "The first day on which the shop is closed. Required."
 msgstr "El primer día en que la tienda está cerrada. Obligatorio."
@@ -12167,6 +12263,14 @@ msgid ""
 msgstr ""
 "La categoría fiscal de esta línea no se registró cuando se vendió, por lo que su impuesto no puede"
 " volver a determinarse; la línea solo puede reducirse o eliminarse."
+
+#: apps/manager/regime_forms.py
+msgid ""
+"The fiscal regime you will declare on invoices. Leave it unchanged unless the new VAT regime needs"
+" another one, for example when you leave the flat-rate scheme."
+msgstr ""
+"El régimen fiscal que declarará en las facturas. Déjelo sin cambios salvo que el nuevo régimen de "
+"IVA exija otro, por ejemplo al salir del régimen de tarifa plana."
 
 #: apps/manager/fitment_shop_views.py
 msgid "The fitment is added to the selected products."
@@ -13779,9 +13883,17 @@ msgstr "No se ha podido entender la solicitud. Comprueba la dirección e intént
 msgid "The request failed."
 msgstr "La solicitud ha fallado."
 
+#: apps/manager/regime_views.py
+msgid "The request is sent. Our staff will review it."
+msgstr "La solicitud está enviada. Nuestro personal la revisará."
+
 #: apps/orders/ui/views.py
 msgid "The request is too large."
 msgstr "La solicitud es demasiado grande."
+
+#: apps/manager/regime_views.py
+msgid "The request is withdrawn."
+msgstr "La solicitud está retirada."
 
 #: apps/orders/customer_views.py
 msgid ""
@@ -14531,6 +14643,10 @@ msgstr ""
 #: apps/tax/models.py
 msgid "The VAT regime this note belongs to."
 msgstr "El régimen de IVA al que pertenece esta nota."
+
+#: apps/manager/regime_forms.py
+msgid "The VAT regime you ask to apply from the date below. Required."
+msgstr "El régimen de IVA que solicita aplicar desde la fecha indicada abajo. Obligatorio."
 
 #: apps/catalog/models.py
 msgid ""
@@ -15358,6 +15474,10 @@ msgstr ""
 "Si tu dirección es correcta tal como está, marca la casilla de abajo y el vendedor te enviará un "
 "presupuesto del envío."
 
+#: apps/manager/regime_views.py
+msgid "This request was already reviewed: it cannot be withdrawn."
+msgstr "Esta solicitud ya fue revisada: no puede retirarse."
+
 #: apps/orders/ui/present.py
 msgid ""
 "This seller sells to businesses only. To buy these items, enter in your business details a VAT "
@@ -16078,6 +16198,10 @@ msgstr "Escriba las palabras exactamente como se indican."
 msgid "Type the words shown above, in capitals, to end every session."
 msgstr "Escriba en mayúsculas las palabras indicadas arriba para cerrar todas las sesiones."
 
+#: apps/manager/regime_forms.py
+msgid "Unchanged"
+msgstr "Sin cambios"
+
 #: apps/ingest/templates/email/ingest/daily_report/body.html
 #: apps/ingest/templates/email/ingest/daily_report/body.txt
 msgid "unchanged"
@@ -16358,7 +16482,8 @@ msgstr "IVA sobre comisiones y tarifas según las reglas generales"
 msgid "VAT rate"
 msgstr "Tipo de IVA"
 
-#: apps/manager/config_views.py
+#: apps/manager/config_views.py apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/templates/manager/shop/tax_regime.html
 msgid "VAT regime"
 msgstr "Régimen de IVA"
 
@@ -17617,6 +17742,10 @@ msgstr "Periodo"
 msgid "Window of the per-buyer cap"
 msgstr "Periodo del límite por comprador"
 
+#: apps/manager/regime_views.py
+msgid "Withdraw a request"
+msgstr "Retirar una solicitud"
+
 #: apps/manager/templates/manager/platform/termination_detail.html
 msgid "Withdraw and tell the vendor"
 msgstr "Retirar y avisar al vendedor"
@@ -17628,6 +17757,19 @@ msgstr "Desistir del pedido %(number)s"
 #: apps/manager/templates/manager/platform/termination_detail.html
 msgid "Withdraw the notice"
 msgstr "Retirar el preaviso"
+
+#: apps/manager/templates/manager/shop/tax_regime.html
+#: apps/manager/templates/manager/shop/tax_regime_withdraw.html
+msgid "Withdraw the request"
+msgstr "Retirar la solicitud"
+
+#: apps/manager/templates/manager/shop/tax_regime_withdraw.html
+msgid ""
+"Withdraw your request for %(regime)s from %(date)s? Nothing changes in your tax settings, and you "
+"can ask again."
+msgstr ""
+"¿Retirar su solicitud de %(regime)s desde el %(date)s? No cambia nada en su configuración fiscal y"
+" puede volver a solicitarlo."
 
 #: apps/manager/site_map.py apps/orders/templates/orders/_legal_recap.html
 #: themes/ride/templates/orders/_legal_recap.html
@@ -17782,6 +17924,10 @@ msgstr "Has cerrado todas las demás sesiones."
 msgid "You are working on %(vendor)s."
 msgstr "Está trabajando con %(vendor)s."
 
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "You asked for %(regime)s from %(date)s."
+msgstr "Ha solicitado %(regime)s desde el %(date)s."
+
 #: apps/compliance/templates/compliance/includes/other_ways.html
 msgid ""
 "You can also withdraw by sending a clear statement that you withdraw from the contract, with your "
@@ -17895,6 +18041,10 @@ msgstr "Todavía no tienes pedidos"
 #: themes/ride/templates/fitment/garage_account.html
 msgid "You have no saved vehicles yet"
 msgstr "Aún no tienes vehículos guardados"
+
+#: apps/manager/templates/manager/shop/tax_regime.html
+msgid "You have not sent any request yet."
+msgstr "Todavía no ha enviado ninguna solicitud."
 
 #: apps/manager/templates/manager/shop/return_policy.html
 msgid "You have not set a policy yet. The standard one applies: the shop pays the return shipping."

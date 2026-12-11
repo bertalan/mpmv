@@ -23,7 +23,7 @@ from apps.core.i18n import (
     translate_path,
 )
 from apps.core.image_licences import Credit
-from mpmv.log_redaction import has_secret_path
+from mpmv.log_redaction import has_secret_path, has_secret_query_name
 
 from .. import engine, services
 from ..footer_cache import FOOTER_CACHE_SECONDS, footer_cache_key
@@ -239,8 +239,10 @@ def language_links(context: dict[str, Any]) -> list[LanguageLink]:
     if context.get("language_switch_home"):  # an error page: never its path or query
         return _homes(current)
     query = request.META.get("QUERY_STRING", "") if request is not None else ""
-    # A query naming a secret path (a relayed action link) is dropped, never echoed (CORE.34).
-    suffix = f"?{query}" if query and not has_secret_path(query) else ""
+    # A query naming a secret path (a relayed action link, CORE.34) or holding a credential-named
+    # parameter (`?token=<value>`, CORE.37) is dropped whole, never echoed.
+    keep = query and not has_secret_path(query) and not has_secret_query_name(query)
+    suffix = f"?{query}" if keep else ""
     urls: Mapping[str, str] | None = context.get("language_urls")
     if urls is not None:  # the catalog's objects always fall back to the primary language
         return switcher_links(urls, current, _home, _stay(urls, current, fallback=True))
@@ -280,6 +282,8 @@ def switch_next_url(context: dict[str, Any]) -> str:
     request: HttpRequest | None = context.get("request")
     if request is None or context.get("language_switch_home") or switch_goes_home(request):
         return "/"
+    if has_secret_query_name(request.META.get("QUERY_STRING", "")):  # CORE.37: the path alone
+        return request.path
     return request.get_full_path()
 
 

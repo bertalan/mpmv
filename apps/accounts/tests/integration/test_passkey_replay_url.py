@@ -4,8 +4,8 @@ The `requires_level` refusal renders a replay form ("Do it once") and the passke
 `data-next`, both naming the request to replay. Requested with `?token=<value>` or with a `next`
 that holds a reset-style secret path, both name the path alone; an ordinary filtered request
 (`?page=2&q=x`) is still replayed with its query. The secret path reaches the page nowhere; the
-plain token is read outside the language switcher, which keeps a query holding no secret path
-(CORE.34, as the CORE.35 tests read it). Security code: needs human review.
+plain token is in no part of the page, the language switcher included (CORE.37).
+Security code: needs human review.
 """
 
 import html
@@ -59,7 +59,8 @@ def test_a_token_in_the_query_is_not_replayed(elevator: Client, method: str) -> 
     path = reverse("test-export")
     token = secrets.token_urlsafe(24)
     page = _prompt(elevator, method, f"{path}?{urlencode({'page': '2', 'token': token})}")
-    assert token not in _SWITCHER.sub("", page)
+    assert token not in page
+    assert token not in html.unescape(page)
     assert _replays(page) == (path, path)
 
 
@@ -79,3 +80,20 @@ def test_an_ordinary_filtered_request_is_replayed_with_its_query(
     url = f"{reverse('test-export')}?page=2&q=x"
     page = _prompt(elevator, method, url)
     assert _replays(page) == (url, url)
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_the_switcher_of_the_prompt_drops_a_credential_named_query(
+    elevator: Client, method: str
+) -> None:
+    """CORE.37: the prompt's language switcher keeps the path, never the query, and a query with
+    no credential-named parameter stays in it."""
+    path = reverse("test-export")
+    token = secrets.token_urlsafe(24)
+    page = _prompt(elevator, method, f"{path}?{urlencode({'page': '2', 'token': token})}")
+    switcher = html.unescape("".join(_SWITCHER.findall(page)))
+    assert switcher, "the prompt page has a language switcher"
+    assert token not in switcher
+    assert "?" not in switcher.replace("?>", "")
+    plain = html.unescape("".join(_SWITCHER.findall(_prompt(elevator, method, f"{path}?page=2"))))
+    assert "page=2" in plain
