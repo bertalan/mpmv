@@ -224,8 +224,22 @@ else
   skip_upgrade "the repository's tags could not be read"
   previous=""
 fi
-group "Listeners on 80 and 443 before the first deploy (diagnostics)"
+group "Ports 80 and 443 are free before the first deploy"
 ports
+# Nothing of ours listens yet, so a listener on 80 or 443 belongs to the runner. Some hosted runners
+# run a service ("outbound-proxy") on 127.0.0.2:443: Linux then refuses the proxy socket's wildcard
+# bind (0.0.0.0:443) with "Address already in use" and the release cannot start. Name the holder
+# and stop here with a clear message instead of failing two minutes later in the deploy.
+foreign="$(sudo -n ss -H -lntup 2>/dev/null | grep -E ':(80|443)\s' || true)"
+if [ -n "$foreign" ]; then
+  for pid in $(echo "$foreign" | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do
+    ps -o pid,user,unit,args -p "$pid" || true
+  done
+  grep -nE '^127\.0\.0\.[2-9]' /etc/hosts || true
+  endgroup
+  fail "the runner itself listens on port 80 or 443 (see the group above), so the proxy socket" \
+    "cannot bind; a runner problem, not a release problem: re-run the job"
+fi
 endgroup
 if [ -n "$previous" ]; then
   previous_image="${MPMV_PARITY_PREVIOUS_IMAGE:-ghcr.io/${GITHUB_REPOSITORY_OWNER:-bertalan}/mpmv-app}"
