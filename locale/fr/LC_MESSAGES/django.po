@@ -1971,6 +1971,11 @@ msgstr "Tentatives"
 msgid "Attendance"
 msgstr "Participation"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Attention: no import ran on this day."
+msgstr "Attention : aucun import n'a été exécuté ce jour-là."
+
 #: apps/manager/country_names.py
 msgid "Austria"
 msgstr "Autriche"
@@ -8319,6 +8324,11 @@ msgstr "Type de page"
 msgid "Pages"
 msgstr "Pages"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Pages newly missing from the feed"
+msgstr "Pages récemment absentes du flux"
+
 #: apps/catalog/templates/catalog/listing.html apps/catalog/templates/catalog/search.html
 #: themes/base/templates/components/pagination.html themes/ride/templates/catalog/listing.html
 #: themes/ride/templates/catalog/search.html themes/ride/templates/cms/includes/post_list.html
@@ -11009,6 +11019,11 @@ msgstr "Adresse de la source"
 #: apps/ingest/templates/email/ingest/daily_report/body.txt
 msgid "Sources that could not be read"
 msgstr "Sources qui n'ont pas pu être lues"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Sources with writes on that did not run"
+msgstr "Sources avec écriture activée qui n'ont pas été exécutées"
 
 #: apps/manager/country_names.py
 msgid "Spain"
