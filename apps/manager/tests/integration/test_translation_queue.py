@@ -1,5 +1,7 @@
 """I18N.4 first slice: the translation queue of the Manager platform space."""
 
+import re
+
 import pytest
 from django.db import connection
 from django.test import Client
@@ -17,6 +19,7 @@ from tests.i18n import other_language
 pytestmark = pytest.mark.django_db
 
 QUEUE = "/manager/platform/translations/"
+PRODUCT_LINK = re.compile(r"/catalog/products/[0-9a-f-]{36}")
 
 
 def sign_in(client: Client, role: str) -> None:
@@ -27,7 +30,9 @@ def make(
     sku: str, language: str, status: str = "machine", vendor: object = None
 ) -> ProductTranslation:
     product = ProductFactory.create(
-        sku=sku, languages=["en"], **({"vendor": vendor} if vendor else {})
+        sku=sku,
+        languages=[translations.source_language()],
+        **({"vendor": vendor} if vendor else {}),
     )
     return ProductTranslationFactory.create(
         product=product, language=language, status=status, title=f"Title {sku}"
@@ -94,7 +99,7 @@ def test_pagination_and_query_count(client: Client) -> None:
     with CaptureQueriesContext(connection) as page_one:
         first = client.get(QUEUE)
     second = client.get(QUEUE, {"page": 2})
-    assert first.text.count("/catalog/products/") == 25
-    assert second.text.count("/catalog/products/") == 5
+    assert len(PRODUCT_LINK.findall(first.text)) == 25
+    assert len(PRODUCT_LINK.findall(second.text)) == 5
     assert "page=2" in first.text
     assert len(page_one) <= 25  # session and role lookups, count, one page: not one per row
