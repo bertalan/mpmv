@@ -23,6 +23,7 @@ def product(**kwargs: object) -> engine.FeedProduct:
         title="Mug",
         description="A mug.",
         link="https://shop.example/en/mug/",
+        image_link="https://shop.example/media/mug.jpg",
         price_gross=D("12.2"),
         currency="EUR",
         gtin="4006381333931",
@@ -107,6 +108,37 @@ def test_one_shipping_element_per_postal_code() -> None:
     root = ElementTree.fromstring(xml.encode())
     codes = [e.text for e in root.iterfind("channel/item/g:shipping/g:postal_code", NS)]
     assert codes == ["20*", "00100-00199"]
+
+
+def test_a_product_without_an_image_is_left_out_merchant_rejects_it() -> None:
+    assert engine.build_items([product(image_link="")]) == []
+
+
+def test_extra_images_are_capped_at_ten_and_written_as_additional_image_link() -> None:
+    urls = tuple(f"https://shop.example/media/{n}.jpg" for n in range(12))
+    (item,) = engine.build_items([product(additional_images=urls)])
+    assert len(item.additional_images) == engine.MAX_ADDITIONAL_IMAGES == 10
+    root = ElementTree.fromstring(
+        engine.feed_xml([item], title="t", link="https://shop.example/", language="en").encode()
+    )
+    found = root.findall("channel/item/g:additional_image_link", NS)
+    assert [e.text for e in found] == list(urls[:10])
+    assert root.findtext("channel/item/g:image_link", namespaces=NS) == product().image_link
+
+
+def test_a_variant_item_carries_the_group_id_and_the_google_attributes() -> None:
+    variant = product(
+        item_group_id="3f2c9a1e-0000-4000-8000-0000000000aa",
+        attributes=(("size", "L"), ("color", "Red")),
+    )
+    root = ElementTree.fromstring(
+        engine.feed_xml(
+            engine.build_items([variant]), title="t", link="https://shop.example/", language="en"
+        ).encode()
+    )
+    assert root.findtext("channel/item/g:item_group_id", namespaces=NS) == variant.item_group_id
+    assert root.findtext("channel/item/g:size", namespaces=NS) == "L"
+    assert root.findtext("channel/item/g:color", namespaces=NS) == "Red"
 
 
 def test_an_item_whose_gross_price_reaches_the_threshold_ships_at_the_free_price() -> None:

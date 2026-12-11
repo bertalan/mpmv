@@ -9,10 +9,18 @@ from defusedxml import ElementTree
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from apps.catalog.models import Product, ProductTranslation
-from apps.catalog.tests.factories import ProductFactory, ProductTranslationFactory
+from apps.catalog.models import Attribute, Product, ProductTranslation
+from apps.catalog.tests.factories import (
+    ProductFactory,
+    ProductImageFactory,
+    ProductTranslationFactory,
+    VariantFactory,
+    VariantOptionFactory,
+    clothing_attributes,
+)
 from apps.core.i18n import primary_language
-from apps.core.tests.factories import PlatformOperatorFactory, utc
+from apps.core.site_url import absolute_url, site_root_url
+from apps.core.tests.factories import MediaImageRenditionFactory, PlatformOperatorFactory, utc
 from apps.seo.feed import google_feed_xml
 from apps.shipping.models import SpecialArea
 from apps.shipping.tests.factories import (
@@ -46,9 +54,17 @@ def vendor() -> Vendor:
     return found
 
 
-def _product(vendor: Vendor, languages: tuple[str, ...] = ("en",), **kwargs: object) -> Product:
+def _product(
+    vendor: Vendor,
+    languages: tuple[str, ...] = ("en",),
+    *,
+    image: bool = True,
+    **kwargs: object,
+) -> Product:
     kwargs.setdefault("status", Product.Status.PUBLISHED)
     item = ProductFactory.create(vendor=vendor, **kwargs)
+    if image:
+        ProductImageFactory.create(product=item, is_cover=True)
     for language in languages:
         ProductTranslationFactory.create(
             product=item, language=language, slug=f"p-{language}-{item.pk}", status="published"
@@ -336,6 +352,245 @@ def test_a_method_wide_skip_is_reported_under_the_empty_country(
     assert any("country -" in r.getMessage() for r in caplog.records)
 
 
+def test_the_image_link_is_the_absolute_cover_url_and_the_rest_are_additional(
+    vendor: Vendor,
+) -> None:
+    _ships(vendor)
+    item = _product(vendor, image=False)
+    ProductImageFactory.create(product=item, position=2)
+    cover = ProductImageFactory.create(product=item, position=5, is_cover=True)
+    ProductImageFactory.create(product=item, position=1)
+    (found,) = _items("en")
+    link = str(found.findtext("g:image_link", namespaces=NS))
+    assert link.startswith(site_root_url() + "/")
+    assert cover.image.file.name.rsplit("/", 1)[-1].split(".")[0] in link
+    assert len(found.findall("g:additional_image_link", NS)) == 2
+    assert str(item.pk) not in link.removeprefix(site_root_url())
+
+
+def test_a_product_without_an_image_is_left_out(vendor: Vendor) -> None:
+    _ships(vendor)
+    _product(vendor, image=False)
+    assert _items("en") == []
+
+
+def _variable(vendor: Vendor) -> Product:
+    item = _product(vendor, kind=Product.Kind.VARIABLE, price_net=D("10.00"), gtin="")
+    axis = Attribute.objects.filter(code="size").first() or clothing_attributes()["size"]
+    for sku, size, override, stock, gtin in (
+        ("V-S", "s", None, "in_stock", "4006381333931"),
+        ("V-L", "l", D("20.00"), "out_of_stock", ""),
+    ):
+        variant = VariantFactory.create(
+            product=item,
+            sku=f"{sku}-{item.pk}",
+            price_net_override=override,
+            stock_status=stock,
+            gtin=gtin,
+            mpn=f"MPN-{size}",
+        )
+        value = axis.values.get(value=size)
+        VariantOptionFactory.create(variant=variant, value=value)
+    return item
+
+
+def test_a_variable_product_is_one_item_per_variant_with_its_own_price_and_stock(
+    vendor: Vendor,
+) -> None:
+    _ships(vendor)
+    item = _variable(vendor)
+    found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
+    assert set(found) == {"MPN-s", "MPN-l"}
+    small, large = found["MPN-s"], found["MPN-l"]
+    assert small.findtext("g:price", namespaces=NS) == "12.20 EUR"  # the product's price
+    assert large.findtext("g:price", namespaces=NS) == "24.40 EUR"  # the override, with VAT
+    assert small.findtext("g:availability", namespaces=NS) == "in_stock"
+    assert large.findtext("g:availability", namespaces=NS) == "out_of_stock"
+    assert small.findtext("g:gtin", namespaces=NS) == "4006381333931"
+    assert large.find("g:gtin", NS) is None  # the product's barcode is never reused
+    assert small.findtext("g:size", namespaces=NS) == "S"
+    assert large.findtext("g:size", namespaces=NS) == "L"
+    for entry in found.values():
+        assert entry.findtext("g:item_group_id", namespaces=NS) == str(item.public_id)
+        assert str(entry.findtext("g:id", namespaces=NS)).startswith("mpmv-")
+    assert len({e.findtext("g:id", namespaces=NS) for e in found.values()}) == 2
+
+
+def test_a_variant_ships_at_its_own_weight_override_like_checkout(vendor: Vendor) -> None:
+    item = _variable(vendor)
+    item.weight_kg = D("0.500")
+    item.save()
+    item.variants.filter(sku__startswith="V-L").update(weight_kg_override=D("12.000"))
+    method = ShippingMethodFactory.create(
+        vendor=vendor, zone=ShippingZoneFactory.create(countries=["IT"])
+    )
+    WeightBandFactory.create(method=method, from_kg=D("0"), to_kg=D("5"), cost_net=D("10.50"))
+    WeightBandFactory.create(method=method, from_kg=D("5"), to_kg=D("30"), cost_net=D("40.00"))
+    found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
+    assert found["MPN-s"].findtext("g:shipping/g:price", namespaces=NS) == "12.81 EUR"
+    assert found["MPN-l"].findtext("g:shipping/g:price", namespaces=NS) == "48.80 EUR"
+
+
+def test_a_variable_product_without_variants_is_not_listed(vendor: Vendor) -> None:
+    _ships(vendor)
+    _product(vendor, kind=Product.Kind.VARIABLE, price_net=D("10.00"))
+    assert _items("en") == []
+
+
+def test_the_feed_query_count_does_not_grow_with_products_variants_or_images(
+    vendor: Vendor,
+) -> None:
+    _ships(vendor)
+
+    def count(n: int) -> int:
+        Product.objects.all().delete()
+        for _i in range(n):
+            item = _variable(vendor)
+            ProductImageFactory.create(product=item, position=9)
+        with CaptureQueriesContext(connection) as ctx:
+            google_feed_xml("en")
+        return len(ctx)
+
+    assert count(4) == count(1)
+
+
+def test_the_query_count_covers_simple_products_renditions_and_variant_images(
+    vendor: Vendor,
+) -> None:
+    _ships(vendor)
+
+    def count(n: int) -> int:
+        Product.objects.all().delete()
+        for _i in range(n):
+            item = _variable(vendor)
+            cover = ProductImageFactory.create(product=item, position=7)
+            MediaImageRenditionFactory.create(image=cover.image, filter_spec="width-1200")
+            ProductImageFactory.create(product=item, variant=item.variants.first(), position=3)
+            _product(vendor, price_net=D("10.00"))
+        with CaptureQueriesContext(connection) as ctx:
+            google_feed_xml("en")
+        return len(ctx)
+
+    assert count(4) == count(1)
+
+
+def _stem(row: Any) -> str:
+    return str(row.image.file.name).rsplit("/", 1)[-1].split(".")[0]
+
+
+def test_the_image_link_is_the_width_1200_rendition_when_it_exists(vendor: Vendor) -> None:
+    _ships(vendor)
+    item = _product(vendor, image=False)
+    cover = ProductImageFactory.create(product=item, position=0, is_cover=True)
+    rendition = MediaImageRenditionFactory.create(image=cover.image, filter_spec="width-1200")
+    (found,) = _items("en")
+    link = str(found.findtext("g:image_link", namespaces=NS))
+    assert link == absolute_url(None, str(rendition.url))  # the exact rendition file
+    assert str(cover.image.file.url) not in google_feed_xml("en")  # the original appears nowhere
+
+
+def test_an_image_dedicated_to_another_language_is_never_the_image_link(vendor: Vendor) -> None:
+    _ships(vendor)
+    item = _product(vendor, image=False)
+    german = ProductImageFactory.create(product=item, position=0, is_cover=True, language="de")
+    neutral = ProductImageFactory.create(product=item, position=1)
+    (found,) = _items("en")
+    assert _stem(neutral) in str(found.findtext("g:image_link", namespaces=NS))
+    assert _stem(german) not in google_feed_xml("en")
+
+
+def test_a_variant_gallery_leads_with_its_own_images_then_falls_back_to_the_product(
+    vendor: Vendor,
+) -> None:
+    _ships(vendor)
+    item = _variable(vendor)
+    shared = ProductImageFactory.create(product=item, position=0)
+    small, large = item.variants.order_by("position")
+    own = ProductImageFactory.create(product=item, variant=small, position=1)
+    foreign = ProductImageFactory.create(product=item, variant=large, position=1, language="de")
+    found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
+    first = found["MPN-s"]
+    assert _stem(own) in str(first.findtext("g:image_link", namespaces=NS))
+    more = " ".join(str(e.text) for e in first.findall("g:additional_image_link", NS))
+    assert _stem(shared) in more
+    second = found["MPN-l"]  # its only own image is for German: the product gallery shows
+    shown = [second.findtext("g:image_link", namespaces=NS)]
+    shown += [e.text for e in second.findall("g:additional_image_link", NS)]
+    assert any(_stem(shared) in str(link) for link in shown)
+    assert _stem(foreign) not in google_feed_xml("en")
+
+
+def _ids_by_mpn() -> dict[str, str]:
+    return {
+        str(e.findtext("g:mpn", namespaces=NS)): str(e.findtext("g:id", namespaces=NS))
+        for e in _items("en")
+    }
+
+
+def test_the_first_variant_of_a_migrated_variable_product_keeps_the_legacy_id(
+    vendor: Vendor,
+) -> None:
+    _ships(vendor)
+    item = _variable(vendor)
+    Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
+    ids = _ids_by_mpn()
+    large = item.variants.get(mpn="MPN-l")
+    assert ids["MPN-s"] == "4412"  # the lowest position
+    assert ids["MPN-l"] == f"mpmv-{large.public_id}"
+
+
+def test_the_default_variant_keeps_the_legacy_id_before_the_position(vendor: Vendor) -> None:
+    _ships(vendor)
+    item = _variable(vendor)
+    Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
+    item.variants.filter(mpn="MPN-l").update(is_default=True)
+    ids = _ids_by_mpn()
+    assert ids["MPN-l"] == "4412"
+    assert ids["MPN-s"] != "4412"
+
+
+def test_the_legacy_id_passes_to_the_next_variant_when_the_first_is_not_listed(
+    vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.catalog import engine as catalog_engine
+
+    _ships(vendor)
+    item = _variable(vendor)
+    Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
+    real = catalog_engine.public_variant_price
+
+    def without_price_for_small(product: Any, variant: Any) -> Any:
+        return None if variant.mpn == "MPN-s" else real(product, variant)
+
+    monkeypatch.setattr(catalog_engine, "public_variant_price", without_price_for_small)
+    ids = _ids_by_mpn()
+    assert set(ids) == {"MPN-l"}  # the first variant has no price: it is not listed
+    assert ids["MPN-l"] == "4412"
+
+
+def test_a_zero_weight_override_is_a_weight_not_a_missing_one(vendor: Vendor) -> None:
+    from apps.seo.feed import feed_products
+
+    item = _variable(vendor)
+    Product.objects.filter(pk=item.pk).update(weight_kg=D("0.500"))
+    item.variants.filter(sku__startswith="V-S").update(weight_kg_override=D("0"))
+    weights = {p.mpn: p.weight_kg for p in feed_products("en")}
+    assert weights == {"MPN-s": D("0"), "MPN-l": D("0.500")}
+
+
+def test_a_variant_of_a_draft_product_or_a_suspended_vendor_is_not_listed(
+    vendor: Vendor,
+) -> None:
+    _ships(vendor)
+    draft = _variable(vendor)
+    Product.objects.filter(pk=draft.pk).update(status=Product.Status.DRAFT)
+    assert _items("en") == []
+    Product.objects.filter(pk=draft.pk).update(status=Product.Status.PUBLISHED)
+    assert len(_items("en")) == 2
+    Vendor.objects.filter(pk=vendor.pk).update(status=Vendor.Status.SUSPENDED)
+    assert _items("en") == []
+
+
 def test_a_country_skipped_by_the_shipping_export_is_logged_and_reported(
     vendor: Vendor, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -356,3 +611,51 @@ def test_a_country_skipped_by_the_shipping_export_is_logged_and_reported(
     # Its only country is skipped: no shipping entry, so the item is left out, never listed bare.
     assert report.left_out == {"no_shipping_method": 1}
     assert _items("en") == []
+
+
+# --- Variants and checkout's shipping rules (lane-a review of #1238) ---------------------------
+
+
+def test_a_variant_whose_gross_price_reaches_the_threshold_ships_free(
+    vendor: Vendor,
+) -> None:
+    """SHP.17: the variant's own gross price (its override, else the product's, VAT included)
+    is compared with the method's threshold: the 20.00 net variant (24.40) reaches 15.00 and ships
+    at 0.00, the 10.00 net one (12.20) pays."""
+    _ships(vendor, free_shipping_threshold=D("15.00"))
+    _variable(vendor)
+    found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
+    assert found["MPN-s"].findtext("g:shipping/g:price", namespaces=NS) == "12.08 EUR"
+    assert found["MPN-l"].findtext("g:shipping/g:price", namespaces=NS) == "0.00 EUR"
+
+
+def test_a_variant_with_a_zero_weight_override_is_left_out_and_counted(vendor: Vendor) -> None:
+    """An override of 0 is a weight of 0 (checkout's `_unit_weight`): NO_WEIGHT, no quote."""
+    from apps.seo.feed import feed_report
+
+    _ships(vendor)
+    item = _variable(vendor)
+    item.variants.filter(sku__startswith="V-S").update(weight_kg_override=D("0"))
+    assert set(_ids_by_mpn()) == {"MPN-l"}
+    assert feed_report("en").left_out == {"no_weight": 1}
+
+
+def test_a_variant_override_beyond_the_last_band_is_left_out_and_counted(vendor: Vendor) -> None:
+    """40 kg against a 0-5 kg band and the QUOTE policy: checkout asks for a quote."""
+    from apps.seo.feed import feed_report
+
+    _ships(vendor)
+    item = _variable(vendor)
+    item.variants.filter(sku__startswith="V-L").update(weight_kg_override=D("40.000"))
+    assert set(_ids_by_mpn()) == {"MPN-s"}
+    assert feed_report("en").left_out == {"no_shipping_for_weight": 1}
+
+
+def test_the_legacy_id_passes_on_when_checkout_cannot_ship_the_first_variant(
+    vendor: Vendor,
+) -> None:
+    _ships(vendor)
+    item = _variable(vendor)
+    Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
+    item.variants.filter(sku__startswith="V-S").update(weight_kg_override=D("0"))
+    assert _ids_by_mpn() == {"MPN-l": "4412"}

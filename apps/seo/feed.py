@@ -8,22 +8,30 @@ ones included (D-18 bis). The price is the one a buyer in the operator's country
 (`current_operator()`); when the tax engine cannot decide, the product is left out, never listed
 net. The sale price is not published yet: the regular price is never below checkout.
 
-Which products a language shows is the sitemap's own predicate (`public_product_texts`). One item
-per product, with no `image_link` and no variants yet: both come in SEO.3 2/n (the cover rendition
-and one item per variant with `item_group_id` are a second query set and their own tests).
+Which products a language shows is the sitemap's own predicate (`public_product_texts`). A
+simple product is one item; a variable product is one item per variant (`item_group_id` = the
+parent's public id) with the variant's own price, GTIN, MPN, weight and stock, and size, colour
+or material as the Google attributes. A variable product without variants is not listed.
+`image_link` is the absolute URL (`SITE_BASE_URL`) of the cover rendition, then up to ten
+`additional_image_link`; a product without an image is left out (Merchant rejects it). Images,
+variants and their options are prefetched: the query count does not grow with the products.
 """
 
 import logging
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from decimal import Decimal
 
+from django.db.models import Prefetch, QuerySet
 from django.utils import translation
 from django.utils.html import strip_tags
 from django.utils.translation import gettext as _
 
+from apps.catalog import engine as catalog_engine
 from apps.catalog import slugs
-from apps.catalog.models import ProductTranslation
+from apps.catalog.models import Product, ProductImage, ProductTranslation, Variant
 from apps.core.i18n import primary_language
+from apps.core.images import prefetch_renditions, rendition_or_original
 from apps.core.money import CURRENCY
 from apps.core.services import current_operator
 from apps.core.site_url import absolute_url, site_root_url
@@ -79,11 +87,22 @@ def feed_report(language: str) -> FeedReport:
     """The snapshots of the language's candidates (the engine decides what is listed) and the
     shipping skips, each logged with vendor, method, country and reason."""
     country = str(current_operator().country)
-    rows = list(
+    images = Prefetch("product__images", queryset=ProductImage.objects.select_related("image"))
+    variants = Prefetch(
+        "product__variants",
+        queryset=Variant.objects.prefetch_related(
+            "variant_options__attribute", "variant_options__value__translations"
+        ),
+    )
+    candidates: QuerySet[ProductTranslation] = (
         public_product_texts(language)
         .select_related("product__vendor", "product__brand")
+        .prefetch_related(images)
+        .prefetch_related(variants)
         .order_by("product_id")
     )
+    rows = list(candidates)
+    prefetch_renditions(img.image for row in rows for img in row.product.images.all())
     vendors = {row.product.vendor_id: row.product.vendor for row in rows}
     shipping: dict[int, list[engine.FeedShipping]] = {}
     export = merchant_shipping_gross(vendors.values())
@@ -106,19 +125,23 @@ def feed_report(language: str) -> FeedReport:
     except PriceUnavailable:
         tables = None
         logger.warning("Merchant feed %s: no tax table, no product can be priced", language)
-    products = [_snapshot(row, language, country, shipping, tables) for row in rows]
-    unpriced = sum(
-        1
-        for row, item in zip(rows, products, strict=True)
-        if row.product.sales_mode == engine.BUY
-        and row.product.price_net is not None
-        and item.price_gross is None
-    )
+    out: list[engine.FeedProduct] = []
+    unpriced = 0
+    for row in rows:
+        items = _snapshots(row, language, country, shipping, tables)
+        out.extend(items)
+        product = row.product
+        if (
+            product.sales_mode == engine.BUY
+            and product.price_net is not None
+            and any(item.price_gross is None for item in items)
+        ):
+            unpriced += 1  # a product with a price the tax engine could not turn into a gross one
     if unpriced and tables is not None:
         logger.warning(
             "Merchant feed %s: %s products left unpriced by the tax engine", language, unpriced
         )
-    left_out = _left_out(products, skips)
+    left_out = _left_out(out, skips)
     for reason, count in left_out.items():
         logger.warning(
             "Merchant feed %s: %s items left out, checkout cannot ship them: %s",
@@ -126,7 +149,7 @@ def feed_report(language: str) -> FeedReport:
             count,
             reason,
         )
-    return FeedReport(products, tuple(export.skipped), unpriced, tables is None, left_out)
+    return FeedReport(out, tuple(export.skipped), unpriced, tables is None, left_out)
 
 
 def _left_out(products: list[engine.FeedProduct], skips: dict[int, set[str]]) -> dict[str, int]:
@@ -143,29 +166,55 @@ def _left_out(products: list[engine.FeedProduct], skips: dict[int, set[str]]) ->
     return dict(sorted(reasons.items()))
 
 
-def _snapshot(
+IMAGE_FILTER = "width-1200"  # a rendition the image job makes (core.images.EXTRA_OPERATIONS)
+GOOGLE_ATTRIBUTES = ("size", "color", "material")  # attribute codes with a Google name
+
+
+def _gross(
+    net: Decimal | None, product: Product, country: str, tables: PriceTables | None
+) -> Decimal | None:
+    if tables is None or product.sales_mode != engine.BUY or net is None:
+        return None
+    try:
+        return consumer_price(
+            net, product.fiscal_category, vendor=product.vendor, country=country, tables=tables
+        ).gross
+    except PriceUnavailable:
+        return None
+
+
+def _url(row: ProductImage) -> str:
+    return absolute_url(None, rendition_or_original(row.image, IMAGE_FILTER)[0])
+
+
+def _images(rows: list[ProductImage]) -> tuple[str, tuple[str, ...]]:
+    return (_url(rows[0]), tuple(_url(r) for r in rows[1:])) if rows else ("", ())
+
+
+def _attributes(variant: Variant, language: str) -> tuple[tuple[str, str], ...]:
+    found = []
+    for option in variant.variant_options.all():
+        code = option.attribute.code
+        if code not in GOOGLE_ATTRIBUTES:
+            continue
+        labels = {t.language: t.label for t in option.value.translations.all() if t.label}
+        label = labels.get(language) or labels.get(primary_language()) or option.value.value
+        found.append((code, label))
+    return tuple(found)
+
+
+def _snapshots(
     row: ProductTranslation,
     language: str,
     country: str,
     shipping: dict[int, list[engine.FeedShipping]],
     tables: PriceTables | None,
-) -> engine.FeedProduct:
+) -> list[engine.FeedProduct]:
     product = row.product
-    price = None
-    if tables is not None and product.sales_mode == engine.BUY and product.price_net is not None:
-        try:
-            price = consumer_price(
-                product.price_net,
-                product.fiscal_category,
-                vendor=product.vendor,
-                country=country,
-                tables=tables,
-            ).gross
-        except PriceUnavailable:
-            price = None
+    gallery = [r for r in product.images.all() if r.variant_id is None]
     path = slugs.product_path(language, row.slug, default_language=primary_language())
     legacy = product.legacy_wp_id_it if language == "it" else product.legacy_wp_id_en
-    return engine.FeedProduct(
+    base = engine.FeedProduct(
         public_id=str(product.public_id),
         language=language,
         status=product.status,
@@ -174,7 +223,7 @@ def _snapshot(
         title=row.title,
         description=strip_tags(row.description or row.short_description),
         link=absolute_url(None, path),
-        price_gross=price,
+        price_gross=_gross(product.price_net, product, country, tables),
         currency=CURRENCY,
         legacy_id=legacy,
         gtin=product.gtin,
@@ -186,6 +235,46 @@ def _snapshot(
         price_net=product.price_net,
         vendor_id=product.vendor_id,
     )
+    shared = catalog_engine.gallery_selection(gallery, language)
+    if product.kind != Product.Kind.VARIABLE:
+        link, more = _images(shared)
+        return [replace(base, image_link=link, additional_images=more)]
+    items = []
+    # A migrated variable product was one item whose id was the legacy post id: the main
+    # variant (`Variant.is_default`, else the lowest position) keeps it, so Merchant history
+    # follows. If the engine drops that variant (not listed, or checkout cannot ship it), the id
+    # passes to the next one the feed lists.
+    variants = sorted(product.variants.all(), key=lambda v: (not v.is_default, v.position, v.pk))
+    for variant in variants:
+        own = [r for r in product.images.all() if r.variant_id == variant.pk]
+        cover = next((r for r in product.images.all() if r.pk == variant.cover_image_id), None)
+        shown = catalog_engine.variant_gallery(own, gallery, cover, language) or shared
+        link, more = _images(shown)
+        net = catalog_engine.public_variant_price(product, variant)
+        items.append(
+            replace(
+                base,
+                public_id=str(variant.public_id),
+                item_group_id=str(product.public_id),
+                legacy_id=None,  # given below to the main variant that is listed
+                stock_status=variant.stock_status,
+                price_gross=_gross(net, product, country, tables),
+                price_net=net,  # checkout compares it with the free-shipping threshold
+                gtin=variant.gtin,
+                mpn=variant.mpn,
+                weight_kg=product.weight_kg
+                if variant.weight_kg_override is None
+                else variant.weight_kg_override,
+                image_link=link,
+                additional_images=more,
+                attributes=_attributes(variant, language),
+            )
+        )
+    for index, item in enumerate(items):
+        if engine.build_item(item) is not None:
+            items[index] = replace(item, legacy_id=legacy)
+            break
+    return items
 
 
 def google_feed_xml(language: str, *, title: str = "") -> str:
