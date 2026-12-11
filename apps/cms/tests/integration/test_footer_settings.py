@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from django.core.exceptions import ValidationError
 from django.test import Client
+from django.utils.translation import gettext
 from pytest_django.fixtures import Settings as SettingsWrapper
 from wagtail.admin.panels import get_edit_handler
 from wagtail.models import Site
@@ -122,6 +123,13 @@ def test_the_network_comes_from_a_closed_list() -> None:
     assert "network" in caught.value.message_dict
 
 
+def _fifth_column_message() -> str:
+    """The refusal text in the active language (the msgid carries a `%(code)s` placeholder)."""
+    return gettext(
+        "The footer shows at most four widget columns for each language (%(code)s)."
+    ).split("%(code)s")[0]
+
+
 def test_the_footer_form_refuses_a_fifth_column_in_a_language() -> None:
     form_class = get_edit_handler(FooterSettings).get_form_class()
 
@@ -149,7 +157,7 @@ def test_the_footer_form_refuses_a_fifth_column_in_a_language() -> None:
     assert form_class(data(4), instance=_settings()).is_valid()
     refused = form_class(data(5), instance=_settings())
     assert not refused.is_valid()
-    assert "four" in str(refused.errors).lower()
+    assert _fifth_column_message() in str(refused.errors)
 
 
 def test_profiles_feed_the_organization_same_as(client: Client) -> None:
@@ -178,7 +186,7 @@ def test_the_model_refuses_a_fifth_column_in_a_language() -> None:
         footer.columns.add(FooterColumn(language=primary_language(), title=f"C{n}"))
     with pytest.raises(ValidationError) as caught:
         footer.full_clean()
-    assert "four" in str(caught.value).lower()
+    assert _fifth_column_message() in str(caught.value)
     footer.columns.remove(footer.columns.all()[4])
     footer.full_clean()
 
