@@ -57,7 +57,7 @@ def test_the_garage_survives_reload_language_switch_and_back(
 
     # Language switch keeps it, and the vehicle is the same one.
     second = other_language()
-    page.locator("nav.language-switcher").locator(f'button[value="{second}"]').click()
+    page.locator("nav.language-switcher").locator(f'[lang="{second}"]').click()
     expect(page.locator("html")).to_have_attribute("lang", re.compile(f"^{second}"))
     expect(_menu(page)).to_contain_text("Acme, Tourer")
 

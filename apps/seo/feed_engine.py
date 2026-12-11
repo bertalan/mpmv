@@ -122,7 +122,11 @@ def applicable_shipping(
 
 
 def _at_price(entry: FeedShipping, price_gross: Decimal | None) -> FeedShipping:
-    if entry.free_price is None or not free_shipping_applies(entry.free_from, price_gross):
+    if (
+        entry.free_price is None
+        or price_gross is None
+        or not free_shipping_applies(entry.free_from, price_gross)
+    ):
         return entry
     return replace(entry, price=entry.free_price)
 

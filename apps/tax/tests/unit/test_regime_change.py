@@ -11,11 +11,11 @@ from apps.vendors.engine import FLAT_RATE_REGIME
 
 
 def test_a_request_is_pending_until_staff_approve_or_reject_it() -> None:
-    assert engine.REQUEST_STATUSES == ("pending", "approved", "rejected")
+    assert engine.REQUEST_STATUSES == ("pending", "approved", "rejected", "withdrawn")
     engine.check_reviewable(engine.PENDING)
 
 
-@pytest.mark.parametrize("status", ["approved", "rejected"])
+@pytest.mark.parametrize("status", ["approved", "rejected", "withdrawn"])
 def test_a_reviewed_request_cannot_be_reviewed_again(status: str) -> None:
     with pytest.raises(engine.RequestNotPending):
         engine.check_reviewable(status)

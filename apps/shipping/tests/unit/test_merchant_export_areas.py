@@ -68,9 +68,11 @@ def checkout_net(
     kg: str,
     goods: str = "10.00",
 ) -> D:
-    """The net shipping checkout charges for a package of `kg` goods worth `goods` to `postcode`."""
+    """The net shipping checkout charges for `kg` of goods worth `goods` gross to `postcode`."""
     cfg = ShippingConfigSnap(methods=(m,), areas=areas)
-    package = VendorPackage(7, (PackageLine(D(kg), 1, D(goods)),))
+    gross = D(goods)
+    net = (gross / D("1.22")).quantize(D("0.01"))
+    package = VendorPackage(7, (PackageLine(D(kg), 1, net, gross),))
     outcome = engine.quote_shipping(package, Destination("IT", postcode), cfg)
     assert isinstance(outcome, engine.Rates)
     return outcome.rates[0].net
@@ -88,8 +90,8 @@ def test_a_fixed_surcharge_area_is_an_entry_of_its_own_at_the_surcharged_price()
     ]
     assert island[0].min_transit_days == 4
     assert island[0].max_transit_days == 7
-    assert island[0].free_above_net is None  # checkout still charges the surcharge when free
-    assert country[0].free_above_net == D("100.00")
+    assert island[0].free_above is None  # checkout still charges the surcharge when free
+    assert country[0].free_above == D("100.00")
     assert island[0].patterns == tuple(ISLAND.parsed_patterns)
     assert checkout_net(m, (ISLAND,), "07100", "1") == D("17.00")
     assert checkout_net(m, (ISLAND,), "07100", "10") == D("22.00")
@@ -123,7 +125,7 @@ def test_a_quote_only_area_is_listed_as_not_deliverable() -> None:
     assert {e.not_deliverable_postal_codes for e in result.entries} == {("07*", "08*")}
     assert all(not e.area_code and e.postal_codes == () for e in result.entries)
     cfg = ShippingConfigSnap(methods=(m,), areas=(ISLAND,))
-    package = VendorPackage(7, (PackageLine(D("1"), 1, D("10.00")),))
+    package = VendorPackage(7, (PackageLine(D("1"), 1, D("10.00"), D("12.20")),))
     assert isinstance(
         engine.quote_shipping(package, Destination("IT", "07100"), cfg), engine.NeedsQuote
     )
@@ -180,7 +182,7 @@ def test_a_province_only_area_that_changes_the_price_is_skipped_never_published_
 
 def quote_outcome(m: MethodSnap, areas: tuple[SpecialAreaSnap, ...], postcode: str) -> object:
     cfg = ShippingConfigSnap(methods=(m,), areas=areas)
-    package = VendorPackage(7, (PackageLine(D("1"), 1, D("10.00")),))
+    package = VendorPackage(7, (PackageLine(D("1"), 1, D("10.00"), D("12.20")),))
     return engine.quote_shipping(package, Destination("IT", postcode), cfg)
 
 
@@ -363,7 +365,7 @@ def test_goods_at_the_threshold_ship_free_and_a_surcharged_area_charges_the_surc
         result = export(m, ISLAND)
         country = [e for e in result.entries if not e.area_code]
         island = [e for e in result.entries if e.area_code == "isl"]
-        assert {e.goods_threshold_net for e in result.entries} == {D("100.00")}
+        assert {e.goods_threshold for e in result.entries} == {D("100.00")}
         assert [e.price_net_free for e in country] == [D("0.00"), D("0.00")]
         assert [e.price_net_free for e in island] == [D(v) for v in island_free]
         for kg, plain, area in zip(("2", "12"), country, island, strict=True):
@@ -376,11 +378,10 @@ def test_goods_at_the_threshold_ship_free_and_a_surcharged_area_charges_the_surc
 def test_a_method_without_a_threshold_has_no_free_price() -> None:
     m = replace(method({"isl": FIXED}), free_shipping_threshold=None)
     entries = export(m, ISLAND).entries
-    assert {(e.goods_threshold_net, e.price_net_free) for e in entries} == {(None, None)}
+    assert {(e.goods_threshold, e.price_net_free) for e in entries} == {(None, None)}
 
 
-def test_free_shipping_applies_from_the_threshold_on_the_net_goods_like_checkout() -> None:
+def test_free_shipping_applies_from_the_threshold_on_the_gross_goods_like_checkout() -> None:
     assert engine.free_shipping_applies(D("100.00"), D("100.00"))
     assert not engine.free_shipping_applies(D("100.00"), D("99.99"))
     assert not engine.free_shipping_applies(None, D("1000.00"))
-    assert not engine.free_shipping_applies(D("100.00"), None)

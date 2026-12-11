@@ -21,7 +21,7 @@ show-password toggle sits inside the password field.
       <p class="mb-0">{% if form.lock_message %}{{ form.lock_message }}{% else %}{% translate "The email or the password is not correct, or the account is locked for a while. Please try again." %}{% endif %}</p>
     </div>
   {% endif %}
-  <form method="post" action="{{ request.get_full_path }}" class="p-0">
+  <form method="post" action="{{ request.path }}" class="p-0">
     {% csrf_token %}
     <div class="mb-3">
       <label class="form-label" for="id_username">{% translate "Email" %}</label>

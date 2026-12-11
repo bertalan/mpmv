@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.http import Http404
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from apps.catalog.models import Product
 from apps.catalog.tests.factories import ProductFactory
@@ -39,6 +39,7 @@ from apps.orders.tests.factories import (
     VendorOrderVersionFactory,
     unchecked,
 )
+from apps.shipping.engine import Destination
 from apps.shipping.models import ShippingMethod
 from apps.shipping.tests.factories import (
     ShippingMethodFactory,
@@ -47,6 +48,7 @@ from apps.shipping.tests.factories import (
     WeightBandFactory,
 )
 from apps.tax import engine as tax
+from apps.tax.models import TaxRate
 from apps.tax.tests.factories import TaxRateFactory, VendorTaxProfileFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
@@ -1057,3 +1059,88 @@ def test_anonymisation_also_scrubs_the_reason_and_the_staff_note() -> None:
     assert amendment.reason == engine.ANONYMISED, plainly(
         "anonymisation must replace the free-text reason", f"it is {amendment.reason!r}"
     )
+
+
+def _threshold_rate(sub: VendorOrder, snapshot: am.VersionSnapshot, threshold: str) -> Any:
+    """The `standard` rate `amendments._rates` offers with the method free from `threshold`."""
+    ShippingMethod.objects.filter(vendor=sub.vendor).update(free_shipping_threshold=D(threshold))
+    destination = Destination("IT", "00100")
+    rates = amendments._rates(sub, snapshot, destination, "Rome")
+    return next(r for r in rates if r.key == "standard")
+
+
+def test_shp17_a_reverse_charge_order_meets_the_threshold_on_the_consumer_gross() -> None:
+    """Goods 130.00 net (158.60 gross at 22 %). The stored portions of a reverse-charge order
+    carry rate 0, yet the free-shipping comparison uses the destination consumer rate, so the
+    outcome equals the consumer's: free from 150.00, paid from 160.00."""
+    from dataclasses import replace
+
+    sub = seed()
+    snapshot = am.VersionSnapshot.from_json(sub.versions.get().snapshot)
+    zero = tuple(
+        replace(line, portions=tuple(replace(p, rate=D("0"), tax=D("0.00")) for p in line.portions))
+        for line in snapshot.lines
+    )
+    reverse_charge = replace(snapshot, lines=zero)
+    assert _threshold_rate(sub, reverse_charge, "150.00").net == D("0.00")
+    assert _threshold_rate(sub, reverse_charge, "160.00").net == D("10.00")
+    assert _threshold_rate(sub, snapshot, "150.00").net == D("0.00")
+
+
+def test_shp17_a_coupon_discount_never_turns_free_shipping_into_paid() -> None:
+    """A real discount of 60.00 net on the lines leaves 70.00 net (85.40 gross) to pay, yet the
+    comparison reads the gross before the coupon (158.60): free from 150.00."""
+    from dataclasses import replace
+
+    sub = seed()
+    snapshot = am.VersionSnapshot.from_json(sub.versions.get().snapshot)
+    first, *rest = snapshot.lines
+    discounted = replace(snapshot, lines=(replace(first, discount_net=D("60.00")), *rest))
+    assert _threshold_rate(sub, discounted, "150.00").net == D("0.00")
+
+
+def test_shp17_a_missing_consumer_rate_charges_shipping_and_never_blocks_the_amendment() -> None:
+    """With no rate in force for the destination the threshold is not met: the rates are still
+    offered, shipping is charged, nothing is refused."""
+    sub = seed()
+    snapshot = am.VersionSnapshot.from_json(sub.versions.get().snapshot)
+    TaxRate.objects.all().delete()
+    assert _threshold_rate(sub, snapshot, "1.00").net == D("10.00")
+
+
+# --- ORD.42: the province never overrides the postcode
+
+
+def test_an_address_change_whose_province_contradicts_the_postcode_is_refused() -> None:
+    sub = seed()
+    change = am.ChangeAddress(
+        address={
+            "line1": "2 Via Nuova",
+            "city": "Milano",
+            "postcode": "20100",
+            "state": "SS",
+            "country": "IT",
+        },
+        requested_by_customer=True,
+    )
+    # Checked in English: the nightly job runs the suite in other languages (MPMV_LANGUAGES).
+    with translation.override("en"), pytest.raises(amendments.AmendmentRefused) as refused:
+        draft(sub, change, customer_request=CUSTOMER_ASKED)
+    assert "province of the new address does not match its postcode" in str(refused.value)
+    assert not OrderAmendment.objects.exists()
+
+
+def test_an_address_change_whose_province_agrees_is_not_refused_for_it() -> None:
+    sub = seed()
+    change = am.ChangeAddress(
+        address={
+            "line1": "2 Via Nuova",
+            "city": "Roma",
+            "postcode": "00100",
+            "state": "RM",
+            "country": "IT",
+        },
+        requested_by_customer=True,
+    )
+    amendment, _ = draft(sub, change, customer_request=CUSTOMER_ASKED)
+    assert amendment is not None

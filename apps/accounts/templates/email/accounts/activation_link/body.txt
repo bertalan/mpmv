@@ -1,0 +1,5 @@
+{% load i18n %}{% blocktranslate %}The site has changed and your account needs a new password. Open the link below within {{ expires_hours }} hours and choose one.{% endblocktranslate %}
+
+{{ action_url }}
+
+{% blocktranslate %}If you did not expect this message, you can ignore it.{% endblocktranslate %}

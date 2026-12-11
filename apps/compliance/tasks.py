@@ -51,3 +51,14 @@ def run_retention(timestamp: int) -> None:
     ctx = AuditContext(actor_label="system:retention", source=AuditLog.Source.TASK)
     result = retention.run_retention(ctx=ctx)
     logger.info("compliance.run_retention %s", result.counts())
+
+
+@periodic("30 4 * * *")
+@locked()
+@task("compliance.swiss_counter_alerts", retry=NO_RETRY)
+def swiss_counter_alerts(timestamp: int) -> None:
+    """Every night: alert the owner and staff once per level and year when the Swiss
+    small-consignment counter reaches an alert level (spec 11 CMP.15, article 20a MWSTG)."""
+    ctx = AuditContext(actor_label="system:swiss_counter", source=AuditLog.Source.TASK)
+    changes = services.send_swiss_counter_alerts(ctx=ctx)
+    logger.info("compliance.swiss_counter_alerts recorded %d level(s)", len(changes.changes))

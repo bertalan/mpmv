@@ -5,6 +5,7 @@ settings.LANGUAGES.
 """
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.test import Client, override_settings
 from django.urls import resolve, reverse
 from django.utils import translation
@@ -97,13 +98,16 @@ def test_a_language_added_in_settings_is_served_without_code_changes(client: Cli
     response = client.get("/pt/")
     assert response.status_code == 200
     assert response["Content-Language"] == "pt"
-    assert 'value="pt"' in response.content.decode()  # offered by the switcher too
+    assert 'lang="pt" aria-current="true"' in response.content.decode()  # in the switcher too
 
 
 @pytest.mark.parametrize(("path", "current"), PATH_LANGUAGES)
 def test_home_shows_a_switcher_for_every_configured_language(
     client: Client, path: str, current: str
 ) -> None:
+    client.force_login(
+        get_user_model().objects.create(email="switcher@example.com")
+    )  # the POST switcher is the signed-in one
     html = client.get(path + "?page=2").content.decode()
     assert f'action="{reverse("switch_language")}"' in html
     assert f'name="next" value="{path}?page=2"' in html
