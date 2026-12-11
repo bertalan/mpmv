@@ -20,8 +20,8 @@ WORKFLOW = ROOT / ".github" / "workflows" / "update-pins.yml"
 DEPENDABOT = ROOT / ".github" / "dependabot.yml"
 GUIDE = ROOT / "docs" / "dev" / "dependency-updates.md"
 NEW = "b" * 64
-# ci.yml is owned by another task and still has bare `postgres:17` service images; the first
-# workflow run pins them. Remove this exemption once that PR has merged.
+# ci.yml is owned by another task and still has bare `postgres:17` service images. Workflow files
+# are bumped by hand (option B), so lane-a pins them; remove this exemption once that has merged.
 UNPINNED_UNTIL_FIRST_RUN = {"ci.yml"}
 
 
@@ -45,10 +45,11 @@ def test_every_image_is_covered_by_dependabot_or_the_workflow() -> None:
     config = yaml.safe_load(DEPENDABOT.read_text(encoding="utf-8"))
     docker = [u for u in config["updates"] if u["package-ecosystem"] == "docker"]
     assert [u["directory"] for u in docker] == ["/"]  # Dependabot reads the Containerfile only
-    by_workflow = {i.name for i in update_pins.find_images()}
+    by_workflow = {i.name for i in update_pins.find_images(include_manual=False)}
+    by_hand = {i.name for i in update_pins.find_images() if update_pins.is_manual(i.path)}
     by_dependabot = {i.name for i in _all_images() if i.path.name in update_pins.DEPENDABOT_FILES}
     names = {i.name for i in _all_images()}
-    assert names <= by_workflow | by_dependabot
+    assert names <= by_workflow | by_dependabot | by_hand
     assert {"docker.io/library/caddy", "docker.io/library/postgres"} <= by_workflow
 
 
@@ -105,3 +106,33 @@ def test_newest_tag_never_crosses_major_or_shape() -> None:
     assert update_pins.newest_tag("17", ["18"]) == "17"
     tags = ["1.2.4", "1.3.0-slim", "2.0.0-slim"]
     assert update_pins.newest_tag("1.2.3-slim", tags) == "1.3.0-slim"
+
+
+def test_workflow_file_pins_are_manual_and_never_rewritten(tmp_path: Path) -> None:
+    workflows = tmp_path / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    old = f"docker.io/library/postgres:17@sha256:{'a' * 64}"
+    ci = workflows / "ci.yml"
+    ci.write_text(f"jobs:\n  t:\n    services:\n      db:\n        image: {old}\n")
+    make = tmp_path / "Makefile"
+    make.write_text("DB_IMAGE := docker.io/library/postgres:17\n")
+    changed = update_pins.bump(
+        "docker.io/library/postgres",
+        root=tmp_path,
+        resolve=lambda name, tag: f"sha256:{NEW}",
+        tags=lambda name: ["17"],
+    )
+    assert changed == [make]
+    assert old in ci.read_text()
+    manual = [
+        i for i in update_pins.find_images(tmp_path) if update_pins.is_manual(i.path, tmp_path)
+    ]
+    assert [(i.path, i.line, i.reference) for i in manual] == [(ci, 5, old)]
+    assert update_pins.find_images(tmp_path, include_manual=False)[0].path == make
+
+
+def test_guide_states_option_b() -> None:
+    text = GUIDE.read_text(encoding="utf-8")
+    assert "GITHUB_TOKEN" in text
+    assert "close and reopen" in text
+    assert "`.github/workflows/`" in text

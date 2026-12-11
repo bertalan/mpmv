@@ -5,7 +5,8 @@ reference (Quadlet units, CI service images, `make db`), resolves the digest tha
 to today and rewrites the pin. The scheduled workflow `update-pins.yml` runs it once per image.
 
 Usage:
-    python tools/update_pins.py list               # one unpinned-or-pinned image name per line
+    python tools/update_pins.py list               # one auto-bumpable image name per line
+    python tools/update_pins.py manual             # pins in workflow files, bumped by hand
     python tools/update_pins.py bump IMAGE [--dry-run]   # rewrite every pin of IMAGE, print files
 """
 
@@ -24,6 +25,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # Files Dependabot's docker ecosystem already updates (tag and digest together).
 DEPENDABOT_FILES = frozenset({"Containerfile"})
+# Pins in these folders are never rewritten here: a push made with GITHUB_TOKEN cannot change
+# workflow files (owner decision, option B). They are listed as manual instead.
+MANUAL_DIRS = (".github/workflows",)
 # Images built locally: nothing to resolve in a registry.
 LOCAL_PREFIXES = ("localhost/", "mpmv-app")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
@@ -82,10 +86,20 @@ def parse_reference(path: Path, line: int, reference: str) -> ImageRef:
     return ImageRef(path, line, reference, name, tag, digest or None)
 
 
-def find_images(root: Path = ROOT, *, include_dependabot: bool = False) -> list[ImageRef]:
+def is_manual(path: Path, root: Path = ROOT) -> bool:
+    """True for files the workflow must not rewrite (workflow files)."""
+    relative = path.relative_to(root).as_posix()
+    return any(relative.startswith(f"{d}/") for d in MANUAL_DIRS)
+
+
+def find_images(
+    root: Path = ROOT, *, include_dependabot: bool = False, include_manual: bool = True
+) -> list[ImageRef]:
     found: list[ImageRef] = []
     for path in scan_files(root):
         if not include_dependabot and path.name in DEPENDABOT_FILES:
+            continue
+        if not include_manual and is_manual(path, root):
             continue
         for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             for pattern in LINE_PATTERNS:
@@ -204,7 +218,7 @@ def bump(
 ) -> list[Path]:
     """Rewrite every pin of `image` to its newest tag and that tag's digest; return changed files."""
     changed: list[Path] = []
-    refs = [r for r in find_images(root) if r.name == image and r.tag]
+    refs = [r for r in find_images(root, include_manual=False) if r.name == image and r.tag]
     pins: dict[str, str] = {}
     for r in refs:
         old = str(r.tag)
@@ -227,13 +241,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list")
+    sub.add_parser("manual")
     one = sub.add_parser("bump")
     one.add_argument("image")
     one.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "list":
-        for name in sorted({r.name for r in find_images() if r.tag}):
+        for name in sorted({r.name for r in find_images(include_manual=False) if r.tag}):
             print(name)
+        return 0
+    if args.command == "manual":
+        for r in find_images(include_dependabot=False):
+            if is_manual(r.path):
+                print(f"{r.path.relative_to(ROOT)}:{r.line} {r.reference}")
         return 0
     for path in bump(args.image, dry_run=args.dry_run):
         print(path.relative_to(ROOT))

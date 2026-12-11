@@ -43,15 +43,25 @@ Dependabot's `docker` ecosystem reads only the `Containerfile`. The scheduled wo
 [`update-pins.yml`](../../.github/workflows/update-pins.yml) (OPS.15, owner decision Q-82) covers
 the rest, every Monday at 05:30 UTC and on `workflow_dispatch`:
 
-- every other image pinned by tag and digest: the Caddy image in `deploy/quadlet/`, the `postgres`
-  service image in the workflows and the one `make db` runs. [`tools/update_pins.py`](../../tools/update_pins.py)
+- every other image pinned by tag and digest outside workflow files: the Caddy image in
+  `deploy/quadlet/` and the one `make db` runs. [`tools/update_pins.py`](../../tools/update_pins.py)
   finds them, moves the tag to the newest release of the same shape and major (a one-part tag such
   as `17` stays) and rewrites tag and digest together. One PR per image, labels `dependencies` and
   `docker`, title prefix `OPS.15:`;
 - the pre-commit hook revisions: one PR from `pre-commit autoupdate`.
 
-The workflow uses the repository's own token with `contents` and `pull-requests` write only, no app
-and no personal token, and pins its actions by commit SHA. The Python minor version is the one bump
+The workflow uses `GITHUB_TOKEN` only (owner decision, option B), with `contents` and
+`pull-requests` write only, no app and no personal token, and pins its actions by commit SHA. Two
+consequences:
+
+- PRs opened with `GITHUB_TOKEN` start no CI by themselves: close and reopen each update PR by
+  hand to run it.
+- `GITHUB_TOKEN` cannot push changes to `.github/workflows/`, so image pins inside workflow files
+  (the `postgres` service images, the syft fallback image) are never rewritten. The workflow
+  lists them in the job summary of its `discover` job (`update_pins.py manual`) and lane-a bumps
+  them by hand.
+
+The Python minor version is the one bump
 left to a planned task. `tests/unit/test_update_pins.py` fails when an image is not pinned by tag and
 digest or is covered by neither Dependabot nor the workflow, and OPS.16 adds the image vulnerability
 scan and the signed SBOM attestation.
