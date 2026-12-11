@@ -87,6 +87,7 @@ from apps.core.geocoding import GeocodeResult
 from apps.core.models import BaseModel
 from apps.core.money import CURRENCY
 from apps.core.nfc_forms import NFCPageForm
+from apps.core.public_cache import purge_public_pages
 from apps.core.services import business_tz
 from apps.vendors.models import Vendor
 from apps.vendors.scoping import VendorScopedManager, VendorScopedQuerySet
@@ -235,12 +236,18 @@ class EventIndexPage(RoutablePageMixin, Page):  # type: ignore[misc]  # Wagtail 
     def vendor_feed_view(self, request: HttpRequest, vendor: str) -> Any:
         from apps.events import feeds
 
+        moved = feeds.moved_vendor_redirect(self, request, vendor, "feed.rss")  # VEN.37
+        if moved is not None:
+            return moved
         return feeds.index_rss_response(self, request, feeds.Scope(vendor=vendor))
 
     @path("vendor/<slug:vendor>/calendar.ics/")  # type: ignore[untyped-decorator]
     def vendor_ics_view(self, request: HttpRequest, vendor: str) -> Any:
         from apps.events import feeds
 
+        moved = feeds.moved_vendor_redirect(self, request, vendor, "calendar.ics")  # VEN.37
+        if moved is not None:
+            return moved
         return feeds.index_ics_response(self, request, feeds.Scope(vendor=vendor))
 
     @path("type/<slug:kind>/feed.rss/")  # type: ignore[untyped-decorator]
@@ -971,6 +978,7 @@ class EventPage(CountdownCacheMixin, Page):  # type: ignore[misc]  # Wagtail is 
             for name in TRANSLATION_COPIED_FIELDS
         }
         others.update(**values)
+        purge_public_pages("event translations")  # a bulk update sends no signal (SEO.6 2c)
         for other in others:
             self._copy_links(source, other)
 

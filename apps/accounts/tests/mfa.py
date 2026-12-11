@@ -4,6 +4,7 @@ Staff and superusers cannot use the site or the admin until they verify a second
 tests that act as staff log in through `verified_login` (or the root `mfa_login` fixture).
 """
 
+import contextlib
 import time
 
 from django.contrib.auth.models import Permission
@@ -23,9 +24,24 @@ from apps.accounts.tests.factories import PasskeyDeviceFactory, TOTPDeviceFactor
 
 
 def totp_token(device: TOTPDevice, *, offset_steps: int = 0) -> str:
-    """The code an authenticator app shows now (or `offset_steps` steps away) for `device`."""
+    """The code an authenticator app shows now (or `offset_steps` steps away) for `device`.
+
+    The code is built from the device's current database state, not the fixture's in-memory copy:
+    django-otp saves a new `drift` when it accepts a code one step off and a `last_t` that blocks
+    the same or an older step, and a stale copy then yields a code the server refuses. A requested
+    offset inside the tolerance is raised to the first step after `last_t`, so two codes in a row
+    are both accepted whatever the clock does between them. Offsets outside the tolerance are
+    kept as they are: tests use them to build a wrong code.
+    """
+    if device.pk is not None:
+        # A test may delete the device on purpose: then the in-memory copy is all there is.
+        with contextlib.suppress(TOTPDevice.DoesNotExist):
+            device.refresh_from_db()
     totp = TOTP(device.bin_key, device.step, device.t0, device.digits, device.drift)
-    totp.time = time.time() + offset_steps * device.step
+    now = time.time()
+    totp.time = now + offset_steps * device.step
+    if abs(offset_steps) <= device.tolerance and totp.t() <= device.last_t:
+        totp.time = now + (device.last_t + 1 - (totp.t() - offset_steps)) * device.step
     return str(totp.token()).zfill(device.digits)
 
 

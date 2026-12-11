@@ -34,9 +34,7 @@ def session_level_banner(context: template.Context) -> dict[str, object]:
         }
     if user.is_staff or levels.may_elevate(user):
         security = (
-            reverse("mfa:setup")
-            + "?"
-            + urlencode({"next": request.get_full_path(), "from": "security"})
+            reverse("mfa:setup") + "?" + urlencode({"next": request.path, "from": "security"})
         )
         return {
             "mode": levels.NO_WINDOW,

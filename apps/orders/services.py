@@ -123,8 +123,8 @@ MAX_PREFIX_LENGTH = 14  # number = prefix + "YYYY-" + 6+ digits must fit in 32 c
 
 
 def _year_and_prefix(now: dt.datetime | None) -> tuple[int, str]:
-    """The numbering year is the business year (`business_tz()`, ARC.27; Europe/Rome), so an
-    order placed at 00:30 on 1 January in Rome starts the new year even when UTC says 31 Dec."""
+    """The numbering year is the business year (`business_tz()`, ARC.27), so with the operator
+    in Rome an order placed at 00:30 on 1 January starts the new year even when UTC says 31 Dec."""
     prefix = str(getattr(settings, "ORDER_NUMBER_PREFIX", ""))
     if len(prefix) > MAX_PREFIX_LENGTH:
         raise ImproperlyConfigured(
@@ -221,12 +221,17 @@ def _line_snapshot(line: OrderLine) -> dict[str, Any]:
 
 
 def _vendor_identity(vendor: Vendor) -> dict[str, Any]:
-    """Who the vendor was when the order was placed (for the confirmation, ORD.9)."""
+    """Who the vendor was when the order was placed (for the confirmation, ORD.9), with the
+    registered office and contact e-mail of that day: the supplier's postal and electronic address
+    in the CMP.12 records (Reg. 282/2011 art. 54c(2)). Never the tax code or the IBAN, which are
+    encrypted at rest (SEC.3) and stay on the vendor."""
     return {
         "display_name": vendor.display_name,
         "legal_name": vendor.legal_name,
         "vat_number": vendor.vat_number,
         "country": vendor.country,
+        "registered_office": vendor.registered_office(),
+        "contact_email": vendor.contact_email,
     }
 
 
@@ -739,6 +744,30 @@ def _scrub_amendments(order: Order, changeset: ChangeSet) -> None:
         )
 
 
+# CMP.12 2a: the supplier's registered office and contact e-mail frozen in `vendor_snapshot`
+# (personal data of a sole proprietor, kept only for the tax retention).
+SUPPLIER_CONTACT_KEYS = ("registered_office", "contact_email")
+
+
+def _scrub_supplier_contact(order: Order, changeset: ChangeSet) -> None:
+    """Anonymisation drops the supplier contact from each vendor order's snapshot (the trigger
+    allows only this, and only on an anonymised order). The vendor's name, VAT number and country
+    stay: they identify a business, not a person. The audit records the fact, not the values."""
+    for sub in order.vendor_orders.select_for_update().select_related("vendor"):
+        frozen = dict(sub.vendor_snapshot or {})
+        if not any(key in frozen for key in SUPPLIER_CONTACT_KEYS):
+            continue
+        kept = {key: value for key, value in frozen.items() if key not in SUPPLIER_CONTACT_KEYS}
+        VendorOrder.objects.filter(pk=sub.pk).update(vendor_snapshot=kept)
+        flags = {VENDOR_FIELD: str(sub.vendor.public_id)}
+        changeset.update(
+            "orders.vendororder",
+            str(sub.public_id),
+            {**flags, "supplier_contact": True},
+            {**flags, "supplier_contact": False},
+        )
+
+
 def _scrub_order_events(order: Order, changeset: ChangeSet) -> None:
     """ORD.20 part 3b: a kept notice quotes the vendor's free-text reason, which may name the
     customer; anonymisation replaces its subject, text and amounts (the trigger allows only
@@ -836,6 +865,7 @@ def _scrub(
                 ).update(shipping_address=engine.ANONYMISED_ORDER_FIELDS["shipping_address"])
                 _scrub_amendments(locked, changeset)
                 _scrub_order_events(locked, changeset)
+                _scrub_supplier_contact(locked, changeset)
                 changeset.changes.extend(
                     scrub_order_emails(locked.public_id, recipient=engine.ANONYMISED_EMAIL).changes
                 )
@@ -876,11 +906,11 @@ def anonymise_order(
     order: Order, *, ctx: AuditContext, dry_run: bool = False, now: dt.datetime | None = None
 ) -> ChangeSet:
     """-> anonymized: replace the personal fields (name, VAT and tax ids, e-mail, addresses, VAT
-    validation log, buyer link) with fixed placeholders, keeping amounts, countries, dates and
-    tax rates. Allowed from the day after `tax_retention_until` (31 December of year 10, business
-    time zone), or at once for a cancelled or abandoned order that never reached `paid`
-    (`paid_at` is empty). Raises `ScrubNotDue` before
-    that. Idempotent."""
+    validation log, buyer link) with fixed placeholders and drop the supplier's frozen registered
+    office and contact e-mail (CMP.12), keeping amounts, countries, dates and tax rates. Allowed
+    from the day after `tax_retention_until` (31 December of year 10, business time zone), or at
+    once for a cancelled or abandoned order that never reached `paid` (`paid_at` is empty).
+    Raises `ScrubNotDue` before that. Idempotent."""
     return _scrub(order, "anonymized", reason="", ctx=ctx, dry_run=dry_run, now=now)
 
 
@@ -1280,7 +1310,7 @@ def start_payment(order: Order, *, ctx: AuditContext, dry_run: bool = False) -> 
         return ""
     try:
         started = import_string(starter)(
-            order_ref=order.transfer_group or order.number,
+            order_ref=payment_order_ref(order),
             amount=order.grand_total,
             currency=CURRENCY,
             idempotency_key=f"order-{order.public_id}",
@@ -1457,6 +1487,12 @@ def _decrement_stock(order: Order, *, ctx: AuditContext) -> None:
         )
     StockReservation.objects.filter(order=order).delete()
     audit_changes(changeset, ctx=ctx, action="orders.stock_decremented")
+
+
+def payment_order_ref(order: Order) -> str:
+    """The reference the payment provider carries for `order`, and the audit target of its payment
+    problems (`orders.payment_failed`...). Writers and readers must both use this."""
+    return order.transfer_group or order.number
 
 
 def record_payment_failed(order_ref: str, *, ctx: AuditContext) -> None:

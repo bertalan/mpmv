@@ -48,6 +48,7 @@ from apps.core.services import (
 )
 from apps.orders import amendments as orders_amendments
 from apps.orders import engine as orders_engine
+from apps.orders import privacy_engine
 from apps.orders import versions as orders_versions
 from apps.orders.models import VendorOrder, VendorOrderState
 from apps.orders.services import (
@@ -60,6 +61,7 @@ from apps.orders.services import (
 from apps.payments import connect
 from apps.payments.models import ConnectedAccount
 from apps.payments.stripe_provider import client_from_settings
+from apps.vendors import return_services
 from apps.vendors import services as vendors_services
 from apps.vendors.engine import RICH_TEXT_FIELDS, plain_to_html
 from apps.vendors.models import Vendor, VendorTranslation
@@ -78,6 +80,7 @@ from apps.vendors.services import (
     set_default_product_role,
     set_vendor_logo,
 )
+from mpmv.log_redaction import has_secret_path
 
 from . import roles as roles_module
 from . import site_map, staff_roles
@@ -154,6 +157,13 @@ def support_email() -> str:
         return ""
 
 
+def return_policy_notice_context(vendor: Vendor | None, role: str | None) -> dict[str, Any]:
+    """VEN.45: show the notice while the vendor has no approved policy. The form is the owner's
+    (`profile` action), so staff get the sentence without the link."""
+    missing = vendor is not None and not return_services.has_approved_return_policy(vendor)
+    return {"return_policy_missing": missing, "return_policy_link": role == "owner"}
+
+
 class ShopDashboardView(ManagerView):
     section = "shop.dashboard"
     template_name = "manager/shop/dashboard.html"
@@ -166,6 +176,7 @@ class ShopDashboardView(ManagerView):
         missing = vendor is not None and vendors_services.consumer_phone_missing(vendor)
         context["phone_missing"] = missing
         context["support_email"] = support_email() if missing else ""
+        context.update(return_policy_notice_context(vendor, self.manager.role))
         return context
 
 
@@ -223,6 +234,7 @@ class StorefrontProfileView(ManagerView):
                 initial={"default_product_role": vendor.default_product_role if vendor else ""}
             ),
         )
+        context.update(return_policy_notice_context(vendor, self.manager.role))
         context["machine_draft"] = (
             row is not None and row.status == VendorTranslation.Status.MACHINE
         )
@@ -364,8 +376,10 @@ def address_lines(address: Any) -> list[str]:
 class VendorOrderDetailView(ManagerView):
     """One sub-order with what the vendor needs to ship it, and the actions it may take now.
 
-    Privacy: fields are picked one by one; the buyer's e-mail and billing data never reach the
-    template (VendorOrder docstring).
+    Privacy: fields are picked one by one and no model instance enters the context; the buyer's
+    e-mail and billing data never reach the template (VendorOrder docstring). A
+    `restricted_tax_only` order shows the name masked and no address (ORD.14, D-30), and no raw
+    value reaches the template context either.
     """
 
     section = "shop.orders"
@@ -410,19 +424,29 @@ class VendorOrderDetailView(ManagerView):
                 for line in sub.lines.all()
             ]
         )
+        masked = privacy_engine.masks(order.privacy_status)
+        # Minimisation (D-30): the address is for shipping, so not after delivery nor once the
+        # order is restricted or anonymised.
+        show_address = (
+            sub.state in {"pending", "accepted", "shipped"} and order.privacy_status == "active"
+        )
+        # Privacy (ORD.14): no model instance goes into the context, only picked values, so a
+        # template, a debug page or an error report cannot reach the order's raw personal fields.
         context.update(
-            sub=sub,
+            state_label=sub.get_state_display(),
+            tracking_number=sub.tracking_number,
+            carrier=sub.carrier,
             version_number=version.number if version is not None else None,
             can_amend=version is not None and sub.state in {"pending", "accepted"},
             amend_url=reverse("manager:shop:order_amend", args=[sub.public_id]),
             number=order.number,
             placed=order.created_at,
-            customer_name=order.customer_name,
-            # Minimisation (D-30): the address is for shipping, so not after delivery nor once
-            # the order is restricted or anonymised.
-            show_address=sub.state in {"pending", "accepted", "shipped"}
-            and order.privacy_status == "active",
-            address=address_lines(address),
+            customer_name=privacy_engine.mask_name(order.customer_name)
+            if masked
+            else order.customer_name,
+            privacy_masked=masked,
+            show_address=show_address,
+            address=address_lines(address) if show_address else [],
             country="" if version is not None else order.shipping_country,
             lines=lines,
             can_accept=sub.state == "pending",
@@ -700,6 +724,12 @@ class LoginView(auth_views.LoginView):
 
     template_name = "manager/login.html"
     authentication_form = ManagerLoginForm
+
+    def get_redirect_url(self, request: HttpRequest | None = None) -> str:
+        """Django's check (same host and scheme), and never a secret path (CORE.35): the page
+        writes `next` into its form, and a one-shot token URL must not reach the HTML."""
+        redirect_to = super().get_redirect_url(request)
+        return "" if has_secret_path(redirect_to) else redirect_to
 
     def get_default_redirect_url(self) -> str:
         return home_url(self.request.user)

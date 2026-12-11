@@ -309,16 +309,21 @@ def test_the_redaction_is_linear_on_long_hostile_text(name: str) -> None:
     """A request line or header is attacker-controlled and the filter runs on every log record.
     No nested or adjacent unbounded quantifiers over the same characters: 100 KB stays well
     inside half a second, and four times the text costs at most about four times the time (8x
-    allowed for noise; the minimum of five runs, with a floor so that sub-millisecond runs do not
-    turn timer noise into a failure)."""
-    small = _best(HOSTILE[name](SMALL))
-    large = _best(HOSTILE[name](LARGE))
+    allowed for noise; the minimum of seven runs, with a floor so that sub-millisecond runs do not
+    turn timer noise into a failure). The two sizes are timed in turn, so a slow spell on a shared
+    CI runner slows both and does not land on the large text alone."""
+    small, large = _best_pair(HOSTILE[name](SMALL), HOSTILE[name](LARGE))
     assert large < 0.5, f"{large * 1000:.1f} ms"
     assert large <= 8 * max(small, 0.005), f"{small * 1000:.1f} ms, then {large * 1000:.1f} ms"
 
 
-def _best(text: str) -> float:
-    return min(_duration(text) for _ in range(5))
+def _best_pair(small_text: str, large_text: str, rounds: int = 7) -> tuple[float, float]:
+    """The fastest run of each text, alternating small and large in every round."""
+    small = large = float("inf")
+    for _ in range(rounds):
+        small = min(small, _duration(small_text))
+        large = min(large, _duration(large_text))
+    return small, large
 
 
 def _duration(text: str) -> float:

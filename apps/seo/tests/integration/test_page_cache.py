@@ -62,15 +62,15 @@ def test_the_cache_is_off_unless_enabled(client: Client, seeded: SeedReport) -> 
         assert "X-Page-Cache" not in client.get("/")
 
 
-def test_a_real_page_with_a_form_token_is_served_and_never_stored(
+def test_a_real_anonymous_page_has_no_form_token_and_is_stored(
     client: Client, seeded: SeedReport
 ) -> None:
-    """Until the switcher is plain links (slice 3) every page carries a CSRF token: none is kept."""
+    """The switcher is plain links for an anonymous visitor (SEO.6 3/3): no CSRF token, so the
+    real home page is stored and a visitor with no cookie gets a hit."""
     first = client.get("/")
-    assert "csrfmiddlewaretoken" in first.content.decode()
+    assert "csrfmiddlewaretoken" not in first.content.decode()
     assert status(first) == "MISS"
-    assert status(Client().get("/")) == "MISS"  # a visitor with no cookie yet: still not a hit
-    assert page_cache.lookup(_plain_request("/")) is None
+    assert status(Client().get("/")) == "HIT"
 
 
 def test_a_page_with_a_form_is_never_cached() -> None:
