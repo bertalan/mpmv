@@ -1154,7 +1154,9 @@ class MerchantShipping:
     weight_kg: Decimal  # the weight priced (a product's), inside the band above
     min_transit_days: int | None
     max_transit_days: int | None
-    free_above_net: Decimal | None  # threshold on the NET goods value, as checkout compares it
+    free_above: (
+        Decimal | None
+    )  # the gross threshold, as stored and as checkout compares it (SHP.17)
     ship_from: str
     not_deliverable_postal_codes: tuple[str, ...] = ()
     area_code: str = ""
@@ -1416,7 +1418,7 @@ def merchant_shipping(
                     weight_kg=weight,
                     min_transit_days=low,
                     max_transit_days=high,
-                    free_above_net=threshold,
+                    free_above=threshold,
                     ship_from=ship_from,
                     not_deliverable_postal_codes=blocked,
                     area_code=area_code,

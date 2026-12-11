@@ -162,12 +162,13 @@ def test_a_mixed_rate_vendor_is_never_below_checkout_for_any_basket() -> None:
     assert max(totals) == entry.price  # and the all-standard basket is exactly equal
 
 
-def test_the_free_shipping_threshold_is_converted_at_the_same_rate() -> None:
+def test_the_free_shipping_threshold_is_the_gross_amount_checkout_compares() -> None:
+    """SHP.17: the threshold is compared with the consumer gross, so it is published as stored."""
     vendor = _vendor("standard")
     _method(vendor, "9.90", free_shipping_threshold=D("120.00"))
     entry = _entry(merchant_shipping_gross([vendor]), "IT")
-    assert entry.entry.free_above_net == D("120.00")
-    assert entry.free_above == D("146.40")
+    assert entry.entry.free_above == D("120.00")
+    assert entry.free_above == D("120.00")
 
 
 def test_the_query_count_does_not_grow_with_the_products_of_a_vendor() -> None:
@@ -307,6 +308,24 @@ def test_the_real_checkout_agrees_with_the_feed_for_a_standard_vendor() -> None:
     _default_method(vendor, "9.90", ("IT",))
     entry = _entry(merchant_shipping_gross([vendor]), "IT")
     assert entry.price == _real_checkout(vendor, "IT", "00100") == D("12.08")
+
+
+def test_the_feed_threshold_and_price_match_checkout_around_the_threshold() -> None:
+    """One 50.00 net product at 22% is 61.00 gross: free at a threshold of 61.00, paid at 61.01."""
+    gross = D("61.00")
+    for threshold, free in ((D("61.00"), True), (D("61.01"), False), (D("60.99"), True)):
+        vendor = _vendor("standard")
+        method = _default_method(vendor, "9.90", ("IT",))
+        method.free_shipping_threshold = threshold
+        method.save()
+        entry = _entry(merchant_shipping_gross([vendor]), "IT")
+        charged = _real_checkout(vendor, "IT", "00100")
+        assert entry.free_above == threshold
+        assert shipping_engine.free_shipping_applies(entry.free_above, gross) is free
+        if free:
+            assert charged == D("0.00")  # checkout waives it, so the feed threshold is reached
+        else:
+            assert charged == entry.price == D("12.08")
 
 
 def test_northern_ireland_has_its_own_entry_priced_like_checkout() -> None:
