@@ -430,6 +430,10 @@ NOT_VENDOR_OWNED: dict[str, str] = {
         "Storefront texts of a shared brand (CAT.20); reaches a vendor only through the brand "
         "that vendor proposed, and is edited by staff only."
     ),
+    "seo.FeedExclusion": (
+        "Platform feed rule managed by platform staff only (SEO.27): its optional product is "
+        "the target of the rule, not an owner; no vendor endpoint lists or edits it."
+    ),
     "catalog.Redirect": (
         "Platform SEO rule managed by staff only (CAT.6): its optional target product is where a "
         "legacy URL lands, not an owner; no vendor endpoint lists or edits redirects."
