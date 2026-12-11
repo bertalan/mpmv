@@ -407,7 +407,8 @@
     border-style: dashed;
   }
 
-  .badge--on-request {
+  .badge--on-request,
+  .badge--check {
     color: var(--color-secondary-text);
   }
 
