@@ -6,6 +6,8 @@ nothing, and a file that fails the image checks is rejected without stopping the
 """
 
 import io
+import logging
+import secrets
 from collections.abc import Callable, Sequence
 
 import pytest
@@ -235,7 +237,7 @@ def test_a_dry_run_returns_the_change_set_it_would_apply_and_writes_nothing(lice
     run(product, [photo("a", "red")], licence)
     result = run(product, [photo("a", "blue"), photo("b", "green")], licence, dry_run=True)
     summary = result.changes.summary()
-    assert summary == {"create": 2, "update": 0, "delete": 1}
+    assert summary == {"create": 2, "update": 1, "delete": 1}  # the replacement takes the cover
     assert ProductImage.objects.filter(product=product).count() == 1
 
 
@@ -248,3 +250,29 @@ def test_a_real_run_returns_the_change_set_of_the_gallery_changes(licence) -> No
     replaced = run(product, [photo("a", "blue")], licence)
     assert replaced.changes.summary()["create"] == 1
     assert replaced.changes.summary()["delete"] == 1
+
+
+def test_a_dry_run_lists_the_cover_update_the_real_run_makes(licence) -> None:  # type: ignore[no-untyped-def]
+    product = ProductFactory.create()
+    dry = run(product, [photo("a", "red"), photo("b", "green")], licence, dry_run=True)
+    assert dry.changes.summary() == {"create": 2, "update": 1, "delete": 0}  # only the first
+    real = run(product, [photo("a", "red"), photo("b", "green")], licence)
+    assert real.changes.summary()["update"] == dry.changes.summary()["update"]
+
+
+def test_a_token_in_the_photo_url_reaches_neither_the_change_set_nor_the_log(  # type: ignore[no-untyped-def]
+    licence, caplog
+) -> None:
+    token = secrets.token_urlsafe()
+    ref = f"https://user:pw@vendor-a.example.test/p/1/a.png?sig={token}#{token}"
+    good = ie.IncomingImage(source_ref=ref, data=png("red"), title="a")
+    bad = ie.IncomingImage(source_ref=ref + "x", data=b"not an image", title="b")
+    product = ProductFactory.create()
+    with caplog.at_level(logging.INFO, logger="apps.ingest.images"):
+        dry = run(product, [good], licence, dry_run=True)
+        run(product, [bad], licence)
+    assert token not in str(dry.changes.to_dict())
+    assert "pw@" not in str(dry.changes.to_dict())
+    assert "vendor-a.example.test/p/1/a.png" in str(dry.changes.to_dict())
+    assert "ingest image rejected" in caplog.text
+    assert token not in caplog.text

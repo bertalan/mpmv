@@ -45,3 +45,8 @@ New outbound call sites are registered in `OUTBOUND_CALL_SITES` in
 
 Callers: `apps/ingest/image_fetch.py` (ING.6, vendor photo references: https only, 3 redirects, the
 upload size cap). It calls `safe_get`, so it needs no `OUTBOUND_CALL_SITES` line.
+
+The photo fetcher is https only. A feed with `http://` photo URLs is not broken: each such photo is
+refused as `UnsafeUrl` and counted as an error in the run, and the batch goes on. Ask the vendor
+for https URLs. Dry-run change sets and the "rejected" log line show a photo reference without
+userinfo, query or fragment.

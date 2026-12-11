@@ -8,6 +8,7 @@ the old one; a cover a person locked is never replaced (`media.set_cover(automat
 """
 
 import logging
+import re
 from collections import Counter
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
@@ -42,6 +43,21 @@ class ImageImportResult:
         actions = Counter(item.action for item in self.plan)
         actions[engine.REJECTED] = len(self.rejected)
         return actions
+
+
+_REF = re.compile(
+    r"^(?P<scheme>[A-Za-z][A-Za-z0-9+.-]*)://(?:[^/?#@]*@)?(?P<host>[^/?#]*)(?P<path>[^?#]*)"
+)
+
+
+def display_ref(ref: str) -> str:
+    """A source reference without userinfo, query or fragment, for change sets and logs: a vendor
+    URL may carry a token there. The stored reference (the dedup key) is not changed. No URL
+    library here: this module imports no HTTP client (a test keeps it so)."""
+    match = _REF.match(ref.strip())
+    if match is None:
+        return re.split(r"[?#]", ref, maxsplit=1)[0]
+    return f"{match['scheme']}://{match['host']}{match['path']}"
 
 
 def known_images(product: Product) -> list[engine.KnownImage]:
@@ -113,18 +129,30 @@ def import_product_images(
 
 
 def _describe_plan(result: ImageImportResult) -> None:
-    """The dry run's `ChangeSet`: a row per photo that would be added or replaced, and a delete
-    for the row a replacement drops. The photo itself is not decoded here, so one that would
-    fail the image checks still shows up (the real run rejects it)."""
+    """The dry run's `ChangeSet`: a row per photo that would be added or replaced, a delete for
+    the row a replacement drops and an update for the cover a new photo would take. The photo
+    itself is not decoded here, so one that would fail the image checks still shows up (the real
+    run rejects it). References are shown without query or fragment (`display_ref`).
+
+    Known gap, the same in a real run: the retirements of `retire_missing` (a full import) are
+    not part of this `ChangeSet`; that function returns a count only."""
     for item in result.plan:
         if item.action not in (engine.ADD, engine.REPLACE):
             continue
         photo = item.incoming
+        label = display_ref(photo.source_ref)
         result.changes.create(
             media.IMAGE_MODEL,
-            photo.source_ref,
-            {"source_url": photo.source_ref, "source_hash": item.source_hash},
+            label,
+            {"source_url": label, "source_hash": item.source_hash},
         )
+        if item.takes_cover:
+            result.changes.update(
+                media.IMAGE_MODEL,
+                label,
+                {"is_cover": False, "cover_locked": False},
+                {"is_cover": True, "cover_locked": False},
+            )
         if item.drop_old and item.replaces is not None:
             result.changes.delete(media.IMAGE_MODEL, f"#{item.replaces}", {"id": item.replaces})
 
@@ -185,7 +213,7 @@ def _apply(
             if isinstance(error, ValidationError)
             else type(error).__name__
         )
-        logger.info("ingest image rejected: %s (%s)", photo.source_ref, reason)
+        logger.info("ingest image rejected: %s (%s)", display_ref(photo.source_ref), reason)
         return reason
     changes.changes.extend(uploaded.changes)
     # The gallery refuses a second row with the same bytes, so this is exactly the new row.

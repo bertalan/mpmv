@@ -32,6 +32,13 @@ class Script:
         return RawResponse(status, answer_headers, lambda: iter([body]))
 
 
+def fixed_resolver(*answers: str):  # type: ignore[no-untyped-def]
+    def resolve(host: str, port: int) -> Sequence[str]:
+        return list(answers)
+
+    return resolve
+
+
 def resolver(table: Mapping[str, str]):  # type: ignore[no-untyped-def]
     def resolve(host: str, port: int) -> Sequence[str]:
         return [table.get(host, PUBLIC)]
@@ -129,3 +136,34 @@ def test_the_error_message_never_carries_the_query() -> None:
     with pytest.raises(FetchError) as caught:
         fetcher(Script((500, {}, b""))).fetch(URL + "?token=abc")
     assert "abc" not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "ref",
+    [
+        "https://169.254.169.254/latest/meta-data/",
+        "https://[::ffff:127.0.0.1]/a.png",
+        "https://0.0.0.0/a.png",
+        "https://[::]/a.png",
+    ],
+)
+def test_a_literal_loopback_metadata_or_unspecified_address_is_refused(ref: str) -> None:
+    script = Script((200, {}, b"secret"))
+    with pytest.raises(FetchError, match=r"UnsafeUrl|BlockedAddress"):
+        fetcher(script).fetch(ref)
+    assert script.calls == []
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [["10.0.0.5"], [PUBLIC, "10.0.0.5"], ["10.0.0.5", PUBLIC]],
+    ids=["private", "public-then-private", "private-then-public"],
+)
+def test_an_injected_resolver_with_a_private_answer_is_refused_without_a_request(
+    answers: list[str],
+) -> None:
+    script = Script((200, {}, b"secret"))
+    guarded = GuardedImageFetcher(transport=script, resolver=fixed_resolver(*answers))
+    with pytest.raises(FetchError, match="BlockedAddress"):
+        guarded.fetch(URL)
+    assert script.calls == []
