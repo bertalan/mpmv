@@ -37,13 +37,24 @@ Rules:
 - **Labels** `dependencies` plus `python`, `github-actions` or `docker`; commit messages start
   with `OPS.4:`.
 
-Not covered, still bumped by hand: the Caddy image in `deploy/quadlet/mpmv-caddy.container`
-(pinned by tag and digest, see [deploy/README.md](../../deploy/README.md)), the `postgres:17`
-service image in CI and `make db`, the pre-commit hook revisions (`uv run pre-commit autoupdate`)
-and the Python minor version.
+### Pins Dependabot does not cover
 
-These manual bumps are temporary: OPS.15 (owner decision Q-82, 2026-11-18) automates them, and
-OPS.16 adds the image vulnerability scan and the signed SBOM attestation.
+Dependabot's `docker` ecosystem reads only the `Containerfile`. The scheduled workflow
+[`update-pins.yml`](../../.github/workflows/update-pins.yml) (OPS.15, owner decision Q-82) covers
+the rest, every Monday at 05:30 UTC and on `workflow_dispatch`:
+
+- every other image pinned by tag and digest: the Caddy image in `deploy/quadlet/`, the `postgres`
+  service image in the workflows and the one `make db` runs. [`tools/update_pins.py`](../../tools/update_pins.py)
+  finds them, moves the tag to the newest release of the same shape and major (a one-part tag such
+  as `17` stays) and rewrites tag and digest together. One PR per image, labels `dependencies` and
+  `docker`, title prefix `OPS.15:`;
+- the pre-commit hook revisions: one PR from `pre-commit autoupdate`.
+
+The workflow uses the repository's own token with `contents` and `pull-requests` write only, no app
+and no personal token, and pins its actions by commit SHA. The Python minor version is the one bump
+left to a planned task. `tests/unit/test_update_pins.py` fails when an image is not pinned by tag and
+digest or is covered by neither Dependabot nor the workflow, and OPS.16 adds the image vulnerability
+scan and the signed SBOM attestation.
 
 ### Why Dependabot and not Renovate
 
