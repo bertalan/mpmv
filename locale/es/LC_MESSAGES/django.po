@@ -17809,7 +17809,7 @@ msgstr "Plazo de desistimiento"
 msgid "Withdrawn"
 msgstr "Retirado"
 
-#: apps/manager/templates/manager/shop/_return_policy_notice.html
+#: apps/manager/templates/manager/shop/_return_policy_notice.html apps/vendors/return_services.py
 msgid ""
 "Without a return policy you pay the return shipping (14 days). Set your policy if you want the "
 "customer to pay it."
