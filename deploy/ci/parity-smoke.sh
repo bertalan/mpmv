@@ -57,8 +57,8 @@ group() { echo "::group::$*"; }
 endgroup() { echo "::endgroup::"; }
 # Who holds ports 80 and 443 and what the user manager has listening. Diagnostics only: never fails.
 ports() {
-  ss -H -lntup 2>&1 | grep -E ':(80|443)\s' || true
-  ss -H -lnup 2>&1 | grep -E ':(80|443)\s' || true
+  # sudo: without it `ss` hides the process of a socket owned by another user (root, a runner service).
+  sudo -n ss -H -lntup 2>&1 | grep -E ':(80|443)\s' || true
   systemctl --user --no-pager list-sockets || true
   systemctl --user --no-pager list-units 'mpmv-*' || true
 }
