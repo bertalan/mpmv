@@ -189,6 +189,24 @@ def test_a_vendor_profile_save_and_a_status_change_purge() -> None:
     assert generation() != before
 
 
+def test_changing_a_vendors_slug_purges_the_public_pages_but_a_dry_run_does_not() -> None:
+    """The slug is the vendor's public URL (CORE.26): every cached page of the old URL must go."""
+    from apps.core.audit import AuditContext
+    from apps.vendors.services import change_vendor_slug
+    from apps.vendors.tests.factories import VendorFactory
+
+    ctx = AuditContext(actor_id=1, actor_label="staff", source="manager", ip="127.0.0.1")
+    vendor = VendorFactory.create(slug="old-shop-seo6")
+    before = generation()
+    change_vendor_slug(vendor, "new-shop-seo6", ctx=ctx, dry_run=True)
+    assert generation() == before
+    change_vendor_slug(vendor, "new-shop-seo6", ctx=ctx)
+    assert generation() != before
+    after = generation()
+    change_vendor_slug(vendor, "new-shop-seo6", ctx=ctx)  # the same slug: a no-op
+    assert generation() == after
+
+
 def test_the_seo_app_registers_the_page_cache_as_a_purge_listener() -> None:
     from apps.core import public_cache
     from apps.seo import signals
