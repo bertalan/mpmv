@@ -1,5 +1,5 @@
-"""The site editor's page grant on the page tree root (CORE.21), shared by migration 0008 and
-the `post_migrate` step.
+"""The site editor's page grant on the page tree root (CORE.21), shared by migration
+`0009_site_editor_role` and the `post_migrate` step.
 
 A fresh or flushed database has no page tree yet (Wagtail's own data migration makes the root)
 and no `change_page` permission row (Django makes it at `post_migrate`): that is not an error,

@@ -1,11 +1,12 @@
 """What the site editor may open in the Wagtail admin (CORE.21).
 
 Wagtail grants page permissions on a tree node and they inherit downwards, so the role's
-`change_page` grant sits on the tree root (migration 0008) and this hook narrows it. A user whose
-only page grant is the site editor's own may edit the home pages and the generic content pages no
-other role owns (StandardPage under home or standard pages only). Every other page is refused:
-Wagtail turns the hook's PermissionDenied into a redirect with a message. A superuser, or a user
-whose other group carries its own page grant, is not narrowed: that grant decides.
+`change_page` grant sits on the tree root (migration `0009_site_editor_role`) and this hook
+narrows it. A user whose only page grant is the site editor's own may edit the home pages and
+the generic content pages no other role owns (StandardPage under home or standard pages only).
+Every other page is refused: Wagtail turns the hook's PermissionDenied into a redirect with a
+message. A superuser, or a user whose other group carries its own page grant, is not narrowed:
+that grant decides.
 """
 
 from typing import Any
