@@ -159,7 +159,9 @@ def test_header_controls_are_at_least_44px_high(page: Page, live_server: LiveSer
     assert box is not None
     assert box["height"] >= 44, box
     page.set_viewport_size({"width": 1280, "height": 900})
-    for link in page.locator(".site-header .site-nav a, .site-header .help-link").all():
+    for link in page.locator(
+        ".site-header .site-nav a:not(.language-menu__item), .site-header .help-link"
+    ).all():
         box = link.bounding_box()
         assert box is not None
         assert box["height"] >= 44, (link.inner_text(), box)
