@@ -596,8 +596,11 @@ def cancel_path(email: OutboxEmail) -> str:
 
 
 def page(response: Any) -> str:
-    """The page without its CSRF tokens, which differ on every response."""
-    return re.sub(r"csrfmiddlewaretoken\" value=\"[^\"]*", "", response.content.decode())
+    """The page without its CSRF tokens, which differ on every response, and without the language
+    switcher, which is plain links for a visitor with no session cookie and forms for one with it
+    (SEO.6 3/3)."""
+    html = re.sub(r"csrfmiddlewaretoken\" value=\"[^\"]*", "", response.content.decode())
+    return re.sub(r'<nav class="language-switcher.*?</nav>', "", html, flags=re.S)
 
 
 def cancel_url(user: User) -> str:
