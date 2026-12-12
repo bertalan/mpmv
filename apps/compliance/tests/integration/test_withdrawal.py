@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.utils import timezone, translation
+from django.utils.html import escape
 
 from apps.compliance import withdrawal
 from apps.compliance.models import WithdrawalStatement
@@ -240,6 +241,7 @@ def test_the_buyer_gets_one_acknowledgement_with_content_date_and_time() -> None
         assert f"{statement.submitted_at.astimezone(ROME):%Y-%m-%d}" in text
     assert rendered.subject == translated(ACK_SUBJECT) % {"order_number": order.number}
     assert translated(ACK_CLOSING) in rendered.text_body
+    assert escape(translated(ACK_CLOSING)) in rendered.html_body
     statement.refresh_from_db()
     assert statement.acknowledged_at is not None
 
