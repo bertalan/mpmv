@@ -2254,7 +2254,11 @@ def publish_vendor_terms(
     return changes
 
 
-_VENDOR_TERMS_TITLES: Final = {"en": "Vendor terms", "it": "Condizioni per i venditori"}
+_VENDOR_TERMS_TITLES: Final = {
+    "en": "Vendor terms",
+    "it": "Condizioni per i venditori",
+    "de": "Bedingungen für Verkäufer",
+}
 
 
 def vendor_terms_problems(contract: VendorContract | None = None) -> list[str]:

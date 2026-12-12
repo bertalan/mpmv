@@ -3,9 +3,10 @@
 Customer terms carry clauses (a) to (c), vendor terms (d) to (h). Each clause states only what the
 spec and the adviser opinion say (D-05, D-08, D-15, L-10, Q-G2, Q-G8; VEN.33), in the wording of
 the owner's legal review of 2026-11-13. Counsel still reviews and approves them (CMP.24) before
-go-live. Only English and Italian exist so far; the other site languages fall back to English
-until they are translated. The vendor may not pass the refund fee of clause (f) on to consumers
-(Codice del consumo, artt. 56-57), so the clause has no pass-on sentence.
+go-live. English and Italian exist, and German is a draft translation of the Italian text pending
+counsel review (REVIEWED_LANGUAGES); the other site languages fall back to English until
+translated. The vendor may not pass the refund fee of clause (f) on to consumers (Codice del
+consumo, artt. 56-57), so the clause has no pass-on sentence.
 
 The Italian texts follow the existing legal texts of the repository: formal and impersonal (no
 informal "tu"), with "il Cliente" and "il Venditore" as the parties.
@@ -24,7 +25,11 @@ VENDOR: Final = "vendor"
 BLOCK_MARKER: Final = "--- Platform clauses (CMP.5) ---"
 
 #: Languages with a drafted wording.
-LANGUAGES: Final = ("en", "it")
+LANGUAGES: Final = ("en", "it", "de")
+
+#: Languages whose wording counsel has approved (CMP.24). German is a draft translation of the
+#: Italian text, which prevails, until counsel reviews it.
+REVIEWED_LANGUAGES: Final = ("en", "it")
 
 
 @dataclass(frozen=True)
@@ -41,7 +46,11 @@ CLAUSES: Final[tuple[Clause, ...]] = (
         "a",
         CUSTOMER,
         "payment_discharge",
-        {"en": "Payment through the platform", "it": "Pagamento tramite la piattaforma"},
+        {
+            "en": "Payment through the platform",
+            "it": "Pagamento tramite la piattaforma",
+            "de": "Zahlung über die Plattform",
+        },
         {
             "en": (
                 "Payment of the price through the platform, made by Stripe, discharges the "
@@ -50,6 +59,11 @@ CLAUSES: Final[tuple[Clause, ...]] = (
             "it": (
                 "Il pagamento del prezzo tramite la piattaforma, effettuato con Stripe, estingue "
                 "il debito del Cliente verso il Venditore (art. 1188 del codice civile)."
+            ),
+            "de": (
+                "Die Zahlung des Preises über die Plattform, die durch Stripe erfolgt, tilgt "
+                "die Schuld des Kunden gegenüber dem Verkäufer (Art. 1188 des italienischen "
+                "Codice civile)."
             ),
         },
     ),
@@ -60,6 +74,7 @@ CLAUSES: Final[tuple[Clause, ...]] = (
         {
             "en": "Compatibility declared by the seller",
             "it": "Compatibilità dichiarata dal venditore",
+            "de": "Vom Verkäufer erklärte Kompatibilität",
         },
         {
             "en": (
@@ -74,13 +89,20 @@ CLAUSES: Final[tuple[Clause, ...]] = (
                 "quanto dichiarato è un difetto di conformità (Codice del consumo, art. 129 e "
                 "seguenti) a carico del Venditore."
             ),
+            "de": (
+                "Die Kompatibilitätsdaten der Garage werden vom Verkäufer erklärt. Die "
+                "Plattform übernimmt dafür keine Gewähr. Bei einem Kunden, der Verbraucher "
+                "ist, stellt eine Abweichung von der erklärten Kompatibilität einen "
+                "Vertragswidrigkeitsmangel dar (Codice del consumo, Art. 129 ff.), der "
+                "zulasten des Verkäufers geht."
+            ),
         },
     ),
     Clause(
         "c",
         CUSTOMER,
         "garage_filter",
-        {"en": "The Garage filter", "it": "Il filtro Garage"},
+        {"en": "The Garage filter", "it": "Il filtro Garage", "de": "Der Garage-Filter"},
         {
             "en": (
                 "The Garage filter is a filter that the customer chooses and can switch off. It "
@@ -94,13 +116,20 @@ CLAUSES: Final[tuple[Clause, ...]] = (
                 "compatibilità dichiarata è nascosto; la compatibilità dichiarata e la "
                 "compatibilità universale sono parametri di ciò che mostra un Garage attivo."
             ),
+            "de": (
+                "Der Garage-Filter ist ein Filter, den der Kunde wählt und deaktivieren kann. "
+                "Er verändert die Reihenfolge der Ergebnisse nicht. Solange ein Fahrzeug aktiv "
+                "ist, wird ein Artikel ohne erklärte Kompatibilität ausgeblendet; die erklärte "
+                "Kompatibilität und die universelle Kompatibilität sind Parameter dessen, was "
+                "eine aktive Garage anzeigt."
+            ),
         },
     ),
     Clause(
         "d",
         VENDOR,
         "stripe_role",
-        {"en": "Payment service", "it": "Servizio di pagamento"},
+        {"en": "Payment service", "it": "Servizio di pagamento", "de": "Zahlungsdienst"},
         {
             "en": (
                 "The platform does not provide payment services. Stripe provides the payment "
@@ -112,13 +141,22 @@ CLAUSES: Final[tuple[Clause, ...]] = (
                 "pagamento secondo il proprio Connected Account Agreement, che il Venditore "
                 "accetta autorizzando l'incasso tramite la piattaforma."
             ),
+            "de": (
+                "Die Plattform erbringt keine Zahlungsdienste. Stripe erbringt den "
+                "Zahlungsdienst nach seinem eigenen Connected Account Agreement, das der "
+                "Verkäufer annimmt, indem er den Einzug über die Plattform autorisiert."
+            ),
         },
     ),
     Clause(
         "e",
         VENDOR,
         "set_off",
-        {"en": "Set-off and SEPA debit", "it": "Compensazione e addebito SEPA"},
+        {
+            "en": "Set-off and SEPA debit",
+            "it": "Compensazione e addebito SEPA",
+            "de": "Aufrechnung und SEPA-Lastschrift",
+        },
         {
             "en": (
                 "The vendor agrees to contractual set-off (Italian civil code, art. 1252) of "
@@ -132,13 +170,20 @@ CLAUSES: Final[tuple[Clause, ...]] = (
                 "di rimborso con i trasferimenti. In caso di saldo negativo, la piattaforma può "
                 "addebitare il Venditore tramite SEPA in base al mandato da esso conferito."
             ),
+            "de": (
+                "Der Verkäufer stimmt der vertraglichen Aufrechnung (Art. 1252 des "
+                "italienischen Codice civile) von Provisionen, Einzugskosten, an Kunden "
+                "erstatteten Beträgen und Erstattungsgebühren mit den Überweisungen zu. Bei "
+                "einem negativen Saldo kann die Plattform den Verkäufer auf Grundlage des von "
+                "ihm erteilten Mandats per SEPA-Lastschrift belasten."
+            ),
         },
     ),
     Clause(
         "f",
         VENDOR,
         "refund_fee",
-        {"en": "Refund fee", "it": "Costo di rimborso"},
+        {"en": "Refund fee", "it": "Costo di rimborso", "de": "Erstattungsgebühr"},
         {
             "en": (
                 "A refund or chargeback gives back the commission and the collection cost on the "
@@ -159,13 +204,26 @@ CLAUSES: Final[tuple[Clause, ...]] = (
                 "fissa è comunicata su supporto durevole almeno 15 giorni prima della sua "
                 "efficacia e si applica solo agli ordini creati dalla data di efficacia."
             ),
+            "de": (
+                "Eine Erstattung oder Rückbuchung (Chargeback) gibt die Provision und die "
+                "Einzugskosten auf den erstatteten Anteil zurück. Für jedes "
+                "Erstattungsereignis, einschließlich des Widerrufs, wird dem Verkäufer "
+                "unabhängig von der Ursache eine Erstattungsgebühr berechnet, außer bei einer "
+                "Erstattung, die durch eine Fehlfunktion oder einen Fehler der Plattform "
+                "verursacht wurde. Die Erstattungsgebühr entspricht den tatsächlichen Kosten "
+                "von Stripe für die Erstattung zuzüglich des festen Anteils von EUR 2,00, "
+                "aufgerundet auf den vollen Euro. Eine Änderung des festen Anteils wird "
+                "mindestens 15 Tage vor ihrem Wirksamwerden auf einem dauerhaften Datenträger "
+                "mitgeteilt und gilt nur für Bestellungen, die ab dem Wirksamkeitsdatum "
+                "erstellt werden."
+            ),
         },
     ),
     Clause(
         "g",
         VENDOR,
         "accessibility",
-        {"en": "Accessible content", "it": "Contenuti accessibili"},
+        {"en": "Accessible content", "it": "Contenuti accessibili", "de": "Barrierefreie Inhalte"},
         {
             "en": (
                 "The vendor provides descriptions and attachments that are accessible within the "
@@ -174,6 +232,11 @@ CLAUSES: Final[tuple[Clause, ...]] = (
             "it": (
                 "Il Venditore fornisce descrizioni e allegati accessibili ai sensi della "
                 "normativa sull'accessibilità (D.Lgs. 82/2022)."
+            ),
+            "de": (
+                "Der Verkäufer stellt Beschreibungen und Anhänge bereit, die im Sinne der "
+                "Barrierefreiheitsvorschriften (Gesetzesvertretendes Dekret 82/2022) "
+                "barrierefrei sind."
             ),
         },
     ),
@@ -184,6 +247,7 @@ CLAUSES: Final[tuple[Clause, ...]] = (
         {
             "en": "Compatibility declared by the seller",
             "it": "Compatibilità dichiarata dal venditore",
+            "de": "Vom Verkäufer erklärte Kompatibilität",
         },
         {
             "en": (
@@ -194,6 +258,10 @@ CLAUSES: Final[tuple[Clause, ...]] = (
                 "Il Venditore risponde della compatibilità che dichiara e manleva la piattaforma "
                 "da reclami di terzi."
             ),
+            "de": (
+                "Der Verkäufer haftet für die von ihm erklärte Kompatibilität und stellt die "
+                "Plattform von Ansprüchen Dritter frei."
+            ),
         },
     ),
     Clause(
@@ -203,6 +271,7 @@ CLAUSES: Final[tuple[Clause, ...]] = (
         {
             "en": "DAC7 reporting and refunds outside the platform",
             "it": "Comunicazione DAC7 e rimborsi esterni",
+            "de": "DAC7-Meldung und Erstattungen außerhalb der Plattform",
         },
         {
             "en": (
@@ -217,6 +286,14 @@ CLAUSES: Final[tuple[Clause, ...]] = (
                 "di pagamento. Eventuali rimborsi effettuati dal Venditore fuori dalla piattaforma "
                 "non riducono l'importo comunicato dalla piattaforma all'autorità fiscale; resta a "
                 "carico del Venditore documentarli nella propria contabilità."
+            ),
+            "de": (
+                "Für die jährliche DAC7-Meldung (Gesetzesvertretendes Dekret 32/2023) meldet "
+                "die Plattform nur die Entgelte und Erstattungen, die über ihr eigenes "
+                "Zahlungssystem abgewickelt wurden. Erstattungen, die der Verkäufer außerhalb "
+                "der Plattform vornimmt, mindern den von der Plattform an die Steuerbehörde "
+                "gemeldeten Betrag nicht; der Verkäufer hat sie in seiner eigenen Buchhaltung "
+                "zu dokumentieren."
             ),
         },
     ),

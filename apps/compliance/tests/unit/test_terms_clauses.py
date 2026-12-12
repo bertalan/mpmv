@@ -1,5 +1,7 @@
 """CMP.5: the contract clauses (a) to (i) as pure texts (no database)."""
 
+import re
+
 import pytest
 
 from apps.compliance import terms_clauses as tc
@@ -10,7 +12,7 @@ def test_customer_terms_carry_a_to_c_and_vendor_terms_d_to_h() -> None:
     assert [c.letter for c in tc.clauses_for(tc.VENDOR)] == ["d", "e", "f", "g", "h", "i"]
 
 
-@pytest.mark.parametrize("language", ["en", "it"])
+@pytest.mark.parametrize("language", ["en", "it", "de"])
 def test_every_clause_has_a_heading_and_a_text_in_each_language(language: str) -> None:
     for clause in tc.CLAUSES:
         assert clause.headings[language].strip()
@@ -102,4 +104,36 @@ def test_a_new_block_replaces_the_old_one_and_keeps_the_text_before() -> None:
 
 
 def test_a_language_without_wording_uses_english() -> None:
-    assert tc.clause_block(tc.VENDOR, "de") == tc.clause_block(tc.VENDOR, "en")
+    assert tc.clause_block(tc.VENDOR, "fr") == tc.clause_block(tc.VENDOR, "en")
+
+
+_PLACEHOLDER = re.compile(r"\{[^}]*\}|%\([^)]*\)\w|%[sd]")
+_NUMBERS = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def test_every_german_clause_has_the_placeholders_numbers_and_articles_of_the_italian_one() -> None:
+    for clause in tc.CLAUSES:
+        it, de = clause.texts["it"], clause.texts["de"]
+        assert _PLACEHOLDER.findall(de) == _PLACEHOLDER.findall(it), clause.letter
+        assert _NUMBERS.findall(de) == _NUMBERS.findall(it), clause.letter
+
+
+def test_german_is_drafted_but_not_reviewed_by_counsel() -> None:
+    assert "de" in tc.LANGUAGES
+    assert "de" not in tc.REVIEWED_LANGUAGES
+    assert set(tc.REVIEWED_LANGUAGES) == {"en", "it"}
+    assert set(tc.REVIEWED_LANGUAGES) <= set(tc.LANGUAGES)
+
+
+def test_the_german_texts_are_formal_not_informal() -> None:
+    for clause in tc.CLAUSES:
+        words = set(re.findall(r"\w+", clause.texts["de"].lower()))
+        assert not {"du", "dir", "dein", "deine", "deiner"} & words
+
+
+def test_the_german_block_is_checked_against_the_german_wording() -> None:
+    block = tc.clause_block(tc.VENDOR, "de")
+    assert "Erstattungsgebühr" in block
+    assert tc.missing_clauses(tc.VENDOR, block, "de") == []
+    english = tc.clause_block(tc.VENDOR, "en")
+    assert tc.missing_clauses(tc.VENDOR, english, "de") == list("defghi")
