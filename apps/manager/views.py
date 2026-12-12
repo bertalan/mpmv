@@ -195,13 +195,14 @@ def unpriced_notice_items(
 
 
 def _platform_fixes(ctx: ManagerContext) -> dict[PricingGap, str]:
-    """The pages staff may open to fix a missing piece: the tax configuration for the operator and
-    the rates. A vendor's profile has no staff page."""
+    """The pages staff may open to fix a missing piece: the tax configuration for the operator. No
+    Manager page edits rates (they live in the loopback admin) and a vendor's profile has no staff
+    page, so those warnings carry no link."""
     allowed = {s.key: s for s in registry.menu(ctx)}
     fixes: dict[PricingGap, str] = {}
     config = allowed.get("platform.config")  # config_views.SECTION; it imports this module
     if config is not None:
-        fixes[PricingGap.OPERATOR] = fixes[PricingGap.RATE] = reverse(config.url_name)
+        fixes[PricingGap.OPERATOR] = reverse(config.url_name)
     return fixes
 
 

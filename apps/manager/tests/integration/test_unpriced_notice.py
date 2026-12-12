@@ -214,6 +214,18 @@ def test_the_owner_gets_the_config_link_for_a_missing_operator(
     assert f'href="{reverse("manager:platform:config")}"' in html
 
 
+def test_a_missing_rate_has_no_link_because_no_manager_page_edits_rates(
+    client: Client, vendor: Vendor
+) -> None:
+    TaxRate.objects.all().delete()
+    sell(vendor)
+    verified_login(client, platform_user("owner"))
+    html = page(client, PLATFORM)
+    assert reasons(html) == {"rate"}
+    rate_line = html.split('data-reason="rate"', 1)[1].split("</li>", 1)[0]
+    assert "href=" not in rate_line  # the sidebar still links the config page; the warning does not
+
+
 def test_the_config_role_sees_no_vendor_names_counts_or_reasons(
     client: Client, vendor: Vendor, other_vendor: Vendor
 ) -> None:
