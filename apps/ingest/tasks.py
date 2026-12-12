@@ -85,8 +85,8 @@ def images(
 
     `batch` is a list of `{"product_id", "images": [{"ref", "title"}], "full"}`; a `full` entry
     also retires the product's source photos that are no longer offered. Photo bytes come from the
-    fetcher that server code picks (`image_job.get_fetcher`, never a job argument); it refuses until
-    the SSRF-guarded client (#1145) exists. A finished run is left as it is (a redelivered job does
+    fetcher that server code picks (`image_job.get_fetcher`, never a job argument); it goes through
+    the SSRF-guarded client. A finished run is left as it is (a redelivered job does
     nothing); a run left half done by a failed attempt resumes after its last finished product.
     A batch that cannot be decoded, a run that is not an images run and a missing fetcher fail
     the run and the job at once (`PermanentJobError`); any other failure is retried by the
