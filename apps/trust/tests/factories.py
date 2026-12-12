@@ -6,8 +6,9 @@ from typing import Any
 import factory
 from factory.django import DjangoModelFactory
 
+from apps.core.i18n import primary_language
 from apps.trust import engine
-from apps.trust.models import TrustRules, VendorTrustSnapshot
+from apps.trust.models import ProductReview, TrustRules, VendorTrustSnapshot
 from apps.vendors.tests.factories import VendorFactory
 
 
@@ -41,3 +42,15 @@ class VendorTrustSnapshotFactory(DjangoModelFactory[VendorTrustSnapshot]):
     # A real result: the engine always returns the seven badges, so neither field is ever empty.
     metrics = factory.LazyAttribute(lambda o: _result(o).metrics)
     badges = factory.LazyAttribute(lambda o: [b.to_json() for b in _result(o).badges])
+
+
+class ProductReviewFactory(DjangoModelFactory[ProductReview]):
+    """A pending verified review; the line is not made delivered (use the service for that)."""
+
+    class Meta:
+        model = ProductReview
+
+    order_line = factory.SubFactory("apps.orders.tests.factories.OrderLineFactory")
+    vendor = factory.SelfAttribute("order_line.vendor_order.vendor")
+    rating = 4
+    language = factory.LazyFunction(primary_language)
