@@ -255,7 +255,10 @@ def test_the_acknowledgement_is_in_the_order_language() -> None:
     assert rendered.subject == translated(ACK_SUBJECT, other_language()) % {
         "order_number": order.number
     }
-    assert translated(ACK_CLOSING, other_language()) in rendered.text_body
+    closing = translated(ACK_CLOSING, other_language())
+    if other_language() != "en":  # the catalog really translates it, as the old "recesso" check did
+        assert closing != ACK_CLOSING
+    assert closing in rendered.text_body
 
 
 def test_the_vendor_is_told_without_the_buyers_personal_data() -> None:
