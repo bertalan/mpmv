@@ -10,7 +10,7 @@ from wagtail.rich_text import features as feature_registry
 
 from apps.core.nfc_forms import NFCForm
 from apps.core.text import nfc
-from apps.ingest.models import AIProvider
+from apps.ingest import provider_services
 from apps.orders import engine as orders_engine
 from apps.vendors import return_engine
 from apps.vendors.engine import LOGO_ALT_MAX_LENGTH, PROFILE_MAX_LENGTH, SLUG_MAX_LENGTH
@@ -428,7 +428,7 @@ class AIProviderForm(NFCForm):
 
     provider = forms.ChoiceField(
         label=_("AI provider"),
-        choices=AIProvider.choices,
+        choices=(),  # set from the listed providers in __init__
         help_text=_("The service that writes the texts of your own products. Required."),
     )
     model = forms.CharField(
@@ -457,6 +457,10 @@ class AIProviderForm(NFCForm):
             "Tick this to delete the key you saved. Without a key, no AI writes your texts."
         ),
     )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.fields["provider"].choices = provider_services.listed_choices()  # type: ignore[attr-defined]
 
     def clean(self) -> dict[str, Any]:
         data: dict[str, Any] = super().clean() or {}

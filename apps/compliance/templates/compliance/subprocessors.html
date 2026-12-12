@@ -4,7 +4,8 @@
 {% block page_content %}
   <article class="subprocessors">
     <h1>{% translate "Sub-processors" %}</h1>
-    <p>{% translate "These providers process personal data on our behalf. Each one is bound by a data processing agreement." %}</p>
+    <h2>{% translate "Our sub-processors" %}</h2>
+    <p>{% translate "These providers process personal data on our behalf, as our processors under Article 28 GDPR." %}</p>
     <table>
       <thead>
         <tr>
@@ -27,5 +28,31 @@
         {% endfor %}
       </tbody>
     </table>
+    {% if vendor_entries %}
+    <h2>{% translate "AI providers chosen by vendors" %}</h2>
+    <p>{% translate "A vendor may connect an AI provider of its own choice, with its own access key, to draft its product texts and to translate its events. That provider works for the vendor under their own contract: it is not our sub-processor. We only pass the vendor's requests on and keep its access key encrypted. No customer data and no contact details are sent." %}</p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Provider" %}</th>
+          <th scope="col">{% translate "Purpose" %}</th>
+          <th scope="col">{% translate "Data" %}</th>
+          <th scope="col">{% translate "Location" %}</th>
+          <th scope="col">{% translate "Safeguard" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in vendor_entries %}
+          <tr>
+            <th scope="row">{% translate entry.name %}</th>
+            <td>{% translate entry.purpose %}</td>
+            <td>{% translate entry.data %}</td>
+            <td>{% translate entry.location %}</td>
+            <td>{% translate entry.safeguard %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
   </article>
 {% endblock %}

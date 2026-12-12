@@ -1185,6 +1185,19 @@ msgstr ""
 msgid "A vendor may be based in one of these countries"
 msgstr "Le vendeur peut avoir son siège dans l'un des pays suivants"
 
+#: apps/compliance/templates/compliance/subprocessors.html
+msgid ""
+"A vendor may connect an AI provider of its own choice, with its own access key, to draft its "
+"product texts and to translate its events. That provider works for the vendor under their own "
+"contract: it is not our sub-processor. We only pass the vendor's requests on and keep its access "
+"key encrypted. No customer data and no contact details are sent."
+msgstr ""
+"Un vendeur peut connecter un fournisseur d'IA de son choix, avec sa propre clé d'accès, pour "
+"rédiger les textes de ses produits et traduire ses événements. Ce fournisseur travaille pour le "
+"vendeur en vertu de leur propre contrat : il n'est pas notre sous-traitant. Nous nous bornons à "
+"transmettre les demandes du vendeur et à conserver sa clé d'accès chiffrée. Aucune donnée client "
+"ni aucune coordonnée n'est envoyée."
+
 #: apps/accounts/templates/email/accounts/breached_password/subject.txt
 msgid "A vendor or staff account signed in with a breached password"
 msgstr "Un compte vendeur ou du personnel s'est connecté avec un mot de passe compromis"
@@ -1504,10 +1517,18 @@ msgstr ""
 msgid "Age in days"
 msgstr "Âge en jours"
 
-#: apps/compliance/subprocessors.py apps/manager/forms.py apps/manager/sections.py
-#: apps/manager/site_map.py apps/manager/templates/manager/shop/ai_provider.html
+#: apps/manager/forms.py apps/manager/sections.py apps/manager/site_map.py
+#: apps/manager/templates/manager/shop/ai_provider.html
 msgid "AI provider"
 msgstr "Fournisseur d'IA"
+
+#: apps/compliance/subprocessors.py
+msgid "AI provider chosen directly by the vendor (not a sub-processor of the platform)"
+msgstr "Fournisseur d'IA choisi directement par le vendeur (pas un sous-traitant de la plateforme)"
+
+#: apps/compliance/templates/compliance/subprocessors.html
+msgid "AI providers chosen by vendors"
+msgstr "Fournisseurs d'IA choisis par les vendeurs"
 
 #: themes/base/templates/components/ai_image_label.html
 msgid "AI-edited image"
@@ -3758,6 +3779,10 @@ msgstr "Livraison, retours et droit applicable"
 msgid "Denmark"
 msgstr "Danemark"
 
+#: apps/compliance/subprocessors.py
+msgid "Depends on the provider chosen by the vendor"
+msgstr "Dépend du fournisseur choisi par le vendeur"
+
 #: apps/cms/blocks.py
 msgid ""
 "Describe the cover picture in a few words, for people who cannot see it. Required when you pick a "
@@ -3990,6 +4015,13 @@ msgstr "brouillon"
 msgid "Draft"
 msgstr "Brouillon"
 
+#: apps/compliance/subprocessors.py
+msgid ""
+"Draft product texts and draft translations of that vendor's events, reviewed before publication"
+msgstr ""
+"Projets de textes de produits et projets de traduction des événements de ce vendeur, relus avant "
+"publication"
+
 #: apps/cms/templates/cms/legal_page.html themes/ride/templates/cms/legal_page.html
 msgid "Draft: this text has not been checked by legal counsel yet and is not final."
 msgstr ""
@@ -4001,8 +4033,12 @@ msgid "Drafts"
 msgstr "Brouillons"
 
 #: apps/compliance/subprocessors.py
-msgid "Drafts of translations and product texts reviewed by staff"
-msgstr "Brouillons de traductions et de textes de produits, relus par le personnel"
+msgid ""
+"Drafts of translations and product texts reviewed by staff; only when a vendor chooses this "
+"provider"
+msgstr ""
+"Brouillons de traductions et de textes produits vérifiés par le personnel ; uniquement lorsqu'un "
+"vendeur choisit ce fournisseur"
 
 #: apps/catalog/product_pages.py
 msgid "Drop-off point"
@@ -8214,6 +8250,10 @@ msgstr "Autres façons de te rétracter"
 msgid "Our decision on your report"
 msgstr "Notre décision concernant votre notification"
 
+#: apps/compliance/templates/compliance/subprocessors.html
+msgid "Our sub-processors"
+msgstr "Nos sous-traitants"
+
 #: apps/orders/templates/email/orders/amendment_applied/body.html
 #: apps/orders/templates/email/orders/amendment_applied/body.txt
 msgid ""
@@ -9116,6 +9156,12 @@ msgstr "Fiche produit"
 #: apps/manager/event_block_forms.py
 msgid "Product cards"
 msgstr "Fiches produit"
+
+#: apps/compliance/subprocessors.py
+msgid "Product data and event texts only; no customer data; no contact fields"
+msgstr ""
+"Données de produits et textes d'événements uniquement ; aucune donnée client ; aucun champ de "
+"contact"
 
 #: apps/manager/event_block_forms.py
 msgid "Product grid"
@@ -14933,6 +14979,15 @@ msgstr ""
 "Le vendeur est fermé. %(count)s commandes ouvertes et ses versements sont en attente de "
 "vérification."
 
+#: apps/compliance/subprocessors.py
+msgid ""
+"The vendor is the controller and the provider acts for the vendor under its own contract. The "
+"platform only routes the calls and keeps the vendor's key, encrypted, as the vendor's processor"
+msgstr ""
+"Le vendeur est le responsable du traitement et le fournisseur agit pour le vendeur en vertu de son"
+" propre contrat. La plateforme se borne à acheminer les appels et à conserver la clé du vendeur, "
+"chiffrée, en tant que sous-traitant du vendeur"
+
 #: apps/vendors/models.py
 msgid "The vendor profile field that must be filled in. Required: a rule needs a field."
 msgstr ""
@@ -15301,11 +15356,10 @@ msgstr ""
 
 #: apps/compliance/templates/compliance/subprocessors.html
 msgid ""
-"These providers process personal data on our behalf. Each one is bound by a data processing "
-"agreement."
+"These providers process personal data on our behalf, as our processors under Article 28 GDPR."
 msgstr ""
-"Ces prestataires traitent des données personnelles pour notre compte. Chacun est lié par un accord"
-" de traitement des données."
+"Ces fournisseurs traitent des données personnelles pour notre compte, en tant que nos sous-"
+"traitants au sens de l'article 28 du RGPD."
 
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.html
 #: apps/compliance/templates/email/compliance/gpsr_published_incomplete/body.txt
@@ -16659,6 +16713,10 @@ msgstr "Importée"
 #: apps/manager/media.py
 msgid "Uploading…"
 msgstr "Téléversement…"
+
+#: apps/compliance/subprocessors.py
+msgid "USA"
+msgstr "États-Unis"
 
 #: apps/accounts/templates/accounts/mfa/verify.html themes/ride/templates/accounts/mfa/verify.html
 msgid "Use a passkey"
@@ -18704,6 +18762,13 @@ msgstr ""
 #: themes/ride/templates/orders/customer_orders.html
 msgid "Your orders, newest first"
 msgstr "Tes commandes, de la plus récente à la plus ancienne"
+
+#: apps/ingest/provider_services.py
+msgid ""
+"Your own AI provider has no key, so no AI texts were written. Enter a key on the AI provider page."
+msgstr ""
+"Votre propre fournisseur d'IA n'a pas de clé : aucun texte IA n'a donc été écrit. Saisissez une "
+"clé sur la page du fournisseur d'IA."
 
 #: apps/catalog/models.py
 msgid ""

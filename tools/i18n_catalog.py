@@ -35,6 +35,7 @@ LOCALE = ROOT / "locale"
 LANGUAGES = ("it", "de", "fr", "es")  # grows with I18N.7 slices
 # The public event pages (EVT.6): their templates, the listing module and the type labels.
 EVENT_FILES = (
+    "apps/compliance/subprocessors.py",  # the public sub-processor register (CMP.4, ING.14)
     "apps/events/listing.py",
     "apps/events/models.py",
     *(
