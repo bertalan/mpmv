@@ -129,8 +129,8 @@ def registry_parts(name: str) -> tuple[str, str]:
 
 
 def _open(url: str, headers: dict[str, str]) -> urllib.request.addinfourl:
-    request = urllib.request.Request(url, method="HEAD", headers=headers)  # noqa: S310
-    return urllib.request.urlopen(request, timeout=30)  # type: ignore[no-any-return]  # noqa: S310
+    request = urllib.request.Request(url, method="HEAD", headers=headers)  # noqa: S310 (https registry URL built in this file)
+    return urllib.request.urlopen(request, timeout=30)  # type: ignore[no-any-return]  # noqa: S310 (https registry URL built in this file)
 
 
 def resolve_digest(name: str, tag: str) -> str:
@@ -148,7 +148,7 @@ def resolve_digest(name: str, tag: str) -> str:
         token_url = (
             f"{fields['realm']}?service={fields.get('service', '')}&scope=repository:{repo}:pull"
         )
-        with urllib.request.urlopen(token_url, timeout=30) as reply:  # noqa: S310
+        with urllib.request.urlopen(token_url, timeout=30) as reply:  # noqa: S310 (https registry token URL from its own auth header)
             body = json.load(reply)
         headers["Authorization"] = f"Bearer {body.get('token') or body['access_token']}"
         response = _open(url, headers)
@@ -186,8 +186,8 @@ def collect_tags(
 
 
 def _page(url: str, headers: dict[str, str]) -> tuple[list[str], str]:
-    request = urllib.request.Request(url, headers=headers)  # noqa: S310
-    with urllib.request.urlopen(request, timeout=30) as reply:  # noqa: S310
+    request = urllib.request.Request(url, headers=headers)  # noqa: S310 (https registry URL built in this file)
+    with urllib.request.urlopen(request, timeout=30) as reply:  # noqa: S310 (https registry URL built in this file)
         tags = [str(t) for t in json.load(reply).get("tags") or []]
         return tags, str(reply.headers.get("Link", ""))
 
@@ -206,7 +206,7 @@ def list_tags(name: str) -> list[str]:
         token_url = (
             f"{fields['realm']}?service={fields.get('service', '')}&scope=repository:{repo}:pull"
         )
-        with urllib.request.urlopen(token_url, timeout=30) as reply:  # noqa: S310
+        with urllib.request.urlopen(token_url, timeout=30) as reply:  # noqa: S310 (https registry token URL from its own auth header)
             body = json.load(reply)
         headers["Authorization"] = f"Bearer {body.get('token') or body['access_token']}"
         return collect_tags(url, headers, _page)
