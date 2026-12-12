@@ -19,6 +19,7 @@ from apps.manager import roles
 from apps.trust import engine
 from apps.trust.tests.factories import TrustRulesFactory
 from apps.vendors.tests.factories import VendorMemberFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -57,9 +58,10 @@ def test_config_and_owner_open_the_list(role: str, versions: None) -> None:
     assert page.status_code == 200
     body = page.text
     assert "Stricter dispatch" in body
-    assert body.index("Version 2") < body.index("Version 1"), "newest version first"
-    assert body.count("In force") == 1, "exactly one version is marked in force"
-    assert "Open" in body
+    version = translated("Version %(n)s")
+    assert body.index(version % {"n": 2}) < body.index(version % {"n": 1}), "newest version first"
+    assert body.count(translated("In force")) == 1, "exactly one version is marked in force"
+    assert translated("Open") in body
 
 
 @pytest.mark.parametrize("role", ["config", "owner"])
@@ -67,12 +69,18 @@ def test_the_detail_shows_readable_labels_and_values(role: str, versions: None) 
     page = login(role).get(reverse(DETAIL, args=[2]))
     assert page.status_code == 200
     body = page.text
-    for text in ("Order count tiers", "5, 20", "95%", "21 days", "Dispatch on time"):
+    for text in (
+        translated("Order count tiers"),
+        "5, 20",
+        "95%",
+        translated("%(n)s days") % {"n": 21},
+        translated("Dispatch on time"),
+    ):
         assert text in body, f"the detail page must show {text!r}"
     assert "orders_tiers" not in body.replace('data-param="orders_tiers"', "")
-    assert "In force" in body
+    assert translated("In force") in body
     closed = login(role).get(reverse(DETAIL, args=[1]))
-    assert "Not in force" in closed.text
+    assert translated("Not in force") in closed.text
 
 
 def test_a_missing_version_is_404(versions: None) -> None:

@@ -11,6 +11,7 @@ second cancellation is refused. Only Support and the platform owner act from the
 """
 
 import datetime as dt
+import re
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
@@ -20,6 +21,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.test import Client
+from django.utils.html import escape
 
 from apps.accounts import levels
 from apps.accounts.models import User
@@ -49,8 +51,25 @@ from apps.orders.tests.control import plainly
 from apps.orders.tests.factories import paid_vendor_order
 from apps.payments.tests.fake_stripe import FakeStripeClient
 from apps.vendors.tests.factories import VendorFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
+
+CHOOSE_WHY = (
+    "Choose why the package is cancelled: the shop's fault, the customer's request "
+    "or a platform error."
+)
+PLATFORM_ERROR_REFUSAL = (
+    "A shop cancels either for its own fault or because the customer asked; a "
+    "platform error is for platform staff to record."
+)
+NEEDS_REQUEST = "A cancellation the customer asked for needs the request's %(fields)s."
+
+
+def refusal(msgid: str) -> str:
+    """A regex for a refusal message in the primary language (the text before a placeholder)."""
+    return re.escape(translated(msgid).split("%(")[0])
+
 
 D = Decimal
 STAFF_CTX = AuditContext(actor_label="staff:test", source=AuditLog.Source.ADMIN)
@@ -209,9 +228,12 @@ def test_service_refusals(seeded: VendorOrder) -> None:
     support = UserFactory.create(platform_role="support")
     with pytest.raises(amendments.PasskeyRequired):
         amendments.cancel_package(seeded, actor=support, reason="x", staff_note="n", ctx=STAFF_CTX)
-    with pytest.raises(amendments.AmendmentRefused, match="note"):
+    with pytest.raises(
+        amendments.AmendmentRefused,
+        match=refusal("Platform staff must add a note to every amendment."),
+    ):
         amendments.cancel_package(seeded, actor=support, reason="x", ctx=STAFF_CTX)
-    with pytest.raises(amendments.AmendmentRefused, match="Choose why"):
+    with pytest.raises(amendments.AmendmentRefused, match=refusal(CHOOSE_WHY)):
         amendments.cancel_package(
             seeded, actor=support, reason="x", staff_note="n", cause="whim", ctx=STAFF_CTX
         )
@@ -308,8 +330,10 @@ def test_the_customer_sees_the_cancellation_in_the_timeline(
     assert customer is not None
     client.force_login(customer)
     page = client.get(f"/account/orders/{seeded.order.public_id}/").text
-    assert "Package cancelled" in page, plainly("the timeline must show the cancellation", "no")
-    assert "170.80 EUR refunded" in page
+    assert translated("Package cancelled") in page, plainly(
+        "the timeline must show the cancellation", "no"
+    )
+    assert escape(translated("%(amount)s refunded.") % {"amount": "170.80 EUR"}) in page
 
 
 def test_the_cancellation_exclusion_cannot_be_set_by_hand(seeded: VendorOrder) -> None:
@@ -382,15 +406,15 @@ def test_a_member_cancels_on_the_customer_s_request_without_fee(
 
 def test_the_shop_cannot_record_a_platform_error(seeded: VendorOrder) -> None:
     owner = member(seeded)
-    with pytest.raises(amendments.AmendmentRefused, match="platform error"):
+    with pytest.raises(amendments.AmendmentRefused, match=refusal(PLATFORM_ERROR_REFUSAL)):
         amendments.cancel_package(
             seeded, actor=owner, reason="x", cause="platform_error", ctx=SHOP_CTX
         )
-    with pytest.raises(amendments.AmendmentRefused, match="needs the request"):
+    with pytest.raises(amendments.AmendmentRefused, match=refusal(NEEDS_REQUEST)):
         amendments.cancel_package(
             seeded, actor=owner, reason="x", cause="customer_request", ctx=SHOP_CTX
         )
-    with pytest.raises(amendments.AmendmentRefused, match="needs the request"):
+    with pytest.raises(amendments.AmendmentRefused, match=refusal(NEEDS_REQUEST)):
         amendments.cancel_package(
             seeded,
             actor=owner,
