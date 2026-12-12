@@ -19,6 +19,7 @@ from urllib.parse import urlencode
 import pytest
 from django.test import Client
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.accounts import levels
 from apps.accounts.models import User
@@ -46,6 +47,7 @@ from apps.shipping.tests.factories import (
     WeightBandFactory,
 )
 from apps.vendors.tests.factories import VendorMemberFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -131,6 +133,24 @@ def seeded(stripe: FakeStripeClient) -> VendorOrder:  # noqa: F811
 # --- the shop space ------------------------------------------------------------------------------
 
 
+PASSKEY_NOTE = "Applying it asks for your passkey: it moves money or the delivery address."
+APPLIED_REFUND = (
+    "The change is applied. %(amount)s is refunded to the customer, credited within 5 to 10 "
+    "business days depending on the card issuer, and in any case within 14 days."
+)
+HOLD_REFUSAL = (
+    "This package cannot be shipped before %(when)s: an item was removed as unavailable "
+    "and the customer may still cancel the rest of it."
+)
+PASSKEY_REFUSAL = (
+    "Your role may not confirm this change. Ask the shop's owner or a member who handles orders."
+)
+AMEND_BEFORE_SHIPPING = (
+    "This package is %(state)s: an order can be amended only before shipping, while the package "
+    "is pending or accepted."
+)
+
+
 def test_the_owner_drafts_a_removal_and_sees_the_preview(
     client: Client, seeded: VendorOrder
 ) -> None:
@@ -138,7 +158,7 @@ def test_the_owner_drafts_a_removal_and_sees_the_preview(
     shop_login(client, owner)
     page = client.get(amend_url(seeded))
     assert page.status_code == 200
-    assert "Prepare a change" in page.text
+    assert translated("Prepare a change") in page.text
     response = remove_b(client, seeded)
     assert response.status_code == 302, plainly(
         "a valid draft must redirect to the preview", f"it answered {response.status_code}"
@@ -147,11 +167,11 @@ def test_the_owner_drafts_a_removal_and_sees_the_preview(
     assert amendment.kind == "minor"
     assert amendment.preview["refund"] == "36.60"
     shown = client.get(amend_url(seeded)).text
-    assert "36.60 EUR refunded to the customer" in shown, plainly(
-        "the preview must say 36.60 EUR is refunded", "it does not"
+    assert translated("%(amount)s refunded to the customer") % {"amount": "36.60 EUR"} in shown, (
+        plainly("the preview must say 36.60 EUR is refunded", "it does not")
     )
-    assert "Minor change: it applies at once" in shown
-    assert "asks for your passkey" in shown
+    assert translated("Minor change: it applies at once") in shown
+    assert translated(PASSKEY_NOTE) in shown
 
 
 def test_the_unavailable_box_is_explicit_and_kept_in_the_draft(
@@ -207,8 +227,7 @@ def test_applying_asks_the_passkey_then_applies_v2_and_refunds(
         "removing B must refund 36.60", f"it refunded {refund.refunded_gross}"
     )
     message = client.get(amend_url(seeded)).text
-    assert "36.60 EUR is refunded to the customer" in message
-    assert "within 14 days" in message
+    assert escape(translated(APPLIED_REFUND) % {"amount": "36.60 EUR"}) in message
 
 
 def test_the_passkey_endpoint_accepts_the_offer_to_a_member_with_orders(
@@ -271,7 +290,8 @@ def test_a_member_without_the_right_sees_a_plain_refusal_on_the_prompt(
     prompt = client.post(f"{amend_url(seeded)}{amendment.public_id}/apply/")
     assert prompt.status_code == 403
     assert 'data-passkey="once"' not in prompt.text
-    assert "Your role may not confirm this change" in prompt.text
+    refusal = translated(PASSKEY_REFUSAL)
+    assert refusal in prompt.text or escape(refusal) in prompt.text
 
 
 def test_a_revision_voids_the_grant_and_a_discard_closes_the_draft(
@@ -308,7 +328,7 @@ def test_refusals_are_plain(client: Client, seeded: VendorOrder) -> None:
     shop_login(client, owner)
     empty = client.post(amend_url(seeded), {"reason": "nothing"})
     assert empty.status_code == 400
-    assert "Choose at least one change" in empty.text
+    assert translated("Choose at least one change.") in empty.text
     no_reason = client.post(amend_url(seeded), {f"line_{line_key(seeded, 'B')}_remove": "on"})
     assert no_reason.status_code == 400
     client.post(f"{SHOP}{seeded.public_id}/accept/")
@@ -319,7 +339,7 @@ def test_refusals_are_plain(client: Client, seeded: VendorOrder) -> None:
     assert shipped.status_code == 409, plainly(
         "a shipped package must refuse a change", f"it answered {shipped.status_code}"
     )
-    assert "can be amended only before shipping" in shipped.text
+    assert escape(translated(AMEND_BEFORE_SHIPPING).split("%(state)s")[1]) in shipped.text
 
 
 def test_another_shop_s_package_and_draft_are_404(
@@ -356,7 +376,7 @@ def test_the_order_page_links_the_change_and_explains_the_hold(
     owner = member(seeded)
     shop_login(client, owner)
     page = client.get(f"{SHOP}{seeded.public_id}/")
-    assert "Change this order" in page.text
+    assert translated("Change this order") in page.text
     remove_b(client, seeded)
     amendment = draft_of(seeded)
     grant(client, owner, amendment)
@@ -366,7 +386,7 @@ def test_the_order_page_links_the_change_and_explains_the_hold(
         f"{SHOP}{seeded.public_id}/ship/", {"tracking_number": "TRK1", "carrier": "Poste"}
     )
     assert refused.status_code == 409
-    assert "cannot be shipped before" in refused.text, plainly(
+    assert translated(HOLD_REFUSAL).split("%(when)s")[0] in refused.text, plainly(
         "shipping during the cancel-the-rest hold must be refused in plain words", "it was not"
     )
 
@@ -405,10 +425,14 @@ def test_support_finds_the_order_and_changes_the_carrier_with_note_and_passkey(
     rendered = core_services.render_email(
         vendor_mail.template_key, vendor_mail.language, vendor_mail.context_data
     )
-    assert rendered.subject.endswith(f"platform support changed order {seeded.order.number}"), (
-        plainly("the vendor must get the staff-change email", rendered.subject)
+    subject = translated(
+        "%(vendor_name)s: platform support changed order %(order_number)s", vendor_mail.language
+    ) % {"vendor_name": seeded.vendor.display_name, "order_number": seeded.order.number}
+    assert rendered.subject == subject, plainly(
+        "the vendor must get the staff-change email", rendered.subject
     )
-    assert "Shipping method changed to" in rendered.text_body
+    changed_to = translated("Shipping method changed to %(method)s", vendor_mail.language)
+    assert changed_to.split("%(method)s")[0] in rendered.text_body
     customer_mail = OutboxEmail.objects.get(template_key="orders.amendment_applied")
     assert customer_mail.recipient == seeded.order.email
 
@@ -427,7 +451,7 @@ def test_support_has_no_line_fields_and_cannot_touch_a_shop_draft(
     staff_login(client)
     page = client.get(f"{PLATFORM}{seeded.public_id}/")
     assert "line_" not in page.text, plainly("staff must get no line fields", "they did")
-    assert "started by the shop" in page.text
+    assert escape(translated("the shop's owner")) in page.text  # "change in progress, started by"
     amendment = draft_of(seeded)
     refused = client.post(f"{PLATFORM}{seeded.public_id}/amendments/{amendment.public_id}/discard/")
     assert refused.status_code == 409
@@ -446,8 +470,20 @@ def test_the_settings_page_shows_the_live_configuration(client: Client) -> None:
     staff_login(client, "config")
     page = client.get("/manager/platform/settings/order-changes/")
     assert page.status_code == 200
-    for text in ("72 hours", "2 days", "24 hours", "the order stays as it was"):
-        assert text in page.text, plainly(f"the settings page must show {text!r}", "it does not")
+    answer_window = translated(
+        "How long the customer has to accept or decline a proposed change; after that the order "
+        "stays as it was."
+    )
+    shown = (
+        translated("%(n)s hours") % {"n": 72},
+        translated("%(n)s days") % {"n": 2},
+        translated("%(n)s hours") % {"n": 24},
+        answer_window,
+    )
+    for text in shown:
+        assert escape(text) in page.text, plainly(
+            f"the settings page must show {text!r}", "it does not"
+        )
     latest = current_operator()
     new = PlatformOperator(
         **{
@@ -462,9 +498,10 @@ def test_the_settings_page_shows_the_live_configuration(client: Client) -> None:
         new, ctx=AuditContext(actor_label="t", source=AuditLog.Source.ADMIN)
     )
     assert amendments.amendment_settings().answer_hours == 48
-    assert "48 hours" in client.get("/manager/platform/settings/order-changes/").text, plainly(
-        "the page must read the configuration in force", "it shows the old value"
-    )
+    assert (
+        translated("%(n)s hours") % {"n": 48}
+        in client.get("/manager/platform/settings/order-changes/").text
+    ), plainly("the page must read the configuration in force", "it shows the old value")
     support = Client()
     staff_login(support)
     assert support.get("/manager/platform/settings/order-changes/").status_code == 404
@@ -497,9 +534,15 @@ def test_the_customer_sees_v2_the_refund_and_the_offer(client: Client, seeded: V
     assert customer is not None
     client.force_login(customer)
     page = client.get(f"/account/orders/{seeded.order.public_id}/").text
-    for text in ("Version 2", "B removed as unavailable", "36.60 EUR refunded", "134.20 EUR"):
+    shown = (
+        translated("Version %(n)s") % {"n": 2},
+        translated("%(title)s removed as unavailable") % {"title": "B"},
+        translated("%(amount)s refunded.") % {"amount": "36.60 EUR"},
+        "134.20 EUR",
+    )
+    for text in shown:
         assert text in page, plainly(f"the customer's order page must show {text!r}", "it does not")
-    assert "Cancel the rest of the order and refund everything" in page
+    assert translated("Cancel the rest of the order and refund everything") in page
     assert "Staff note" not in page
 
 
@@ -540,14 +583,14 @@ def test_keeping_the_rest_ends_the_hold_and_the_offer_stays(
     assert "will not ship it before" not in offer, plainly(
         "a hold that ended must not be shown as a date", "it was shown"
     )
-    assert "Cancel the rest of the order and refund everything" in offer
+    assert translated("Cancel the rest of the order and refund everything") in offer
     assert client.post(f"{base}cancel-rest/").status_code == 302
     seeded.refresh_from_db()
     assert seeded.state == "cancelled", plainly(
         "the rest can still be cancelled after keeping it, until shipping", f"it is {seeded.state}"
     )
     page = client.get(f"/account/orders/{seeded.order.public_id}/").text
-    assert "Rest of the package cancelled at your request" in page, plainly(
+    assert translated("Rest of the package cancelled at your request") in page, plainly(
         "the cancellation must appear in the customer's timeline", "it does not"
     )
 

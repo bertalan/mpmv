@@ -12,6 +12,7 @@ import pytest
 from django.contrib.auth.models import Group
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 from wagtail.models import WorkflowState
 
 from apps.accounts.models import User
@@ -24,7 +25,7 @@ from apps.events.models import EVENT_MODERATORS, EventPage
 from apps.events.tests.factories import EventPageFactory, primary_index
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
-from tests.i18n import other_language
+from tests.i18n import other_language, translated
 
 pytestmark = pytest.mark.django_db
 
@@ -104,7 +105,7 @@ def test_the_list_shows_the_shops_events_with_status_and_dates(
     assert response.status_code == 200
     html = response.text
     assert "Our spring sale" in html
-    assert "Draft" in html
+    assert translated("Draft") in html
     assert _urls(page)["edit"] in html
     assert reverse(NEW) in html
 
@@ -132,7 +133,7 @@ def test_the_list_shows_the_moderators_comment_when_changes_are_requested(
     task_state.task.specific.on_action(task_state, moderator, "reject", comment="Give the booth.")
     html = signed_in.get(reverse(LIST)).text
     assert "Give the booth." in html
-    assert "Changes requested" in html
+    assert translated("Changes requested: %(comment)s") % {"comment": "Give the booth."} in html
 
 
 def test_the_list_shows_the_hide_reason(signed_in: Client, vendor: Vendor) -> None:
@@ -201,7 +202,7 @@ def test_a_preset_with_missing_input_is_a_field_error_and_saves_nothing(
 ) -> None:
     response = signed_in.post(reverse(NEW), _post_data(recurrence="weekly"))
     assert response.status_code == 200
-    assert "Choose at least one weekday" in response.text
+    assert translated("Choose at least one weekday.") in response.text
     assert not EventPage.objects.filter(title="Autumn fair").exists()
 
 
@@ -256,7 +257,7 @@ def test_a_page_awaiting_review_cannot_be_edited(
     services.submit_event(owner, page)
     response = signed_in.post(_urls(page)["edit"], _post_data(title="Sneaky"))
     assert response.status_code == 200
-    assert "awaiting review" in response.text
+    assert escape(translated("The event is awaiting review and cannot be edited.")) in response.text
     assert _fresh(page).get_latest_revision_as_object().title != "Sneaky"
 
 
@@ -276,7 +277,7 @@ def test_submitting_twice_is_refused_with_a_message(signed_in: Client, vendor: V
     page = _event(vendor)
     signed_in.post(_urls(page)["submit"])
     response = signed_in.post(_urls(page)["submit"], follow=True)
-    assert "already awaiting review" in response.text
+    assert escape(translated("The event is already awaiting review.")) in response.text
     assert AuditLog.objects.filter(action="events.event_submitted").count() == 1
 
 
@@ -296,7 +297,7 @@ def test_cancel_asks_first_and_then_cancels_a_published_event(
 def test_a_draft_cannot_be_cancelled(signed_in: Client, vendor: Vendor) -> None:
     page = _event(vendor)
     response = signed_in.post(_urls(page)["cancel"], follow=True)
-    assert "Only a published event can be cancelled." in response.text
+    assert translated("Only a published event can be cancelled.") in response.text
     assert _fresh(page).cancelled_at is None
 
 
@@ -392,7 +393,7 @@ def test_a_shop_that_is_not_active_yet_gets_a_message_not_an_error(
     verified_login(client, member)
     response = client.post(reverse(NEW), _post_data())
     assert response.status_code == 200
-    assert "not active yet" in response.text
+    assert translated("Your shop is not active yet, so events cannot be changed.") in response.text
     assert not EventPage.objects.filter(vendor=applicant).exists()
 
 

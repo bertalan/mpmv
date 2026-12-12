@@ -15,6 +15,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 from wagtail.models import Collection
 
 from apps.accounts.models import User
@@ -38,6 +39,7 @@ from apps.events.models import EventPage
 from apps.events.tests.factories import EventPageFactory, primary_index
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -124,6 +126,9 @@ def _paragraph(client: Client, page: EventPage, text: str = "Hello fair") -> str
 # --- Add, edit, move, remove
 
 
+SAVE_FIRST = "Save the event first: then you can add text, pictures and other blocks to its page."
+
+
 def test_the_edit_page_shows_the_block_editor_and_the_new_page_asks_to_save_first(
     signed_in: Client, vendor: Vendor
 ) -> None:
@@ -133,7 +138,12 @@ def test_the_edit_page_shows_the_block_editor_and_the_new_page_asks_to_save_firs
     assert _url("event_block_add", page) in html
     new = signed_in.get(reverse("manager:shop:event_new")).text
     assert 'id="event-blocks"' not in new
-    assert "Save the event first" in new
+    assert (
+        translated(
+            "Save the event first: then you can add text, pictures and other blocks to its page."
+        )
+        in new
+    )
 
 
 def test_adding_a_paragraph_stores_a_block_in_a_new_revision(
@@ -374,7 +384,7 @@ def test_every_block_action_is_a_button_with_the_block_in_its_name(
     _paragraph(signed_in, page, "Keyboard text")
     html = signed_in.get(reverse("manager:shop:event_edit", args=[page.public_id])).text
     for label in ("Move up", "Move down", "Remove", "Edit"):
-        assert label in html
+        assert translated(label) in html
     assert "hx-post" in html
 
 
@@ -387,7 +397,7 @@ def test_a_page_awaiting_review_keeps_its_body(
     services.submit_event(owner, page)
     response = _add(signed_in, page, "paragraph", text="Sneaky")
     assert response.status_code == 200
-    assert "awaiting review" in response.text
+    assert escape(translated("The event is awaiting review and cannot be edited.")) in response.text
     assert _body(page) == []
 
 
@@ -475,7 +485,10 @@ def test_the_31st_upload_in_an_hour_is_refused_with_an_error_on_the_file(
     for number in range(EVENT_IMAGE_LIMIT):
         assert _upload(signed_in, title=f"Stand {number}").status_code == 302
     response = _upload(signed_in, title="One too many")
-    assert any("Too many uploads" in message for message in _file_errors(response))
+    assert any(
+        translated("Too many uploads: try again in %(minutes)d minutes.").split(":")[0] in message
+        for message in _file_errors(response)
+    )
     assert not MediaImage.objects.filter(title="One too many").exists()
     assert MediaImage.objects.filter(title__startswith="Stand ").count() == EVENT_IMAGE_LIMIT
 
@@ -571,7 +584,13 @@ def test_a_stale_edit_is_refused_and_nothing_is_lost(signed_in: Client, vendor: 
         edit_url, {"type": "paragraph", "text": "Second editor", "base_revision": opened}
     )
     assert stale.status_code == 200
-    assert "changed by someone else" in stale.text
+    assert (
+        translated(
+            "This event was changed by someone else since you opened it. Reload the page and make "
+            "your change again."
+        )
+        in stale.text
+    )
     assert "Second editor" in stale.text  # what was typed is shown again, not lost
     body = _body(page)
     assert len(body) == 1
@@ -634,7 +653,7 @@ def test_removing_without_javascript_asks_first(signed_in: Client, vendor: Vendo
     url = _url("event_block_remove", page, block_id=block_id)
     confirm = signed_in.get(url)
     assert confirm.status_code == 200
-    assert "Remove this block?" in confirm.text
+    assert translated("Remove this block?") in confirm.text
     assert "Keep me" in confirm.text
     assert len(_body(page)) == 1  # a GET removes nothing
     edit = reverse("manager:shop:event_edit", args=[page.public_id])
@@ -784,7 +803,7 @@ def test_a_geocoded_point_no_lookup_returned_is_refused(signed_in: Client, vendo
     forged = {"latitude": "10.1", "longitude": "10.1", "geo_source": "geocoded"}
     response = signed_in.post(url, _form(page, **_address(**forged)))
     assert response.status_code == 200
-    assert "Find coordinates" in response.text
+    assert translated("Find coordinates") in response.text
     assert _point(page).geo_provider == ""
 
 
@@ -854,7 +873,8 @@ def test_the_preview_shows_the_latest_revision_read_only(signed_in: Client, vend
     assert "noindex" in response.headers.get("X-Robots-Tag", "") or "noindex" in response.text
     assert signed_in.post(_url("event_preview", page)).status_code == 405
     assert (
-        "Preview" in signed_in.get(reverse("manager:shop:event_edit", args=[page.public_id])).text
+        translated("Preview")
+        in signed_in.get(reverse("manager:shop:event_edit", args=[page.public_id])).text
     )
 
 
