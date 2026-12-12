@@ -348,7 +348,7 @@ forbidden_modules = ["apps.events"]
 [[tool.importlinter.contracts]]
 name = "Engines are pure: no Django, models or services in apps.*.engine (ARC.18)"
 type = "forbidden"
-source_modules = ["apps.*.engine"]
+source_modules = ["apps.*.engine", "apps.seo.analytics_engine"]
 forbidden_modules = ["django", "apps.*.models", "apps.*.services"]
 ignore_imports = ["apps.core.text -> django"]
 

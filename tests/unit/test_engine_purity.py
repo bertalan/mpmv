@@ -43,7 +43,12 @@ def write_project(root: Path, engine_source: str) -> Path:
     (core / "text.py").write_text("from django.utils.text import slugify\n")
     (shop / "engine.py").write_text(engine_source)
 
-    contract = {**engine_contract(), "unmatched_ignore_imports_alerting": "none"}
+    # Only the wildcard applies to the throwaway project; named modules exist in the real one.
+    contract = {
+        **engine_contract(),
+        "source_modules": ["apps.*.engine"],
+        "unmatched_ignore_imports_alerting": "none",
+    }
     lines = [
         "[tool.importlinter]",
         'root_packages = ["apps"]',
@@ -87,7 +92,8 @@ def lint_imports(root: Path, config: Path) -> subprocess.CompletedProcess[str]:
 def test_contract_covers_every_engine_and_forbids_django_models_and_services() -> None:
     contract = engine_contract()
     assert contract["type"] == "forbidden"
-    assert contract["source_modules"] == ["apps.*.engine"]
+    # Topic engines whose file is not named `engine` are listed after the wildcard (SEO.5).
+    assert contract["source_modules"] == ["apps.*.engine", "apps.seo.analytics_engine"]
     assert set(contract["forbidden_modules"]) == {"django", "apps.*.models", "apps.*.services"}
     assert contract.get("ignore_imports", []) == ["apps.core.text -> django"]
     assert not contract.get("allow_indirect_imports", False)
