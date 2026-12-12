@@ -126,6 +126,18 @@ msgid_plural "%(counter)s items"
 msgstr[0] "%(counter)s article"
 msgstr[1] "%(counter)s articles"
 
+#: themes/base/templates/components/garage_banner.html
+msgid "%(counter)s more has no fitment information."
+msgid_plural "%(counter)s more have no fitment information."
+msgstr[0] "%(counter)s autre article n'a pas d'information de compatibilité."
+msgstr[1] "%(counter)s autres articles n'ont pas d'information de compatibilité."
+
+#: themes/base/templates/components/garage_banner.html
+msgid "%(counter)s of %(total)s item fits."
+msgid_plural "%(counter)s of %(total)s items fit."
+msgstr[0] "%(counter)s article sur %(total)s convient."
+msgstr[1] "%(counter)s articles sur %(total)s conviennent."
+
 #: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid "%(counter)s pair fails."
 msgid_plural "%(counter)s pairs fail."
@@ -2679,6 +2691,10 @@ msgid ""
 msgstr ""
 "Vérifie le panier, puis passe à la caisse : rien n’est commandé ni payé tant que tu ne passes pas "
 "la commande et ne paies pas."
+
+#: apps/catalog/templates/catalog/includes/product_card.html
+msgid "Check the fit"
+msgstr "Vérifie la compatibilité"
 
 #: apps/manager/event_forms.py
 msgid "Check the rule."
