@@ -307,8 +307,11 @@ msgstr "%(unit_price)s l'unité"
 msgid "%(vendor)s: %(counter)s product cannot be priced for consumers and cannot be bought online."
 msgid_plural ""
 "%(vendor)s: %(counter)s products cannot be priced for consumers and cannot be bought online."
-msgstr[0] "%(vendor)s : %(counter)s produit n'a pas de prix consommateur et ne peut pas être acheté en ligne."
-msgstr[1] "%(vendor)s : %(counter)s produits n'ont pas de prix consommateur et ne peuvent pas être achetés en ligne."
+msgstr[0] ""
+"%(vendor)s : %(counter)s produit n'a pas de prix consommateur et ne peut pas être acheté en ligne."
+msgstr[1] ""
+"%(vendor)s : %(counter)s produits n'ont pas de prix consommateur et ne peuvent pas être achetés en"
+" ligne."
 
 #: apps/vendors/templates/email/vendors/profile_changed/subject.txt
 msgid "%(vendor_name)s changed its storefront profile"
@@ -7093,8 +7096,8 @@ msgid "No VAT on commissions and fees"
 msgstr "Pas de TVA sur les commissions et frais"
 
 #: apps/manager/views.py
-msgid "No VAT rate is set for the operator's country."
-msgstr "Aucun taux de TVA n'est défini pour le pays de l'opérateur."
+msgid "No VAT rate is set for this category."
+msgstr "Aucun taux de TVA n'est défini pour cette catégorie."
 
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html

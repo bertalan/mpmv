@@ -171,7 +171,7 @@ def _unpriced_texts() -> dict[PricingGap, str]:
     return {
         PricingGap.OPERATOR: _("No platform operator is in force."),
         PricingGap.PROFILE: _("The vendor has no valid tax profile."),
-        PricingGap.RATE: _("No VAT rate is set for the operator's country."),
+        PricingGap.RATE: _("No VAT rate is set for this category."),
     }
 
 
@@ -603,7 +603,7 @@ class PlatformDashboardView(ManagerView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         warnings = unpriced_warnings(
-            Product.objects.all(), with_skus=False, limit=UNPRICED_VENDOR_LIMIT
+            self.scoped(Product), with_skus=False, limit=UNPRICED_VENDOR_LIMIT
         )
         context["unpriced_notices"] = unpriced_notice_items(warnings, _platform_fixes(self.manager))
         return context

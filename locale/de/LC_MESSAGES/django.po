@@ -307,8 +307,11 @@ msgstr "%(unit_price)s pro Stück"
 msgid "%(vendor)s: %(counter)s product cannot be priced for consumers and cannot be bought online."
 msgid_plural ""
 "%(vendor)s: %(counter)s products cannot be priced for consumers and cannot be bought online."
-msgstr[0] "%(vendor)s: %(counter)s Produkt hat keinen Verbraucherpreis und kann nicht online gekauft werden."
-msgstr[1] "%(vendor)s: %(counter)s Produkte haben keinen Verbraucherpreis und können nicht online gekauft werden."
+msgstr[0] ""
+"%(vendor)s: %(counter)s Produkt hat keinen Verbraucherpreis und kann nicht online gekauft werden."
+msgstr[1] ""
+"%(vendor)s: %(counter)s Produkte haben keinen Verbraucherpreis und können nicht online gekauft "
+"werden."
 
 #: apps/vendors/templates/email/vendors/profile_changed/subject.txt
 msgid "%(vendor_name)s changed its storefront profile"
@@ -7096,8 +7099,8 @@ msgid "No VAT on commissions and fees"
 msgstr "Keine Umsatzsteuer auf Provisionen und Gebühren"
 
 #: apps/manager/views.py
-msgid "No VAT rate is set for the operator's country."
-msgstr "Für das Land des Betreibers ist kein Mehrwertsteuersatz hinterlegt."
+msgid "No VAT rate is set for this category."
+msgstr "Für diese Kategorie ist kein MwSt.-Satz festgelegt."
 
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html

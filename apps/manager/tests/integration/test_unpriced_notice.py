@@ -10,6 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.accounts.models import User
+from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.mfa import verified_login
 from apps.catalog.models import Product
 from apps.catalog.tests.factories import ProductFactory
@@ -171,33 +172,69 @@ def test_the_query_count_does_not_grow_with_the_products(
     assert len(many) == len(few)
 
 
-def test_platform_staff_see_one_warning_per_vendor_with_the_config_link(
-    client: Client, platform_staff: User, vendor: Vendor, other_vendor: Vendor
+def platform_user(role: str) -> User:
+    return UserFactory.create(platform_role=role)
+
+
+@pytest.mark.parametrize("role", ["owner", "catalog"])
+def test_platform_users_who_see_all_vendors_get_one_warning_per_vendor(
+    client: Client, role: str, vendor: Vendor, other_vendor: Vendor
 ) -> None:
     TaxRate.objects.all().delete()
     sell(vendor, 3)
     sell(other_vendor, 2)
-    verified_login(client, platform_staff)
+    verified_login(client, platform_user(role))
     html = page(client, PLATFORM)
     assert html.count(ANY) == 2
     assert reasons(html) >= {"rate"}
-    assert f'href="{reverse("manager:platform:config")}"' in html
+    assert vendor.display_name in html
+    assert other_vendor.display_name in html
 
 
-def test_platform_staff_see_a_missing_operator_with_the_config_link(
-    client: Client, platform_staff: User, vendor: Vendor
+def test_the_owner_gets_the_config_link_for_a_missing_operator(
+    client: Client, vendor: Vendor
 ) -> None:
     PlatformOperator.objects.all().delete()
     sell(vendor)
-    verified_login(client, platform_staff)
+    verified_login(client, platform_user("owner"))
     html = page(client, PLATFORM)
     assert reasons(html) == {"operator"}
     assert f'href="{reverse("manager:platform:config")}"' in html
 
 
-def test_platform_dashboard_is_clean_when_everything_prices(
-    client: Client, platform_staff: User, vendor: Vendor
+def test_the_config_role_sees_no_vendor_names_counts_or_reasons(
+    client: Client, vendor: Vendor, other_vendor: Vendor
 ) -> None:
+    TaxRate.objects.all().delete()
+    PlatformOperator.objects.all().delete()
+    sell(vendor, 3)
+    sell(other_vendor, 2)
+    verified_login(client, platform_user("config"))
+    html = page(client, PLATFORM)
+    assert ANY not in html
+    assert reasons(html) == set()
+    assert vendor.display_name not in html
+    assert other_vendor.display_name not in html
+
+
+def test_platform_dashboard_is_clean_when_everything_prices(client: Client, vendor: Vendor) -> None:
     sell(vendor)
-    verified_login(client, platform_staff)
+    verified_login(client, platform_user("owner"))
     assert ANY not in page(client, PLATFORM)
+
+
+def test_the_platform_query_count_does_not_grow_with_the_products(
+    client: Client, vendor: Vendor, other_vendor: Vendor
+) -> None:
+    TaxRate.objects.all().delete()
+    sell(vendor, 2)
+    sell(other_vendor, 2)
+    verified_login(client, platform_user("owner"))
+    page(client, PLATFORM)  # warm the session and the caches
+    with CaptureQueriesContext(connection) as few:
+        page(client, PLATFORM)
+    sell(vendor, 30)
+    sell(other_vendor, 30)
+    with CaptureQueriesContext(connection) as many:
+        page(client, PLATFORM)
+    assert len(many) == len(few)
