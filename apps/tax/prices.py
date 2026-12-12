@@ -32,6 +32,8 @@ shows no amount, never the net price.
 """
 
 import datetime as dt
+import enum
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Protocol
@@ -301,6 +303,69 @@ class PriceCheck:
         except PriceUnavailable:
             return False
         return True
+
+
+class PricingGap(enum.StrEnum):
+    """The piece missing when a vendor's product cannot get a consumer price (VEN.43)."""
+
+    OPERATOR = "operator"  # no platform operator in force, so no platform country or tax position
+    PROFILE = "profile"  # the vendor has no usable tax profile
+    LOCATION = "location"  # the vendor's country or territory cannot be taxed yet
+    RATE = "rate"  # no VAT rate for the operator's country and the product's category
+
+
+# Order matters: UnresolvedTerritory is a BlockingTaxError, and both a blank or invalid country and
+# an unresolved territory are the vendor's location, not its tax profile (a regime request fixes
+# neither). The operator has already loaded here, so none of these blames the operator.
+_GAP_OF_CAUSE: tuple[tuple[type[Exception], PricingGap], ...] = (
+    (engine.MissingTaxRate, PricingGap.RATE),
+    (InvalidCountry, PricingGap.LOCATION),
+    (engine.UnresolvedTerritory, PricingGap.LOCATION),
+    (engine.BlockingTaxError, PricingGap.PROFILE),  # an incomplete profile
+)
+
+
+def _gap_of(exc: PriceUnavailable) -> PricingGap:
+    cause = exc.__cause__
+    return next((g for kind, g in _GAP_OF_CAUSE if isinstance(cause, kind)), PricingGap.PROFILE)
+
+
+def pricing_gaps(
+    vendors: Iterable[Vendor],
+    categories: Mapping[int, Iterable[str]],
+    *,
+    at: dt.datetime | None = None,
+) -> dict[int, dict[PricingGap, frozenset[str]]]:
+    """Why some of the fiscal `categories` (by vendor id) of each vendor cannot get a consumer
+    price, as the reasons and the categories each one blocks (VEN.43). A vendor with no gap is
+    absent. Read only: the same decision as `consumer_price`, taken for a consumer in the
+    operator's country; rates, territories and profiles are read once for all vendors."""
+    found: dict[int, dict[PricingGap, frozenset[str]]] = {}
+    try:
+        tables = _tables(None, at)
+    except PriceUnavailable:
+        tables = None
+    for vendor in vendors:
+        wanted = frozenset(categories.get(vendor.pk, ()))
+        if not wanted:
+            continue
+        if tables is None:
+            found[vendor.pk] = {PricingGap.OPERATOR: wanted}
+            continue
+        blocked: dict[PricingGap, set[str]] = {}
+        try:
+            _vendor_profile(tables, vendor)
+        except PriceUnavailable as exc:
+            found[vendor.pk] = {_gap_of(exc): wanted}
+            continue
+        for category in sorted(wanted):
+            try:
+                _decide(tables, category, vendor, tables.operator_country, "")
+            except PriceUnavailable as exc:
+                blocked.setdefault(_gap_of(exc), set()).add(category)
+        if blocked:
+            found[vendor.pk] = {gap: frozenset(cats) for gap, cats in blocked.items()}
+    return found
 
 
 class _SoldItem(Protocol):

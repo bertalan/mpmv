@@ -61,6 +61,7 @@ from apps.orders.services import (
 from apps.payments import connect
 from apps.payments.models import ConnectedAccount
 from apps.payments.stripe_provider import client_from_settings
+from apps.tax.prices import PricingGap
 from apps.vendors import return_services
 from apps.vendors import services as vendors_services
 from apps.vendors.engine import RICH_TEXT_FIELDS, plain_to_html
@@ -95,6 +96,8 @@ from .forms import (
 from .middleware import manager_context
 from .navigation import Section, registry
 from .spaces import Space
+from .unpriced import VENDOR_LIMIT as UNPRICED_VENDOR_LIMIT
+from .unpriced import UnpricedWarning, unpriced_warnings
 from .vendor_choice import choose
 
 
@@ -164,6 +167,34 @@ def return_policy_notice_context(vendor: Vendor | None, role: str | None) -> dic
     return {"return_policy_missing": missing, "return_policy_link": role == "owner"}
 
 
+def _unpriced_texts() -> dict[PricingGap, str]:
+    return {
+        PricingGap.OPERATOR: _("No platform operator is in force."),
+        PricingGap.PROFILE: _("The vendor has no valid tax profile."),
+        PricingGap.LOCATION: _("The seller's registered country or territory cannot be taxed yet."),
+        PricingGap.RATE: _("No VAT rate is set for this category."),
+    }
+
+
+def unpriced_notice_items(
+    warnings: list[UnpricedWarning], fixes: dict[PricingGap, str]
+) -> list[dict[str, Any]]:
+    """VEN.43: the warnings as the `_unpriced_notice.html` partial reads them; `fixes` names the
+    page that fixes each reason the actor may open (no link for the others)."""
+    texts = _unpriced_texts()
+    return [
+        {
+            "vendor": w.vendor,
+            "count": w.count,
+            "skus": w.skus,
+            "reasons": [
+                {"key": str(r), "text": texts[r], "url": fixes.get(r, "")} for r in w.reasons
+            ],
+        }
+        for w in warnings
+    ]
+
+
 class ShopDashboardView(ManagerView):
     section = "shop.dashboard"
     template_name = "manager/shop/dashboard.html"
@@ -177,6 +208,14 @@ class ShopDashboardView(ManagerView):
         context["phone_missing"] = missing
         context["support_email"] = support_email() if missing else ""
         context.update(return_policy_notice_context(vendor, self.manager.role))
+        fixes = (
+            {PricingGap.PROFILE: reverse("manager:shop:tax_regime")}
+            if self.manager.role == "owner"
+            else {}
+        )
+        context["unpriced_notices"] = unpriced_notice_items(
+            unpriced_warnings(self.scoped(Product), with_skus=True), fixes
+        )
         return context
 
 
@@ -550,6 +589,14 @@ def _amendment_refusal(error: AmendmentOpen, sub: VendorOrder) -> str:
 class PlatformDashboardView(ManagerView):
     section = "platform.dashboard"
     template_name = "manager/platform/dashboard.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        warnings = unpriced_warnings(
+            self.scoped(Product), with_skus=False, limit=UNPRICED_VENDOR_LIMIT
+        )
+        context["unpriced_notices"] = unpriced_notice_items(warnings, {})
+        return context
 
 
 class PlatformMapView(ManagerView):

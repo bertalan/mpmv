@@ -1,0 +1,15 @@
+{% load i18n %}{% comment %}
+VEN.43: one warning per vendor whose products cannot get a consumer price. Needs `unpriced_notices`
+(see `views.unpriced_notice_items`): each has `vendor`, `count`, `skus` and `reasons`, a list of
+`text` and an optional `url` to the page that fixes the piece. Read only, nothing is sent.
+{% endcomment %}{% for notice in unpriced_notices %}
+  <div class="alert alert-warning alert--warning" id="unpriced-notice-{{ notice.vendor.public_id }}" data-unpriced-notice>
+    <div class="alert__content">
+      <p class="alert__title alert-heading fw-bold mb-1">{% blocktranslate count counter=notice.count with vendor=notice.vendor.display_name %}{{ vendor }}: {{ counter }} product cannot be priced for consumers and cannot be bought online.{% plural %}{{ vendor }}: {{ counter }} products cannot be priced for consumers and cannot be bought online.{% endblocktranslate %}</p>
+      <ul>
+        {% for reason in notice.reasons %}<li data-reason="{{ reason.key }}">{{ reason.text }}{% if reason.url %} <a href="{{ reason.url }}">{% translate "Fix this" %}</a>{% endif %}</li>{% endfor %}
+      </ul>
+      {% if notice.skus %}<p class="mb-0">{% translate "Products" %}: {{ notice.skus|join:", " }}{% if notice.count > notice.skus|length %}, …{% endif %}</p>{% endif %}
+    </div>
+  </div>
+{% endfor %}
