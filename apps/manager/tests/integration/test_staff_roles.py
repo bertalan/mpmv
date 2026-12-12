@@ -24,6 +24,7 @@ from apps.core.models import AuditLog, OutboxEmail
 from apps.manager import roles, staff_roles
 from apps.manager.role_groups import sync_role_groups, user_roles
 from apps.vendors.tests.factories import VendorMemberFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 CTX = AuditContext(actor_label="staff:test", source=AuditLog.Source.ADMIN)
@@ -356,13 +357,19 @@ def test_an_unknown_email_or_role_changes_nothing(client: Client) -> None:
     assert AuditLog.objects.filter(action=staff_roles.GRANT_ACTION).count() == 0
 
 
+WARNING = translated(
+    "The one-person-team setting is on: one person may hold incompatible roles, such as "
+    "Finance and payments with Configuration and tax. Every such grant is audited."
+)
+
+
 def test_the_one_person_team_warning_is_permanent_while_the_setting_is_on(
     client: Client, settings: object
 ) -> None:
     login(client, staff("owner"))
-    assert "one-person-team" not in client.get(URL).text.lower()
+    assert WARNING not in client.get(URL).text
     settings.FEATURE_FLAGS = {"one_person_team": True}  # type: ignore[attr-defined]
-    assert "one-person-team" in client.get(URL).text.lower()
+    assert WARNING in client.get(URL).text
 
 
 def test_the_audit_entry_of_a_grant_carries_no_email_address(client: Client) -> None:

@@ -14,6 +14,7 @@ from apps.core.models import AuditLog
 from apps.core.tests.factories import PlatformOperatorFactory
 from apps.vendors.models import Vendor, VendorClosure
 from apps.vendors.tests.factories import VendorClosureFactory, VendorMemberFactory
+from tests.i18n import translated
 
 from .conftest import PICKER, SHOP
 
@@ -62,7 +63,7 @@ def test_a_backwards_range_shows_the_translated_message_and_stores_nothing(
     _login(client, owner, vendor)
     response = client.post(URL, _data(end_date=str(START - dt.timedelta(days=1))))
     assert response.status_code == 200
-    assert b"The end date cannot be before the start date." in response.content
+    assert translated("The end date cannot be before the start date.").encode() in response.content
     assert not VendorClosure.objects.exists()
 
 
@@ -74,7 +75,7 @@ def test_a_yearly_range_on_29_february_is_refused(
         URL, _data(start_date="2028-02-29", end_date="2028-03-05", repeats_yearly="on")
     )
     assert response.status_code == 200
-    assert b"29 February" in response.content
+    assert translated("A yearly range cannot start on 29 February.").encode() in response.content
     assert not VendorClosure.objects.exists()
 
 

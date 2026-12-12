@@ -20,6 +20,7 @@ from apps.manager.spaces import Space
 from apps.manager.vendor_choice import SESSION_KEY
 from apps.vendors.models import Vendor, VendorMember
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
+from tests.i18n import translated
 
 from . import views
 from .conftest import PICKER, PLATFORM, SHOP, sample_paths
@@ -29,8 +30,14 @@ pytestmark = pytest.mark.django_db
 LIST = "/manager/shop/test-members/"
 # Test-only paths that name no valid shop section: the gate answers 404 before any vendor check.
 NOT_SECTIONS = ("test-no-section", "test-wrong-space", "test-unknown-section")
-CLOSED_TEXT = "This vendor is closed"
-REOPEN_TEXT = "reopen"
+CLOSED_MSGID = "This vendor is closed, so its shop pages are no longer available."
+REOPEN_MSGID = (
+    "To ask to reopen it, write to the platform staff. Staff reopen a closed vendor after a "
+    "review; it then goes through onboarding again, including the acceptance of the contract "
+    "in force."
+)
+CLOSED_TEXT = translated(CLOSED_MSGID)
+REOPEN_TEXT = translated(REOPEN_MSGID)
 
 
 @pytest.fixture(autouse=True)
