@@ -1,0 +1,99 @@
+# Scheduled updates for the pins Dependabot does not cover (OPS.15, owner decision Q-82): container
+# images outside the Containerfile (Quadlet units, CI service images, `make db`) by tag and digest,
+# and the pre-commit hook revisions. One PR per image, one for pre-commit. Same day as Dependabot.
+# Docs: docs/dev/dependency-updates.md. The tool is tools/update_pins.py.
+# No token beyond GITHUB_TOKEN (owner decision, option B): the PRs it opens start no CI by
+# themselves (close and reopen them by hand), and pins inside .github/workflows/ are never
+# rewritten (GITHUB_TOKEN cannot push workflow files): the discover job lists them in its summary.
+name: Update pins
+on:
+  schedule:
+    - cron: "30 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: update-pins
+  cancel-in-progress: false
+jobs:
+  discover:
+    name: Discover images
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: list
+        run: echo "images=$(python3 tools/update_pins.py list | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')" >> "$GITHUB_OUTPUT"
+      - name: List the pins to bump by hand
+        run: |
+          {
+            echo "### Image pins in workflow files: bump by hand"
+            echo
+            python3 tools/update_pins.py manual | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  images:
+    name: Image ${{ matrix.image }}
+    needs: discover
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.discover.outputs.images) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Bump tag and digest
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: python3 tools/update_pins.py bump "$IMAGE"
+      - name: Open the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          [ -n "$(git status --porcelain)" ] || { echo "up to date"; exit 0; }
+          slug=$(echo "$IMAGE" | tr '/.:' '---')
+          branch="ops-15/pin-$slug-$(date -u +%Y%m%d)"
+          title="OPS.15: bump $IMAGE tag and digest"
+          if [ -n "$(gh pr list --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
+            echo "a PR for $IMAGE is already open"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "$title"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "$title" --label dependencies --label docker \
+            --body "Automated by .github/workflows/update-pins.yml (OPS.15). The tag and the digest are bumped together; review like any Dependabot image PR. CI does not start by itself: close and reopen this PR (docs/dev/dependency-updates.md)."
+
+  pre-commit:
+    name: Pre-commit hooks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - name: Autoupdate hook revisions
+        run: uvx pre-commit autoupdate
+      - name: Open the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -n "$(git status --porcelain)" ] || { echo "up to date"; exit 0; }
+          title="OPS.15: bump pre-commit hook revisions"
+          if [ -n "$(gh pr list --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
+            echo "a PR is already open"; exit 0
+          fi
+          branch="ops-15/pre-commit-$(date -u +%Y%m%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "$title"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "$title" --label dependencies \
+            --body "Automated by .github/workflows/update-pins.yml (OPS.15): pre-commit autoupdate. CI does not start by itself: close and reopen this PR (docs/dev/dependency-updates.md)."
