@@ -22,6 +22,12 @@ pytestmark = pytest.mark.django_db
 CTX = AuditContext(actor_label="user:test", source="vendor", ip="127.0.0.1")
 
 
+@pytest.fixture(autouse=True)
+def _acts_recorded(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about the key and the provider; the two-act gate is in test_provider_acts."""
+    monkeypatch.setattr(svc, "acts_recorded", lambda vendor: True)
+
+
 def owner_of(vendor: Vendor) -> User:
     return VendorMemberFactory.create(vendor=vendor, role="owner").user
 

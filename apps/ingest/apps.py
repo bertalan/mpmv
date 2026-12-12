@@ -21,6 +21,7 @@ class IngestConfig(AppConfig):
         "mappingtable",
         "enrichmentversion",
         "vendoraiprovider",
+        "vendoraiprovideract",
     )
     unaudited_models = {
         "sourceitem": "staging row rebuilt from the supplier feed on every run",

@@ -2903,9 +2903,17 @@ msgstr "Elija imágenes de su propia biblioteca de imágenes."
 msgid "Choose it when the prices use a separator that is easy to misread."
 msgstr "Elíjalo cuando los precios usen un separador fácil de malinterpretar."
 
+#: apps/ingest/provider_services.py
+msgid "Choose one of the listed acts."
+msgstr "Elija uno de los actos indicados."
+
 #: apps/ingest/onboarding.py
 msgid "Choose one of the listed adapters."
 msgstr "Elija uno de los adaptadores de la lista."
+
+#: apps/ingest/provider_services.py
+msgid "Choose one of the listed languages."
+msgstr "Elija uno de los idiomas indicados."
 
 #: apps/ingest/provider_services.py
 msgid "Choose one of the listed providers."
@@ -12676,6 +12684,10 @@ msgstr ""
 "artículos se liberan y el pedido puede cancelarse."
 
 #: apps/ingest/models.py
+msgid "The key of the text the act refers to."
+msgstr "La clave del texto al que se refiere el acto."
+
+#: apps/ingest/models.py
 msgid ""
 "The kind of catalogue object this term stands for. Leave it empty when the term stands for a plain"
 " value."
@@ -12690,6 +12702,10 @@ msgstr "El idioma %(language)s no se puede activar: sus traducciones aún no se 
 #: apps/seo/feed_pairs.py
 msgid "The language %(language)s is not a language of this site."
 msgstr "El idioma %(language)s no es un idioma de este sitio."
+
+#: apps/ingest/models.py
+msgid "The language in which the text was shown to the vendor."
+msgstr "El idioma en el que se mostró el texto al vendedor."
 
 #: apps/vendors/models.py
 msgid ""
@@ -14288,6 +14304,11 @@ msgstr ""
 "El grupo de categorías o etiquetas al que pertenece esta, por ejemplo «temporada». Obligatorio. No"
 " se puede cambiar después."
 
+#: apps/ingest/models.py
+msgid "The SHA-256 of the exact texts shown, to detect an edit without a new version."
+msgstr ""
+"El hash SHA-256 de los textos exactos mostrados, para detectar una modificación sin nueva versión."
+
 #: apps/manager/templates/manager/shop/sales_terms.html
 msgid ""
 "The shipping method %(key)s (%(zone)s) is for goods that cannot be returned by post and has no "
@@ -14797,6 +14818,10 @@ msgstr "El límite de uso debe ser superior a 0."
 msgid "The usage limit per customer must be above 0."
 msgstr "El límite de uso por cliente debe ser superior a 0."
 
+#: apps/ingest/models.py
+msgid "The user that recorded the act."
+msgstr "El usuario que registró el acto."
+
 #: apps/cms/blocks.py
 msgid ""
 "The value that means 'done'. Leave 100 to show the value as a percentage; any other number shows "
@@ -14887,6 +14912,10 @@ msgstr "El vendedor que ofrece esta forma de envío."
 #: apps/ingest/models.py
 msgid "The vendor that owns the item."
 msgstr "El vendedor propietario del artículo."
+
+#: apps/ingest/models.py
+msgid "The vendor that recorded the act."
+msgstr "El vendedor que registró el acto."
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -14991,6 +15020,10 @@ msgstr "El número de versión de esta política para este vendedor: 1, 2, 3 y a
 #: apps/ingest/models.py
 msgid "The version of the instructions the model was given."
 msgstr "La versión de las instrucciones dadas al modelo."
+
+#: apps/ingest/models.py
+msgid "The version of the legal text the vendor saw."
+msgstr "La versión del texto legal que vio el vendedor."
 
 #: apps/vendors/models.py
 msgid "The version of the seller's sales terms that is in force."
@@ -15797,6 +15830,14 @@ msgid ""
 msgstr ""
 "Esta ventana cubre solo las acciones sensibles de esta tienda que confirma su titular. Nunca cubre"
 " otra tienda."
+
+#: apps/ingest/provider_services.py
+msgid ""
+"This wording is not approved yet. Read the Italian text, which prevails, and confirm that you "
+"acknowledge it."
+msgstr ""
+"Esta redacción aún no está aprobada. Lea el texto italiano, que prevalece, y confirme que se da "
+"por enterado."
 
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "Threshold"
@@ -17416,6 +17457,10 @@ msgid "When that state was read."
 msgstr "Cuándo se leyó ese estado."
 
 #: apps/ingest/models.py
+msgid "When the act was recorded."
+msgstr "Cuándo se registró el acto."
+
+#: apps/ingest/models.py
 msgid "When the case was decided."
 msgstr "Cuándo se decidió el caso."
 
@@ -17731,6 +17776,14 @@ msgstr ""
 msgid "Whether the text was accepted, outside the policy or not in the right shape."
 msgstr "Si el texto fue aceptado, está fuera de las reglas o no tiene la forma correcta."
 
+#: apps/ingest/models.py
+msgid ""
+"Whether the vendor acknowledged that the Italian text prevails (needed when it was shown a "
+"language that is not approved yet)."
+msgstr ""
+"Si el vendedor se ha dado por enterado de que prevalece el texto italiano (necesario cuando se le "
+"mostró un idioma aún no aprobado)."
+
 #: apps/core/models.py
 msgid ""
 "Whether VAT is added to the platform's commissions and fees. Ask your accountant if you are not "
@@ -17773,6 +17826,10 @@ msgstr ""
 #: apps/ingest/models.py
 msgid "Which model of the provider wrote it."
 msgstr "Qué modelo del proveedor lo escribió."
+
+#: apps/ingest/models.py
+msgid "Which of the two acts."
+msgstr "Cuál de los dos actos."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -18607,6 +18664,14 @@ msgid ""
 msgstr ""
 "Su propio proveedor de IA no tiene clave, por lo que no se escribió ningún texto con IA. "
 "Introduzca una clave en la página del proveedor de IA."
+
+#: apps/ingest/provider_services.py
+msgid ""
+"Your own AI provider is not active yet. Accept the vendor terms for it and approve its limitation "
+"of liability on the AI provider page."
+msgstr ""
+"Su propio proveedor de IA aún no está activo. Acepte para él las condiciones del vendedor y "
+"apruebe su limitación de responsabilidad en la página del proveedor de IA."
 
 #: apps/catalog/models.py
 msgid ""
