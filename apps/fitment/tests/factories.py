@@ -29,6 +29,7 @@ from apps.fitment.models import (
     GarageProfile,
     ProductFitment,
     ProductFitmentState,
+    StagedFitment,
 )
 from apps.vendors.tests.factories import VendorFactory
 
@@ -182,3 +183,16 @@ class GarageProfileFactory(DjangoModelFactory[GarageProfile]):
     node = factory.SubFactory(FitmentNodeFactory)
     name = factory.Sequence(lambda n: f"Profile {n}")
     is_active = False
+
+
+class StagedFitmentFactory(DjangoModelFactory[StagedFitment]):
+    class Meta:
+        model = StagedFitment
+
+    vendor = factory.SubFactory(VendorFactory)
+    batch = factory.Faker("uuid4", cast_to=None)
+    line = factory.Sequence(lambda n: n + 2)
+    sku = factory.Sequence(lambda n: f"SKU-{n:05d}")
+    load_mode = "replace"
+    declared_mode = "specific"
+    status = StagedFitment.Status.READY

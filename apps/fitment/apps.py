@@ -62,4 +62,6 @@ class FitmentConfig(AppConfig):
         "fitmentnodetranslation": "a node's name per language: audited as `fitment.node.updated`",
         "fitmentnote": "short operator-defined reasons, no sensitive data; part 2 adds its pages",
         "fitmentnotetranslation": "the text of a note under the translation workflow",
+        "stagedfitment": "a parsed upload waiting to be applied: the apply is audited "
+        "(`fitment.csv.applied` and each product's `fitment.product.fitment_set`)",
     }

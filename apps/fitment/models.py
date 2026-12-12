@@ -526,6 +526,59 @@ class FitmentNodeProposal(BaseModel):
         return f"{self.vendor_id}: {self.node_id}"
 
 
+class StagedStatus(models.TextChoices):
+    READY = "ready", _("Ready to apply")
+    UNMATCHED = "unmatched", _("Needs review")
+    APPLIED = "applied", _("Applied")
+    REFUSED = "refused", _("Refused")
+
+
+class StagedFitment(BaseModel):
+    """One row of an uploaded fitment CSV, matched and waiting to be applied (FIT.4, spec 17).
+
+    Written only by `csv_import.stage_csv`, and changed only by `csv_import.apply_staged`. A row
+    whose SKU or level names match nothing is kept as `unmatched` with its reason, so a person
+    can fix the data and upload again; nothing reaches `ProductFitment` until the batch is applied.
+    """
+
+    Status = StagedStatus
+
+    vendor_scope: ClassVar[str] = "vendor"
+    objects = VendorScopedManager()
+
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name="staged_fitments")
+    batch = models.UUIDField(db_index=True, help_text=_("One upload."))
+    line = models.PositiveIntegerField(help_text=_("The line of the file."))
+    sku = models.CharField(max_length=255)
+    product = models.ForeignKey(
+        Product, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    load_mode = models.CharField(max_length=16)
+    declared_mode = models.CharField(max_length=16)
+    names = models.JSONField(default=list, help_text=_("The node names, top level first."))
+    node = models.ForeignKey(
+        FitmentNode, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    year_from = models.SmallIntegerField(null=True, blank=True)
+    year_to = models.SmallIntegerField(null=True, blank=True)
+    is_exclusion = models.BooleanField(default=False)
+    status = models.CharField(max_length=16, choices=StagedStatus.choices, db_index=True)
+    reason = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["batch", "line"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(fields=["batch", "line"], name="fitment_staged_batch_line"),
+            models.CheckConstraint(
+                condition=models.Q(status__in=[s.value for s in StagedStatus]),
+                name="fitment_staged_status_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.sku} (line {self.line})"
+
+
 class GarageProfile(BaseModel):
     """A saved item of a customer's account garage (FIT.5, spec 17 §17.4.1).
 
