@@ -201,6 +201,15 @@ it needs the session). Signed-in users and the Manager keep the CSRF POST to `sw
 which also stores the preference. Other forms on a page (for example the consent banner, a search
 or newsletter form) still carry their own token and still keep that page out of the cache.
 
+## Commission rules
+
+The `commission_terms` block (CMS.19) reads the platform's default `CommissionRule` on each request.
+`apps.vendors.apps` registers `purge_on_change(CommissionRule)` (a new, closed or deleted rule drops
+the cache) and `register_boundary(versioned_boundary(CommissionRule))` (a rule that starts or ends
+at a clock time with no write caps the lifetime of a stored page at that moment). All scopes are
+covered, not only the default: coarse but safe. Tests:
+`apps/seo/tests/integration/test_page_cache_commission.py`.
+
 ## Not here yet
 
 The cache is **not switched on** in production settings. Gates before switch-on (#1170): a real
