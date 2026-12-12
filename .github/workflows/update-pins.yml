@@ -2,6 +2,9 @@
 # images outside the Containerfile (Quadlet units, CI service images, `make db`) by tag and digest,
 # and the pre-commit hook revisions. One PR per image, one for pre-commit. Same day as Dependabot.
 # Docs: docs/dev/dependency-updates.md. The tool is tools/update_pins.py.
+# No token beyond GITHUB_TOKEN (owner decision, option B): the PRs it opens start no CI by
+# themselves (close and reopen them by hand), and pins inside .github/workflows/ are never
+# rewritten (GITHUB_TOKEN cannot push workflow files): the discover job lists them in its summary.
 name: Update pins
 on:
   schedule:
@@ -17,12 +20,21 @@ jobs:
   discover:
     name: Discover images
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     outputs:
       images: ${{ steps.list.outputs.images }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - id: list
         run: echo "images=$(python3 tools/update_pins.py list | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')" >> "$GITHUB_OUTPUT"
+      - name: List the pins to bump by hand
+        run: |
+          {
+            echo "### Image pins in workflow files: bump by hand"
+            echo
+            python3 tools/update_pins.py manual | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   images:
     name: Image ${{ matrix.image }}
@@ -35,7 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Bump tag and digest
-        run: python3 tools/update_pins.py bump "${{ matrix.image }}"
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: python3 tools/update_pins.py bump "$IMAGE"
       - name: Open the PR
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,7 +69,7 @@ jobs:
           git commit -am "$title"
           git push origin "$branch"
           gh pr create --base main --head "$branch" --title "$title" --label dependencies --label docker \
-            --body "Automated by .github/workflows/update-pins.yml (OPS.15). The tag and the digest are bumped together; review like any Dependabot image PR (docs/dev/dependency-updates.md)."
+            --body "Automated by .github/workflows/update-pins.yml (OPS.15). The tag and the digest are bumped together; review like any Dependabot image PR. CI does not start by itself: close and reopen this PR (docs/dev/dependency-updates.md)."
 
   pre-commit:
     name: Pre-commit hooks
@@ -82,4 +96,4 @@ jobs:
           git commit -am "$title"
           git push origin "$branch"
           gh pr create --base main --head "$branch" --title "$title" --label dependencies \
-            --body "Automated by .github/workflows/update-pins.yml (OPS.15): pre-commit autoupdate."
+            --body "Automated by .github/workflows/update-pins.yml (OPS.15): pre-commit autoupdate. CI does not start by itself: close and reopen this PR (docs/dev/dependency-updates.md)."

@@ -70,6 +70,16 @@ def test_workflow_permissions_triggers_and_pinned_actions() -> None:
     assert "update_pins.py" in text
 
 
+def test_workflow_uses_github_token_only_and_lists_manual_pins() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "secrets." not in text
+    assert "update_pins.py manual" in text
+    assert "GITHUB_STEP_SUMMARY" in text
+    assert "${{ matrix.image }}" not in "".join(
+        line for line in text.splitlines() if "run:" in line
+    )
+
+
 def test_guide_lists_no_manual_bumps() -> None:
     text = GUIDE.read_text(encoding="utf-8")
     assert "still bumped by hand" not in text
