@@ -189,3 +189,14 @@ def test_plain_cells_are_left_alone() -> None:
     text, row = _round_trip("A-100", ("Make One",))
     assert text.splitlines()[1].startswith("A-100;specific;Make One;")
     assert row.sku == "A-100"
+
+
+@pytest.mark.parametrize("lead", ["\t", "\r"])
+def test_tab_and_carriage_return_leading_cells_are_neutralised(lead: str) -> None:
+    import csv
+    import io
+
+    text = csv_engine.render_csv([CsvRow(0, f"{lead}x", "specific", (f"{lead}Make",))], CODES)
+    cells = next(iter(list(csv.reader(io.StringIO(text), delimiter=";"))[1:]))
+    assert cells[0] == "'" + f"{lead}x"
+    assert cells[2] == "'" + f"{lead}Make"
