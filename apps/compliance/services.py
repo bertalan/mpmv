@@ -2212,6 +2212,22 @@ def vendor_data_chunks(vendor: Vendor, *, ctx: AuditContext) -> Iterator[str]:
 CLAUSES_NOTE: Final = "CMP.5 clauses (a) to (h): payment discharge, Stripe, set-off, refund fee"
 
 
+def _live_terms_languages(configured: Iterable[str]) -> list[str]:
+    """The configured languages whose clause wording counsel approved (`REVIEWED_LANGUAGES`).
+    A drafted but unreviewed language (German now) is neither published nor required."""
+    site = set(configured)
+    return [
+        code
+        for code in terms_clauses.LANGUAGES
+        if code in terms_clauses.REVIEWED_LANGUAGES and code in site
+    ]
+
+
+def _wording(language: str) -> str:
+    """The wording used for `language`: its own once reviewed, else the English one."""
+    return language if language in terms_clauses.REVIEWED_LANGUAGES else "en"
+
+
 def publish_vendor_terms(
     *, valid_from: dt.datetime, ctx: AuditContext, dry_run: bool = False
 ) -> ChangeSet:
@@ -2239,7 +2255,7 @@ def publish_vendor_terms(
         }
         # Only configured languages can hold a text (`full_clean` rejects the others).
         configured = configured_languages()
-        drafted = [code for code in terms_clauses.LANGUAGES if code in configured]
+        drafted = _live_terms_languages(configured)
         kept = sorted(code for code in set(carried) - set(drafted) if code in configured)
         for language in (*drafted, *kept):
             old = carried.get(language)
@@ -2247,7 +2263,7 @@ def publish_vendor_terms(
             # Every language ends with the clause block; one without drafted wording gets the
             # English block (`vendor_terms_problems` reports it as untranslated).
             body = terms_clauses.with_clauses(
-                terms_clauses.VENDOR, language, old.body if old else ""
+                terms_clauses.VENDOR, _wording(language), old.body if old else ""
             )
             row = VendorContractTranslation(
                 contract=contract, language=language, title=title, body=body, status=published
@@ -2257,13 +2273,17 @@ def publish_vendor_terms(
     return changes
 
 
-_VENDOR_TERMS_TITLES: Final = {"en": "Vendor terms", "it": "Condizioni per i venditori"}
+_VENDOR_TERMS_TITLES: Final = {
+    "en": "Vendor terms",
+    "it": "Condizioni per i venditori",
+    "de": "Bedingungen für Verkäufer",
+}
 
 
 def vendor_terms_problems(contract: VendorContract | None = None) -> list[str]:
     """What is missing in the vendor contract version in force: a message per language and
     missing clause letter, plus one when no version is in force. Languages checked are the ones
-    with a drafted wording, the site languages and the languages the version has a published
+    with a reviewed wording, the site languages and the languages the version has a published
     text in. Only published texts count; a site language without one reports
     `vendor_terms_text_missing:<language>`."""
     contract = contract or current_contract()
@@ -2275,18 +2295,20 @@ def vendor_terms_problems(contract: VendorContract | None = None) -> list[str]:
         for text in contract.translations.filter(status=VendorContractTranslation.Status.PUBLISHED)
     }
     site = configured_languages()
-    drafted = [code for code in terms_clauses.LANGUAGES if code in site]
+    drafted = _live_terms_languages(site)
     for language in dict.fromkeys((*drafted, *site, *sorted(texts))):
         text = texts.get(language)
-        if text is None and language not in terms_clauses.LANGUAGES:
+        if text is None and language not in drafted:
             problems.append(f"vendor_terms_text_missing:{language}")
             continue
-        if text is not None and language not in terms_clauses.LANGUAGES:
+        if text is not None and language not in drafted:
             problems.append(f"vendor_terms_clauses_untranslated:{language}")
         body = text.body if text else ""
         problems += [
             f"vendor_terms_clause_missing:{language}:{letter}"
-            for letter in terms_clauses.missing_clauses(terms_clauses.VENDOR, body, language)
+            for letter in terms_clauses.missing_clauses(
+                terms_clauses.VENDOR, body, _wording(language)
+            )
         ]
     return problems
 
@@ -2299,14 +2321,16 @@ def customer_terms_problems(languages: Iterable[str] | None = None) -> list[str]
     """
     problems: list[str] = []
     configured = configured_languages()
-    for language in languages or [c for c in terms_clauses.LANGUAGES if c in configured]:
+    for language in languages or _live_terms_languages(configured):
         text = legal_page_plain_text("terms", language)
         if text is None:
             problems.append(f"customer_terms_missing:{language}")
             continue
         problems += [
             f"customer_terms_clause_missing:{language}:{letter}"
-            for letter in terms_clauses.missing_clauses(terms_clauses.CUSTOMER, text, language)
+            for letter in terms_clauses.missing_clauses(
+                terms_clauses.CUSTOMER, text, _wording(language)
+            )
         ]
     return problems
 
