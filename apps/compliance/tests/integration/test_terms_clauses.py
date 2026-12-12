@@ -140,14 +140,19 @@ def test_a_published_foreign_text_is_kept_and_a_draft_is_never_published() -> No
     assert de.body.startswith("Alte Texte.")
     assert terms_clauses.missing_clauses(terms_clauses.VENDOR, de.body, "en") == []
     assert "EUR 2.00" in de.body  # the English block
+    italian = contract.translations.filter(language="it").first()
+    if italian is not None and primary_language() != "it":
+        assert "Bozza segreta" not in italian.body
+        assert italian.title == "Condizioni per i venditori"
     if draft:
         draft_text = contract.translations.filter(language=draft).first()
         assert draft_text is None or "Bozza segreta" not in draft_text.body
     assert not contract.translations.exclude(status="published").exists()
     problems = services.vendor_terms_problems(contract)
     assert f"vendor_terms_clauses_untranslated:{foreign}" in problems
+    published = set(contract.translations.values_list("language", flat=True))
     for code in configured_languages():
-        if code not in (*terms_clauses.LANGUAGES, foreign):  # drafts are not required
+        if code not in published:  # a draft language has no live text, so it is missing
             assert f"vendor_terms_text_missing:{code}" in problems
 
 
@@ -160,7 +165,7 @@ def test_only_configured_languages_with_a_drafted_wording_are_published() -> Non
     assert services.vendor_terms_problems(contract) == [
         f"vendor_terms_text_missing:{code}"
         for code in configured_languages()
-        if code not in published and code not in terms_clauses.LANGUAGES  # drafts: not required
+        if code not in published  # a draft language has no live text either
     ]
 
 
@@ -308,10 +313,12 @@ def test_german_is_drafted_but_not_published_until_counsel_approves_it() -> None
     assert "de" not in {code for code in services._live_terms_languages(configured_languages())}
 
 
-def test_an_unreviewed_draft_language_is_never_reported_as_missing() -> None:
+def test_a_configured_draft_language_still_reports_its_missing_vendor_text() -> None:
+    if "de" not in configured_languages():
+        pytest.skip("needs German configured (MPMV_LANGUAGES=it,de)")
     contract = publish()
-    assert not any(":de" in problem for problem in services.vendor_terms_problems(contract))
-    assert not any(":de" in problem for problem in services.customer_terms_problems())
+    assert "vendor_terms_text_missing:de" in services.vendor_terms_problems(contract)
+    assert not any(":de:" in problem for problem in services.vendor_terms_problems(contract))
 
 
 def test_adding_german_to_the_reviewed_languages_publishes_and_requires_it(

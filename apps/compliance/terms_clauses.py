@@ -304,19 +304,31 @@ def clauses_for(kind: str) -> tuple[Clause, ...]:
     return tuple(clause for clause in CLAUSES if clause.kind == kind)
 
 
-def clause_block(kind: str, language: str) -> str:
-    """The clauses of `kind` in `language` (English when it has no wording), numbered (a), (b)..."""
-    code = language if language in LANGUAGES else "en"
+def _wording_code(language: str, allow_draft: bool) -> str:
+    """The wording to use: English unless `language` is reviewed (or a draft is asked for)."""
+    allowed = LANGUAGES if allow_draft else REVIEWED_LANGUAGES
+    return language if language in allowed else "en"
+
+
+def clause_block(kind: str, language: str, *, allow_draft: bool = False) -> str:
+    """The clauses of `kind` in `language`, numbered (a), (b)...
+
+    English when `language` has no reviewed wording; `allow_draft` (tests, counsel review copies)
+    lets an unreviewed draft through, so a caller cannot publish it by mistake.
+    """
+    code = _wording_code(language, allow_draft)
     lines = [BLOCK_MARKER]
     for clause in clauses_for(kind):
         lines.append(f"({clause.letter}) {clause.headings[code]}\n{clause.texts[code]}")
     return "\n\n".join(lines)
 
 
-def with_clauses(kind: str, language: str, previous_body: str = "") -> str:
+def with_clauses(
+    kind: str, language: str, previous_body: str = "", *, allow_draft: bool = False
+) -> str:
     """`previous_body` without an older clause block, then the current block."""
     head = previous_body.split(BLOCK_MARKER, 1)[0].rstrip()
-    block = clause_block(kind, language)
+    block = clause_block(kind, language, allow_draft=allow_draft)
     return f"{head}\n\n{block}" if head else block
 
 
@@ -324,13 +336,16 @@ def _squash(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def missing_clauses(kind: str, text: str, language: str, *, only: Iterable[str] = ()) -> list[str]:
+def missing_clauses(
+    kind: str, text: str, language: str, *, only: Iterable[str] = (), allow_draft: bool = False
+) -> list[str]:
     """The letters of the clauses of `kind` whose wording in `language` is not in `text`.
 
     Whitespace and line breaks do not matter; the words do (a clause with changed words is
-    missing). A language without a drafted wording is checked against the English one.
+    missing). A language without a reviewed wording is checked against the English one, unless
+    `allow_draft` is set.
     """
-    code = language if language in LANGUAGES else "en"
+    code = _wording_code(language, allow_draft)
     wanted = set(only)
     haystack = _squash(text)
     return [

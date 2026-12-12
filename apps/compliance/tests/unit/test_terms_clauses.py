@@ -132,8 +132,16 @@ def test_the_german_texts_are_formal_not_informal() -> None:
 
 
 def test_the_german_block_is_checked_against_the_german_wording() -> None:
-    block = tc.clause_block(tc.VENDOR, "de")
+    block = tc.clause_block(tc.VENDOR, "de", allow_draft=True)
     assert "Erstattungsgebühr" in block
-    assert tc.missing_clauses(tc.VENDOR, block, "de") == []
+    assert tc.missing_clauses(tc.VENDOR, block, "de", allow_draft=True) == []
     english = tc.clause_block(tc.VENDOR, "en")
-    assert tc.missing_clauses(tc.VENDOR, english, "de") == list("defghi")
+    assert tc.missing_clauses(tc.VENDOR, english, "de", allow_draft=True) == list("defghi")
+
+
+def test_the_helpers_never_use_an_unreviewed_language_unless_a_draft_is_asked_for() -> None:
+    assert tc.clause_block(tc.VENDOR, "de") == tc.clause_block(tc.VENDOR, "en")
+    assert tc.clause_block(tc.VENDOR, "de") != tc.clause_block(tc.VENDOR, "de", allow_draft=True)
+    assert tc.with_clauses(tc.VENDOR, "de") == tc.with_clauses(tc.VENDOR, "en")
+    english = tc.clause_block(tc.VENDOR, "en")
+    assert tc.missing_clauses(tc.VENDOR, english, "de") == []

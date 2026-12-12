@@ -2298,8 +2298,6 @@ def vendor_terms_problems(contract: VendorContract | None = None) -> list[str]:
     drafted = _live_terms_languages(site)
     for language in dict.fromkeys((*drafted, *site, *sorted(texts))):
         text = texts.get(language)
-        if text is None and language in terms_clauses.LANGUAGES and language not in drafted:
-            continue  # a draft awaiting counsel is not required
         if text is None and language not in drafted:
             problems.append(f"vendor_terms_text_missing:{language}")
             continue
