@@ -447,6 +447,9 @@ def test_every_model_pointing_at_the_user_has_an_export_and_erasure_decision() -
         "reference, not the customer's data",
         "fitment.garageprofile": "the account garage (FIT.5 3/3): exported (name, vehicle path, "
         "year, flag, last use) and deleted on erasure; the 24-month cleanup deletes it too",
+        "trust.productreview": "CMS.6: exported as `product_reviews`; on erasure the review stays "
+        "as 'Verified customer' with the reviewer detached (spec 16 section 16.9, Q-T8); the "
+        "'also delete my reviews' box is TRU.5",
         "vendors.returnpolicyversion": "staff reviewer reference (SET_NULL on erasure), not the "
         "customer's data; the record stays (VEN.40)",
     }
@@ -526,3 +529,21 @@ def test_erasure_also_empties_the_stored_message_of_every_row() -> None:
     gdpr._erase_outbox("gone@example.com", "erased@anonymised.invalid")
     mail.refresh_from_db()
     assert (mail.subject, mail.text_body, mail.html_body, mail.context) == ("", "", "", "")
+
+
+def test_reviews_are_exported_and_detached_but_kept_on_erasure() -> None:
+    """CMS.6 (spec 16 section 16.9): the account's reviews are in the export; on erasure the
+    review stays as 'Verified customer', no longer linked to the account."""
+    from apps.trust.models import ProductReview
+    from apps.trust.tests.factories import ProductReviewFactory
+
+    user = UserFactory.create()
+    review = ProductReviewFactory.create(reviewer=user, body="Fits well and arrived on time.")
+    other = ProductReviewFactory.create()
+    exported = gdpr.export_customer_data(user, ctx=CTX)["product_reviews"]
+    assert [row["body"] for row in exported] == ["Fits well and arrived on time."]
+    gdpr.anonymise_customer(user, ctx=CTX)
+    review = ProductReview.objects.get(pk=review.pk)
+    assert review.reviewer is None
+    assert review.body == "Fits well and arrived on time."
+    assert ProductReview.objects.get(pk=other.pk).reviewer == other.reviewer
