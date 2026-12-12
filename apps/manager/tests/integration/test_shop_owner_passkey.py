@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from django.test import Client, RequestFactory
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.accounts import levels
 from apps.accounts.models import User
@@ -24,6 +25,7 @@ from apps.payments.models import ConnectedAccount
 from apps.payments.tests.fake_stripe import FakeStripeClient
 from apps.vendors.models import SalesTermsVersion, Vendor
 from apps.vendors.tests.factories import VendorMemberFactory
+from tests.i18n import translated
 
 from .conftest import PICKER, SHOP
 
@@ -105,6 +107,17 @@ def _actions(name: str) -> list[AuditLog]:
 # --- "Do it once" on the payout account (critical)
 
 
+SHOP_WINDOW = (
+    "This window covers only the sensitive actions of this shop that its owner confirms. "
+    "It never covers another shop."
+)
+ROLE_REFUSAL = "Your role may not open a passkey window or do this once. Ask a platform owner."
+NO_PASSKEY = (
+    'Your account has no passkey yet. <a href="%(overview_url)s">Add a passkey</a> to be able to '
+    "confirm this."
+)
+
+
 def test_the_owner_is_offered_do_it_once_and_a_window_for_the_payout_account(
     client: Client, owner: User
 ) -> None:
@@ -113,10 +126,10 @@ def test_the_owner_is_offered_do_it_once_and_a_window_for_the_payout_account(
     refused = client.post(PAYMENTS)
     assert refused.status_code == 403
     text = refused.content.decode()
-    assert "Do it once" in text
-    assert "Open passkey window" in text
-    assert "never covers another shop" in text
-    assert "Your role may not open a passkey window" not in text
+    assert translated("Do it once") in text
+    assert translated("Open passkey window") in text
+    assert translated(SHOP_WINDOW) in text
+    assert translated(ROLE_REFUSAL).split(".")[0] not in text
 
 
 def test_the_owner_connects_the_payout_account_once_with_a_passkey(
@@ -197,7 +210,7 @@ def test_a_member_who_is_not_the_owner_is_refused(client: Client, vendor: Vendor
 def test_an_owner_without_a_passkey_is_told_to_add_one(client: Client, owner: User) -> None:
     _login(client, owner)
     text = client.post(PAYMENTS).content.decode()
-    assert "Your account has no passkey yet" in text
+    assert escape(translated(NO_PASSKEY).split("<a")[0]) in text
     assert "Do it once" not in text
 
 

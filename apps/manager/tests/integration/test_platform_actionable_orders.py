@@ -40,6 +40,7 @@ from apps.orders.tests.factories import (
 )
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -145,7 +146,7 @@ def _service_says(sub: VendorOrder) -> str | None:
     except OrdersFrozen:
         return "frozen"
     except amendments.AmendmentRefused as exc:
-        return "withdrawn" if "withdrawn" in str(exc) else "state"
+        return "withdrawn" if str(exc) == str(amendments._withdrawn_refusal()) else "state"
     return None
 
 
@@ -255,7 +256,7 @@ def test_a_blocked_package_stays_listed_with_its_reason(support: Client) -> None
     for sub, label in ((frozen, "Shop frozen"), (withdrawn_, "Withdrawal registered")):
         row = re.search(rf"{sub.order.number}.*?</tr>", text, re.S)
         assert row, f"{sub.order.number} must stay listed"
-        assert f"data-blocked>{label}<" in row.group(0)
+        assert f"data-blocked>{translated(label)}<" in row.group(0)
     row = re.search(rf"{plain.order.number}.*?</tr>", text, re.S)
     assert row
     assert "data-blocked" not in row.group(0)
@@ -298,7 +299,7 @@ def test_oldest_first_with_the_columns_and_a_link_to_the_order_page(support: Cli
     assert f'href="{PLATFORM}{old.public_id}/"' in text
     assert new.vendor.display_name in text
     assert "30.50" in text
-    assert "Pending" in text
+    assert translated("Pending") in text
 
 
 def test_an_open_amendment_is_shown_on_its_row(support: Client) -> None:
@@ -308,10 +309,10 @@ def test_an_open_amendment_is_shown_on_its_row(support: Client) -> None:
     text = listed(support)
     row = re.search(rf"{sub.order.number}.*?</tr>", text, re.S)
     assert row
-    assert "Draft" in row.group(0)
+    assert translated("Draft") in row.group(0)
     other = re.search(rf"{plain.order.number}.*?</tr>", text, re.S)
     assert other
-    assert "Draft" not in other.group(0)
+    assert translated("Draft") not in other.group(0)
     assert OrderAmendment.objects.filter(vendor_order=sub).count() == 1
 
 
@@ -430,8 +431,8 @@ def test_the_order_page_disables_its_forms_with_the_badge(
     else:
         _withdraw(sub)
     text = _order_page(sub, support)
-    assert f"data-blocked>{label}<" in text
-    assert "Changes are disabled." in text
+    assert f"data-blocked>{translated(label)}<" in text
+    assert translated("Changes are disabled.") in text
     assert "<form" in text
     assert text.count('<fieldset class="manager-fieldset" disabled>') >= 2
 
@@ -442,5 +443,5 @@ def test_the_order_page_of_an_actionable_package_has_enabled_forms(support: Clie
     text = _order_page(sub, support)
     assert "data-blocked" not in text
     assert 'class="manager-fieldset" disabled' not in text
-    assert "Compute the change" in text
+    assert translated("Compute the change") in text
     assert "<form" in text
