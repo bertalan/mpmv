@@ -143,3 +143,23 @@ def test_release_workflow_scans_with_pinned_action_and_runs_the_checker() -> Non
     text = (ROOT / ".github" / "workflows" / "release.yml").read_text()
     assert "anchore/scan-action@" in text
     assert "tools/image_scan_check.py" in text
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "exceptions:\n  - just a string\n",
+        "exceptions:\n  - id: [CVE-2099-0001]\n    reason: r\n    expires: 2027-01-15\n",
+        "- id: CVE-2099-0001\n",
+        "exceptions: not a list\n",
+    ],
+)
+def test_malformed_exceptions_fail_with_a_clear_error(
+    tmp_path: Path, content: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exceptions = tmp_path / "ex.yml"
+    exceptions.write_text(content)
+    scan = tmp_path / "scan.json"
+    scan.write_text(json.dumps(report()))
+    assert check.main(["x", str(scan), str(exceptions)], today=TODAY) == 1
+    assert "scan exceptions invalid" in capsys.readouterr().err

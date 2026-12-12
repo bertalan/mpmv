@@ -28,6 +28,8 @@ class ExceptionsError(ValueError):
 
 def load(path: Path) -> list[dict[str, Any]]:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if not isinstance(data, dict):
+        raise ExceptionsError(f"{path}: top level must be a mapping with an `exceptions` key")
     entries = data.get("exceptions") or []
     if not isinstance(entries, list):
         raise ExceptionsError(f"{path}: `exceptions` must be a list")
@@ -35,8 +37,12 @@ def load(path: Path) -> list[dict[str, Any]]:
 
 
 def validate(entries: list[dict[str, Any]], *, today: dt.date) -> None:
-    for entry in entries:
+    for position, entry in enumerate(entries, start=1):
+        if not isinstance(entry, dict):
+            raise ExceptionsError(f"entry {position}: must be a mapping with id, reason, expires")
         label = entry.get("id", "<no id>")
+        if "id" in entry and not isinstance(entry["id"], str):
+            raise ExceptionsError(f"entry {position}: id must be a string")
         for field in REQUIRED:
             value = entry.get(field)
             if value is None or (isinstance(value, str) and not value.strip()):
