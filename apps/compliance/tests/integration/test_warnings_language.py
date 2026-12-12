@@ -15,6 +15,7 @@ from django.template import Context, Template
 from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import translation
+from django.utils.html import escape
 
 from apps.accounts.models import User
 from apps.catalog.selling import sale_blockers
@@ -22,7 +23,8 @@ from apps.catalog.tests.factories import ProductFactory
 from apps.compliance import engine, services
 from apps.compliance.tests.factories import GpsrSafetyTextFactory
 from apps.core.countries import OFFICIAL_LANGUAGES
-from apps.core.i18n import primary_language
+from apps.core.i18n import configured_languages, primary_language
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -80,7 +82,8 @@ def test_the_gaps_tell_which_languages_are_missing_and_which_can_be_added() -> N
     assert GERMAN_ONLY not in gaps
     gap = gaps[FRENCH_ONLY]
     assert gap.languages == ("fr",)
-    assert gap.offered == ("fr",)  # French is a configured language: the vendor can add it
+    # A configured language can be added by the vendor, one the platform does not offer cannot.
+    assert gap.offered == (("fr",) if "fr" in configured_languages() else ())
     unoffered = [g for g in gaps.values() if not g.offered]
     assert unoffered, "countries whose languages the platform does not offer are listed too"
 
@@ -110,7 +113,12 @@ def test_the_notice_explains_the_block_and_links_the_available_warnings() -> Non
         html = _render_notice(product, FRENCH_ONLY)
     assert 'role="status"' in html or 'role="alert"' in html
     assert FRENCH_ONLY in html
-    assert "cannot be shipped" in html
+    blocked = translated(
+        "This product cannot be shipped to %(country)s: its safety warnings are not yet "
+        "available in a language of that country (%(languages)s). It can still be bought for "
+        "delivery to other countries."
+    )
+    assert escape(blocked.split("%(country)s")[0]) in html
     assert 'hreflang="de"' in html
     assert "#product-safety-texts" in html
     with translation.override(primary_language()):

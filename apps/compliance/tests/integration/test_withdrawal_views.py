@@ -12,6 +12,7 @@ from django.core import signing
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.html import escape
 from django.utils.translation import gettext
 
 from apps.accounts.captcha import TOKEN_FIELD
@@ -24,9 +25,12 @@ from apps.core.models import OutboxEmail, Throttle
 from apps.orders.models import Order, VendorOrder
 from apps.orders.tests.integration.test_services import line_input, pay, place, vendor_input
 from apps.vendors.tests.factories import VendorFactory
-from tests.i18n import language_prefix, other_language
+from tests.i18n import language_prefix, other_language, translated
 
 pytestmark = pytest.mark.django_db
+
+NOT_FOUND = escape(translated("We could not find an order with this number and email address."))
+NOTHING_SELECTED = translated("Choose at least one part of the order to withdraw from.")
 
 IP = "203.0.113.9"
 
@@ -154,8 +158,8 @@ def test_a_wrong_email_gets_the_same_answer_as_a_wrong_number(client: Client) ->
         reverse("withdrawal"), {"order_number": "2999-999999", "email": order.email}
     )
     assert wrong_email.status_code == wrong_number.status_code == 200
-    assert wrong_email.content.decode().count("We could not find") == 1
-    assert wrong_number.content.decode().count("We could not find") == 1
+    assert wrong_email.content.decode().count(NOT_FOUND) == 1
+    assert wrong_number.content.decode().count(NOT_FOUND) == 1
 
 
 def test_the_choice_page_is_not_cached_and_hides_the_email(client: Client) -> None:
@@ -213,7 +217,7 @@ def test_confirming_with_nothing_chosen_asks_again(client: Client) -> None:
     html = identify(client, order).content.decode()
     response = confirm(client, html)
     assert response.status_code == 200
-    assert "Choose at least one" in response.content.decode()
+    assert escape(NOTHING_SELECTED) in response.content.decode()
     assert not WithdrawalStatement.objects.exists()
 
 
@@ -315,7 +319,7 @@ def test_wrong_emails_exhaust_only_their_own_bucket_not_the_real_buyers(client: 
     for n in range(withdrawal.ORDER_LOOKUP_RATE_LIMIT + 3):  # many addresses, one wrong email
         _lookup(client, order.number, "guess@example.com", n)
     spent = _lookup(client, order.number, "guess@example.com", 99)
-    assert "We could not find" in spent.content.decode()
+    assert NOT_FOUND in spent.content.decode()
     real = _lookup(client, order.number, order.email, 100)
     assert confirm_label() in real.content.decode().lower()
 
@@ -326,7 +330,7 @@ def test_the_pair_bucket_limits_the_real_pair_too(client: Client) -> None:
         _lookup(client, order.number, order.email, n)
     limited = _lookup(client, order.number, order.email, 50)
     assert limited.status_code == 200  # the generic answer, not a tell-tale 429
-    assert "We could not find" in limited.content.decode()
+    assert NOT_FOUND in limited.content.decode()
 
 
 def test_the_per_order_backstop_still_triggers(client: Client) -> None:
@@ -334,7 +338,7 @@ def test_the_per_order_backstop_still_triggers(client: Client) -> None:
     for n in range(withdrawal.ORDER_BACKSTOP_LIMIT):  # a different wrong email each time
         _lookup(client, order.number, f"guess{n}@example.com", n)
     real = _lookup(client, order.number, order.email, 400)
-    assert "We could not find" in real.content.decode()
+    assert NOT_FOUND in real.content.decode()
 
 
 def test_the_not_found_page_shows_other_ways_to_withdraw(client: Client) -> None:

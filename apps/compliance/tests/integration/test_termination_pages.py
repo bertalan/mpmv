@@ -10,6 +10,7 @@ import pytest
 from django.contrib.auth.models import Group
 from django.test import Client
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.accounts import levels
 from apps.accounts.tests.factories import UserFactory
@@ -22,6 +23,7 @@ from apps.core.models import AuditLog, OutboxEmail
 from apps.core.tests.factories import PlatformOperatorFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -186,7 +188,7 @@ def test_without_a_notice_the_page_says_so(client: Client, vendor: Vendor) -> No
     verified_login(client, owner)
     page = client.get(SHOP)
     assert page.status_code == 200
-    assert "no termination notice" in page.text.lower()
+    assert escape(translated("There is no termination notice for your shop.")) in page.text
 
 
 def test_another_vendors_notice_is_never_shown(client: Client, vendor: Vendor) -> None:

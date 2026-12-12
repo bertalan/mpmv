@@ -11,9 +11,9 @@ from typing import Any
 
 import pytest
 from django.apps import apps
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.test import Client
+from django.utils.html import escape
 from wagtail.models import Site
 
 from apps.cart import services as cart
@@ -23,7 +23,7 @@ from apps.catalog import services as catalog
 from apps.catalog.models import Product
 from apps.catalog.services import ListingFilter
 from apps.catalog.tests.factories import ProductFactory, ProductTranslationFactory
-from apps.core.i18n import configured_languages
+from apps.core.i18n import configured_languages, primary_language
 from apps.core.models import PlatformOperator, TranslationStatus
 from apps.core.tests.factories import PlatformOperatorFactory
 from apps.payments import stripe_engine
@@ -32,10 +32,12 @@ from apps.tax.prices import consumer_price
 from apps.vendors import services as vendors
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import SalesTermsVersionFactory, VendorFactory
+from tests.i18n import product_url, translated
 
 pytestmark = pytest.mark.django_db
 
 PRICE = Decimal("12.34")
+ON_REQUEST = translated("Price on request")
 
 
 @pytest.fixture(autouse=True)
@@ -70,15 +72,16 @@ def active_vendor(**fields: Any) -> Vendor:
 
 
 def page(product: Product) -> product_pages.ProductPage:
-    found = product_pages.find("mug-en", "en")
+    language = primary_language()
+    found = product_pages.find(f"mug-{language}", language)
     assert found is not None
     assert found.product.pk == product.pk
     return found
 
 
 def html(client: Client) -> str:
-    prefix = "" if settings.LANGUAGE_CODE == "en" else "/en"
-    response = client.get(f"{prefix}/product/mug-en/")
+    language = primary_language()
+    response = client.get(product_url(language, f"mug-{language}"))
     assert response.status_code == 200
     return response.content.decode()
 
@@ -98,14 +101,14 @@ def test_a_vendor_without_an_account_row_is_on_request_everywhere(client: Client
     shown = page(product)
     assert (shown.on_request, shown.purchasable, shown.price) == (True, False, None)
     text = html(client)
-    assert "Price on request" in text
+    assert escape(ON_REQUEST) in text
     assert "12.34" not in text
     assert "Add to cart" not in text
     assert '"offers"' not in text  # the page's JSON-LD has no offer either
     assert product.pk not in priced()
     with pytest.raises(ValidationError, match="on request"):
         cart.add_to_cart(CartFactory.create(), product)
-    card = catalog.product_cards([product], "en")[0]
+    card = catalog.product_cards([product], primary_language())[0]
     assert card.price is None
 
 
@@ -123,10 +126,10 @@ def test_the_same_vendor_with_a_ready_account_sells_online(client: Client) -> No
     gross = consumer_price(PRICE, product.fiscal_category, vendor=vendor, country="IT").gross
     assert gross != PRICE
     assert f'value="{gross}"' in text
-    assert "Price on request" not in text
+    assert escape(ON_REQUEST) not in text
     assert product.pk in priced()
     cart.add_to_cart(CartFactory.create(), product)
-    assert catalog.product_cards([product], "en")[0].price == PRICE
+    assert catalog.product_cards([product], primary_language())[0].price == PRICE
 
 
 @pytest.mark.parametrize("status", [stripe_engine.PENDING, stripe_engine.RESTRICTED])
@@ -149,7 +152,7 @@ def test_the_vendors_on_request_mode_overrides_a_buy_product(client: Client) -> 
     product = live(vendor, sales_mode=Product.SalesMode.BUY)
     shown = page(product)
     assert (shown.on_request, shown.purchasable) == (True, False)
-    assert "Price on request" in html(client)
+    assert escape(ON_REQUEST) in html(client)
     assert product.pk not in priced()
     with pytest.raises(ValidationError, match="on request"):
         cart.add_to_cart(CartFactory.create(), product)
