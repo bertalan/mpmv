@@ -116,6 +116,7 @@ jobs:
         with:
           image: mpmv-app:release
           output-format: json
+          grype-version: v0.122.1 # Grype itself, pinned: bump by hand with the action
           fail-build: false
       - name: Image scan gate
         env:
