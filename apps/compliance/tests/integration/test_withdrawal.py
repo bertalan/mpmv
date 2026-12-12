@@ -35,6 +35,10 @@ def _english() -> Iterator[None]:
     translation.activate(primary_language())
 
 
+ACK_CLOSING = (
+    "The seller will tell you how to return the goods. "
+    "Keep this message as proof of your withdrawal."
+)
 ACK_SUBJECT = "Order %(order_number)s: we received your withdrawal"
 ROME = zoneinfo.ZoneInfo("Europe/Rome")
 BUYER = AuditContext(actor_label="anonymous", source=AuditLog.Source.SYSTEM)
@@ -248,6 +252,7 @@ def test_the_acknowledgement_is_in_the_order_language() -> None:
     assert rendered.subject == translated(ACK_SUBJECT, other_language()) % {
         "order_number": order.number
     }
+    assert translated(ACK_CLOSING, other_language()) in rendered.text_body
 
 
 def test_the_vendor_is_told_without_the_buyers_personal_data() -> None:

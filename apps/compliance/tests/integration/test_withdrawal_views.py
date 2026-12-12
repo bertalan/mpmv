@@ -30,7 +30,7 @@ from tests.i18n import language_prefix, other_language, translated
 pytestmark = pytest.mark.django_db
 
 NOT_FOUND = escape(translated("We could not find an order with this number and email address."))
-NOTHING_SELECTED = translated("Choose at least one part of the order to withdraw from.")
+NOTHING_SELECTED = escape(translated("Choose at least one part of the order to withdraw from."))
 
 IP = "203.0.113.9"
 
@@ -217,7 +217,7 @@ def test_confirming_with_nothing_chosen_asks_again(client: Client) -> None:
     html = identify(client, order).content.decode()
     response = confirm(client, html)
     assert response.status_code == 200
-    assert escape(NOTHING_SELECTED) in response.content.decode()
+    assert NOTHING_SELECTED in response.content.decode()
     assert not WithdrawalStatement.objects.exists()
 
 
