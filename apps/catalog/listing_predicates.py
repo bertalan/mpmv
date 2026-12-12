@@ -11,6 +11,7 @@ filters: it never orders, and the callers sort after it, so a predicate cannot r
 """
 
 from collections.abc import Callable, Collection
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from django.db.models import QuerySet
@@ -24,6 +25,57 @@ ListingPredicate = Callable[
 ]
 
 _PREDICATES: dict[str, ListingPredicate] = {}
+
+
+@dataclass(frozen=True)
+class ListingCounts:
+    """The "N of M" figures of a narrowed listing (spec 17 §17.5.1): `shown` of `total` products
+    are listed, and `unknown` of the others carry no data the narrowing could use."""
+
+    shown: int
+    total: int
+    unknown: int
+
+    @property
+    def hidden(self) -> int:
+        return self.total - self.shown
+
+
+# A counter takes the products *before* the predicates, the request and the kept pks, and answers
+# in one query; None when it has nothing to say for this visitor. A badge function takes product
+# pks and the request and returns the pks that carry the badge (one query for a page).
+ListingCounter = Callable[["QuerySet[Product]", HttpRequest, Collection[int]], ListingCounts | None]
+CardBadge = Callable[[Collection[int], HttpRequest], set[int]]
+_COUNTERS: dict[str, ListingCounter] = {}
+_BADGES: dict[str, CardBadge] = {}
+
+
+def register_listing_counter(name: str, counter: ListingCounter) -> None:
+    _COUNTERS[name] = counter
+
+
+def register_card_badge(name: str, badge: CardBadge) -> None:
+    _BADGES[name] = badge
+
+
+def listing_counts(
+    products: "QuerySet[Product]", request: HttpRequest | None, keep: Collection[int] = ()
+) -> ListingCounts | None:
+    """The counts of the first registered counter that answers; `products` are not yet narrowed."""
+    if request is None:
+        return None
+    for counter in _COUNTERS.values():
+        counts = counter(products.order_by(), request, keep)
+        if counts is not None:
+            return counts
+    return None
+
+
+def card_badge_pks(pks: Collection[int], request: HttpRequest | None) -> set[int]:
+    """The pks among `pks` that carry the check badge."""
+    if request is None or not pks:
+        return set()
+    return {pk for badge in _BADGES.values() for pk in badge(pks, request)}
 
 
 def register_listing_predicate(name: str, predicate: ListingPredicate) -> None:
