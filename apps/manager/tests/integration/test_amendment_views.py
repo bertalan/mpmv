@@ -145,6 +145,10 @@ HOLD_REFUSAL = (
 PASSKEY_REFUSAL = (
     "Your role may not confirm this change. Ask the shop's owner or a member who handles orders."
 )
+IN_PROGRESS = (
+    "This order has a change in progress, started by %(who)s (last edited %(since)s). "
+    "Only that side may change, apply or discard it."
+)
 AMEND_BEFORE_SHIPPING = (
     "This package is %(state)s: an order can be amended only before shipping, while the package "
     "is pending or accepted."
@@ -291,7 +295,8 @@ def test_a_member_without_the_right_sees_a_plain_refusal_on_the_prompt(
     assert prompt.status_code == 403
     assert 'data-passkey="once"' not in prompt.text
     refusal = translated(PASSKEY_REFUSAL)
-    assert refusal in prompt.text or escape(refusal) in prompt.text
+    # a literal {% translate %} is not escaped: the page carries the plain sentence
+    assert refusal in prompt.text
 
 
 def test_a_revision_voids_the_grant_and_a_discard_closes_the_draft(
@@ -339,7 +344,9 @@ def test_refusals_are_plain(client: Client, seeded: VendorOrder) -> None:
     assert shipped.status_code == 409, plainly(
         "a shipped package must refuse a change", f"it answered {shipped.status_code}"
     )
-    assert escape(translated(AMEND_BEFORE_SHIPPING).split("%(state)s")[1]) in shipped.text
+    before, after = translated(AMEND_BEFORE_SHIPPING).split("%(state)s")
+    assert escape(before) in shipped.text
+    assert escape(after) in shipped.text
 
 
 def test_another_shop_s_package_and_draft_are_404(
@@ -451,7 +458,11 @@ def test_support_has_no_line_fields_and_cannot_touch_a_shop_draft(
     staff_login(client)
     page = client.get(f"{PLATFORM}{seeded.public_id}/")
     assert "line_" not in page.text, plainly("staff must get no line fields", "they did")
-    assert escape(translated("the shop's owner")) in page.text  # "change in progress, started by"
+    head, rest = translated(IN_PROGRESS).split("%(who)s")
+    middle, tail = rest.split("%(since)s")
+    owner_label = translated("the shop's owner")
+    assert escape(head + owner_label + middle) in page.text
+    assert escape(tail) in page.text
     amendment = draft_of(seeded)
     refused = client.post(f"{PLATFORM}{seeded.public_id}/amendments/{amendment.public_id}/discard/")
     assert refused.status_code == 409

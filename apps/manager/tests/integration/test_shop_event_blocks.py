@@ -7,6 +7,7 @@ covers every new view.
 """
 
 import io
+import re
 from decimal import Decimal
 from typing import Any
 from uuid import uuid4
@@ -124,9 +125,6 @@ def _paragraph(client: Client, page: EventPage, text: str = "Hello fair") -> str
 
 
 # --- Add, edit, move, remove
-
-
-SAVE_FIRST = "Save the event first: then you can add text, pictures and other blocks to its page."
 
 
 def test_the_edit_page_shows_the_block_editor_and_the_new_page_asks_to_save_first(
@@ -485,10 +483,11 @@ def test_the_31st_upload_in_an_hour_is_refused_with_an_error_on_the_file(
     for number in range(EVENT_IMAGE_LIMIT):
         assert _upload(signed_in, title=f"Stand {number}").status_code == 302
     response = _upload(signed_in, title="One too many")
-    assert any(
-        translated("Too many uploads: try again in %(minutes)d minutes.").split(":")[0] in message
-        for message in _file_errors(response)
+    head, tail = translated("Too many uploads: try again in %(minutes)d minutes.").split(
+        "%(minutes)d"
     )
+    sentence = re.compile(re.escape(head) + r"\d+" + re.escape(tail))
+    assert any(sentence.fullmatch(message) for message in _file_errors(response))
     assert not MediaImage.objects.filter(title="One too many").exists()
     assert MediaImage.objects.filter(title__startswith="Stand ").count() == EVENT_IMAGE_LIMIT
 
