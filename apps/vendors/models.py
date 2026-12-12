@@ -205,7 +205,7 @@ class Vendor(BaseModel):
         blank=True,
         help_text=_(
             "A phone number where we can reach you, with the country prefix, for example "
-            "+39 06 1234 5678. Optional, up to 32 characters."
+            "+39 06 1234 5678. Required for every seller, up to 32 characters."
         ),
     )
     # ORD.16: the language of the vendor's order emails (new order, cancelled order). Empty means
