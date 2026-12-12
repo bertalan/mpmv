@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -136,3 +137,63 @@ def test_guide_states_option_b() -> None:
     assert "GITHUB_TOKEN" in text
     assert "close and reopen" in text
     assert "`.github/workflows/`" in text
+
+
+def test_bump_replaces_only_the_exact_reference(tmp_path: Path) -> None:
+    make = tmp_path / "Makefile"
+    make.write_text(
+        "DB_IMAGE     := docker.io/library/postgres:17\n"
+        "ALT_IMAGE    := docker.io/library/postgres:17-alpine\n"
+        "# docker.io/library/postgres:17 stays in this comment\n"
+    )
+    update_pins.bump(
+        "docker.io/library/postgres",
+        root=tmp_path,
+        resolve=lambda name, tag: f"sha256:{NEW}",
+        tags=lambda name: ["17", "17-alpine"],
+    )
+    lines = make.read_text().splitlines()
+    assert lines[0] == f"DB_IMAGE     := docker.io/library/postgres:17@sha256:{NEW}"
+    assert lines[1] == f"ALT_IMAGE    := docker.io/library/postgres:17-alpine@sha256:{NEW}"
+    assert lines[2] == "# docker.io/library/postgres:17 stays in this comment"
+
+
+def test_replace_reference_respects_token_boundaries() -> None:
+    replace = update_pins.replace_reference
+    assert replace("a postgres:17-alpine b", "postgres:17", "X") == "a postgres:17-alpine b"
+    assert replace("a postgres:17 b", "postgres:17", "X") == "a X b"
+    assert replace("image: 'postgres:17'", "postgres:17", "X") == "image: 'X'"
+    assert replace("a mypostgres:17", "postgres:17", "X") == "a mypostgres:17"
+
+
+def _pager(pages: dict[str, tuple[list[str], str]]) -> Any:
+    calls: list[str] = []
+
+    def fetch(url: str, headers: dict[str, str]) -> tuple[list[str], str]:
+        calls.append(url)
+        return pages[url]
+
+    fetch.calls = calls  # type: ignore[attr-defined]
+    return fetch
+
+
+def test_tag_pages_follow_the_link_header() -> None:
+    first = "https://r.example/v2/x/tags/list?n=2"
+    fetch = _pager(
+        {
+            first: (["1.0.0", "1.1.0"], '</v2/x/tags/list?n=2&last=1.1.0>; rel="next"'),
+            "https://r.example/v2/x/tags/list?n=2&last=1.1.0": (["2.0.0"], ""),
+        }
+    )
+    assert update_pins.collect_tags(first, {}, fetch) == ["1.0.0", "1.1.0", "2.0.0"]
+    assert len(fetch.calls) == 2
+
+
+def test_tag_pages_have_a_cap() -> None:
+    url = "https://r.example/v2/x/tags/list?n=1"
+
+    def endless(u: str, headers: dict[str, str]) -> tuple[list[str], str]:
+        return ["1.0.0"], f'<{url}>; rel="next"'
+
+    with pytest.raises(RuntimeError, match="pages"):
+        update_pins.collect_tags(url, {}, endless, max_pages=3)

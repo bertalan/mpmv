@@ -21,6 +21,7 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urljoin
 
 ROOT = Path(__file__).resolve().parents[1]
 # Files Dependabot's docker ecosystem already updates (tag and digest together).
@@ -157,13 +158,47 @@ def resolve_digest(name: str, tag: str) -> str:
     return digest
 
 
+MAX_TAG_PAGES = 50
+_NEXT_LINK = re.compile(r'<([^>]+)>\s*;[^,]*\brel="?next"?')
+
+
+def collect_tags(
+    url: str,
+    headers: dict[str, str],
+    fetch: Callable[[str, dict[str, str]], tuple[list[str], str]],
+    *,
+    max_pages: int = MAX_TAG_PAGES,
+) -> list[str]:
+    """Read every page of a tag list by following `Link: <...>; rel="next"`.
+
+    Stops with an error after `max_pages` instead of returning a partial list, because a missed
+    newest tag would silently keep an old pin.
+    """
+    tags: list[str] = []
+    for _ in range(max_pages):
+        page, link = fetch(url, headers)
+        tags += page
+        match = _NEXT_LINK.search(link or "")
+        if not match:
+            return tags
+        url = urljoin(url, match.group(1))
+    raise RuntimeError(f"tag list of {url} has more than {max_pages} pages")
+
+
+def _page(url: str, headers: dict[str, str]) -> tuple[list[str], str]:
+    request = urllib.request.Request(url, headers=headers)  # noqa: S310
+    with urllib.request.urlopen(request, timeout=30) as reply:  # noqa: S310
+        tags = [str(t) for t in json.load(reply).get("tags") or []]
+        return tags, str(reply.headers.get("Link", ""))
+
+
 def list_tags(name: str) -> list[str]:
-    """All tags of an image (anonymous pull token; the first 1000 are enough for our pins)."""
+    """All tags of an image (anonymous pull token), following the registry's pagination."""
     host, repo = registry_parts(name)
     url = f"https://{host}/v2/{repo}/tags/list?n=1000"
     headers = {"Accept": "application/json"}
     try:
-        return _tags(url, headers)
+        return collect_tags(url, headers, _page)
     except urllib.error.HTTPError as error:
         if error.code != 401:
             raise
@@ -174,13 +209,13 @@ def list_tags(name: str) -> list[str]:
         with urllib.request.urlopen(token_url, timeout=30) as reply:  # noqa: S310
             body = json.load(reply)
         headers["Authorization"] = f"Bearer {body.get('token') or body['access_token']}"
-        return _tags(url, headers)
+        return collect_tags(url, headers, _page)
 
 
-def _tags(url: str, headers: dict[str, str]) -> list[str]:
-    request = urllib.request.Request(url, headers=headers)  # noqa: S310
-    with urllib.request.urlopen(request, timeout=30) as reply:  # noqa: S310
-        return [str(t) for t in json.load(reply).get("tags", [])]
+def replace_reference(line: str, reference: str, new: str) -> str:
+    """Replace `reference` in `line` only where it is a whole token (`pg:17` not in `pg:17-alpine`)."""
+    pattern = rf"(?<![\w./:@-]){re.escape(reference)}(?![\w./:@-])"
+    return re.sub(pattern, lambda _: new, line, count=1)
 
 
 _TAG = re.compile(r"^(\d+(?:\.\d+)*)(.*)$")
@@ -227,9 +262,10 @@ def bump(
             pins[old] = f"{r.name}:{tag}@{resolve(r.name, tag)}"
     for path in sorted({r.path for r in refs}):
         text = path.read_text(encoding="utf-8")
-        new = text
+        lines = text.splitlines(keepends=True)
         for r in (r for r in refs if r.path == path):
-            new = new.replace(r.reference, pins[str(r.tag)])
+            lines[r.line - 1] = replace_reference(lines[r.line - 1], r.reference, pins[str(r.tag)])
+        new = "".join(lines)
         if new != text:
             changed.append(path)
             if not dry_run:
