@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.core import flags
 from apps.core.models import AuditLog
@@ -37,6 +38,7 @@ from apps.payments.models import Payment, ProcessedEvent
 from apps.payments.stripe_client import StripeError
 from apps.payments.stripe_provider import StripePaymentProvider
 from apps.payments.tests.fake_stripe import FakeStripeClient
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -340,7 +342,10 @@ def test_a_provider_error_on_the_payment_page_is_a_retry_message_not_a_500(
     monkeypatch.setattr(stripe, "get_payment_intent", failing_get)
     response = payment_page(client, order, settings)
     assert response.status_code == 200
-    assert "reload this page" in response.content.decode()
+    notice = translated(
+        "The payment form could not be loaded. Please reload this page in a moment."
+    )
+    assert escape(notice) in response.content.decode()
     assert "payment-form" not in response.content.decode()
 
 

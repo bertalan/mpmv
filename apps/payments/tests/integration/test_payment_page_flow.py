@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.orders.models import Order
 from apps.orders.tests.integration.test_checkout_views import (  # noqa: F401 (fixtures)
@@ -21,8 +22,14 @@ from apps.orders.tests.integration.test_checkout_views import (  # noqa: F401 (f
 from apps.payments.stripe_client import StripeError
 from apps.payments.tests.fake_stripe import FakeStripeClient
 from apps.payments.tests.integration.test_order_payment import stripe  # noqa: F401 (fixture)
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
+
+CONFIRMING = (
+    "Payment received, confirming. This page updates when the payment is confirmed; do not pay "
+    "again."
+)
 
 
 def failing(**kwargs: Any) -> Any:
@@ -69,7 +76,7 @@ def test_a_cancelled_order_is_not_shown_as_paid(
     Order.objects.update(state="cancelled")
     html = client.get(reverse("orders:confirmation")).content.decode()
     assert "Payment received" not in html
-    assert "no longer open for payment" in html
+    assert escape(translated("This order is no longer open for payment.")) in html
     assert "payment-form" not in html
 
 
@@ -120,7 +127,7 @@ def test_the_page_says_payment_in_progress_when_the_customer_already_paid(
     intent = stripe.intents[order.payment_intent_ref]
     stripe.intents[intent.id] = dataclasses.replace(intent, status=status)
     html = client.get(reverse("orders:confirmation")).content.decode()
-    assert "Payment received, confirming" in html
+    assert escape(translated(CONFIRMING)) in html
     assert "payment-form" not in html
 
 
@@ -152,12 +159,12 @@ def test_the_confirming_state_polls_until_the_webhook_marks_the_order_paid(
     assert "<html" not in poll
     assert "hx-trigger" in poll
     assert '"X-MPMV-Poll": "1"' in poll
-    assert "confirming" in poll
+    assert escape(translated(CONFIRMING)) in poll
     order.refresh_from_db()
     assert order.state == "awaiting_payment"
     # The webhook (not the poll) marks it paid: the next poll shows it and stops polling.
     Order.objects.filter(pk=order.pk).update(state="paid")
     poll = client.get(reverse("orders:confirmation"), HTTP_HX_REQUEST="true").content.decode()
-    assert "Payment received. Thank you." in poll
+    assert escape(translated("Payment received. Thank you.")) in poll
     assert "hx-get" not in poll
     assert "hx-trigger" not in poll

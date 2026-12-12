@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.utils import timezone, translation
+from django.utils.html import escape
 
 from apps.compliance import withdrawal
 from apps.compliance.models import WithdrawalStatement
@@ -22,7 +23,7 @@ from apps.orders import services as orders_services
 from apps.orders.models import Order, PrivacyStatus, VendorOrder
 from apps.orders.tests.integration.test_services import line_input, pay, place, vendor_input
 from apps.vendors.tests.factories import VendorFactory
-from tests.i18n import other_language
+from tests.i18n import other_language, translated
 
 pytestmark = pytest.mark.django_db
 
@@ -35,6 +36,11 @@ def _english() -> Iterator[None]:
     translation.activate(primary_language())
 
 
+ACK_CLOSING = (
+    "The seller will tell you how to return the goods. "
+    "Keep this message as proof of your withdrawal."
+)
+ACK_SUBJECT = "Order %(order_number)s: we received your withdrawal"
 ROME = zoneinfo.ZoneInfo("Europe/Rome")
 BUYER = AuditContext(actor_label="anonymous", source=AuditLog.Source.SYSTEM)
 
@@ -232,8 +238,10 @@ def test_the_buyer_gets_one_acknowledgement_with_content_date_and_time() -> None
         assert order.number in text
         assert "Cup from A" in text or "Bowl from B" in text
         assert str(statement.public_id) in text
-        assert "withdraw" in text.lower()
         assert f"{statement.submitted_at.astimezone(ROME):%Y-%m-%d}" in text
+    assert rendered.subject == translated(ACK_SUBJECT) % {"order_number": order.number}
+    assert translated(ACK_CLOSING) in rendered.text_body
+    assert escape(translated(ACK_CLOSING)) in rendered.html_body
     statement.refresh_from_db()
     assert statement.acknowledged_at is not None
 
@@ -244,7 +252,13 @@ def test_the_acknowledgement_is_in_the_order_language() -> None:
     mail = OutboxEmail.objects.get(template_key=withdrawal.ACK_TEMPLATE)
     assert mail.language == other_language()
     rendered = core_services.render_email(mail.template_key, mail.language, mail.context_data)
-    assert "recesso" in rendered.text_body.lower()
+    assert rendered.subject == translated(ACK_SUBJECT, other_language()) % {
+        "order_number": order.number
+    }
+    closing = translated(ACK_CLOSING, other_language())
+    if other_language() != "en":  # the catalog really translates it, as the old "recesso" check did
+        assert closing != ACK_CLOSING
+    assert closing in rendered.text_body
 
 
 def test_the_vendor_is_told_without_the_buyers_personal_data() -> None:

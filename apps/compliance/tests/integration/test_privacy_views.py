@@ -12,6 +12,7 @@ import pytest
 from django.conf import settings
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.accounts.models import User
 from apps.accounts.tests.factories import PasskeyDeviceFactory, TOTPDeviceFactory, UserFactory
@@ -23,6 +24,7 @@ from apps.compliance.tests.factories import ErasureRequestFactory
 from apps.core.models import AuditLog
 from apps.orders.tests.integration.test_retention import ago, place
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -60,7 +62,13 @@ def test_actions_need_post_and_csrf(name: str) -> None:
 def test_the_account_page_explains_the_retention_of_order_data() -> None:
     client, _, _ = signed_in()
     html = client.get(reverse("privacy_account")).content.decode()
-    assert "10 years" in html or "ten years" in html.lower()
+    retention = translated(
+        "Erasing your account blocks your login and deletes your carts and preferences. Order, "
+        "billing, shipping and VAT data are kept for %(years)s years from the end of the fiscal "
+        "year, restricted to what the law requires (GDPR article 17(3)(b)), and then anonymised. "
+        "If you have an order still open, the erasure completes when the last open order closes."
+    )
+    assert escape(retention % {"years": 10}) in html
 
 
 # --- export ------------------------------------------------------------------------------------
@@ -371,7 +379,11 @@ def test_erasure_with_an_open_order_is_accepted_and_the_user_is_told() -> None:
     )
     assert response.status_code == 200
     assert ErasureRequest.objects.get(user=user).completed_at is None
-    assert "last open order" in response.content.decode().lower()
+    notice = translated(
+        "Your account is blocked. The erasure completes automatically when your last open order "
+        "closes."
+    )
+    assert escape(notice) in response.content.decode()
 
 
 def test_a_vendor_member_is_pointed_to_support_and_nothing_changes() -> None:
