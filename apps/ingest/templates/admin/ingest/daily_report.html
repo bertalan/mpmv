@@ -8,6 +8,10 @@
 <h2>Review items opened today</h2>
 <ul>{% for kind, count in report.opened_by_kind.items %}<li>{{ kind }}: {{ count }}</li>{% endfor %}</ul>
 <p>Still open: {{ report.open_total }} (blocking: {{ report.open_blocking }}). Stale: {{ report.stale_open }}. Missing from the feed: {{ report.missing_items }}.</p>
+{% if report.no_runs %}<p><strong>Attention: no import ran on this day.</strong></p>{% endif %}
+{% if report.silent_sources %}<p>Sources with writes on that did not run: {{ report.silent_sources|join:", " }}</p>{% endif %}
+{% if report.newly_missing_count %}<h2>Pages newly missing from the feed: {{ report.newly_missing_count }}</h2>
+<ul>{% for page in report.newly_missing %}<li>{{ page.vendor }} ({{ page.source }}): {{ page.sku }}</li>{% endfor %}</ul>{% endif %}
 <h2>Identity anomalies: {{ report.anomalies|length }}</h2>
 <ul>{% for a in report.anomalies %}<li>{{ a.kind }}: {{ a.vendor }}, {{ a.sku }} {{ a.detail }}</li>{% endfor %}</ul>
 {% if report.unavailable %}<p>Sources that could not be read: {{ report.unavailable|join:", " }}</p>{% endif %}

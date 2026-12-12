@@ -9,11 +9,14 @@ import pytest
 from django.conf import settings
 from django.test import Client
 from django.urls import reverse
+from django.utils import translation
 
 from apps.accounts.models import User
+from apps.core.audit import AuditContext
 from apps.core.models import AuditLog, OutboxEmail
+from apps.core.services import render_email
 from apps.core.tasks import schedules
-from apps.ingest import reports, tasks
+from apps.ingest import engine, reports, tasks
 from apps.ingest.models import ImportRun, ReviewItem
 from apps.ingest.tests.factories import (
     ImportRunFactory,
@@ -129,8 +132,6 @@ def test_the_job_is_periodic_after_the_syncs_and_locked() -> None:
 def test_the_email_renders_in_every_language() -> None:
     for language in settings.LANGUAGES:
         report = reports.gather_daily_report(DAY)
-        from apps.core.services import render_email
-        from apps.ingest import engine
 
         rendered = render_email("ingest.daily_report", language[0], engine.report_context(report))
         assert rendered.subject
@@ -209,3 +210,57 @@ def test_the_error_line_of_a_failed_run_is_redacted() -> None:
     text = report.error_runs[0].error_text
     assert "ada@example.org" not in text
     assert secret not in text
+
+
+def test_a_day_without_any_run_is_flagged_in_the_report() -> None:
+    source = SupplierSourceFactory.create(is_active=True, write_enabled=True)
+    report = reports.gather_daily_report(DAY)
+    assert report.no_runs is True
+    assert report.silent_sources == [source.code]
+    assert report.needs_attention is True
+
+
+def test_pages_that_went_missing_on_the_day_are_attention_items_older_ones_are_not() -> None:
+    source = SupplierSourceFactory.create()
+    _run(source, status="succeeded")
+    new = SourceItemFactory.create(source=source, sku="NEW-1")
+    old = SourceItemFactory.create(source=source, sku="OLD-1")
+    type(new).objects.filter(pk=new.pk).update(missing_since=NOW - dt.timedelta(hours=14))
+    type(old).objects.filter(pk=old.pk).update(missing_since=NOW - dt.timedelta(days=3))
+    report = reports.gather_daily_report(DAY)
+    assert [m.sku for m in report.newly_missing] == ["NEW-1"]
+    assert report.missing_items == 2
+    assert report.needs_attention is True
+
+
+def test_send_returns_a_change_set_and_a_dry_run_writes_nothing() -> None:
+    SupplierSourceFactory.create()
+    ctx = AuditContext(actor_label="test", source=AuditLog.Source.TASK)
+    dry = reports.send_daily_report(DAY, ctx=ctx, dry_run=True)
+    assert len(dry.changes) == 1
+    assert not OutboxEmail.objects.exists()
+    assert not AuditLog.objects.filter(action="ingest.daily_report.sent").exists()
+    real = reports.send_daily_report(DAY, ctx=ctx)
+    assert len(real.changes) == 1
+    assert OutboxEmail.objects.filter(template_key="ingest.daily_report").count() == 1
+    assert reports.send_daily_report(DAY, ctx=ctx).is_empty
+
+
+def test_the_job_passes_dry_run_through() -> None:
+    SupplierSourceFactory.create()
+    tasks.daily_report.func(timestamp=int(NOW.timestamp()), dry_run=True)
+    assert not OutboxEmail.objects.exists()
+
+
+def test_the_email_shows_the_new_attention_items() -> None:
+    source = SupplierSourceFactory.create(write_enabled=True)
+    item = SourceItemFactory.create(source=source, sku="GONE-7")
+    type(item).objects.filter(pk=item.pk).update(missing_since=NOW - dt.timedelta(hours=14))
+    report = reports.gather_daily_report(DAY)
+    language = settings.LANGUAGE_CODE
+    rendered = render_email("ingest.daily_report", language, engine.report_context(report))
+    with translation.override(language):
+        expected = translation.gettext("Attention: no import ran on this day.")
+    for text in (rendered.text_body, rendered.html_body):
+        assert expected in text
+        assert "GONE-7" in text

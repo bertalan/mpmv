@@ -171,17 +171,18 @@ def _fail_for_good(run: ImportRun, error: Exception, ctx: AuditContext) -> None:
 @periodic("10 0 * * *")
 @locked()
 @task("ingest.daily_report", retry=NO_RETRY)
-def daily_report(timestamp: int) -> None:  # `timestamp` is the scheduled time
+def daily_report(timestamp: int, dry_run: bool = False) -> None:  # `timestamp`: scheduled time
     """Every night: email staff the report of the previous business day, whole (ING.10).
 
     It runs just after business midnight (Rome time, which follows the daylight saving changes)
     and covers the day that just ended from its first to its last minute, a 23 or 25 hour day on
-    a time change. Never raises; a second run for the same day sends nothing."""
+    a time change. Never raises; a second run for the same day sends nothing. With `dry_run` the
+    report is built and the email rendered, and nothing is stored or sent."""
     local = dt.datetime.fromtimestamp(timestamp, tz=business_tz())
     day = local.date() - dt.timedelta(days=1)
     ctx = AuditContext(actor_label="system:ingest-daily-report", source=AuditLog.Source.TASK)
     try:
-        sent = reports.send_daily_report(day, ctx=ctx)
+        sent = not reports.send_daily_report(day, ctx=ctx, dry_run=dry_run).is_empty
     except Exception:
         logger.exception("ingest.daily_report for %s failed", day)
         return

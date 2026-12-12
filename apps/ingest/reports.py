@@ -14,6 +14,7 @@ from django.db.models import Count
 
 from apps.core.alerts import alert_address
 from apps.core.audit import AuditContext, record
+from apps.core.changeset import ChangeSet
 from apps.core.observability import redact_text
 from apps.core.services import business_tz, enqueue_email
 
@@ -44,8 +45,15 @@ def _error_text(run: ImportRun) -> str:
 
 def _source_rows(
     source: SupplierSource, day: dt.date
-) -> tuple[list[engine.ReportRun], list[engine.ReportReview], list[engine.ReportCollision], int]:
-    """Runs, review items, SKU collisions and missing items of one source (one vendor)."""
+) -> tuple[
+    list[engine.ReportRun],
+    list[engine.ReportReview],
+    list[engine.ReportCollision],
+    int,
+    list[engine.ReportMissing],
+]:
+    """Runs, review items, SKU collisions, missing items and the pages that went missing on `day`
+    of one source (one vendor)."""
     start, end = _window(day)
     vendor = source.vendor.display_name
     runs = [
@@ -93,8 +101,14 @@ def _source_rows(
         if _first_source_of_vendor(source)
         else []
     )
-    missing = SourceItem.objects.filter(source=source, missing_since__isnull=False).count()
-    return runs, reviews, collisions, missing
+    missing_items = SourceItem.objects.filter(source=source, missing_since__isnull=False)
+    newly = [
+        engine.ReportMissing(source=source.code, vendor=vendor, sku=sku)
+        for sku in missing_items.filter(
+            missing_since__gte=start, missing_since__lt=end
+        ).values_list("sku", flat=True)
+    ]
+    return runs, reviews, collisions, missing_items.count(), newly
 
 
 def _first_source_of_vendor(source: SupplierSource) -> bool:
@@ -114,6 +128,7 @@ def gather_daily_report(day: dt.date) -> engine.DailyReport:
     reviews: list[engine.ReportReview] = []
     collisions: list[engine.ReportCollision] = []
     missing = 0
+    newly_missing: list[engine.ReportMissing] = []
     unavailable: list[str] = []
     sources = SupplierSource.objects.filter(is_active=True).select_related("vendor").order_by("pk")
     for source in sources:
@@ -127,6 +142,7 @@ def gather_daily_report(day: dt.date) -> engine.DailyReport:
         reviews += part[1]
         collisions += part[2]
         missing += part[3]
+        newly_missing += part[4]
     return engine.build_daily_report(
         day,
         runs=runs,
@@ -134,18 +150,25 @@ def gather_daily_report(day: dt.date) -> engine.DailyReport:
         collisions=collisions,
         missing_items=missing,
         unavailable=unavailable,
+        active_sources=[
+            engine.ReportSource(s.code, s.vendor.display_name, s.write_enabled) for s in sources
+        ],
+        newly_missing=newly_missing,
     )
 
 
-def send_daily_report(day: dt.date, *, ctx: AuditContext) -> bool:
-    """Mail the report of `day` to the staff address, once per day. Returns whether it was sent.
+def send_daily_report(day: dt.date, *, ctx: AuditContext, dry_run: bool = False) -> ChangeSet:
+    """Mail the report of `day` to the staff address, once per day. Returns the change set: one
+    created outbox email, empty when nothing is sent (no recipient, or already sent for `day`).
 
-    The recipient is the operations alert address (`OPS_ALERT_EMAIL`, else the platform support
-    address); with none configured nothing is sent. The email is plain: no tracking, no images."""
+    With `dry_run` the report is gathered and the email rendered, but nothing is stored, queued
+    or audited. The recipient is the operations alert address (`OPS_ALERT_EMAIL`, else the
+    platform support address); with none configured nothing is sent. The email is plain: no
+    tracking, no images."""
     recipient = alert_address()
     if not recipient:
         logger.warning("ingest daily report: no staff email address is configured")
-        return False
+        return ChangeSet()
     report = gather_daily_report(day)
     context = engine.report_context(report)
     with transaction.atomic():
@@ -155,9 +178,10 @@ def send_daily_report(day: dt.date, *, ctx: AuditContext) -> bool:
             language=settings.LANGUAGE_CODE,
             context=context,
             idempotency_key=f"ingest:daily-report:{day.isoformat()}",
+            dry_run=dry_run,
         )
-        if changes.is_empty:
-            return False
+        if changes.is_empty or dry_run:
+            return changes
         record(
             ctx,
             REPORT_SENT,
@@ -169,6 +193,8 @@ def send_daily_report(day: dt.date, *, ctx: AuditContext) -> bool:
                 "failed": report.runs_failed,
                 "anomalies": len(report.anomalies),
                 "unavailable": len(report.unavailable),
+                "no_runs": report.no_runs,
+                "newly_missing": report.newly_missing_count,
             },
         )
-    return True
+    return changes
