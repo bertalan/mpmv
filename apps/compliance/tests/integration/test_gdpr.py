@@ -424,6 +424,10 @@ def test_every_model_pointing_at_the_user_has_an_export_and_erasure_decision() -
         "accounts.recoverycodedevice": "exported by name, deleted",
         "accounts.elevationgrant": "short-lived step-up grant (hashes only), deleted on erasure",
         "accounts.usersession": "session index (device family, network prefix), deleted on erasure",
+        "accounts.activationrecipient": "CORE.19: which service message went to the account "
+        "(kind, status, times; no address): exported as `service_messages`, deleted on erasure",
+        "accounts.activationbatch": "staff preparer and approver references (SET_NULL), counts "
+        "and status only, no recipient data",
         "accounts.actionlinkuse": "digests and keys only; the user row stays as the tombstone",
         "accounts.actionlinkissue": "digests and keys only; the user row stays as the tombstone",
         "compliance.erasurerequest": "the request itself, no personal data",

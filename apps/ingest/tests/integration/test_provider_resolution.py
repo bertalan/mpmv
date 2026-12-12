@@ -12,7 +12,7 @@ from django.test import override_settings
 
 from apps.core.audit import AuditContext
 from apps.core.crypto import generate_key
-from apps.core.encryption import AI_KEYS_SETTING, key_id_of_raw
+from apps.core.encryption import key_id_of_raw
 from apps.core.models import AuditLog
 from apps.core.services import rotate_field_keys
 from apps.ingest import provider_services as svc
@@ -136,7 +136,7 @@ def test_an_unreadable_vendor_key_never_falls_back_to_another_provider() -> None
     vendor = VendorFactory.create()
     VendorAIProviderFactory.create(vendor=vendor, provider="claude")
     with (
-        override_settings(AI_KEY_ENCRYPTION_KEYS=[generate_key("other")], INGEST_ENRICHER="fake"),
+        override_settings(FIELD_ENCRYPTION_KEYS=[generate_key("other")], INGEST_ENRICHER="fake"),
         pytest.raises(ProviderError),
     ):
         svc.resolve_enricher(vendor)
@@ -257,19 +257,18 @@ def test_rotation_keeps_old_ciphertext_readable_and_the_job_moves_it() -> None:
     vendor = VendorFactory.create()
     key = secrets.token_urlsafe(24)
     row = VendorAIProviderFactory.create(vendor=vendor, api_key=key)
-    old, new = str(settings.AI_KEY_ENCRYPTION_KEYS[0]), generate_key("k2")
-    assert raw_key_id(row) == "test-ai"
-    with override_settings(AI_KEY_ENCRYPTION_KEYS=[new, old]):
+    old, new = str(settings.FIELD_ENCRYPTION_KEYS[0]), generate_key("k2")
+    assert raw_key_id(row) == "test"
+    with override_settings(FIELD_ENCRYPTION_KEYS=[new, old]):
         assert svc.key_for(vendor) == key  # the old ciphertext still decrypts
-        ai = AI_KEYS_SETTING
-        preview = rotate_field_keys(ctx=CTX, dry_run=True, keyring=ai)
+        preview = rotate_field_keys(ctx=CTX, dry_run=True)
         assert [c.model for c in preview.changes] == ["ingest.vendoraiprovider"]
-        assert raw_key_id(row) == "test-ai"
-        rotate_field_keys(ctx=CTX, keyring=ai)
+        assert raw_key_id(row) == "test"
+        rotate_field_keys(ctx=CTX)
         assert raw_key_id(row) == "k2"
         assert svc.key_for(vendor) == key
         entry = AuditLog.objects.get(target_model="ingest.vendoraiprovider")
         assert key not in str(entry.before) + str(entry.after)
-        assert rotate_field_keys(ctx=CTX, keyring=ai).is_empty
-    with override_settings(AI_KEY_ENCRYPTION_KEYS=[new]):  # the old key can be retired
+        assert rotate_field_keys(ctx=CTX).is_empty
+    with override_settings(FIELD_ENCRYPTION_KEYS=[new]):  # the old key can be retired
         assert svc.key_for(vendor) == key

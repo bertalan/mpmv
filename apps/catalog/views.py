@@ -75,7 +75,16 @@ def brand_listing(request: HttpRequest, segment: str, slug: str) -> HttpResponse
 @require_safe
 def vendor_listing(request: HttpRequest, segment: str, slug: str) -> HttpResponseBase:
     language = _language()
-    return _listing(request, services.vendor_anchor(slug, language), language)
+    anchor = services.vendor_anchor(slug, language)
+    if anchor is None:
+        renamed = vendors_services.vendor_by_old_slug(slug)  # VEN.37: an old slug, one 301
+        if renamed is not None and renamed.status == renamed.Status.ACTIVE:
+            location = slugs.vendor_path(
+                language, renamed.slug, default_language=settings.LANGUAGE_CODE
+            )
+            query = request.META.get("QUERY_STRING", "")
+            return HttpResponsePermanentRedirect(f"{location}?{query}" if query else location)
+    return _listing(request, anchor, language)
 
 
 def _path_language(anchor: services.ListingAnchor, path: str, language: str) -> str | None:
@@ -151,7 +160,9 @@ def _listing(
     if request.path_info != location or given != canonical_query:
         return HttpResponsePermanentRedirect(listings.join_query(location, canonical_query, other))
 
-    page = services.listing_page(anchor.scope, params, language, per_page=services.LISTING_PER_PAGE)
+    page = services.listing_page(
+        anchor.scope, params, language, per_page=services.LISTING_PER_PAGE, request=request
+    )
     if page.unknown or page.window.out_of_range:
         raise Http404("No such listing page.")
     window = page.window
@@ -213,7 +224,8 @@ def _listing(
         "editorial_related": editorial.related if editorial else (),
         "anchor": anchor,
         "location": location,
-        "cards": services.product_cards(page.products, language),
+        "cards": services.product_cards(page.products, language, checks=page.checks),
+        "listing_counts": page.counts,
         "currency": CURRENCY,
         "filter_groups": groups,
         "carried_filters": listings.carried_filters(

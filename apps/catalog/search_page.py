@@ -37,7 +37,7 @@ from apps.core.throttling import ip_bucket
 from apps.vendors import services as vendors_services
 from apps.vendors.seller_name import public_name
 
-from . import listings, services, slugs
+from . import listing_predicates, listings, services, slugs
 from .models import CategoryTranslation, Product
 
 TEMPLATE = "catalog/search.html"
@@ -90,6 +90,8 @@ class SearchGraphPage:
 class ProductResults:
     products: list[Product]
     window: listings.PageWindow
+    counts: listing_predicates.ListingCounts | None = None
+    checks: frozenset[int] = frozenset()
 
 
 def clean_query(raw: str) -> str:
@@ -119,19 +121,32 @@ def _exact_identifier_pks(query: str) -> list[int]:
 
 
 def product_results(
-    query: str, language: str, params: listings.ListingParams, *, per_page: int
+    query: str,
+    language: str,
+    params: listings.ListingParams,
+    *,
+    per_page: int,
+    request: HttpRequest | None = None,
 ) -> ProductResults:
     """One page of the listed products matching `query` that pass the listing filters, best
     first: an exact GTIN or MPN, then the CAT.9 ranking. A filter value that names nothing
-    matches nothing."""
+    matches nothing. The predicates other apps registered (the garage, FIT.8) narrow the matches
+    after the ranking, never reorder them, and never remove an exact identifier match."""
     ranked = list(services.search(query, language).values_list("pk", flat=True))
     exact = _exact_identifier_pks(query)
     order = [*exact, *(pk for pk in ranked if pk not in exact)]
     resolved = services.resolve_listing_filter(params, language)
-    products = services.listing_products(services.NO_SCOPE, resolved.filters)
+    products = services.listing_products(
+        services.NO_SCOPE, resolved.filters, request=request, keep=exact
+    )
+    counts = None  # a search with no match has no figure: the banner then shows none
     if order:
         position = Case(*(When(pk=pk, then=Value(i)) for i, pk in enumerate(order)))
         products = products.filter(pk__in=order).order_by(position)
+        matches = services.listing_products(services.NO_SCOPE, resolved.filters)
+        counts = listing_predicates.listing_counts(
+            matches.filter(pk__in=order), request, keep=exact
+        )
     else:
         products = products.none()
     window = listings.page_window(total=products.count(), page=params.page, per_page=per_page)
@@ -139,7 +154,8 @@ def product_results(
     if not window.out_of_range:
         selected = products.select_related("vendor", "brand", "category")
         rows = list(selected[window.offset : window.offset + window.limit])
-    return ProductResults(rows, window)
+    checks = frozenset(listing_predicates.card_badge_pks([p.pk for p in rows], request))
+    return ProductResults(rows, window, counts, checks)
 
 
 def category_suggestions(language: str) -> list[SearchItem]:
@@ -255,7 +271,9 @@ def search_view(request: HttpRequest) -> HttpResponseBase:
     groups_below: list[SearchGroup] = []
     if query:
         if not only:
-            results = product_results(query, language, params, per_page=services.LISTING_PER_PAGE)
+            results = product_results(
+                query, language, params, per_page=services.LISTING_PER_PAGE, request=request
+            )
             if results.window.out_of_range:
                 raise Http404("No such results page.")
         shown_groups = groups(request, query, language, only=only)
@@ -268,7 +286,12 @@ def search_view(request: HttpRequest) -> HttpResponseBase:
         "graph_object": SearchGraphPage(query),
         "location": path,
         "only": only,
-        "cards": services.product_cards(results.products, language) if results else [],
+        "cards": (
+            services.product_cards(results.products, language, checks=results.checks)
+            if results
+            else []
+        ),
+        "listing_counts": results.counts if results else None,
         "currency": CURRENCY,
         "window": window,
         "groups": groups_below,

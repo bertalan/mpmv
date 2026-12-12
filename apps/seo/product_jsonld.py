@@ -43,11 +43,11 @@ from apps.catalog.models import VariantOption
 from apps.catalog.product_pages import GalleryImage, ProductPage, page_return_policy
 from apps.core import translations
 from apps.core.money import CURRENCY
-from apps.core.services import NoPlatformOperator, current_operator
 from apps.shipping import engine as shipping_engine
 from apps.shipping import services as shipping
 from apps.tax.prices import PriceUnavailable, consumer_price, estimated_country
 from apps.vendors.models import Vendor
+from apps.vendors.services import business_today
 
 from . import product_graph as pg
 from . import seller as seller_name
@@ -55,14 +55,6 @@ from . import seller as seller_name
 logger = logging.getLogger(__name__)
 
 WITHDRAWAL_DAYS = 14
-
-
-def _operator_country() -> str:
-    """The platform's country (SEO.11), for a vendor that states none; empty if unconfigured."""
-    try:
-        return str(current_operator().country or "")
-    except NoPlatformOperator:
-        return ""
 
 
 VARIES_BY_PROPERTIES = frozenset({"color", "size", "material", "pattern"})
@@ -165,6 +157,11 @@ def _shipping_nodes(
     nodes: list[dict[str, Any]] = []
     countries: set[str] = set()
     config = shipping.shipping_config_snap(page.vendor, language=language)
+    # VEN.20: the days until the vendor dispatches again, the same date the checkout uses.
+    today = business_today()
+    handling_days = (
+        shipping.closure_outlooks([page.vendor.pk], today)[page.vendor.pk].dispatch_on - today
+    ).days
     for method in config.methods:
         if not method.carrier_active:
             continue
@@ -184,6 +181,7 @@ def _shipping_nodes(
             "min_days": method.min_delivery_days,
             "max_days": method.max_delivery_days,
             "name": method.name if method.name != method.key else "",
+            "handling_days": handling_days,
         }
         nodes.append(pg.shipping_node(node_id=f"{url}#shipping-{method.key}", rate=rate, **shared))
         # The other weight bands (SEO.12), read from the one config snapshot: no query per band.
@@ -269,7 +267,7 @@ def build_graph(
             return_policy = pg.return_policy_node(
                 node_id=f"{vendor_url}#return-policy",
                 countries=sorted(countries),
-                return_country=stated.return_country or _operator_country(),
+                return_country=stated.return_country,
                 days=stated.return_window_days,
                 link=stated.returns_page_url,
                 paid_by=stated.return_shipping_paid_by,

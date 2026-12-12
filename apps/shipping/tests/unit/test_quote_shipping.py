@@ -23,6 +23,7 @@ from apps.shipping.engine import (
     SpecialAreaSnap,
     VendorPackage,
     ZoneSnap,
+    free_shipping_applies,
     quote_shipping,
 )
 
@@ -59,10 +60,20 @@ def method(key: str = "std", **kwargs: object) -> MethodSnap:
     return MethodSnap(**values)  # type: ignore[arg-type]
 
 
-def package(weight: str = "1", goods: str = "50.00", vendor_id: int = VENDOR) -> VendorPackage:
+def package(
+    weight: str = "1", goods: str = "50.00", vendor_id: int = VENDOR, net: str | None = None
+) -> VendorPackage:
+    """One line: `goods` is the consumer gross (what the threshold reads), `net` its net."""
     return VendorPackage(
         vendor_id=vendor_id,
-        lines=(PackageLine(weight_kg=D(weight), quantity=1, net_goods=D(goods)),),
+        lines=(
+            PackageLine(
+                weight_kg=D(weight),
+                quantity=1,
+                net_goods=D(net or goods),
+                gross_goods=D(goods),
+            ),
+        ),
     )
 
 
@@ -78,8 +89,8 @@ def test_package_weight_is_sum_of_weight_times_quantity_to_three_decimals() -> N
     pkg = VendorPackage(
         vendor_id=VENDOR,
         lines=(
-            PackageLine(D("0.3335"), 3, D("10")),
-            PackageLine(D("1.2"), 2, D("5")),
+            PackageLine(D("0.3335"), 3, D("10"), D("12.20")),
+            PackageLine(D("1.2"), 2, D("5"), D("6.10")),
         ),
     )
     assert pkg.weight_kg == D("3.401")  # 1.0005 + 2.4 = 3.4005 -> half up
@@ -250,6 +261,31 @@ class TestFreeShipping:  # rule 6
     def test_just_below_the_threshold_pays(self) -> None:
         free = method(free_shipping_threshold=D("50.00"))
         outcome = quote_shipping(package(goods="49.99"), ROME, cfg(free))
+        assert isinstance(outcome, Rates)
+        assert outcome.rates[0].net == D("9.90")
+
+    def test_the_threshold_reads_the_gross_not_the_net(self) -> None:  # SHP.17
+        free = method(free_shipping_threshold=D("50.00"))
+        outcome = quote_shipping(package(goods="60.00", net="49.18"), ROME, cfg(free))
+        assert isinstance(outcome, Rates)
+        assert outcome.rates[0].net == D("0.00")
+        assert outcome.rates[0].free_shipping
+
+    def test_exactly_the_threshold_is_free(self) -> None:
+        assert free_shipping_applies(D("50.00"), D("50.00"))
+        assert not free_shipping_applies(D("50.00"), D("49.99"))
+        assert not free_shipping_applies(None, D("1000.00"))
+
+    def test_mixed_rate_package_sums_each_line_gross(self) -> None:
+        lines = (
+            PackageLine(D("0.5"), 1, D("20.00"), D("24.40")),  # 22%
+            PackageLine(D("0.5"), 1, D("20.00"), D("21.00")),  # 5%
+            PackageLine(D("0.5"), 1, D("1.00"), D("1.22")),
+        )
+        pkg = VendorPackage(vendor_id=VENDOR, lines=lines)
+        assert pkg.goods_gross == D("46.62")
+        assert free_shipping_applies(D("46.62"), pkg.goods_gross)
+        outcome = quote_shipping(pkg, ROME, cfg(method(free_shipping_threshold=D("46.63"))))
         assert isinstance(outcome, Rates)
         assert outcome.rates[0].net == D("9.90")
 

@@ -62,10 +62,12 @@ SHOP_PAGES: Final[Pages] = (
     (gettext_noop("Transactions"), "manager:shop:money_transactions"),
     (gettext_noop("Payouts"), "manager:shop:money_payouts"),
     (gettext_noop("Statement"), "manager:shop:money_statement"),
+    (gettext_noop("Shop address"), "manager:shop:shop_slug"),
     (gettext_noop("Sales terms"), "manager:shop:sales_terms"),
     (gettext_noop("Return policy"), "manager:shop:return_policy"),
     (gettext_noop("AI provider"), "manager:shop:ai_provider"),
     (gettext_noop("Holidays and closures"), "manager:shop:closures"),
+    (gettext_noop("VAT regime"), "manager:shop:tax_regime"),
     (gettext_noop("Orders"), "manager:shop:orders"),
     (gettext_noop("Events"), "manager:shop:events"),
     (gettext_noop("Fitment"), "manager:shop:fitment"),
@@ -91,8 +93,11 @@ PLATFORM_PAGES: Final[Pages] = (
     (gettext_noop("Products"), "manager:platform:catalog_products"),
     (gettext_noop("Order changes"), "manager:platform:orders"),
     (gettext_noop("Order drafts"), "manager:platform:order_drafts"),
+    (gettext_noop("Supplier sources"), "manager:platform:ingest_sources"),
     (gettext_noop("Stray payments"), "manager:platform:stray_payments"),
+    (gettext_noop("Swiss small consignments"), "manager:platform:swiss_counter"),
     (gettext_noop("Shop closures"), "manager:platform:shop_closures"),
+    (gettext_noop("Configuration and tax"), "manager:platform:config"),
     (gettext_noop("Order change settings"), "manager:platform:amendment_settings"),
     (gettext_noop("Trust rules"), "manager:platform:trust_rules"),
 )
@@ -112,6 +117,7 @@ NOT_LISTED: Final = frozenset(
         "manager:shop:fitment_product",
         "manager:shop:closure_edit",  # VEN.20: needs a closure record
         "manager:shop:closure_remove",
+        "manager:shop:tax_regime_withdraw",  # VEN.11: needs a request record
         "manager:shop:order_invoice_issued",
         "manager:platform:shop_closures_vendor",  # VEN.20: needs a shop record
         "manager:platform:shop_closure_edit",
@@ -154,6 +160,10 @@ NOT_LISTED: Final = frozenset(
         "manager:platform:termination",
         "manager:platform:trust_rule",
         "manager:platform:trust_rule_new",
+        "manager:platform:ingest_source",  # ING.13: needs a source record
+        "manager:platform:ingest_source_new",  # ING.13: the wizard, opened from the sources page
+        "manager:platform:ingest_source_mapping",  # ING.13: needs a source record
+        "manager:platform:config_identity",
         "manager:platform:user_sessions_find",
         "manager:platform:catalog_product",
         "manager:platform:fitment_node_new",

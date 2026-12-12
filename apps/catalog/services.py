@@ -13,7 +13,7 @@ import datetime as dt
 import logging
 import re
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any
@@ -26,11 +26,13 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.search import SearchQuery, SearchRank, TrigramStrictWordSimilarity
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import connection, models, transaction
-from django.db.models import Case, Prefetch, Q, QuerySet, Value, When
+from django.db.models import Case, Min, Prefetch, Q, QuerySet, Value, When
 from django.db.models.functions import Length
+from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.module_loading import import_string
+from django.utils.translation import gettext
 
 from apps.core import translations
 from apps.core.audit import AuditContext, record
@@ -38,6 +40,7 @@ from apps.core.changeset import ChangeSet
 from apps.core.i18n import primary_language
 from apps.core.models import MediaImage, TranslationStatus
 from apps.core.money import CURRENCY
+from apps.core.public_cache import purge_public_pages
 from apps.core.services import (
     audit_changes,
     business_tz,
@@ -53,7 +56,7 @@ from apps.vendors.scoping import VendorScopedQuerySet, is_platform_staff
 from apps.vendors.seller_name import public_name
 from apps.vendors.services import ensure_vendor_can_write, vendors_in_suggestions
 
-from . import ai_labels, engine, listings, publishing, slugs
+from . import ai_labels, engine, listing_predicates, listings, publishing, slugs
 from .models import (
     Attribute,
     AttributeValue,
@@ -194,6 +197,20 @@ def reference_price(
         tz=business_tz(),
         currency=CURRENCY,
     )
+
+
+def next_sale_boundary(now: dt.datetime) -> dt.datetime | None:
+    """The nearest future start or end of a product sale, or None (SEO.6 2b).
+
+    A sale changes the shown price at a clock time with no write; the public page cache uses this
+    to expire a page no later than that moment, so a shown price is never stale.
+    """
+    found = Product.objects.filter(sale_price_net__isnull=False).aggregate(
+        start=Min("sale_from", filter=Q(sale_from__gt=now)),
+        end=Min("sale_to", filter=Q(sale_to__gt=now)),
+    )
+    boundaries = [value for value in (found["start"], found["end"]) if value is not None]
+    return min(boundaries) if boundaries else None
 
 
 def set_product_price(
@@ -492,7 +509,8 @@ def _allow_history_delete() -> None:
 
 def delete_product(product: Product, *, ctx: AuditContext, dry_run: bool = False) -> ChangeSet:
     """Delete `product` with its variants and translations, auditing the product and each
-    variant. A product that others require as their companion is protected (ProtectedError)."""
+    variant. A product that others require as their companion is protected (ProtectedError); a
+    component of a bundle is refused with ValidationError (CAT.16: nothing deletes it silently)."""
     require_catalog_editor(ctx)
     product_changes, variant_changes = ChangeSet(), ChangeSet()
     with transaction.atomic():
@@ -501,6 +519,14 @@ def delete_product(product: Product, *, ctx: AuditContext, dry_run: bool = False
             .select_related("vendor")
             .get(pk=product.pk)
         )
+        if stored.in_bundles.exists():
+            raise ValidationError(
+                {
+                    "product": gettext(
+                        "This product is a component of a bundle: remove it there first."
+                    )
+                }
+            )
         product_changes.delete(PRODUCT_MODEL, str(stored.public_id), product_snapshot(stored))
         for variant in stored.variants.select_for_update().select_related("product__vendor"):
             variant_changes.delete(VARIANT_MODEL, str(variant.public_id), variant_snapshot(variant))
@@ -1620,6 +1646,7 @@ def sync_product_slug(
         ProductTranslation.objects.filter(pk=current.pk).update(
             slug=new_slug, updated_at=timezone.now()
         )
+        purge_public_pages("product text")  # a bulk update sends no signal (SEO.6 2b)
         if old_slug:
             record(
                 ctx,
@@ -1787,6 +1814,8 @@ class ListingPage:
     products: list[Product]
     window: listings.PageWindow
     unknown: tuple[str, ...]
+    counts: listing_predicates.ListingCounts | None = None  # "N of M", with a garage (FIT.8)
+    checks: frozenset[int] = frozenset()  # pks of the page's products that carry the check badge
 
 
 def listed_products() -> "VendorScopedQuerySet[Product]":
@@ -1817,9 +1846,16 @@ NO_FILTER = ListingFilter()
 
 
 def listing_products(
-    scope: ListingScope = NO_SCOPE, filters: ListingFilter = NO_FILTER
+    scope: ListingScope = NO_SCOPE,
+    filters: ListingFilter = NO_FILTER,
+    *,
+    request: HttpRequest | None = None,
+    keep: Collection[int] = (),
 ) -> "QuerySet[Product]":
-    """The listed products of `scope` matching `filters`, newest first. Slice it for a grid."""
+    """The listed products of `scope` matching `filters`, newest first. Slice it for a grid.
+
+    With a `request`, the predicates other apps registered (`listing_predicates`) narrow the
+    result; they never change the order. `keep` are the pks no predicate may remove."""
     scoped = listed_products()
     if filters.matches_nothing:
         return scoped.none()
@@ -1849,6 +1885,7 @@ def listing_products(
             products = products.filter(price_net__gte=filters.price_min)
         if filters.price_max is not None:
             products = products.filter(price_net__lte=filters.price_max)
+    products = listing_predicates.apply_listing_predicates(products, request, keep=keep)
     return products.order_by(*LISTING_ORDER)
 
 
@@ -1981,19 +2018,29 @@ def listing_page(
     language: str,
     *,
     per_page: int = LISTING_PER_PAGE,
+    request: HttpRequest | None = None,
 ) -> ListingPage:
     """One page of a listing: its products, the page window and the unknown filter keys.
 
     A page past the end has no products and `window.out_of_range` (the adapter answers 404).
     """
     resolved = resolve_listing_filter(params, language)
-    products = listing_products(scope, resolved.filters)
+    products = listing_products(scope, resolved.filters, request=request)
     window = listings.page_window(total=products.count(), page=params.page, per_page=per_page)
     rows: list[Product] = []
     if not window.out_of_range:
         selected = products.select_related("vendor", "brand", "category")
         rows = list(selected[window.offset : window.offset + window.limit])
-    return ListingPage(params=params, products=rows, window=window, unknown=resolved.unknown)
+    counts = listing_predicates.listing_counts(listing_products(scope, resolved.filters), request)
+    checks = frozenset(listing_predicates.card_badge_pks([p.pk for p in rows], request))
+    return ListingPage(
+        params=params,
+        products=rows,
+        window=window,
+        unknown=resolved.unknown,
+        counts=counts,
+        checks=checks,
+    )
 
 
 # --- Listing pages (CAT.8): what a category, term, brand or vendor page is about, the page path
@@ -2558,9 +2605,12 @@ class ProductCard:
     # The seller: the price shown is what checkout charges for this vendor (its VAT regime).
     vendor: Vendor | None = None
     public_id: uuid.UUID | None = None  # the product's API identifier (CAT.15)
+    needs_check: bool = False  # the garage says "check the fit" (FIT.8, spec 17 §17.5.1)
 
 
-def product_cards(products: Sequence[Product], language: str) -> list[ProductCard]:
+def product_cards(
+    products: Sequence[Product], language: str, *, checks: Collection[int] = ()
+) -> list[ProductCard]:
     """The cards of `products`, in order; their texts in one query. A card whose product has
     no published text in `language` links to its URL in the language of the text it shows."""
     rows = list(products)
@@ -2599,6 +2649,7 @@ def product_cards(products: Sequence[Product], language: str) -> list[ProductCar
                 fiscal_category=product.fiscal_category,
                 vendor=product.vendor,
                 public_id=product.public_id,
+                needs_check=product.pk in checks,
             )
         )
     return cards

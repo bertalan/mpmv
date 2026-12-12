@@ -203,7 +203,10 @@ class Order(_StateGuarded):
     )
     tax_retention_until = models.DateField(
         editable=False,
-        help_text="31 December of the order year + 10, in the business time zone; immutable.",
+        help_text=(
+            "31 December of the year of the latest tax date + 10 (the order year until it is "
+            "paid), in the business time zone; set by the database, moves only later (CMP.12)."
+        ),
     )
     paid_at = models.DateTimeField(
         null=True,
@@ -279,6 +282,17 @@ class Order(_StateGuarded):
             self.tax_retention_until = engine.tax_retention_until(
                 self.created_at, business_tz(self.created_at)
             )
+        else:
+            # CMP.12: after the insert the database owns the retention date (a version with a
+            # later tax date moves it on), so a copy read before that is never written back.
+            if update_fields is None:  # every loaded field, as a plain save() writes
+                deferred = self.get_deferred_fields()
+                update_fields = [
+                    f.name
+                    for f in self._meta.concrete_fields
+                    if not f.primary_key and f.attname not in deferred
+                ]
+            kwargs["update_fields"] = [f for f in update_fields if f != "tax_retention_until"]
         super().save(*args, **kwargs)
         if fresh:  # the trigger stamped the database's own times: read them back
             self.created_at, self.tax_retention_until = Order.objects.values_list(
@@ -337,7 +351,11 @@ class VendorOrder(_StateGuarded):
     vendor_snapshot = models.JSONField(
         default=dict,
         blank=True,
-        help_text="The vendor's name, VAT number and country when ordered.",
+        help_text=(
+            "The vendor when ordered: display and legal name, VAT number, country, registered "
+            "office and contact e-mail (CMP.12), never the tax code or IBAN. Immutable; "
+            "anonymisation drops the office and e-mail."
+        ),
     )
     shipping_choice = models.JSONField(
         default=dict, blank=True, help_text="Snapshot: carrier, zone, rate or quote."

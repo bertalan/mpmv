@@ -324,16 +324,25 @@ def test_a_pending_policy_is_not_stated(client: Client, theme: str) -> None:
         assert absent not in policy
 
 
-def test_a_vendor_without_a_country_falls_back_to_the_operator_country(
+def test_a_vendor_without_a_country_leaves_the_return_country_out(
     client: Client, theme: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from apps.seo import product_jsonld
 
-    # TAX.12 cannot price a vendor without a country; the policy fallback is what is under test.
+    # TAX.12 cannot price a vendor without a country; the policy country is what is under test.
     monkeypatch.setattr(product_jsonld, "_offer_price", lambda page, net, request: net)
     _sold_product(country="")
     _html, document = graph_of(client)
-    assert _policy(document)["returnPolicyCountry"] == "IT"  # the consumer_prices operator
+    # SEO.36: the operator's country (IT here) is never borrowed; the property is left out.
+    assert "returnPolicyCountry" not in _policy(document)
+
+
+def test_a_vendor_country_is_stated_even_when_the_operator_is_elsewhere(
+    client: Client, theme: str
+) -> None:
+    _sold_product(country="DE")  # the consumer_prices operator is in IT
+    _html, document = graph_of(client)
+    assert _policy(document)["returnPolicyCountry"] == "DE"
 
 
 def test_the_policy_read_is_one_query_per_page(client: Client, theme: str) -> None:
@@ -809,3 +818,44 @@ def test_the_query_count_does_not_grow_with_the_variants(client: Client) -> None
         return [q["sql"] for q in queries if "variant" in q["sql"] or "image" in q["sql"]]
 
     assert len(about_variants(six)) == len(about_variants(two))
+
+
+def _own_node(document: dict[str, Any]) -> dict[str, Any]:
+    return next(
+        n
+        for n in document["@graph"]
+        if n["@type"] == "OfferShippingDetails" and "hasShippingService" not in n
+    )
+
+
+def test_a_vendor_closure_extends_the_handling_time_in_every_shipping_node(
+    client: Client, theme: str
+) -> None:
+    import datetime as dt
+
+    from apps.vendors.services import business_today
+    from apps.vendors.tests.factories import VendorClosureFactory
+
+    product = live(price_net=Decimal("12.50"), weight_kg=Decimal("0.500"))
+    _banded_method(product)
+    today = business_today()
+    VendorClosureFactory.create(
+        vendor=product.vendor,
+        start_date=today,
+        end_date=today + dt.timedelta(days=9),
+        notice_days=0,
+    )
+    _html, document = graph_of(client)
+    nodes = [n for n in document["@graph"] if n["@type"] == "OfferShippingDetails"]
+    assert len(nodes) == 3
+    for item in nodes:
+        handling = item["deliveryTime"]["handlingTime"]
+        assert (handling["minValue"], handling["maxValue"], handling["unitCode"]) == (0, 10, "DAY")
+    assert schema_check.rich_result_errors(document) == []
+
+
+def test_a_vendor_with_no_closure_states_no_handling_time(client: Client, theme: str) -> None:
+    product = live(price_net=Decimal("12.50"), weight_kg=Decimal("0.500"))
+    _banded_method(product)
+    _html, document = graph_of(client)
+    assert "handlingTime" not in _own_node(document).get("deliveryTime", {})
