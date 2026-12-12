@@ -33,6 +33,7 @@ from . import (
     stray_views,
     swiss_counter_views,
     termination_views,
+    translation_queue_views,
     trust_edit_views,
     trust_views,
     views,
@@ -404,6 +405,12 @@ platform = (
             "catalog/products/<uuid:public_id>/",
             product_views.ProductDetailView.as_view(),
             name="catalog_product",
+        ),
+        # I18N.4: the translation queue (read-only list, filters by language, shop and status).
+        path(
+            "translations/",
+            translation_queue_views.TranslationQueue.as_view(),
+            name="translation_queue",
         ),
     ],
     "platform",

@@ -91,6 +91,7 @@ PLATFORM_PAGES: Final[Pages] = (
     (gettext_noop("Fitment nodes"), "manager:platform:fitment_nodes"),
     (gettext_noop("Proposed nodes"), "manager:platform:fitment_proposals"),
     (gettext_noop("Products"), "manager:platform:catalog_products"),
+    (gettext_noop("Translation queue"), "manager:platform:translation_queue"),
     (gettext_noop("Order changes"), "manager:platform:orders"),
     (gettext_noop("Order drafts"), "manager:platform:order_drafts"),
     (gettext_noop("Supplier sources"), "manager:platform:ingest_sources"),
