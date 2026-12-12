@@ -11,6 +11,7 @@ from apps.payments.tests.factories import ConnectedAccountFactory
 from apps.payments.tests.fake_stripe import FakeStripeClient
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorMemberFactory
+from tests.i18n import translated
 
 from .conftest import SHOP
 
@@ -30,7 +31,10 @@ def test_the_owner_connects_and_is_sent_to_the_provider(
     client: Client, owner: User, vendor: Vendor, stripe: FakeStripeClient
 ) -> None:
     verified_login(client, owner, passkey=True)
-    assert "On request" in client.get(PAGE).text or "Not connected" in client.get(PAGE).text
+    assert (
+        translated("On request") in client.get(PAGE).text
+        or translated("Not connected") in client.get(PAGE).text
+    )
     response = client.post(PAGE)
     assert response.status_code == 302
     assert response["Location"] == stripe.links[0]

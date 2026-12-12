@@ -9,6 +9,7 @@ from apps.accounts.tests.mfa import verified_login
 from apps.manager import site_map
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory
+from tests.i18n import translated
 
 from .conftest import LOGIN, PLATFORM
 
@@ -82,7 +83,7 @@ def test_a_vendor_owner_reaches_the_manager_from_the_site(client: Client, owner:
     verified_login(client, owner)
     page = client.get(ACCOUNT).text
     assert page.count('href="/manager/shop/"') == 2  # header account menu and account area
-    assert "My shop" in page
+    assert translated("My shop") in page
 
 
 def test_platform_staff_reach_the_manager_from_the_site(
@@ -98,7 +99,7 @@ def test_a_plain_customer_gets_no_manager_entry(client: Client, customer: User) 
     client.force_login(customer)
     page = client.get(ACCOUNT).text
     assert "/manager/" not in page
-    assert "My shop" not in page
+    assert translated("My shop") not in page
 
 
 def test_an_anonymous_visitor_gets_no_manager_entry(client: Client) -> None:
