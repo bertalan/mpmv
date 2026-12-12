@@ -324,16 +324,25 @@ def test_a_pending_policy_is_not_stated(client: Client, theme: str) -> None:
         assert absent not in policy
 
 
-def test_a_vendor_without_a_country_falls_back_to_the_operator_country(
+def test_a_vendor_without_a_country_leaves_the_return_country_out(
     client: Client, theme: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from apps.seo import product_jsonld
 
-    # TAX.12 cannot price a vendor without a country; the policy fallback is what is under test.
+    # TAX.12 cannot price a vendor without a country; the policy country is what is under test.
     monkeypatch.setattr(product_jsonld, "_offer_price", lambda page, net, request: net)
     _sold_product(country="")
     _html, document = graph_of(client)
-    assert _policy(document)["returnPolicyCountry"] == "IT"  # the consumer_prices operator
+    # SEO.36: the operator's country (IT here) is never borrowed; the property is left out.
+    assert "returnPolicyCountry" not in _policy(document)
+
+
+def test_a_vendor_country_is_stated_even_when_the_operator_is_elsewhere(
+    client: Client, theme: str
+) -> None:
+    _sold_product(country="DE")  # the consumer_prices operator is in IT
+    _html, document = graph_of(client)
+    assert _policy(document)["returnPolicyCountry"] == "DE"
 
 
 def test_the_policy_read_is_one_query_per_page(client: Client, theme: str) -> None:
