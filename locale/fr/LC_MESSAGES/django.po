@@ -303,6 +303,13 @@ msgstr "%(title)s : quantité modifiée à %(quantity)s"
 msgid "%(unit_price)s each"
 msgstr "%(unit_price)s l'unité"
 
+#: apps/manager/templates/manager/_unpriced_notice.html
+msgid "%(vendor)s: %(counter)s product cannot be priced for consumers and cannot be bought online."
+msgid_plural ""
+"%(vendor)s: %(counter)s products cannot be priced for consumers and cannot be bought online."
+msgstr[0] "%(vendor)s : %(counter)s produit n'a pas de prix consommateur et ne peut pas être acheté en ligne."
+msgstr[1] "%(vendor)s : %(counter)s produits n'ont pas de prix consommateur et ne peuvent pas être achetés en ligne."
+
 #: apps/vendors/templates/email/vendors/profile_changed/subject.txt
 msgid "%(vendor_name)s changed its storefront profile"
 msgstr "%(vendor_name)s a modifié son profil de vitrine"
@@ -4682,6 +4689,10 @@ msgstr "Convient à tout."
 msgid "Fix"
 msgstr "Correction"
 
+#: apps/manager/templates/manager/_unpriced_notice.html
+msgid "Fix this"
+msgstr "Corriger"
+
 #: apps/catalog/bundles.py
 msgid "Fixed amount"
 msgstr "Montant fixe"
@@ -7005,6 +7016,10 @@ msgstr "aucun enregistrement de clé d'accès en cours"
 msgid "No place found for this address. Place the point on the map or type it."
 msgstr "Aucun lieu trouvé pour cette adresse. Placez le point sur la carte ou saisissez-le."
 
+#: apps/manager/views.py
+msgid "No platform operator is in force."
+msgstr "Aucun opérateur de la plateforme n'est en vigueur."
+
 #: apps/manager/templates/manager/platform/order_drafts.html
 msgid "No prepared cart is waiting."
 msgstr "Aucun panier préparé n’est en attente."
@@ -7076,6 +7091,10 @@ msgstr "Aucun seuil ne diffère de la version en vigueur."
 #: apps/manager/config_views.py
 msgid "No VAT on commissions and fees"
 msgstr "Pas de TVA sur les commissions et frais"
+
+#: apps/manager/views.py
+msgid "No VAT rate is set for the operator's country."
+msgstr "Aucun taux de TVA n'est défini pour le pays de l'opérateur."
 
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
@@ -9127,9 +9146,9 @@ msgstr "SKU du produit"
 #: apps/catalog/templates/catalog/listing.html apps/catalog/templates/catalog/search.html
 #: apps/cms/templates/cms/term_landing_page.html apps/manager/event_block_forms.py
 #: apps/manager/event_forms.py apps/manager/product_views.py apps/manager/sections.py
-#: apps/manager/site_map.py apps/manager/templates/manager/shop/dashboard.html
-#: themes/ride/templates/catalog/listing.html themes/ride/templates/catalog/search.html
-#: themes/ride/templates/cms/term_landing_page.html
+#: apps/manager/site_map.py apps/manager/templates/manager/_unpriced_notice.html
+#: apps/manager/templates/manager/shop/dashboard.html themes/ride/templates/catalog/listing.html
+#: themes/ride/templates/catalog/search.html themes/ride/templates/cms/term_landing_page.html
 msgid "Products"
 msgstr "Produits"
 
@@ -14906,6 +14925,10 @@ msgstr ""
 "Le traitement TVA du produit : Taux normal pour la plupart des biens, Taux réduit pour les biens "
 "qui y ont droit, Livres pour les livres relevant du régime spécial des livres. Si vous ne savez "
 "pas lequel s'applique, demandez à votre comptable."
+
+#: apps/manager/views.py
+msgid "The vendor has no valid tax profile."
+msgstr "Le vendeur n'a pas de profil fiscal valide."
 
 #: apps/ingest/onboarding.py
 msgid "The vendor is active"

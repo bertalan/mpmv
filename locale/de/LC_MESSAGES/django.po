@@ -303,6 +303,13 @@ msgstr "%(title)s: Menge geändert auf %(quantity)s"
 msgid "%(unit_price)s each"
 msgstr "%(unit_price)s pro Stück"
 
+#: apps/manager/templates/manager/_unpriced_notice.html
+msgid "%(vendor)s: %(counter)s product cannot be priced for consumers and cannot be bought online."
+msgid_plural ""
+"%(vendor)s: %(counter)s products cannot be priced for consumers and cannot be bought online."
+msgstr[0] "%(vendor)s: %(counter)s Produkt hat keinen Verbraucherpreis und kann nicht online gekauft werden."
+msgstr[1] "%(vendor)s: %(counter)s Produkte haben keinen Verbraucherpreis und können nicht online gekauft werden."
+
 #: apps/vendors/templates/email/vendors/profile_changed/subject.txt
 msgid "%(vendor_name)s changed its storefront profile"
 msgstr "%(vendor_name)s hat sein Shop-Profil geändert"
@@ -4689,6 +4696,10 @@ msgstr "Passt zu allem."
 msgid "Fix"
 msgstr "Korrektur"
 
+#: apps/manager/templates/manager/_unpriced_notice.html
+msgid "Fix this"
+msgstr "Beheben"
+
 #: apps/catalog/bundles.py
 msgid "Fixed amount"
 msgstr "Fester Betrag"
@@ -7008,6 +7019,10 @@ msgstr ""
 "Für diese Adresse wurde kein Ort gefunden. Setzen Sie den Punkt auf der Karte oder geben Sie ihn "
 "ein."
 
+#: apps/manager/views.py
+msgid "No platform operator is in force."
+msgstr "Es gilt kein Plattformbetreiber."
+
 #: apps/manager/templates/manager/platform/order_drafts.html
 msgid "No prepared cart is waiting."
 msgstr "Kein vorbereiteter Warenkorb wartet."
@@ -7079,6 +7094,10 @@ msgstr "Kein Schwellenwert weicht von der gültigen Version ab."
 #: apps/manager/config_views.py
 msgid "No VAT on commissions and fees"
 msgstr "Keine Umsatzsteuer auf Provisionen und Gebühren"
+
+#: apps/manager/views.py
+msgid "No VAT rate is set for the operator's country."
+msgstr "Für das Land des Betreibers ist kein Mehrwertsteuersatz hinterlegt."
 
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
@@ -9134,9 +9153,9 @@ msgstr "Produkt-SKU"
 #: apps/catalog/templates/catalog/listing.html apps/catalog/templates/catalog/search.html
 #: apps/cms/templates/cms/term_landing_page.html apps/manager/event_block_forms.py
 #: apps/manager/event_forms.py apps/manager/product_views.py apps/manager/sections.py
-#: apps/manager/site_map.py apps/manager/templates/manager/shop/dashboard.html
-#: themes/ride/templates/catalog/listing.html themes/ride/templates/catalog/search.html
-#: themes/ride/templates/cms/term_landing_page.html
+#: apps/manager/site_map.py apps/manager/templates/manager/_unpriced_notice.html
+#: apps/manager/templates/manager/shop/dashboard.html themes/ride/templates/catalog/listing.html
+#: themes/ride/templates/catalog/search.html themes/ride/templates/cms/term_landing_page.html
 msgid "Products"
 msgstr "Produkte"
 
@@ -14933,6 +14952,10 @@ msgstr ""
 "Die MwSt.-Behandlung des Produkts: Normalsatz für die meisten Waren, Ermäßigter Satz für Waren, "
 "die dafür infrage kommen, Bücher für Bücher unter der Sonderregelung für Bücher. Wenn Sie nicht "
 "sicher sind, welche gilt, fragen Sie Ihren Steuerberater."
+
+#: apps/manager/views.py
+msgid "The vendor has no valid tax profile."
+msgstr "Der Verkäufer hat kein gültiges Steuerprofil."
 
 #: apps/ingest/onboarding.py
 msgid "The vendor is active"
