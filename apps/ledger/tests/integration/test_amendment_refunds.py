@@ -55,10 +55,19 @@ from apps.tax import engine as tax
 from apps.tax.tests.factories import TaxRateFactory, VendorTaxProfileFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
 D = Decimal
+# The refusals as the primary language words them: the full sentence, never a word of it (I18N.26).
+WITHDRAWN = translated(
+    "The customer has withdrawn from this package, so it can no longer be changed: "
+    "the withdrawal and its refund run on the current version."
+)
+STAFF_DRAFT = translated(
+    "This draft was started by platform staff: only that side may change or apply it."
+)
 CTX = AuditContext(actor_label="vendor:test", source=AuditLog.Source.VENDOR)
 ROME = {"line1": "1 Via Test", "city": "Roma", "postcode": "00100", "country": "IT"}
 RULE = {
@@ -693,7 +702,7 @@ def test_a_withdrawal_registered_after_the_draft_blocks_the_apply(
     settings.ORDER_WITHDRAWAL_HOOKS = [
         "apps.orders.tests.integration.test_amendments_apply.always_withdrawn"
     ]
-    with pytest.raises(amendments.AmendmentRefused, match="withdrawn"):
+    with pytest.raises(amendments.AmendmentRefused, match=re.escape(WITHDRAWN)):
         apply_now(amendment, actor=actor, ctx=CTX, passkey_session=session)
     assert not Refund.objects.filter(vendor_order=sub).exists()
 
@@ -706,7 +715,7 @@ def test_a_withdrawal_blocks_cancelling_the_rest(stripe: FakeStripeClient, setti
     settings.ORDER_WITHDRAWAL_HOOKS = [
         "apps.orders.tests.integration.test_amendments_apply.always_withdrawn"
     ]
-    with pytest.raises(amendments.AmendmentRefused, match="withdrawn"):
+    with pytest.raises(amendments.AmendmentRefused, match=re.escape(WITHDRAWN)):
         cancel_now(sub, actor=customer, ctx=CTX)
     assert Refund.objects.filter(vendor_order=sub).count() == 1
 
@@ -1142,7 +1151,7 @@ def test_staff_apply_their_refund_with_the_order_amend_cancel_grant(
         am.ChangeCarrier(am.ShippingOffer("economy", "", D("0"))),
         staff_note="customer called",
     )
-    with pytest.raises(amendments.AmendmentRefused, match="platform staff"):
+    with pytest.raises(amendments.AmendmentRefused, match=re.escape(STAFF_DRAFT)):
         apply(amendment, owner_of(sub))
     apply(amendment, staff)
     refund = Refund.objects.get(vendor_order=sub)
@@ -1171,7 +1180,7 @@ def test_a_vendor_refund_grant_cannot_apply_a_staff_address_draft(
     assert ask is not None
     session = secrets.token_hex(16)
     levels.create_grant(session, vendor, "vendor_refund", ask.digest, ttl=120)
-    with pytest.raises(amendments.AmendmentRefused, match="platform staff"):
+    with pytest.raises(amendments.AmendmentRefused, match=re.escape(STAFF_DRAFT)):
         apply_now(amendment, actor=vendor, ctx=CTX, passkey_session=session)
     with pytest.raises(amendments.PasskeyRequired):
         apply_now(amendment, actor=staff, ctx=CTX, passkey_session=session)
