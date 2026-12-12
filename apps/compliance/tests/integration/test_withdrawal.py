@@ -239,6 +239,7 @@ def test_the_buyer_gets_one_acknowledgement_with_content_date_and_time() -> None
         assert str(statement.public_id) in text
         assert f"{statement.submitted_at.astimezone(ROME):%Y-%m-%d}" in text
     assert rendered.subject == translated(ACK_SUBJECT) % {"order_number": order.number}
+    assert translated(ACK_CLOSING) in rendered.text_body
     statement.refresh_from_db()
     assert statement.acknowledged_at is not None
 
