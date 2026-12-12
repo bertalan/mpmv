@@ -23,7 +23,7 @@ from apps.vendors.tests.factories import (
     VendorMemberFactory,
     VendorTranslationFactory,
 )
-from tests.i18n import other_language
+from tests.i18n import other_language, translated
 
 pytestmark = pytest.mark.django_db
 
@@ -291,7 +291,7 @@ def test_a_source_language_edit_that_stales_other_languages_is_audited(
     assert entry.before is not None
     assert entry.after is not None
     assert (entry.before["status"], entry.after["status"]) == ("published", "machine")
-    assert entry.target_key == f"{vendor.public_id}/it"
+    assert entry.target_key == f"{vendor.public_id}/{other_language()}"
     assert entry.vendor_key == str(vendor.public_id)
 
 
@@ -431,7 +431,6 @@ def test_the_policy_headings_are_translated_in_italian(vendor: Vendor) -> None:
         profile = storefront_profile(vendor, primary_language())
     assert profile is not None
     assert [title for title, _body in profile.policies] == [
-        "Spedizione",
-        "Resi e rimborsi",
-        "Annullamento",
+        translated(msgid, other_language())
+        for msgid in ("Shipping", "Returns and refunds", "Cancellation")
     ]

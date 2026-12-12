@@ -51,7 +51,7 @@ def vendor_form(**overrides: Any) -> dict[str, Any]:
         "legal_name": "Vendor B S.p.A.",
         "display_name": "Vendor B Mountain Shop",
         "slug": "",
-        "country": other_language(),
+        "country": "IT",
         "vat_number": "IT01234567897",
         "tax_code": "",
         "registered_street": "Via Example",
