@@ -66,7 +66,7 @@ def said(msgid: str, language: str | None = None, context: str | None = None, **
     if lang != "en":
         # A missing translation would show the English source (what main's word checks caught).
         assert found != msgid, plainly(f"{msgid!r} must be translated into {lang}", found)
-    return found % values if values else found
+    return found % values if "%(" in msgid else found
 
 
 def credit() -> str:
@@ -104,6 +104,16 @@ def text(found: OutboxEmail) -> str:
     ).text_body
 
 
+HOLD_START = dt.datetime(2026, 11, 17, 10, 0, tzinfo=dt.UTC)
+
+
+def hold_end(language: str | None = None) -> str:
+    """The end of the 24 hour hold started at HOLD_START, in Rome time, as `language` shows it."""
+    rome_eleven = dt.datetime(2026, 11, 18, 11, 0, tzinfo=ZoneInfo("Europe/Rome"))
+    with translation.override(language or primary_language()):
+        return formats.date_format(rome_eleven, "DATETIME_FORMAT")
+
+
 def remove_b(sub: VendorOrder, **kw: Any) -> None:
     actor = owner_of(sub)
     apply(draft(sub, actor, am.RemoveLine(key_of(sub, "B"))), actor, **kw)
@@ -114,26 +124,30 @@ def test_an_unavailable_item_sends_the_a2_notice_with_the_offer_and_its_deadline
 ) -> None:
     customer = UserFactory.create()
     sub = place_seed(stripe, customer=customer)
-    remove_b(sub, now=timezone.now())
+    remove_b(sub, now=HOLD_START)
 
     email = mail(notices.ITEM_UNAVAILABLE)
     body = text(email)
     assert email.recipient == sub.order.email
     ctx = email.context_data
+    assert ctx["items"] == "B", plainly("the A2 notice must name the unavailable item", ctx)
+    assert ctx["vendor_name"] == sub.vendor.display_name
+    assert ctx["order_number"] == sub.order.number
+    assert ctx["hold_until"] == hold_end()
     stock = said(
         "The seller %(vendor_name)s no longer has %(items)s in stock, while the other items in "
         "your order %(order_number)s are ready for dispatch.",
         context="(L)",
-        vendor_name=ctx["vendor_name"],
-        items=ctx["items"],
-        order_number=ctx["order_number"],
+        vendor_name=sub.vendor.display_name,
+        items="B",
+        order_number=sub.order.number,
     )
     hold = said(
         "If the unavailable item was essential to your purchase, you can cancel the rest of the "
         "order free of charge and get back everything you paid for it, until the package is "
         "handed to the carrier. The seller will not ship it before %(hold_until)s.",
         context="(L)",
-        hold_until=ctx["hold_until"],
+        hold_until=hold_end(),
     )
     for needed in ("36.60", "134.20", credit(), stock, hold):
         assert needed in body, plainly(f"the A2 notice must contain {needed!r}", body)
@@ -165,7 +179,7 @@ def test_the_vendor_gets_the_change_with_the_invoice_notice(stripe: FakeStripeCl
     body = text(email)
     changed = said(
         "Your order %(order_number)s was changed. It is now version %(version)s.",
-        order_number=email.context_data["order_number"],
+        order_number=sub.order.number,
         version=2,
     )
     assert changed in body, body
@@ -258,7 +272,7 @@ def test_cancelling_the_rest_notifies_both_sides(stripe: FakeStripeClient) -> No
     cancelled = said(
         "After an item was unavailable, the customer cancelled the rest of order "
         "%(order_number)s, as the terms allow, and was refunded in full.",
-        order_number=mail(notices.VENDOR_PACKAGE_CANCELLED).context_data["order_number"],
+        order_number=sub.order.number,
     )
     assert cancelled in vendor, vendor
     assert said("The refund fee is charged to your shop.") in vendor, plainly(
@@ -291,11 +305,9 @@ def test_cancelling_the_rest_stays_allowed_while_the_shop_s_orders_are_frozen(
 
 def test_the_offer_deadline_is_in_the_business_time_zone(stripe: FakeStripeClient) -> None:  # noqa: F811
     sub = place_seed(stripe, customer=UserFactory.create())
-    remove_b(sub, now=dt.datetime(2026, 11, 17, 10, 0, tzinfo=dt.UTC))
+    remove_b(sub, now=HOLD_START)
     body = text(mail(notices.ITEM_UNAVAILABLE))
-    rome_eleven = dt.datetime(2026, 11, 18, 11, 0, tzinfo=ZoneInfo("Europe/Rome"))
-    with translation.override(primary_language()):
-        shown = formats.date_format(rome_eleven, "DATETIME_FORMAT")
+    shown = hold_end()
     assert shown in body, plainly("the hold ends 24 hours later, shown in Rome time (11:00)", body)
 
 
@@ -404,9 +416,11 @@ def test_a_hold_shorter_than_the_a2_minimum_is_refused(
 def test_the_guest_a2_names_the_support_address(stripe: FakeStripeClient) -> None:  # noqa: F811
     sub = place_seed(stripe)
     PlatformOperator.objects.update(support_email="help@example.test")
-    remove_b(sub)
+    remove_b(sub, now=HOLD_START)
     kept = event(sub, notices.ITEM_UNAVAILABLE)
     given = mail(notices.ITEM_UNAVAILABLE).context_data
+    assert given["total"] == "134.20"
+    assert given["order_number"] == sub.order.number
     guest = said(
         "Your order will proceed for the remaining items at the new total of EUR %(total)s. "
         "However, if the unavailable item was essential to your purchase, you can cancel the "
@@ -415,10 +429,10 @@ def test_the_guest_a2_names_the_support_address(stripe: FakeStripeClient) -> Non
         "simply contact support at %(support_email)s quoting order number %(order_number)s to "
         "receive a full refund of the remaining balance.",
         context="(L)",
-        total=given["total"],
-        hold_until=given["hold_until"],
+        total="134.20",
+        hold_until=hold_end(),
         support_email="help@example.test",
-        order_number=given["order_number"],
+        order_number=sub.order.number,
     )
     assert guest in kept.text, kept.text
     assert kept.payload["wording_approval"]["approved_on"] == "2026-11-17"

@@ -27,6 +27,7 @@ from django.utils import timezone
 from apps.accounts import levels
 from apps.accounts.tests.factories import UserFactory
 from apps.core.audit import AuditContext
+from apps.core.i18n import primary_language
 from apps.core.models import AuditLog
 from apps.core.services import FLAG_CACHE
 from apps.core.tests.factories import PlatformOperatorFactory, utc
@@ -60,14 +61,30 @@ from tests.i18n import translated
 pytestmark = pytest.mark.django_db
 
 D = Decimal
-# The refusals as the primary language words them: the full sentence, never a word of it (I18N.26).
-WITHDRAWN = translated(
-    "The customer has withdrawn from this package, so it can no longer be changed: "
-    "the withdrawal and its refund run on the current version."
-)
-STAFF_DRAFT = translated(
-    "This draft was started by platform staff: only that side may change or apply it."
-)
+
+
+def _refusal(msgid: str) -> str:
+    """A refusal as the primary language words it: the full sentence, never a word of it
+    (I18N.26). Outside English a missing translation fails here instead of passing."""
+    found = translated(msgid)
+    if primary_language() != "en":
+        assert found != msgid, f"{msgid!r} must be translated into {primary_language()}"
+    return found
+
+
+def withdrawn() -> str:
+    return _refusal(
+        "The customer has withdrawn from this package, so it can no longer be changed: "
+        "the withdrawal and its refund run on the current version."
+    )
+
+
+def staff_draft() -> str:
+    return _refusal(
+        "This draft was started by platform staff: only that side may change or apply it."
+    )
+
+
 CTX = AuditContext(actor_label="vendor:test", source=AuditLog.Source.VENDOR)
 ROME = {"line1": "1 Via Test", "city": "Roma", "postcode": "00100", "country": "IT"}
 RULE = {
@@ -702,7 +719,7 @@ def test_a_withdrawal_registered_after_the_draft_blocks_the_apply(
     settings.ORDER_WITHDRAWAL_HOOKS = [
         "apps.orders.tests.integration.test_amendments_apply.always_withdrawn"
     ]
-    with pytest.raises(amendments.AmendmentRefused, match=re.escape(WITHDRAWN)):
+    with pytest.raises(amendments.AmendmentRefused, match=re.escape(withdrawn())):
         apply_now(amendment, actor=actor, ctx=CTX, passkey_session=session)
     assert not Refund.objects.filter(vendor_order=sub).exists()
 
@@ -715,7 +732,7 @@ def test_a_withdrawal_blocks_cancelling_the_rest(stripe: FakeStripeClient, setti
     settings.ORDER_WITHDRAWAL_HOOKS = [
         "apps.orders.tests.integration.test_amendments_apply.always_withdrawn"
     ]
-    with pytest.raises(amendments.AmendmentRefused, match=re.escape(WITHDRAWN)):
+    with pytest.raises(amendments.AmendmentRefused, match=re.escape(withdrawn())):
         cancel_now(sub, actor=customer, ctx=CTX)
     assert Refund.objects.filter(vendor_order=sub).count() == 1
 
@@ -1151,7 +1168,7 @@ def test_staff_apply_their_refund_with_the_order_amend_cancel_grant(
         am.ChangeCarrier(am.ShippingOffer("economy", "", D("0"))),
         staff_note="customer called",
     )
-    with pytest.raises(amendments.AmendmentRefused, match=re.escape(STAFF_DRAFT)):
+    with pytest.raises(amendments.AmendmentRefused, match=re.escape(staff_draft())):
         apply(amendment, owner_of(sub))
     apply(amendment, staff)
     refund = Refund.objects.get(vendor_order=sub)
@@ -1180,7 +1197,7 @@ def test_a_vendor_refund_grant_cannot_apply_a_staff_address_draft(
     assert ask is not None
     session = secrets.token_hex(16)
     levels.create_grant(session, vendor, "vendor_refund", ask.digest, ttl=120)
-    with pytest.raises(amendments.AmendmentRefused, match=re.escape(STAFF_DRAFT)):
+    with pytest.raises(amendments.AmendmentRefused, match=re.escape(staff_draft())):
         apply_now(amendment, actor=vendor, ctx=CTX, passkey_session=session)
     with pytest.raises(amendments.PasskeyRequired):
         apply_now(amendment, actor=staff, ctx=CTX, passkey_session=session)
