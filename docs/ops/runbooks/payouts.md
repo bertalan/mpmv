@@ -83,13 +83,14 @@ Alerts reach `MPMV_OPS_ALERT_EMAIL` (see the incident runbook, section 2).
 3. **Refund near its due date** (`ledger.alert_refunds_near_due`, ORD.20). A refund is not
    confirmed by the provider 4 days before its 14 day limit. Check the refund at the provider
    first. The limit comes from consumer law, to be confirmed by counsel.
-4. **Reconciliation** (`ledger:reconciliation`, VEN.8). Each night at 03:43 business time,
-   `ledger.reconcile_with_provider` compares the ledger's transfers and reversals with the
-   provider's. It stores a `ReconciliationRun` and its `ReconciliationAnomaly` rows
-   (`apps/ledger/models.py`) and alerts when any differ. A failed run raises
-   `ledger:reconciliation-failed:<provider>`. The job writes no ledger entry: it reports only.
-   There is no screen for the runs yet: not built yet (no Manager or admin page for
-   `ReconciliationRun`). Read them in the Django shell, read only, and ask the developer.
+4. **Reconciliation** (`ledger:reconciliation`, VEN.8). Provider reconciliation is not built
+   yet against the real provider. The nightly job (03:43 business time,
+   `ledger.reconcile_with_provider`) and its engine exist, but the Stripe adapter has no
+   `list_transfer_movements` (only the fake provider has it). With Stripe the job only logs a
+   warning and compares nothing, so no anomaly alert can come from it. Do not rely on it to
+   catch a missing or wrong transfer: check the provider dashboard against the ledger by hand.
+   It is planned as VEN.8 slice 3. The models are `ReconciliationRun` and
+   `ReconciliationAnomaly` (`apps/ledger/models.py`); there is no screen for them either.
 
 Anomaly kinds are in `apps/ledger/reconciliation_engine.py`: missing in the ledger or at the
 provider, amount, account, currency or kind mismatch, reversal problems, a duplicate or an
@@ -110,7 +111,8 @@ Until then use the command, from the server shell (server access is the trust bo
      the provider once.
 4. Run again without `--dry-run`. The audit entry records the declared actor, `source: command`
    and `step_up: server_shell`, and keeps only a hash of the reason.
-5. Check that `ledger.refund_reversal_resolved` appears and the alert stops.
+5. Check that `ledger.refund_reversal_resolved` appears and the alert stops. Then read the audit
+   entry and confirm the actor is who you expect: `--actor` is declared, not verified.
 
 ## What not to do
 
@@ -126,4 +128,6 @@ Until then use the command, from the server shell (server access is the trust bo
   complete for it yet. Ask the owner whether to add one to spec 04 or PAY.10.
 - A minimum payout amount or waiting period: spec 04 describes `payout_eligibility`, but the code
   does not have it today. Transfers go out per payment.
+- Provider reconciliation against Stripe (VEN.8 slice 3): the adapter lacks
+  `list_transfer_movements`, so the nightly job only logs a warning.
 - The operator takeover reconnection (ARC.35).
