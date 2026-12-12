@@ -158,19 +158,29 @@ def _inputs(rows: list[StagedFitment]) -> list[RowInput]:
 
 def _plan(product: Product, rows: list[StagedFitment]) -> tuple[str, list[RowInput]] | str:
     """The declaration to write for one product, or the reason it is skipped."""
-    declared = rows[0].declared_mode
-    if declared == engine.UNIVERSAL:
+    declared = {r.declared_mode for r in rows}
+    if len(declared) > 1:
+        return "the file mixes universal and specific rows for it."
+    is_replace = rows[0].load_mode == csv_engine.REPLACE
+    if declared == {engine.UNIVERSAL}:
+        if is_replace:
+            return engine.UNIVERSAL, []
+        mode, current = services.existing_inputs(product)
+        if mode == engine.UNIVERSAL:
+            return "it already fits everything."
+        if current:
+            return "it already lists models: use replace."
         return engine.UNIVERSAL, []
     if any(r.node is None for r in rows):
         return "a node of the file no longer exists."
     wanted = _inputs(rows)
-    if rows[0].load_mode == csv_engine.REPLACE:
+    if is_replace:
         return engine.SPECIFIC, wanted
-    mode, current = services._existing_inputs(product)
+    mode, current = services.existing_inputs(product, keep_source=True)
     if mode == engine.UNIVERSAL:
         return "it fits everything: it takes no extra rows."
-    have = {services._row_key(r) for r in current}
-    return engine.SPECIFIC, current + [r for r in wanted if services._row_key(r) not in have]
+    have = {services.row_key(r) for r in current}
+    return engine.SPECIFIC, current + [r for r in wanted if services.row_key(r) not in have]
 
 
 def apply_staged(
@@ -186,6 +196,7 @@ def apply_staged(
     reason and the rest go on. One `AuditLog` entry records the batch; each product also has the
     entry `set_product_fitment` writes.
     """
+    services.check_vendor_actor(vendor, ctx)  # before any write: no partial apply
     report = ApplyReport()
     staged = list(
         StagedFitment.objects.filter(vendor=vendor, batch=batch)

@@ -1,9 +1,10 @@
 """FIT.4 2/n: staging and applying a fitment CSV (spec 17 §17.3.3)."""
 
 import pytest
+from django.core.exceptions import PermissionDenied
 
 from apps.catalog.tests.factories import ProductFactory
-from apps.core.audit import AuditContext
+from apps.core.audit import AuditContext, user_context
 from apps.core.models import AuditLog
 from apps.fitment import csv_import, services
 from apps.fitment.models import (
@@ -19,7 +20,7 @@ from apps.fitment.tests.factories import (
     StagedFitmentFactory,
 )
 from apps.vendors.models import Vendor
-from apps.vendors.tests.factories import VendorFactory
+from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -211,3 +212,73 @@ def test_an_applied_row_is_not_applied_twice(vendor: Vendor, tree: dict[str, Fit
     result = csv_import.apply_staged(vendor, done.batch, ctx=CTX, dry_run=False)
     assert result.applied == 0
     assert not ProductFitment.objects.exists()
+
+
+def test_add_with_a_universal_row_never_removes_rows(
+    vendor: Vendor, tree: dict[str, FitmentNode]
+) -> None:
+    product = ProductFactory.create(vendor=vendor, sku="P-1")
+    services.set_product_fitment(product, "specific", [RowInput(tree["a"])], "manual", ctx=CTX)
+    report = stage(vendor, "P-1;universal;;;;;;0\n", "add")
+    assert report.batch is not None
+    result = csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    assert result.applied == 0
+    assert result.skipped == ["P-1: it already lists models: use replace."]
+    assert ProductFitment.objects.filter(product=product).count() == 1
+    assert ProductFitmentState.objects.get(product=product).mode == "specific"
+
+
+def test_add_universal_on_an_undeclared_or_universal_product(vendor: Vendor) -> None:
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    done = ProductFactory.create(vendor=vendor, sku="P-2")
+    services.set_product_fitment(done, "universal", [], "manual", ctx=CTX)
+    report = stage(vendor, "P-1;universal;;;;;;0\nP-2;universal;;;;;;0\n", "add")
+    assert report.batch is not None
+    result = csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    assert result.applied == 1
+    assert result.skipped == ["P-2: it already fits everything."]
+
+
+def test_add_keeps_the_source_of_existing_rows(
+    vendor: Vendor, tree: dict[str, FitmentNode]
+) -> None:
+    product = ProductFactory.create(vendor=vendor, sku="P-1")
+    services.set_product_fitment(product, "specific", [RowInput(tree["a"])], "feed", ctx=CTX)
+    services.set_product_fitment(product, "specific", [RowInput(tree["a"])], "manual", ctx=CTX)
+    services.set_product_fitment(
+        product,
+        "specific",
+        [RowInput(tree["a"], source="feed"), RowInput(tree["make"], source="manual")],
+        "manual",
+        ctx=CTX,
+    )
+    report = stage(vendor, "P-1;specific;Make One;Model B;;;;0\n", "add")
+    assert report.batch is not None
+    csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    sources = dict(
+        ProductFitment.objects.filter(product=product).values_list("node__name", "source")
+    )
+    assert sources == {"Model A": "feed", "Make One": "manual", "Model B": "csv"}
+
+
+def test_another_vendors_actor_is_refused_before_any_write(
+    vendor: Vendor,
+) -> None:
+    product = ProductFactory.create(vendor=vendor, sku="P-1")
+    report = stage(vendor, "P-1;specific;Make One;Model A;;;;0\n")
+    assert report.batch is not None
+    outsider = VendorMemberFactory.create()
+    base = user_context(outsider.user, "127.0.0.1")
+    ctx = AuditContext(actor_id=base.actor_id, actor_label=base.actor_label, source="vendor")
+    with pytest.raises(PermissionDenied):
+        csv_import.apply_staged(vendor, report.batch, ctx=ctx, dry_run=False)
+    assert not ProductFitment.objects.filter(product=product).exists()
+    assert StagedFitment.objects.filter(batch=report.batch, status="ready").count() == 1
+    assert not AuditLog.objects.filter(action=csv_import.CSV_APPLIED).exists()
+
+
+def test_a_sku_mixing_universal_and_specific_is_refused_at_staging(vendor: Vendor) -> None:
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    report = stage(vendor, "P-1;specific;Make One;Model A;;;;0\nP-1;universal;;;;;;0\n")
+    assert report.errors
+    assert report.ready == 1
