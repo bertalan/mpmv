@@ -89,6 +89,18 @@ def test_a_missing_operator_is_told(client: Client, owner: User, vendor: Vendor)
     assert reasons(page(client, SHOP)) == {"operator"}
 
 
+def test_a_blank_vendor_country_is_not_blamed_on_the_operator(
+    client: Client, owner: User, vendor: Vendor
+) -> None:
+    vendor.country = ""
+    vendor.save(update_fields=["country"])
+    sell(vendor)
+    verified_login(client, owner)
+    html = page(client, SHOP)
+    assert 'data-reason="operator"' not in html
+    assert reasons(html) == {"profile"}
+
+
 def test_a_missing_rate_is_told(client: Client, owner: User, vendor: Vendor) -> None:
     TaxRate.objects.all().delete()
     sell(vendor)
@@ -176,7 +188,7 @@ def platform_user(role: str) -> User:
     return UserFactory.create(platform_role=role)
 
 
-@pytest.mark.parametrize("role", ["owner", "catalog"])
+@pytest.mark.parametrize("role", ["owner", "catalog", "finance", "support"])
 def test_platform_users_who_see_all_vendors_get_one_warning_per_vendor(
     client: Client, role: str, vendor: Vendor, other_vendor: Vendor
 ) -> None:

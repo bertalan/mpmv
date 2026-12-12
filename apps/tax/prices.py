@@ -316,7 +316,10 @@ class PricingGap(enum.StrEnum):
 _GAP_OF_CAUSE: tuple[tuple[type[Exception], PricingGap], ...] = (
     (engine.MissingTaxRate, PricingGap.RATE),
     (engine.BlockingTaxError, PricingGap.PROFILE),  # an incomplete profile, an unresolved territory
-    (InvalidCountry, PricingGap.OPERATOR),
+    # No InvalidCountry entry on purpose: the operator has already loaded here, so a blank or
+    # invalid country is the vendor's own. It falls through to PROFILE ("the vendor has no valid
+    # tax profile"): the vendor's tax territory is derived from that country, and the same
+    # vendor-side fix (complete the tax setup) applies. Never blame the operator for it.
 )
 
 
