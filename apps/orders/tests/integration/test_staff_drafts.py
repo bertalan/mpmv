@@ -26,6 +26,7 @@ from django.core.exceptions import PermissionDenied
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.accounts import levels
 from apps.accounts.models import User
@@ -36,6 +37,7 @@ from apps.cart.session import GUEST_CART_SESSION_KEY
 from apps.catalog.models import Product
 from apps.core import services as core_services
 from apps.core.audit import AuditContext
+from apps.core.i18n import configured_languages
 from apps.core.models import AuditLog, OutboxEmail, PlatformOperator
 from apps.core.tests.factories import PlatformOperatorFactory, utc
 from apps.orders import engine, staff_drafts
@@ -44,6 +46,7 @@ from apps.orders.tests.integration.test_order_again import order_of
 from apps.orders.tests.integration.test_order_again import product as make_product
 from apps.orders.tests.integration.test_order_again import vendor as make_vendor
 from mpmv.log_redaction import REDACTED, redact_secret_paths
+from tests.i18n import translated
 
 # Items in a cart need a consumer price (TAX.12, #757): an operator, rates, tax profiles.
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("consumer_prices")]
@@ -133,8 +136,8 @@ def test_a_draft_holds_todays_prices_and_skips_unavailable_lines_with_the_reason
     assert page.status_code == 200
     assert "12.50 EUR" in page.text  # today's price, never the 1.00 of the order
     assert "1.00 EUR" not in page.text
-    assert "not sold any more" in page.text
-    assert "out of stock" in page.text
+    assert escape(translated("not sold any more")) in page.text
+    assert escape(translated("out of stock")) in page.text
 
 
 def test_a_quantity_above_todays_stock_is_capped_when_drafting() -> None:
@@ -197,7 +200,12 @@ def test_quantities_change_up_to_the_stock_and_zero_removes_a_line() -> None:
     a, b = make_product(v, stock=3), make_product(v)
     draft = draft_of(order_of(None, [(a, 1), (b, 1)]))
     line_a, line_b = draft.lines.order_by("id")
-    with pytest.raises(staff_drafts.DraftRefused, match="only 3 available"):
+    with pytest.raises(
+        staff_drafts.DraftRefused,
+        match=re.escape(
+            translated("%(item)s: only %(limit)d available.").split("%(item)s")[1] % {"limit": 3}
+        ),
+    ):
         staff_drafts.set_quantities(draft, {line_a.public_id: 4}, actor=staff(), note=NOTE, ctx=CTX)
     staff_drafts.set_quantities(
         draft, {line_a.public_id: 3, line_b.public_id: 0}, actor=staff(), note=NOTE, ctx=CTX
@@ -245,7 +253,13 @@ def test_a_fourth_send_in_a_day_is_refused() -> None:
     draft = draft_of(order_of(None, [(make_product(make_vendor()), 1)]))
     for _ in range(3):
         staff_drafts.send_link(draft, actor=staff(), note=NOTE, ctx=CTX)
-    with pytest.raises(staff_drafts.DraftRefused, match="3 times today"):
+    with pytest.raises(
+        staff_drafts.DraftRefused,
+        match=re.escape(
+            translated("The link was already sent %(count)d times today. Try again tomorrow.")
+            % {"count": 3}
+        ),
+    ):
         staff_drafts.send_link(draft, actor=staff(), note=NOTE, ctx=CTX)
     assert OutboxEmail.objects.filter(template_key=staff_drafts.LINK_EMAIL).count() == 3
     client, _ = manager_client(level=levels.PASSKEY_WINDOW)
@@ -465,12 +479,20 @@ EMAIL_CONTEXT: dict[str, Any] = {
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_the_link_email_renders_in_every_language(lang: str) -> None:
+    if lang not in configured_languages():
+        pytest.skip(f"{lang} is not a configured language")
     rendered = core_services.render_email(staff_drafts.LINK_EMAIL, lang, EMAIL_CONTEXT)
-    english = core_services.render_email(staff_drafts.LINK_EMAIL, "en", EMAIL_CONTEXT)
+    # The reference wording: English when configured, else another configured language.
+    reference = (
+        "en"
+        if "en" in configured_languages()
+        else next(code for code in configured_languages() if code != lang)
+    )
+    english = core_services.render_email(staff_drafts.LINK_EMAIL, reference, EMAIL_CONTEXT)
     assert "{{" not in rendered.text_body + rendered.html_body
     assert EMAIL_CONTEXT["link"] in rendered.text_body
     assert f'lang="{lang}"' in rendered.html_body
-    if lang != "en":
+    if lang != reference:
         assert rendered.subject != english.subject
         assert rendered.text_body != english.text_body
         assert "support team" not in rendered.text_body

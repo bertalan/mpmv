@@ -15,6 +15,8 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils import translation
+from django.utils.html import escape
 
 from apps.accounts.captcha import TOKEN_FIELD
 from apps.accounts.tests.fakes import FakeCaptchaVerifier
@@ -25,12 +27,13 @@ from apps.catalog.models import Product
 from apps.catalog.tests.factories import ProductFactory, ProductTranslationFactory
 from apps.core import flags
 from apps.core.audit import AuditContext
+from apps.core.i18n import primary_language
 from apps.core.models import AuditLog, FeatureFlag
 from apps.core.services import FLAG_CACHE, save_flag
 from apps.core.tests.factories import PlatformOperatorFactory, utc
 from apps.orders import checkout, engine
 from apps.orders.models import Order
-from apps.orders.ui import state, views
+from apps.orders.ui import present, state, views
 from apps.orders.ui.forms import address_digest
 from apps.shipping.tests.factories import (
     ShippingMethodFactory,
@@ -42,6 +45,7 @@ from apps.tax import engine as tax
 from apps.tax.tests.factories import TaxRateFactory, VendorTaxProfileFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import CommissionRuleFactory, VendorFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -55,6 +59,25 @@ DETAILS = {
     "city": "Roma",
     "country": "IT",
 }
+
+PAY_NOW = "Confirm order and pay now – EUR %(total)s"  # noqa: RUF001
+
+
+def T(msgid: str, **params: str) -> str:
+    """The page's text for `msgid` in the primary language, escaped as the template does."""
+    text = translated(msgid)
+    return escape(text % params if params else text)
+
+
+def lead(msgid: str) -> str:
+    """The text of `msgid` before its first placeholder (for a message that ends in a total)."""
+    return escape(translated(msgid).split("%(")[0])
+
+
+def eur(amount: str) -> str:
+    """A price as the pages show it in the primary language (decimal mark, symbol position)."""
+    with translation.override(primary_language()):
+        return present.money(D(amount))
 
 
 @pytest.fixture(autouse=True)
@@ -133,7 +156,7 @@ def commission() -> None:
 def test_an_empty_cart_says_so(client: Client) -> None:
     response = client.get(reverse("orders:cart"))
     assert response.status_code == 200
-    assert "Your cart is empty" in response.content.decode()
+    assert T("Your cart is empty") in response.content.decode()
 
 
 def test_the_cart_groups_lines_by_vendor_package(client: Client) -> None:
@@ -141,10 +164,16 @@ def test_the_cart_groups_lines_by_vendor_package(client: Client) -> None:
     add(cart, vendor("Alpha Shop"), "30.00", "Blue vase")
     add(cart, vendor("Beta Shop"), "20.00", "Red cup")
     html = client.get(reverse("orders:cart")).content.decode()
-    assert html.index("Sold by Alpha Shop") < html.index("Blue vase")
-    assert html.index("Blue vase") < html.index("Sold by Beta Shop") < html.index("Red cup")
-    assert f"€{NBSP}36.60" in html  # unit price with VAT, estimated IT 22 % (TAX.12)
-    assert "worked out at checkout" in html  # no address yet: no totals
+    assert html.index(T("Sold by %(vendor)s", vendor="Alpha Shop")) < html.index("Blue vase")
+    assert (
+        html.index("Blue vase")
+        < html.index(T("Sold by %(vendor)s", vendor="Beta Shop"))
+        < html.index("Red cup")
+    )
+    assert eur("36.60") in html  # unit price with VAT, estimated IT 22 % (TAX.12)
+    assert (
+        T("Shipping is worked out at checkout, from your delivery address.") in html
+    )  # no address yet: no totals
 
 
 def test_the_cart_shows_totals_from_the_preview_once_the_address_is_known(client: Client) -> None:
@@ -157,7 +186,7 @@ def test_the_cart_shows_totals_from_the_preview_once_the_address_is_known(client
     state_session.save()
     html = client.get(reverse("orders:cart")).content.decode()
     # goods 100.00 + shipping 9.90, VAT 22.00 + 2.18: the numbers of build_checkout
-    assert f"€{NBSP}134.08" in html
+    assert eur("134.08") in html
 
 
 def test_a_quantity_change_updates_the_cart_and_announces_it_with_htmx(client: Client) -> None:
@@ -172,7 +201,7 @@ def test_a_quantity_change_updates_the_cart_and_announces_it_with_htmx(client: C
     assert line.quantity == 3
     html = response.content.decode()
     assert 'id="live-region" hx-swap-oob="innerHTML"' in html
-    assert "Cart updated." in html
+    assert T("Cart updated.") in html
     assert "<html" not in html  # a fragment
 
 
@@ -185,7 +214,7 @@ def test_a_quantity_above_the_stock_is_refused_in_words(client: Client) -> None:
     )
     line.refresh_from_db()
     assert line.quantity == 1
-    assert "Cart updated." not in response.content.decode()
+    assert T("Cart updated.") not in response.content.decode()
 
 
 def test_a_line_is_removed_without_javascript(client: Client) -> None:
@@ -202,9 +231,9 @@ def test_the_cart_names_blocking_reasons_and_offers_a_quote(client: Client) -> N
     add(cart, vendor("Ask Shop", shipping=False), "0.00", "Rare part",
         sales_mode=Product.SalesMode.ON_REQUEST, price_net=None)  # fmt: skip
     html = client.get(reverse("orders:cart")).content.decode()
-    assert "sold on request only" in html
-    assert "Request a quote" in html
-    assert "Continue to checkout" not in html
+    assert T("This item is sold on request only. Ask the vendor for a quote.") in html
+    assert T("Request a quote") in html
+    assert T("Continue to checkout") not in html
 
 
 # --- Details --------------------------------------------------------------------------------
@@ -219,7 +248,7 @@ def test_the_details_form_has_labelled_fields_and_business_fields(client: Client
     add(cart, vendor(), "10.00")
     html = client.get(reverse("orders:checkout")).content.decode()
     for label in ("Email address", "Full name", "Postcode", "Company name", "VAT number"):
-        assert f">{label}" in html
+        assert f">{T(label)}" in html
     assert 'autocomplete="postal-code"' in html
     assert "checkout-business" in html
 
@@ -233,8 +262,8 @@ def test_business_fields_are_required_only_for_a_business(client: Client) -> Non
     bad = sign_off_details(client, is_business="on")
     assert bad.status_code == 200
     html = bad.content.decode()
-    assert "There is a problem" in html
-    assert html.count("Enter this when you buy for a business") >= 2
+    assert T("There is a problem") in html
+    assert html.count(T("Enter this when you buy for a business, or untick the box.")) >= 2
     assert 'aria-invalid="true"' in html
 
 
@@ -243,7 +272,10 @@ def test_a_malformed_vat_id_is_refused_before_vies_is_asked(client: Client) -> N
     add(cart, vendor(), "10.00")
     bad = sign_off_details(client, is_business="on", company="Acme GmbH", vat_id="DE#12345")
     assert bad.status_code == 200
-    assert "does not look like an EU VAT number" in bad.content.decode()
+    assert (
+        T("This does not look like an EU VAT number. Check the prefix and the digits.")
+        in bad.content.decode()
+    )
 
 
 def test_a_valid_business_vat_id_is_checked_with_vies_as_each_vendor(
@@ -260,7 +292,9 @@ def test_a_valid_business_vat_id_is_checked_with_vies_as_each_vendor(
     assert saved["vat_ok"] is True
     assert saved["vat_validation"]
     html = client.get(reverse("orders:review")).content.decode()
-    assert "Your VAT number is valid" in html
+    assert (
+        T("Your VAT number is valid. VAT is not charged where the reverse charge applies.") in html
+    )
 
 
 def _spy_previews(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, Any]]:
@@ -296,8 +330,17 @@ def test_a_vendor_added_after_the_vies_check_gets_no_reverse_charge(
     assert customer_vat is None
     assert preview.customer_tax_status == "b2c"
     assert all(p.totals is not None and p.totals.tax_total > 0 for p in preview.packages)
-    assert "Confirm your details again" in html
-    assert "Your VAT number is valid" not in html
+    assert (
+        T(
+            "Your cart changed after we checked your VAT number, so VAT is charged on your order. "
+            "Confirm your details again to check it for every seller."
+        )
+        in html
+    )
+    assert (
+        T("Your VAT number is valid. VAT is not charged where the reverse charge applies.")
+        not in html
+    )
     # Confirming again checks VIES as both vendors: the reverse charge is back.
     sign_off_details(
         client, is_business="on", company="Acme GmbH", vat_id="DE123456789", country="DE"
@@ -328,13 +371,18 @@ def test_a_two_vendor_cart_checked_as_both_vendors_is_reverse_charged_for_both(
     assert preview.customer_tax_status == "b2b"
     assert len(preview.packages) == 2
     assert all(p.totals is not None and p.totals.tax_total == 0 for p in preview.packages)
-    assert "Your VAT number is valid" in html
+    assert (
+        T("Your VAT number is valid. VAT is not charged where the reverse charge applies.") in html
+    )
 
 
 @pytest.mark.parametrize(
     ("client_path", "message"),
     [
-        ("apps.tax.tests.fakes.DownViesClient", "could not confirm your VAT number"),
+        (
+            "apps.tax.tests.fakes.DownViesClient",
+            "We could not confirm your VAT number with VIES now, so VAT is charged on your order.",
+        ),
     ],
 )
 def test_vies_down_keeps_the_vat_and_says_so(
@@ -346,7 +394,7 @@ def test_vies_down_keeps_the_vat_and_says_so(
     sign_off_details(client, is_business="on", company="Acme GmbH", vat_id="DE123456789",
                      country="DE")  # fmt: skip
     assert client.session[state.SESSION_KEY]["vat_ok"] is False
-    assert message in client.get(reverse("orders:review")).content.decode()
+    assert T(message) in client.get(reverse("orders:review")).content.decode()
 
 
 # --- Review and order -----------------------------------------------------------------------
@@ -359,11 +407,11 @@ def test_the_review_shows_shipping_choice_totals_and_the_pay_step(
     add(cart, vendor("Alpha Shop"), "100.00")
     sign_off_details(client)
     html = client.get(reverse("orders:review")).content.decode()
-    assert "Sold by Alpha Shop" in html
+    assert T("Sold by %(vendor)s", vendor="Alpha Shop") in html
     assert 'type="radio"' in html
     assert "Standard" in html
-    assert "134.08" in html
-    assert "Confirm order and pay now" in html
+    assert eur("134.08") in html
+    assert lead(PAY_NOW) in html
 
 
 def test_the_shipping_choice_is_kept_and_answers_a_fragment_for_htmx(
@@ -377,7 +425,7 @@ def test_the_shipping_choice_is_kept_and_answers_a_fragment_for_htmx(
         reverse("orders:shipping"), {f"ship_{found.public_id}": "unknown"}, HTTP_HX_REQUEST="true"
     )
     assert response.status_code == 200
-    assert "Choose one of the shipping options" in response.content.decode()
+    assert T("Choose one of the shipping options.") in response.content.decode()
     assert 'id="live-region" hx-swap-oob' in response.content.decode()
     assert client.post(reverse("orders:shipping"), {}).status_code == 302
 
@@ -387,9 +435,12 @@ def test_a_package_that_needs_a_quote_cannot_be_ordered(client: Client, commissi
     add(cart, vendor("Heavy Shop"), "10.00", "Anvil", weight_kg=D("12.000"))
     sign_off_details(client)
     html = client.get(reverse("orders:review")).content.decode()
-    assert "needs a quote" in html
-    assert "Request a quote" in html
-    assert "Confirm order and pay now" not in html
+    assert (
+        T("Shipping to your address needs a quote from the vendor. Ask the vendor for a quote.")
+        in html
+    )
+    assert T("Request a quote") in html
+    assert lead(PAY_NOW) not in html
     assert client.post(reverse("orders:review")).status_code == 200
     assert not Order.objects.exists()
 
@@ -398,9 +449,15 @@ def test_out_of_stock_and_a_closed_checkout_are_named(client: Client, commission
     cart = with_cart(client)
     add(cart, vendor(), "10.00", "Last vase", stock_qty=0, stock_policy=Product.StockPolicy.TRACK)
     sign_off_details(client)
-    assert "out of stock" in client.get(reverse("orders:review")).content.decode()
+    assert (
+        T("This item is out of stock, or fewer are available than the quantity in your cart.")
+        in client.get(reverse("orders:review")).content.decode()
+    )
     FeatureFlag.objects.filter(name="checkout").update(state=FeatureFlag.State.OFF)
-    assert "Ordering is not available" in client.get(reverse("orders:review")).content.decode()
+    assert (
+        T("Ordering is not available right now. Please try again later.")
+        in client.get(reverse("orders:review")).content.decode()
+    )
 
 
 def test_ordering_is_closed_while_no_commission_rule_exists(client: Client) -> None:
@@ -408,8 +465,8 @@ def test_ordering_is_closed_while_no_commission_rule_exists(client: Client) -> N
     add(cart, vendor(), "10.00")
     sign_off_details(client)
     html = client.get(reverse("orders:review")).content.decode()
-    assert "Ordering is not open yet" in html
-    assert "Confirm order and pay now" not in html
+    assert T("Ordering is not open yet. Your cart is kept.") in html
+    assert lead(PAY_NOW) not in html
     client.post(reverse("orders:review"))
     assert not Order.objects.exists()
 
@@ -428,7 +485,10 @@ def test_place_order_runs_for_a_placeable_preview_and_shows_the_confirmation(
     assert order.email == "buyer@example.com"
     page = client.get(reverse("orders:confirmation")).content.decode()
     assert order.number in page
-    assert "Online payment is not available yet" in page
+    assert (
+        T("Online payment is not available yet. The items stay held for you for a short time.")
+        in page
+    )
     assert state.SESSION_KEY not in client.session
 
 
@@ -436,10 +496,13 @@ def test_place_order_runs_for_a_placeable_preview_and_shows_the_confirmation(
     ("switch", "message"),
     [
         # The preview itself already names a closed checkout switch (ORD.5), before any order.
-        (flags.CHECKOUT, "Ordering is not available"),
+        (flags.CHECKOUT, "Ordering is not available right now. Please try again later."),
         # The payments switch is only read by `place_order` (ORD.10): the view must turn its
         # `CheckoutClosed` into the customer message instead of a server error.
-        (flags.PAYMENTS, "We are not taking new orders right now"),
+        (
+            flags.PAYMENTS,
+            "We are not taking new orders right now. Nothing was charged. Please try again later.",
+        ),
     ],
 )
 def test_a_pulled_switch_shows_a_customer_message_and_places_nothing(
@@ -461,7 +524,7 @@ def test_a_pulled_switch_shows_a_customer_message_and_places_nothing(
     finally:
         FLAG_CACHE.clear()
     assert response.status_code == 200
-    assert message in response.content.decode()
+    assert T(message) in response.content.decode()
     assert not Order.objects.exists()
 
 
@@ -544,7 +607,10 @@ def test_the_details_and_the_order_refuse_a_failed_captcha(
     FakeCaptchaVerifier.reset()
     refused = client.post(reverse("orders:checkout"), {**DETAILS, TOKEN_FIELD: "wrong"})
     assert refused.status_code == 200
-    assert "verification failed" in refused.content.decode()
+    assert (
+        T("The verification failed. Please reload the page and try again.")
+        in refused.content.decode()
+    )
     client.post(reverse("orders:review"), {TOKEN_FIELD: "wrong"})
     assert not Order.objects.exists()
     assert FakeCaptchaVerifier.calls
