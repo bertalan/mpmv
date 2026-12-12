@@ -29,6 +29,16 @@ def third_language() -> str:
     pytest.skip("needs a third configured language")
 
 
+def require_language(code: str) -> None:
+    """Skip a test that renders in `code` when that language is not configured (`it,de` run).
+
+    A language that is not configured is not served: rendering in it falls back to the primary
+    language, so an assertion on its own wording can only hold when it is configured.
+    """
+    if code not in configured_languages():
+        pytest.skip(f"{code} is not a configured language")
+
+
 def translated(msgid: str, lang: str | None = None) -> str:
     """`msgid` translated into `lang` (default: the primary language), as a page in it shows it."""
     with translation.override(lang or primary_language()):

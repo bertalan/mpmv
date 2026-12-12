@@ -13,11 +13,13 @@ from typing import Any
 import pytest
 
 from apps.core import services as core_services
+from apps.core.i18n import configured_languages
 from apps.core.mail import html_violations
 from apps.orders import amendment_notices as notices
 from apps.orders.tests.control import plainly
 from apps.orders.tests.factories import OrderEventFactory
 from apps.orders.tests.integration.test_email_languages import ENGLISH
+from tests.i18n import require_language
 
 pytestmark = pytest.mark.django_db
 
@@ -74,6 +76,7 @@ def test_every_notice_kind_is_covered() -> None:
 @pytest.mark.parametrize(("kind", "index"), CASES)
 @pytest.mark.parametrize("lang", LANGS)
 def test_every_notice_renders_in_every_language(kind: str, index: int, lang: str) -> None:
+    require_language(lang)
     context = {**BASE, **VARIANTS[kind][index]}
     rendered = core_services.render_email(kind, lang, context)
     english = core_services.render_email(kind, "en", context)
@@ -87,8 +90,9 @@ def test_every_notice_renders_in_every_language(kind: str, index: int, lang: str
     )
     if lang == "en":
         return
-    assert rendered.subject != english.subject
-    assert rendered.text_body != english.text_body
+    if "en" in configured_languages():
+        assert rendered.subject != english.subject
+        assert rendered.text_body != english.text_body
     if lang in FOREIGN:
         assert ENGLISH.findall(everything) == [], plainly(
             f"the {lang} {kind} notice must not fall back to English", everything
@@ -100,6 +104,7 @@ def render(kind: str, lang: str = "en", **extra: Any) -> str:
 
 
 def test_the_a2_notice_says_what_changed_what_it_costs_what_to_do_and_by_when() -> None:
+    require_language("en")
     text = render(notices.ITEM_UNAVAILABLE, refunded=True)
     for needed, why in [
         ("no longer has B in stock", "the item that is unavailable"),
@@ -114,6 +119,7 @@ def test_the_a2_notice_says_what_changed_what_it_costs_what_to_do_and_by_when() 
 
 
 def test_the_change_notice_says_that_nothing_is_due_when_nothing_is_refunded() -> None:
+    require_language("en")
     text = render(notices.AMENDMENT_APPLIED, refunded=False, by_staff=False)
     assert "You pay nothing more, and there is nothing you need to do." in text
     assert "refunded" not in text
@@ -137,6 +143,7 @@ def test_the_change_notice_says_that_nothing_is_due_when_nothing_is_refunded() -
     ],
 )
 def test_the_invoice_notice_has_the_cmp24_wording(lang: str, wording: str) -> None:
+    require_language(lang)
     for issued in (True, False):
         text = render(
             notices.VENDOR_AMENDMENT_APPLIED,
@@ -153,6 +160,7 @@ def test_the_invoice_notice_has_the_cmp24_wording(lang: str, wording: str) -> No
 
 
 def test_the_staff_change_notice_names_platform_support() -> None:
+    require_language("en")
     subject = core_services.render_email(
         notices.VENDOR_AMENDMENT_APPLIED,
         "en",
@@ -162,6 +170,8 @@ def test_the_staff_change_notice_names_platform_support() -> None:
 
 
 def test_the_wording_version_follows_the_language_and_the_branch() -> None:
+    require_language("en")
+    require_language("it")
     version = notices.wording_version
     a2 = version(notices.ITEM_UNAVAILABLE, "en", (("refunded", True),))
     assert a2.startswith("sha256:")
@@ -208,6 +218,7 @@ def test_vendor_emails_use_the_formal_register(kind: str, lang: str) -> None:
 
 
 def test_the_guest_a2_names_the_support_address_and_no_reply() -> None:
+    require_language("en")
     text = render(
         notices.ITEM_UNAVAILABLE,
         refunded=True,
@@ -223,6 +234,7 @@ def test_the_guest_a2_names_the_support_address_and_no_reply() -> None:
 
 
 def test_the_platform_error_texts_are_counsel_s() -> None:
+    require_language("en")
     subject = core_services.render_email(
         notices.PACKAGE_CANCELLED, "en", {**BASE, "cause": "platform_error"}
     ).subject
@@ -249,6 +261,7 @@ def test_the_platform_error_texts_are_counsel_s() -> None:
     ],
 )
 def test_the_invoice_notice_is_counsel_s_formal_text(lang: str, start: str) -> None:
+    require_language(lang)
     text = render(
         notices.VENDOR_AMENDMENT_APPLIED, lang, by_staff=False, refunded=False, invoice_issued=True
     )
