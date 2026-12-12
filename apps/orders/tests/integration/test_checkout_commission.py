@@ -16,7 +16,10 @@ from apps.core.tests.factories import utc
 from apps.orders.models import Order, VendorOrder
 from apps.orders.services import COMMISSION_KEYS, COMMISSION_OPTIONAL_KEYS
 from apps.orders.tests.integration.test_checkout_views import (
+    PAY_NOW,
+    T,
     add,
+    lead,
     post_review,
     sign_off_details,
     tax_setup,  # noqa: F401  (autouse fixture: operator and tax rates)
@@ -46,8 +49,8 @@ def test_a_platform_default_rule_opens_ordering(client: Client) -> None:
     add(cart, seller, "100.00")
     sign_off_details(client)
     html = client.get(reverse("orders:review")).content.decode()
-    assert "Ordering is not open yet" not in html
-    assert "Confirm order and pay now" in html
+    assert T("Ordering is not open yet. Your cart is kept.") not in html
+    assert lead(PAY_NOW) in html
     response = post_review(client, BOX1)
     assert response.status_code == 302
     placed = VendorOrder.objects.get(order=Order.objects.get(), vendor=seller)
@@ -74,8 +77,8 @@ def test_no_rule_at_all_keeps_ordering_closed(client: Client) -> None:
     add(cart, vendor(), "10.00")
     sign_off_details(client)
     html = client.get(reverse("orders:review")).content.decode()
-    assert "Ordering is not open yet" in html
-    assert "Confirm order and pay now" not in html
+    assert T("Ordering is not open yet. Your cart is kept.") in html
+    assert lead(PAY_NOW) not in html
     client.post(reverse("orders:review"))
     assert not Order.objects.exists()
 

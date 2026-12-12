@@ -18,8 +18,8 @@ from apps.cart.tests.factories import CartFactory
 from apps.core.tests.factories import utc
 from apps.orders import checkout
 from apps.orders.tests.integration.test_checkout_views import (
-    NBSP,
     add,
+    eur,
     sign_off_details,
     tax_setup,
     vendor,
@@ -29,6 +29,7 @@ from apps.tax import engine as tax
 from apps.tax import prices
 from apps.tax.models import VendorTaxProfile
 from apps.tax.tests.factories import TaxRateFactory, VendorTaxProfileFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -49,13 +50,14 @@ def test_the_review_shows_shipping_and_totals_with_vat(
     sign_off_details(client)
     shown = text(client.get(reverse("orders:review")).content.decode())
     # Shipping 9.90 follows the goods at 22 %: 12.08. Goods 100.00 + 22.00 = 122.00.
-    assert f"€{NBSP}12.08" in shown
-    assert f"€{NBSP}9.90" not in shown
-    assert f"Goods, VAT included €{NBSP}122.00" in shown
-    assert f"Shipping, VAT included €{NBSP}12.08" in shown
-    assert f"Of which VAT €{NBSP}24.18" in shown
-    assert f"€{NBSP}134.08" in shown
-    assert "excluding VAT" not in shown
+    assert eur("12.08") in shown
+    assert eur("9.90") not in shown
+    assert f"{translated('Goods, VAT included')} {eur('122.00')}" in shown
+    assert f"{translated('Shipping, VAT included')} {eur('12.08')}" in shown
+    assert f"{translated('Of which VAT')} {eur('24.18')}" in shown
+    assert eur("134.08") in shown
+    for net_label in ("Goods, excluding VAT", "Shipping, excluding VAT"):
+        assert translated(net_label) not in shown
 
 
 @pytest.mark.parametrize("theme", ["base", "ride"])
@@ -67,9 +69,10 @@ def test_the_cart_summary_with_an_address_is_vat_inclusive(
     add(cart, vendor(), "100.00")
     sign_off_details(client)
     shown = text(client.get(reverse("orders:cart")).content.decode())
-    assert f"€{NBSP}122.00" in shown  # the line, with VAT
-    assert f"Goods, VAT included €{NBSP}122.00" in shown
-    assert "excluding VAT" not in shown
+    assert eur("122.00") in shown  # the line, with VAT
+    assert f"{translated('Goods, VAT included')} {eur('122.00')}" in shown
+    for net_label in ("Goods, excluding VAT", "Shipping, excluding VAT"):
+        assert translated(net_label) not in shown
 
 
 def test_a_business_buyer_who_opted_in_sees_the_net_rows(client: Client) -> None:
@@ -80,9 +83,9 @@ def test_a_business_buyer_who_opted_in_sees_the_net_rows(client: Client) -> None
     session[prices.BUSINESS_NET_VIEW_KEY] = True
     session.save()
     shown = text(client.get(reverse("orders:review")).content.decode())
-    assert f"€{NBSP}9.90 excl. VAT" in shown
-    assert f"Goods, excluding VAT €{NBSP}100.00" in shown
-    assert f"€{NBSP}134.08" in shown  # the total still includes VAT
+    assert f"{eur('9.90')} {translated('excl. VAT')}" in shown
+    assert f"{translated('Goods, excluding VAT')} {eur('100.00')}" in shown
+    assert eur("134.08") in shown  # the total still includes VAT
 
 
 def test_the_checkout_address_is_remembered_for_the_shop_prices(client: Client) -> None:
@@ -105,7 +108,7 @@ def test_a_book_art74_product_is_priced_at_checkout_with_the_books_rate(client: 
     sign_off_details(client)
     response = client.get(reverse("orders:review"))
     assert response.status_code == 200
-    assert f"€{NBSP}10.40" in text(response.content.decode())  # 10.00 + 4 %
+    assert eur("10.40") in text(response.content.decode())  # 10.00 + 4 %
 
 
 # --- The shown price is the checkout price (lane-b's follow-up on #565). Territories are not

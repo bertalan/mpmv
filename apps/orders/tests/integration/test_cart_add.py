@@ -10,6 +10,7 @@ from decimal import Decimal
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.cart.models import Cart
 from apps.catalog.models import Product
@@ -18,8 +19,10 @@ from apps.catalog.tests.factories import (
     ProductTranslationFactory,
     VariantFactory,
 )
+from apps.core.i18n import primary_language
 from apps.orders.ui import views
 from apps.vendors.tests.factories import VendorFactory
+from tests.i18n import product_url, translated, translated_plural
 
 pytestmark = pytest.mark.django_db
 # A buyable item shows a consumer price (TAX.12); without one it has no button (#757).
@@ -41,7 +44,7 @@ def make_product(*, online: bool = True, **fields: object) -> Product:
 
 
 def page(client: Client) -> str:
-    return client.get("/product/blue-vase/").content.decode()
+    return client.get(product_url(primary_language(), "blue-vase")).content.decode()
 
 
 @priced
@@ -82,8 +85,8 @@ def test_htmx_gets_the_message_and_the_count(client: Client) -> None:
     )
     html = response.content.decode()
     assert response.status_code == 200
-    assert "Added to your cart." in html
-    assert "3 items" in html
+    assert escape(translated("Added to your cart.")) in html
+    assert translated_plural("%(counter)s item", "%(counter)s items", 3) % {"counter": 3} in html
     assert 'id="live-region"' in html
 
 
@@ -113,7 +116,7 @@ def test_errors_are_shown_and_nothing_is_added(client: Client) -> None:
         {"product": str(product.public_id), "quantity": "x"},
         headers=HX,
     )
-    assert "whole number" in bad.content.decode()
+    assert escape(translated("Enter a whole number as the quantity.")) in bad.content.decode()
 
 
 def test_an_on_request_product_is_refused_on_the_server(client: Client) -> None:

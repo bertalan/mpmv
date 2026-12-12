@@ -27,8 +27,11 @@ from apps.orders.models import Order
 from apps.orders.tests.integration.test_checkout_views import (  # noqa: F401 (fixtures)
     DETAILS,
     NBSP,
+    PAY_NOW,
+    T,
     add,
     commission,
+    eur,
     post_review,
     sign_off_details,
     tax_setup,
@@ -37,6 +40,7 @@ from apps.orders.tests.integration.test_checkout_views import (  # noqa: F401 (f
 )
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import SalesTermsVersionFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -46,6 +50,7 @@ BUSINESS: dict[str, str] = {
     "vat_id": "DE123456789",
     "country": "DE",
 }
+SALES_TERMS_LINK = "Sales terms of %(name)s (version %(number)s of %(date)s), print or download"
 BOX1 = {"accept_terms": "on"}
 BOX2 = {"accept_terms": "on", "accept_onerous": "on"}
 PLATFORM_CLAUSES = [{"article": "12", "title": "Competent court of the operator"}]
@@ -122,14 +127,16 @@ def test_each_seller_has_a_recap_block_with_a_link_to_the_terms_version_in_force
     html = review(client)
     assert html.count('class="legal-recap__seller"') == 2
     for shop in (alpha, beta):
+        label = translated(SALES_TERMS_LINK).split("%(date)s")[0]
         link = re.search(
-            rf'<a href="(/[^"]*terms/[^"]+)"[^>]*>Sales terms of {shop.display_name} \(version 1',
+            r'<a href="(/[^"]*terms/[^"]+)"[^>]*>'
+            + re.escape(label % {"name": shop.display_name, "number": 1}),
             html,
         )
         assert link, shop.display_name
-    assert "professional seller" in html
-    assert "Delivery time" in html
-    assert "Legal guarantee" in html
+    assert T("professional seller") in html
+    assert T("Delivery time") in html
+    assert T("Legal guarantee") in html
 
 
 def _seller_block(html: str, shop: Vendor, css: str) -> str:
@@ -157,11 +164,11 @@ def test_the_recap_gives_each_seller_address_phone_and_email(
     html = review(client)
     with_phone = _seller_block(html, alpha, "legal-recap__seller")
     assert f"{alpha.registered_postal_code} {alpha.registered_city}" in with_phone
-    assert "Phone" in with_phone
+    assert T("Phone") in with_phone
     assert alpha.phone in with_phone
     assert alpha.contact_email in with_phone
     without = _seller_block(html, beta, "legal-recap__seller")
-    assert "Phone" not in without  # no phone given: the line is left out, never invented
+    assert T("Phone") not in without  # no phone given: the line is left out, never invented
     assert beta.contact_email in without
 
 
@@ -189,7 +196,7 @@ def test_the_confirmation_page_gives_the_seller_details_per_seller(
     assert alpha.phone in first
     assert alpha.contact_email in first
     second = _seller_block(page, beta, "seller-details")
-    assert "Phone" not in second
+    assert T("Phone") not in second
     assert beta.contact_email in second
 
 
@@ -205,7 +212,10 @@ def test_the_order_cannot_be_placed_without_box_1_and_nothing_is_saved(
     assert "checked" not in re.search(r'<input type="checkbox" id="accept-terms"[^>]*>', html)[0]  # type: ignore[index]
     refused = place(client, {})
     assert refused.status_code == 200
-    assert "Tick the box to accept the terms" in refused.content.decode()
+    assert (
+        T("Tick the box to accept the terms before you place the order.")
+        in refused.content.decode()
+    )
     assert not Order.objects.exists()
     assert place(client, {"accept_terms": "off"}).status_code == 200
     assert not Order.objects.exists()
@@ -267,7 +277,9 @@ def test_the_privacy_notice_is_a_link_never_a_box(client: Client, commission: No
     publish_terms()
     add(with_cart(client), seller("Alpha Shop"), "30.00")
     html = review(client)
-    assert re.search(r'<a href="/[^"]*privacy[^"]*"[^>]*>Privacy notice</a>', html)
+    assert re.search(
+        r'<a href="/[^"]*privacy[^"]*"[^>]*>' + re.escape(T("Privacy notice")) + "</a>", html
+    )
     assert checkboxes(html) == ["accept-terms"]  # the only box is box 1
     assert not re.search(r'name="[^"]*privacy[^"]*"', html)
 
@@ -279,9 +291,9 @@ def test_the_button_names_the_obligation_to_pay_and_the_total(
     publish_terms()
     add(with_cart(client), seller("Alpha Shop"), "100.00")
     html = review(client)
-    assert "Confirm order and pay now – EUR 134.08" in html  # noqa: RUF001
-    assert "Place order" not in html
-    assert "Complete order" not in html
+    assert T(PAY_NOW, total=eur("134.08").split(NBSP)[1]) in html
+    assert T("Place order") not in html
+    assert T("Complete order") not in html
 
 
 # --- Box 2: the full matrix --------------------------------------------------------------------
@@ -296,7 +308,10 @@ def test_a_consumer_never_sees_box_2_also_with_an_italian_seller_on_an_italian_o
     add(with_cart(client), seller("Alpha Shop"), "30.00")
     html = review(client)
     assert checkboxes(html) == ["accept-terms"]
-    assert "articles 1341 and 1342" not in html
+    assert (
+        T("Specific approval of onerous clauses (articles 1341 and 1342 of the Italian Civil Code)")
+        not in html
+    )
     assert place(client, BOX1).status_code == 302  # box 2 is not required of a consumer
 
 
@@ -310,12 +325,18 @@ def test_a_business_with_an_unverified_vat_number_sees_box_2_and_must_tick_it(
     html = review(client, **BUSINESS)
     assert client.session["checkout_state"]["vat_ok"] is False  # VIES did not confirm it
     assert checkboxes(html) == ["accept-terms", "accept-onerous"]
-    assert "Article 12: Competent court of the operator" in html
-    assert "Article 7: Liability of Alpha Shop" in html
+    assert (
+        T("Article %(article)s: %(title)s", article="12", title="Competent court of the operator")
+        in html
+    )
+    assert T("Article %(article)s: %(title)s", article="7", title="Liability of Alpha Shop") in html
     refused = place(client, BOX1)
     assert refused.status_code == 200
     assert not Order.objects.exists()
-    assert "second box" in refused.content.decode()
+    assert (
+        T("Tick the second box to approve the listed clauses before you place the order.")
+        in refused.content.decode()
+    )
     assert place(client, BOX2).status_code == 302
     box2 = Order.objects.get().terms_acceptance["box2"]
     assert box2["shown"]
@@ -382,11 +403,11 @@ def test_a_consumer_sees_the_court_of_residence_and_a_business_the_seller_court(
     publish_terms()
     add(with_cart(client), seller("Alpha Shop", b2b_court="Milano"), "30.00")
     consumer = review(client)
-    assert "the court of your own place of residence" in consumer
-    assert "Court of Milano" not in consumer
+    assert T("the court of your own place of residence") in consumer
+    assert T("Court of %(court)s", court="Milano") not in consumer
     business = review(client, **BUSINESS)
-    assert "Court of Milano" in business
-    assert "own place of residence" not in business
+    assert T("Court of %(court)s", court="Milano") in business
+    assert T("the court of your own place of residence") not in business
 
 
 # --- A seller without terms, a site without platform terms -------------------------------------
@@ -399,7 +420,7 @@ def test_a_seller_without_terms_is_shown_as_such_and_does_not_block_the_order(
     publish_terms()
     add(with_cart(client), vendor("Plain Shop"), "30.00")  # no terms version, setting off
     html = review(client)
-    assert "No seller terms published." in html
+    assert T("No seller terms published.") in html
     assert place(client, BOX1).status_code == 302
     entry = Order.objects.get().terms_acceptance["sellers"][0]
     assert entry["version_id"] is None
@@ -472,9 +493,16 @@ def test_a_version_published_between_render_and_submit_re_renders_and_places_not
     assert response.status_code == 200
     assert not Order.objects.exists()
     page = response.content.decode()
-    assert "The terms changed while you were checking out" in page
+    assert (
+        T(
+            "The terms changed while you were checking out. Read the new versions and tick the "
+            "boxes again to place the order."
+        )
+        in page
+    )
     assert stamps(page) != seen  # the page now carries the new version
-    assert "version 2" in page
+    second_version = translated(SALES_TERMS_LINK).split("%(date)s")[0]
+    assert second_version % {"name": shop.display_name, "number": 2} in page
     assert "checked" not in re.search(r'<input type="checkbox" id="accept-terms"[^>]*>', page)[0]  # type: ignore[index]
     assert client.post(reverse("orders:review"), {**stamps(page), **BOX1}).status_code == 302
     entry = Order.objects.get().terms_acceptance["sellers"][0]

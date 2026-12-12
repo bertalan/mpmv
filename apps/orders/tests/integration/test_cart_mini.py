@@ -13,6 +13,7 @@ from django.urls import reverse
 from apps.cart.models import Cart
 from apps.catalog.models import Product
 from apps.catalog.tests.factories import ProductFactory, ProductTranslationFactory
+from apps.orders.tests.integration.test_checkout_views import T, eur
 from apps.vendors.tests.factories import VendorFactory
 
 pytestmark = pytest.mark.django_db
@@ -48,7 +49,7 @@ def test_the_fragment_lists_the_lines_and_the_count(client: Client) -> None:
     assert response.status_code == 200
     assert 'data-cart-count="2"' in html
     assert "Blue vase" in html
-    assert "24.40" in html  # 2 x 10.00 + 22 % (TAX.12)
+    assert eur("24.40") in html  # 2 x 10.00 + 22 % (TAX.12)
     assert reverse("orders:cart") in html
     assert "<html" not in html
     assert "Shipping" not in html
@@ -60,7 +61,7 @@ def test_an_empty_cart_shows_the_empty_state(client: Client) -> None:
     html = response.content.decode()
     assert response.status_code == 200
     assert 'data-cart-count="0"' in html
-    assert "Your cart is empty" in html
+    assert T("Your cart is empty") in html
 
 
 def test_an_anonymous_visitor_gets_no_cart_and_no_session(client: Client) -> None:
@@ -77,9 +78,9 @@ def test_a_queued_message_is_neither_shown_nor_consumed(client: Client) -> None:
     line = Cart.objects.get().lines.get()
     client.post(reverse("orders:cart"), {f"qty_{line.public_id}": "abc"})  # queues a warning
     fragment = client.get(reverse("orders:cart_mini")).content.decode()
-    assert "whole number" not in fragment
+    assert T("Enter a whole number as the quantity.") not in fragment
     page = client.get("/").content.decode()
-    assert "Enter a whole number as the quantity." in page
+    assert T("Enter a whole number as the quantity.") in page
 
 
 def test_the_answer_is_never_cached(client: Client) -> None:

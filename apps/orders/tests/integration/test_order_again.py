@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.accounts.models import User
 from apps.accounts.tests.factories import UserFactory
@@ -31,6 +32,7 @@ from apps.orders.models import Order
 from apps.orders.services import LineInput, VendorOrderInput
 from apps.orders.tests.integration.test_retention import COMMISSION, place
 from apps.vendors.tests.factories import VendorFactory
+from tests.i18n import translated
 
 # Items in a cart need a consumer price (TAX.12, #757): an operator, rates, tax profiles.
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("consumer_prices")]
@@ -108,7 +110,7 @@ def test_a_three_line_order_refills_the_cart_with_the_two_on_sale_and_lists_the_
     assert result is not None
     assert [s.reason for s in result.skipped] == ["retired"]
     page = client.get(reverse("orders:cart")).content.decode()
-    assert "not sold any more" in page
+    assert escape(translated("not sold any more")) in page
 
 
 def test_the_cart_shows_todays_price_not_the_old_one() -> None:
@@ -151,7 +153,11 @@ def test_the_total_is_capped_at_the_stock_and_the_cap_is_shown() -> None:
     CartLineFactory.create(cart=cart, product=p, quantity=2)
     response = client.post(reverse("customer_order_again", args=[order.public_id]), follow=True)
     assert quantities(user) == {p.pk: 4}
-    assert "only 4 available" in response.content.decode()
+    capped = translated(
+        "%(item)s: only %(quantity)d available, so your cart holds %(quantity)d "
+        "instead of %(requested)d."
+    ).split("%(item)s")[1]
+    assert escape(capped % {"quantity": 4, "requested": 5}) in response.content.decode()
 
 
 def test_an_existing_cart_is_merged_not_replaced() -> None:
