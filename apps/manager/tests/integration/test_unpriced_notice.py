@@ -50,7 +50,9 @@ def page(client: Client, name: str) -> str:
 
 
 def reasons(html: str) -> set[str]:
-    return {key for key in ("operator", "profile", "rate") if f'data-reason="{key}"' in html}
+    return {
+        key for key in ("operator", "profile", "location", "rate") if f'data-reason="{key}"' in html
+    }
 
 
 def test_priced_products_show_no_warning(client: Client, owner: User, vendor: Vendor) -> None:
@@ -98,7 +100,22 @@ def test_a_blank_vendor_country_is_not_blamed_on_the_operator(
     verified_login(client, owner)
     html = page(client, SHOP)
     assert 'data-reason="operator"' not in html
-    assert reasons(html) == {"profile"}
+    assert reasons(html) == {"location"}
+    assert "href=" not in html.split('data-reason="location"', 1)[1].split("</li>", 1)[0]
+
+
+def test_a_vendor_in_an_unsupported_territory_is_a_location_gap(
+    client: Client, owner: User, vendor: Vendor
+) -> None:
+    vendor.country = "ES"
+    vendor.registered_postal_code = "35001"
+    vendor.save(update_fields=["country", "registered_postal_code"])
+    TaxRateFactory.create(country="ES", rate="21", valid_from=utc(2026, 1, 1), valid_to=None)
+    sell(vendor)
+    verified_login(client, owner)
+    html = page(client, SHOP)
+    assert reasons(html) == {"location"}
+    assert "href=" not in html.split('data-reason="location"', 1)[1].split("</li>", 1)[0]
 
 
 def test_a_missing_rate_is_told(client: Client, owner: User, vendor: Vendor) -> None:
@@ -203,7 +220,7 @@ def test_platform_users_who_see_all_vendors_get_one_warning_per_vendor(
     assert other_vendor.display_name in html
 
 
-def test_the_owner_gets_the_config_link_for_a_missing_operator(
+def test_a_missing_operator_has_no_link_because_the_owner_cannot_fix_it(
     client: Client, vendor: Vendor
 ) -> None:
     PlatformOperator.objects.all().delete()
@@ -211,7 +228,8 @@ def test_the_owner_gets_the_config_link_for_a_missing_operator(
     verified_login(client, platform_user("owner"))
     html = page(client, PLATFORM)
     assert reasons(html) == {"operator"}
-    assert f'href="{reverse("manager:platform:config")}"' in html
+    line = html.split('data-reason="operator"', 1)[1].split("</li>", 1)[0]
+    assert "href=" not in line  # the owner only reads the config page: no link to it
 
 
 def test_a_missing_rate_has_no_link_because_no_manager_page_edits_rates(

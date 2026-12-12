@@ -310,17 +310,24 @@ class PricingGap(enum.StrEnum):
 
     OPERATOR = "operator"  # no platform operator in force, so no platform country or tax position
     PROFILE = "profile"  # the vendor has no usable tax profile
+    LOCATION = "location"  # the vendor's country or territory cannot be taxed yet
     RATE = "rate"  # no VAT rate for the operator's country and the product's category
 
 
+# Order matters: UnresolvedTerritory is a BlockingTaxError, and both a blank or invalid country and
+# an unresolved territory are the vendor's location, not its tax profile (a regime request fixes
+# neither). The operator has already loaded here, so none of these blames the operator.
 _GAP_OF_CAUSE: tuple[tuple[type[Exception], PricingGap], ...] = (
     (engine.MissingTaxRate, PricingGap.RATE),
-    (engine.BlockingTaxError, PricingGap.PROFILE),  # an incomplete profile, an unresolved territory
-    # No InvalidCountry entry on purpose: the operator has already loaded here, so a blank or
-    # invalid country is the vendor's own. It falls through to PROFILE ("the vendor has no valid
-    # tax profile"): the vendor's tax territory is derived from that country, and the same
-    # vendor-side fix (complete the tax setup) applies. Never blame the operator for it.
+    (InvalidCountry, PricingGap.LOCATION),
+    (engine.UnresolvedTerritory, PricingGap.LOCATION),
+    (engine.BlockingTaxError, PricingGap.PROFILE),  # an incomplete profile
 )
+
+
+def _gap_of(exc: PriceUnavailable) -> PricingGap:
+    cause = exc.__cause__
+    return next((g for kind, g in _GAP_OF_CAUSE if isinstance(cause, kind)), PricingGap.PROFILE)
 
 
 def pricing_gaps(
@@ -348,16 +355,14 @@ def pricing_gaps(
         blocked: dict[PricingGap, set[str]] = {}
         try:
             _vendor_profile(tables, vendor)
-        except PriceUnavailable:
-            found[vendor.pk] = {PricingGap.PROFILE: wanted}
+        except PriceUnavailable as exc:
+            found[vendor.pk] = {_gap_of(exc): wanted}
             continue
         for category in sorted(wanted):
             try:
                 _decide(tables, category, vendor, tables.operator_country, "")
             except PriceUnavailable as exc:
-                cause = exc.__cause__
-                gap = next((g for kind, g in _GAP_OF_CAUSE if isinstance(cause, kind)), None)
-                blocked.setdefault(gap or PricingGap.PROFILE, set()).add(category)
+                blocked.setdefault(_gap_of(exc), set()).add(category)
         if blocked:
             found[vendor.pk] = {gap: frozenset(cats) for gap, cats in blocked.items()}
     return found

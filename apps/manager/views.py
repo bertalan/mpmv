@@ -171,6 +171,7 @@ def _unpriced_texts() -> dict[PricingGap, str]:
     return {
         PricingGap.OPERATOR: _("No platform operator is in force."),
         PricingGap.PROFILE: _("The vendor has no valid tax profile."),
+        PricingGap.LOCATION: _("The seller's registered country or territory cannot be taxed yet."),
         PricingGap.RATE: _("No VAT rate is set for this category."),
     }
 
@@ -192,18 +193,6 @@ def unpriced_notice_items(
         }
         for w in warnings
     ]
-
-
-def _platform_fixes(ctx: ManagerContext) -> dict[PricingGap, str]:
-    """The pages staff may open to fix a missing piece: the tax configuration for the operator. No
-    Manager page edits rates (they live in the loopback admin) and a vendor's profile has no staff
-    page, so those warnings carry no link."""
-    allowed = {s.key: s for s in registry.menu(ctx)}
-    fixes: dict[PricingGap, str] = {}
-    config = allowed.get("platform.config")  # config_views.SECTION; it imports this module
-    if config is not None:
-        fixes[PricingGap.OPERATOR] = reverse(config.url_name)
-    return fixes
 
 
 class ShopDashboardView(ManagerView):
@@ -606,7 +595,7 @@ class PlatformDashboardView(ManagerView):
         warnings = unpriced_warnings(
             self.scoped(Product), with_skus=False, limit=UNPRICED_VENDOR_LIMIT
         )
-        context["unpriced_notices"] = unpriced_notice_items(warnings, _platform_fixes(self.manager))
+        context["unpriced_notices"] = unpriced_notice_items(warnings, {})
         return context
 
 

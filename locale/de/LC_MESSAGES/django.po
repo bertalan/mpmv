@@ -14350,6 +14350,10 @@ msgstr ""
 "Der Verkäufer teilt dir mit, wie du die Ware zurücksendest. Bewahre diese Nachricht als Nachweis "
 "deines Widerrufs auf."
 
+#: apps/manager/views.py
+msgid "The seller's registered country or territory cannot be taxed yet."
+msgstr "Das Land oder Gebiet, in dem der Verkäufer registriert ist, kann noch nicht besteuert werden."
+
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
 msgid "The seller's shop is closed: your package will be dispatched from %(dispatch_on)s."

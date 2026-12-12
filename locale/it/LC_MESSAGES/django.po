@@ -6966,7 +6966,7 @@ msgstr "Nessun luogo trovato per questo indirizzo. Collochi il punto sulla mappa
 
 #: apps/manager/views.py
 msgid "No platform operator is in force."
-msgstr "Nessun gestore della piattaforma è in vigore."
+msgstr "Non c'è un gestore della piattaforma in vigore."
 
 #: apps/manager/templates/manager/platform/order_drafts.html
 msgid "No prepared cart is waiting."
@@ -14214,6 +14214,10 @@ msgid ""
 msgstr ""
 "Il venditore ti dirà come restituire la merce. Conserva questo messaggio come prova del tuo "
 "recesso."
+
+#: apps/manager/views.py
+msgid "The seller's registered country or territory cannot be taxed yet."
+msgstr "Il paese o il territorio di registrazione del venditore non può ancora essere tassato."
 
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
