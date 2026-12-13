@@ -1468,6 +1468,11 @@ API_OPERATIONS: dict[str, Access] = {
     "GET /api/v1/catalog/products/{public_id}": VendorScoped(
         make=lambda vendor: ProductFactory.create(vendor=vendor)
     ),
+    # AI.3
+    "GET /api/v1/catalog/search": NoVendorData(
+        "Public listing of published products of active vendors by taxonomy term: the same for "
+        "every key, vendor or platform, with no vendor identifier and no private field."
+    ),
     # ING.12
     "POST /api/v1/import/products": NoVendorData(
         "Upserts products of the caller's own vendor only; a platform key is refused and a row "

@@ -260,6 +260,6 @@ def test_the_heading_also_leads_the_placeholder_and_is_optional() -> None:
     block = CommissionTermsBlock()
     with_heading = str(block.render(block.to_python({"heading": "Fees"}), context={}))
     assert with_heading.index("<h2>Fees</h2>") < with_heading.index(
-        "Example fee, set by the operator"
+        gettext("Example fee, set by the operator.")
     )
     assert "<h2>" not in _html()
