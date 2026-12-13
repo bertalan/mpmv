@@ -159,6 +159,16 @@ def _tables(request: HttpRequest | None, at: dt.datetime | None) -> _Tables:
     return tables
 
 
+PriceTables = _Tables  # the public name for batch callers
+
+
+def load_tables(at: dt.datetime | None = None) -> PriceTables:
+    """The operator, rates, territories and (on first use) vendor profiles, for a batch caller
+    with no request (a feed): pass it as `consumer_price(..., tables=...)` so the database is read
+    once, not per product. Raises PriceUnavailable when there is no operator."""
+    return _tables(None, at)
+
+
 def _vendor_profile(tables: _Tables, vendor: Vendor) -> engine.VendorTaxProfileSnapshot:
     """The vendor's profile; all profiles are read once per request (a grid of many vendors)."""
     known = tables.vendors.get(vendor.pk)
@@ -216,6 +226,7 @@ def consumer_price(
     country: str | None = None,
     postcode: str | None = None,
     at: dt.datetime | None = None,
+    tables: _Tables | None = None,
 ) -> ConsumerPrice:
     """The price of one unit (or one line) of `vendor`'s product for a consumer: `net` plus the
     VAT checkout will charge for this vendor and destination, ROUND_HALF_UP to the cent.
@@ -228,7 +239,7 @@ def consumer_price(
     """
     if not isinstance(net, Decimal):
         raise TypeError("net must be a Decimal")
-    tables = _tables(request, at)
+    tables = tables or _tables(request, at)
     if country is not None:
         chosen, where, estimated = country, postcode or "", False
     else:
