@@ -195,4 +195,5 @@ class StagedFitmentFactory(DjangoModelFactory[StagedFitment]):
     sku = factory.Sequence(lambda n: f"SKU-{n:05d}")
     load_mode = "replace"
     declared_mode = "specific"
+    names = factory.LazyAttribute(lambda o: ["Make", f"Model {o.line}"])
     status = StagedFitment.Status.READY

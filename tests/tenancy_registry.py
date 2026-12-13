@@ -97,13 +97,19 @@ from apps.events.tests.factories import (
     EventPageFactory,
     VendorEventPolicyFactory,
 )
-from apps.fitment.models import FitmentNodeProposal, ProductFitment, ProductFitmentState
+from apps.fitment.models import (
+    FitmentNodeProposal,
+    ProductFitment,
+    ProductFitmentState,
+    StagedFitment,
+)
 from apps.fitment.tests.factories import (
     FitmentCategoryFactory,
     FitmentNodeFactory,
     FitmentNodeProposalFactory,
     ProductFitmentFactory,
     ProductFitmentStateFactory,
+    StagedFitmentFactory,
 )
 from apps.ingest.models import (
     EnrichmentVersion,
@@ -272,6 +278,7 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
         product=ProductFactory.create(vendor=vendor)
     ),
     FitmentNodeProposal: lambda vendor: FitmentNodeProposalFactory.create(vendor=vendor),
+    StagedFitment: lambda vendor: StagedFitmentFactory.create(vendor=vendor),
     ProductFitmentState: lambda vendor: ProductFitmentStateFactory.create(
         product=ProductFactory.create(vendor=vendor)
     ),
