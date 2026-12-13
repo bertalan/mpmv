@@ -6035,7 +6035,7 @@ msgstr "Libellé"
 #: apps/events/templates/events/admin/review.html apps/manager/event_forms.py
 #: apps/manager/fitment_forms.py apps/manager/templates/manager/platform/fitment_node.html
 #: apps/manager/templates/manager/platform/product.html
-#: apps/manager/templates/manager/shop/events.html
+#: apps/manager/templates/manager/shop/events.html apps/manager/translation_queue_views.py
 #: themes/base/templates/components/language_switcher.html
 #: themes/ride/templates/components/language_switcher.html
 msgid "Language"
@@ -8288,7 +8288,7 @@ msgstr "Règlement extrajudiciaire des litiges (article 21 du DSA)"
 msgid "outdated"
 msgstr "obsolète"
 
-#: apps/manager/product_views.py
+#: apps/manager/product_views.py apps/manager/translation_queue_views.py
 msgid "Outdated"
 msgstr "Obsolète"
 
@@ -9134,7 +9134,7 @@ msgid "Producer: we make the products"
 msgstr "Producteur : nous fabriquons les produits"
 
 #: apps/manager/templates/manager/amendment.html apps/manager/templates/manager/shop/order.html
-#: apps/orders/templates/orders/staff/simulator.html
+#: apps/manager/translation_queue_views.py apps/orders/templates/orders/staff/simulator.html
 msgid "Product"
 msgstr "Produit"
 
@@ -10627,7 +10627,7 @@ msgstr "Livraison : %(shipping)s EUR"
 
 #: apps/manager/product_views.py apps/manager/templates/manager/amendment.html
 #: apps/manager/templates/manager/layout.html apps/manager/templates/manager/platform/orders.html
-#: apps/manager/templates/manager/platform/product.html
+#: apps/manager/templates/manager/platform/product.html apps/manager/translation_queue_views.py
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Shop"
 msgstr "Boutique"
@@ -10895,7 +10895,8 @@ msgstr "ignorés"
 
 #: apps/catalog/templates/catalog/product.html apps/manager/fitment_shop_views.py
 #: apps/manager/product_views.py apps/manager/templates/manager/platform/product.html
-#: apps/manager/templates/manager/shop/order.html themes/ride/templates/catalog/product.html
+#: apps/manager/templates/manager/shop/order.html apps/manager/translation_queue_views.py
+#: themes/ride/templates/catalog/product.html
 msgid "SKU"
 msgstr "SKU"
 
@@ -11189,7 +11190,7 @@ msgstr "Statistiques"
 #: apps/manager/templates/manager/shop/events.html
 #: apps/manager/templates/manager/shop/fitment_proposals.html
 #: apps/manager/templates/manager/shop/order.html apps/manager/templates/manager/shop/orders.html
-#: apps/orders/templates/orders/customer_order.html
+#: apps/manager/translation_queue_views.py apps/orders/templates/orders/customer_order.html
 #: apps/orders/templates/orders/customer_orders.html
 #: themes/base/templates/components/product_tile.html
 #: themes/ride/templates/components/product_tile.html
@@ -16474,6 +16475,10 @@ msgstr ""
 #: apps/manager/templates/manager/shop/events.html
 msgid "Translation of the %(original)s original"
 msgstr "Traduction de l'original en %(original)s"
+
+#: apps/manager/sections.py apps/manager/site_map.py apps/manager/translation_queue_views.py
+msgid "Translation queue"
+msgstr "File d'attente des traductions"
 
 #: apps/manager/product_views.py apps/manager/templates/manager/platform/product.html
 msgid "Translations"

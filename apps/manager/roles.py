@@ -146,6 +146,8 @@ MATRIX: Final[Mapping[str, Mapping[str, Access]]] = {
     # CAT.11: the product list, bulk publish and the audited fields. CAT.30 (MQ-52): Support
     # reads the section; every write stays with Catalogue and moderation (the services refuse too).
     "platform.products": {CATALOG: E, SUPPORT: R, OWNER: R},
+    # I18N.4: the translation queue, read by the same roles as the products.
+    "platform.translations": {CATALOG: R, SUPPORT: R, OWNER: R},
     # FIT.1 part 2: the fitment scheme and the categories expected to declare fitment (operator
     # settings, Configuration and tax), and the nodes of the scheme (Catalogue and moderation).
     "platform.fitment_scheme": {CONFIG: E, OWNER: R},
@@ -195,6 +197,7 @@ SECTION_LABELS: Final[Mapping[str, str]] = {
     "platform.trust_rules": "Platform: trust rules, the versions of the badge thresholds (TRU.1)",
     "platform.catalog": "Platform: catalogue, categories, attributes, taxonomies, imports",
     "platform.products": "Platform: products, bulk publish, preview, translation status (CAT.11)",
+    "platform.translations": "Platform: translation queue (I18N.4)",
     "platform.moderation": "Platform: moderation (vendor events, storefront changes, content)",
     "platform.fitment_scheme": "Platform: fitment scheme, the levels of the garage (FIT.1)",
     "platform.fitment_categories": "Platform: categories expected to declare fitment (FIT.1)",
