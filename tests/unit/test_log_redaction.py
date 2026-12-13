@@ -5,6 +5,7 @@ access log both write request paths, so both redact that segment.
 """
 
 import datetime as dt
+import gc
 import logging
 import os
 import secrets
@@ -317,12 +318,26 @@ def test_the_redaction_is_linear_on_long_hostile_text(name: str) -> None:
     assert large <= 8 * max(small, 0.005), f"{small * 1000:.1f} ms, then {large * 1000:.1f} ms"
 
 
-def _best_pair(small_text: str, large_text: str, rounds: int = 7) -> tuple[float, float]:
-    """The fastest run of each text, alternating small and large in every round."""
+def _best_pair(
+    small_text: str, large_text: str, rounds: int = 7, max_rounds: int = 25
+) -> tuple[float, float]:
+    """The fastest run of each text, alternating small and large in every round, with the
+    garbage collector off so that a collection does not land on one run. After `rounds` rounds
+    it keeps sampling (up to `max_rounds`) only while the best times still look superlinear: a
+    quadratic cost never gets a fast run at the large size, so it still fails, while a noisy
+    shared runner gets more chances to show its true speed."""
     small = large = float("inf")
-    for _ in range(rounds):
-        small = min(small, _duration(small_text))
-        large = min(large, _duration(large_text))
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        for done in range(1, max_rounds + 1):
+            small = min(small, _duration(small_text))
+            large = min(large, _duration(large_text))
+            if done >= rounds and large <= 8 * max(small, 0.005):
+                break
+    finally:
+        if was_enabled:
+            gc.enable()
     return small, large
 
 

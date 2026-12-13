@@ -35,6 +35,7 @@ from apps.orders.models import VendorOrder
 from apps.orders.tests.factories import VendorOrderFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorMemberFactory
+from tests.i18n import translated
 
 from .conftest import SHOP
 from .test_shop_owner_passkey import _do_it_once, _enrol_passkey, _open_window
@@ -174,8 +175,8 @@ def test_transactions_show_labels_signed_amounts_running_balance_and_order_link(
     response = client.get(f"{MONEY}transactions/")
     rows = response.context["rows"]
     assert [(r["kind"], r["amount"], r["balance_after"]) for r in rows] == [
-        ("Commission", Decimal("-12.50"), Decimal("87.50")),
-        ("Sale", Decimal("100.00"), Decimal("100.00")),
+        (translated("Commission"), Decimal("-12.50"), Decimal("87.50")),
+        (translated("Sale"), Decimal("100.00"), Decimal("100.00")),
     ]
     assert f"/manager/shop/orders/{sub.public_id}/" in response.text
     assert "+100" in response.text
@@ -367,7 +368,7 @@ def test_after_a_real_login_the_export_asks_for_a_passkey_and_exports_nothing(
     assert refused.status_code == 403
     assert refused["Content-Type"].startswith("text/html")
     assert refused.context["action"] == "export"
-    assert "Do it once" in refused.content.decode()
+    assert translated("Do it once") in refused.content.decode()
     assert "tr_gated" not in refused.content.decode()
     assert not AuditLog.objects.filter(action=services.EXPORT_CSV).exists()
 

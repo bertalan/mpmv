@@ -11,18 +11,30 @@ parity test compares them).
 from collections.abc import Collection
 from typing import cast
 
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet
 from django.http import HttpRequest
 
+from apps.catalog.listing_predicates import ListingCounts
 from apps.catalog.models import Product
 
 from . import engine, garage_state, services
 from .models import FitmentNode, GarageProfile, ProductFitment
 
+_MEMO = "_fitment_listing_profile"
+
 
 def active_profile(request: HttpRequest) -> engine.Profile | None:
     """The node and year the request's garage has active; None for the generic state (no
-    vehicle, none active, or the garage off). The garage never comes from a parameter."""
+    vehicle, none active, or the garage off). The garage never comes from a parameter.
+
+    A listing asks three times (the filter, the counts, the badge): the answer is kept on the
+    request, which a listing never changes."""
+    if _MEMO not in request.__dict__:
+        request.__dict__[_MEMO] = _read_active_profile(request)
+    return cast("engine.Profile | None", request.__dict__[_MEMO])
+
+
+def _read_active_profile(request: HttpRequest) -> engine.Profile | None:
     try:
         account = garage_state.account_garage_on(request)
         vehicle = None if account else services.read_garage(request).active_snapshot()
@@ -76,12 +88,7 @@ def _fits_or_check(profile: engine.Profile) -> Q:
     return Q(fitment_state__mode=engine.SPECIFIC) & Exists(includes) & ~Exists(excluded)
 
 
-def listing_predicate(
-    products: "QuerySet[Product]", request: HttpRequest, keep: Collection[int]
-) -> "QuerySet[Product]":
-    profile = active_profile(request)
-    if profile is None:
-        return products
+def _visible(profile: engine.Profile, keep: Collection[int]) -> Q:
     relevant = services.relevant_category_ids()
     visible = (
         Q(fitment_state__always_visible=True)
@@ -91,4 +98,55 @@ def listing_predicate(
     )
     if keep:
         visible |= Q(pk__in=list(keep))
-    return products.filter(visible)
+    return visible
+
+
+def listing_predicate(
+    products: "QuerySet[Product]", request: HttpRequest, keep: Collection[int]
+) -> "QuerySet[Product]":
+    profile = active_profile(request)
+    if profile is None:
+        return products
+    return products.filter(_visible(profile, keep))
+
+
+def listing_counter(
+    products: "QuerySet[Product]", request: HttpRequest, keep: Collection[int]
+) -> ListingCounts | None:
+    """N of M in one aggregate over the un-narrowed products. `unknown` are the products the
+    filter hides for want of data: a declaration-less product of a fitment-relevant category (or
+    an `undeclared` one), except the exact matches and the `always_visible` ones, which stay."""
+    profile = active_profile(request)
+    if profile is None:
+        return None
+    no_data = Q(fitment_state__isnull=True) | Q(fitment_state__mode=engine.UNDECLARED)
+    unknown = (
+        no_data
+        & Q(category_id__in=services.relevant_category_ids())
+        & ~Q(pk__in=list(keep))
+        & ~Q(
+            fitment_state__always_visible=True
+        )  # the predicate shows these, so they are not hidden
+    )
+    found = products.aggregate(
+        total=Count("pk"),
+        shown=Count("pk", filter=_visible(profile, keep)),
+        unknown=Count("pk", filter=unknown),
+    )
+    return ListingCounts(found["shown"], found["total"], found["unknown"])
+
+
+def check_pks(pks: Collection[int], request: HttpRequest) -> set[int]:
+    """Among `pks`, the products whose answer for the active vehicle is `check` (spec 17 §17.5.1:
+    the badge "Check the fit"). The engine is the judge: one query reads the rows of the page."""
+    profile = active_profile(request)
+    if profile is None or not pks:
+        return set()
+    rows: dict[int, list[engine.Row]] = {}
+    for found in ProductFitment.objects.filter(
+        product_id__in=pks, product__fitment_state__mode=engine.SPECIFIC
+    ):
+        rows.setdefault(found.product_id, []).append(
+            engine.Row(found.node_path, found.is_exclusion, found.year_from, found.year_to)
+        )
+    return {pk for pk, group in rows.items() if engine.check(engine.SPECIFIC, group, profile)}
