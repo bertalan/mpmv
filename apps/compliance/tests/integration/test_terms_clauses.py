@@ -27,7 +27,7 @@ from apps.vendors.tests.factories import (
     VendorContractFactory,
     VendorFactory,
 )
-from tests.i18n import other_language, third_language
+from tests.i18n import other_language
 
 pytestmark = pytest.mark.django_db
 
@@ -39,8 +39,8 @@ FEE = {
 
 
 def drafted_languages() -> list[str]:
-    """The configured languages that have a drafted clause wording."""
-    return [code for code in terms_clauses.LANGUAGES if code in configured_languages()]
+    """The configured languages whose clause wording counsel reviewed (the live ones)."""
+    return [code for code in terms_clauses.REVIEWED_LANGUAGES if code in configured_languages()]
 
 
 CTX = AuditContext(actor_id=1, actor_label="staff:legal", source="admin", ip="127.0.0.1")
@@ -115,29 +115,45 @@ def test_the_new_version_keeps_the_previous_text_before_the_clause_block() -> No
     assert text.body.count(terms_clauses.BLOCK_MARKER) == 1
 
 
+def undrafted_language() -> str:
+    """A configured language without reviewed clause wording (German is a draft)."""
+    for code in configured_languages():
+        if code not in terms_clauses.REVIEWED_LANGUAGES:
+            return code
+    pytest.skip("needs a configured language without drafted clause wording")
+
+
 def test_a_published_foreign_text_is_kept_and_a_draft_is_never_published() -> None:
+    foreign = undrafted_language()
     VendorContractFactory.create(valid_from=timezone.now() - dt.timedelta(days=30), languages=[])
     old = VendorContract.objects.get()
-    old.translations.create(
-        language=third_language(), title="Alt", body="Alte Texte.", status="published"
-    )
-    old.translations.create(
-        language=other_language(), title="Bozza", body="Bozza segreta.", status="machine"
-    )
+    old.translations.create(language=foreign, title="Alt", body="Alte Texte.", status="published")
+    # A machine draft in a second language (needs a configured language besides the foreign one).
+    draft = next((c for c in configured_languages() if c not in (primary_language(), foreign)), "")
+    if draft:
+        old.translations.create(
+            language=draft, title="Bozza", body="Bozza segreta.", status="machine"
+        )
     contract = publish()
-    de = contract.translations.get(language=third_language())
+    de = contract.translations.get(language=foreign)
     assert (de.status, de.title) == ("published", "Alt")
     assert de.body.startswith("Alte Texte.")
-    assert terms_clauses.missing_clauses(terms_clauses.VENDOR, de.body, "de") == []
+    assert terms_clauses.missing_clauses(terms_clauses.VENDOR, de.body, "en") == []
     assert "EUR 2.00" in de.body  # the English block
-    it = contract.translations.get(language=other_language())
-    assert "Bozza segreta" not in it.body
-    assert it.title == "Condizioni per i venditori"
+    italian = contract.translations.filter(language="it").first()
+    if italian is not None and primary_language() != "it":
+        assert "Bozza segreta" not in italian.body
+        assert italian.title == "Condizioni per i venditori"
+    if draft:
+        draft_text = contract.translations.filter(language=draft).first()
+        assert draft_text is None or "Bozza segreta" not in draft_text.body
     assert not contract.translations.exclude(status="published").exists()
     problems = services.vendor_terms_problems(contract)
-    assert "vendor_terms_clauses_untranslated:de" in problems
-    assert "vendor_terms_text_missing:fr" in problems
-    assert "vendor_terms_text_missing:es" in problems
+    assert f"vendor_terms_clauses_untranslated:{foreign}" in problems
+    published = set(contract.translations.values_list("language", flat=True))
+    for code in configured_languages():
+        if code not in published:  # a draft language has no live text, so it is missing
+            assert f"vendor_terms_text_missing:{code}" in problems
 
 
 def test_only_configured_languages_with_a_drafted_wording_are_published() -> None:
@@ -145,11 +161,11 @@ def test_only_configured_languages_with_a_drafted_wording_are_published() -> Non
     contract = publish()
     configured = set(configured_languages())
     published = set(contract.translations.values_list("language", flat=True))
-    assert published == configured & set(terms_clauses.LANGUAGES)
+    assert published == configured & set(terms_clauses.REVIEWED_LANGUAGES)
     assert services.vendor_terms_problems(contract) == [
         f"vendor_terms_text_missing:{code}"
         for code in configured_languages()
-        if code not in published
+        if code not in published  # a draft language has no live text either
     ]
 
 
@@ -287,3 +303,32 @@ def test_the_command_publishes_the_vendor_version_and_check_reports_the_customer
         call_command("publish_terms_clauses", "--check")
     problems = services.vendor_terms_problems()
     assert all(p.startswith("vendor_terms_text_missing:") for p in problems)
+
+
+def test_german_is_drafted_but_not_published_until_counsel_approves_it() -> None:
+    assert "de" in terms_clauses.LANGUAGES
+    assert "de" not in terms_clauses.REVIEWED_LANGUAGES
+    contract = publish()
+    assert not contract.translations.filter(language="de").exists()
+    assert "de" not in {code for code in services._live_terms_languages(configured_languages())}
+
+
+def test_a_configured_draft_language_still_reports_its_missing_vendor_text() -> None:
+    if "de" not in configured_languages():
+        pytest.skip("needs German configured (MPMV_LANGUAGES=it,de)")
+    contract = publish()
+    assert "vendor_terms_text_missing:de" in services.vendor_terms_problems(contract)
+    assert not any(":de:" in problem for problem in services.vendor_terms_problems(contract))
+
+
+def test_adding_german_to_the_reviewed_languages_publishes_and_requires_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if "de" not in configured_languages():
+        pytest.skip("needs German configured (MPMV_LANGUAGES=it,de)")
+    monkeypatch.setattr(terms_clauses, "REVIEWED_LANGUAGES", ("en", "it", "de"))
+    contract = publish()
+    body = contract.translations.get(language="de").body
+    assert terms_clauses.missing_clauses(terms_clauses.VENDOR, body, "de") == []
+    assert "de" in services._live_terms_languages(configured_languages())
+    assert "customer_terms_missing:de" in services.customer_terms_problems()
