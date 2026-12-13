@@ -9,7 +9,7 @@ categories, taxonomy terms, brands and vendor storefronts. A fallback copy is le
 import datetime as dt
 from collections.abc import Iterator, Sequence
 
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.http import HttpRequest
 from wagtail.models import Page, Site
 
@@ -92,14 +92,21 @@ def event_entries(language: str, request: HttpRequest) -> Iterator[Entry]:
     return _cms_entries(language, request, events=True)
 
 
-def product_entries(language: str, request: HttpRequest) -> Iterator[Entry]:
-    rows = ProductTranslation.objects.filter(
+def public_product_texts(language: str) -> QuerySet[ProductTranslation]:
+    """The product texts a language shows publicly: a published text with a slug, of a published
+    product of an active vendor. The sitemap and the Google feed (SEO.3) share it, so they cannot
+    drift."""
+    return ProductTranslation.objects.filter(
         language=language,
         status=translations.PUBLISHED,
         slug__gt="",
         product__status=ProductStatus.PUBLISHED,
         product__vendor__status=Vendor.Status.ACTIVE,
-    ).order_by("product_id")
+    )
+
+
+def product_entries(language: str, request: HttpRequest) -> Iterator[Entry]:
+    rows = public_product_texts(language).order_by("product_id")
     values = rows.values_list("slug", "product__updated_at", "title")
     for slug, updated, title in values.iterator(chunk_size=1000):
         path = slugs.product_path(language, slug, default_language=primary_language())
