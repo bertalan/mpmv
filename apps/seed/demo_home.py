@@ -29,7 +29,7 @@ from apps.cms.seed import seed_text
 from apps.core.i18n import primary_language
 
 Texts = dict[str, str]
-SOURCE: Final = "en"
+SOURCE: Final = "en"  # language-literal: the language every demo text exists in
 
 
 def pick(texts: Texts, language: str) -> str:
