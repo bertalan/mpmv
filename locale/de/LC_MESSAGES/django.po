@@ -2691,6 +2691,7 @@ msgstr ""
 "Bestellung aufgibst und bezahlst."
 
 #: apps/catalog/templates/catalog/includes/product_card.html
+#: themes/base/templates/components/badge.html
 msgid "Check the fit"
 msgstr "Passform prüfen"
 
