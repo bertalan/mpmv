@@ -2663,6 +2663,7 @@ msgstr ""
 "e paghi."
 
 #: apps/catalog/templates/catalog/includes/product_card.html
+#: themes/base/templates/components/badge.html
 msgid "Check the fit"
 msgstr "Controlla la compatibilità"
 
