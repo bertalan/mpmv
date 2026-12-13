@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 from wagtail.models import Locale
 
 from apps.accounts.models import User
@@ -21,6 +22,7 @@ from apps.events import services
 from apps.events.models import EventPage, PolicyMode, VendorEventPolicy
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -99,13 +101,7 @@ def _translate_url(page: EventPage) -> str:
 
 def test_the_new_form_offers_every_enabled_language(signed_in: Client) -> None:
     form = signed_in.get(reverse(NEW)).context["form"]
-    assert [code for code, _name in form.fields["language"].choices] == [
-        "en",
-        "it",
-        "de",
-        "fr",
-        "es",
-    ]
+    assert [code for code, _name in form.fields["language"].choices] == configured_languages()
 
 
 def test_a_new_event_is_written_in_the_chosen_language(signed_in: Client) -> None:
@@ -141,7 +137,7 @@ def test_the_list_offers_add_translation_and_shows_the_languages(
     page = _german_event(owner, vendor)
     html = signed_in.get(reverse(LIST)).text
     assert _translate_url(page) in html
-    assert "Add translation" in html
+    assert escape(translated("Add translation")) in html
     assert "German" in html or "Deutsch" in html
     services.add_event_translation(
         owner, page, Locale.objects.get(language_code="it"), {"title": "Fiera", "summary": "x"}
@@ -159,7 +155,8 @@ def test_add_translation_creates_the_draft_and_opens_its_text_form(
     form = signed_in.get(_translate_url(page))
     assert form.status_code == 200
     choices = [code for code, _name in form.context["form"].fields["language"].choices]
-    assert choices == ["en", "it", "fr", "es"]  # the original language is not a choice
+    # the original language is not a choice
+    assert choices == [code for code in configured_languages() if code != "de"]
     response = signed_in.post(
         _translate_url(page),
         {"language": "it", "title": "Fiera d'autunno", "summary": "Incontra gli artigiani."},

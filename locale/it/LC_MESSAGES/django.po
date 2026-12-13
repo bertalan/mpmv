@@ -124,6 +124,18 @@ msgid_plural "%(counter)s items"
 msgstr[0] "%(counter)s articolo"
 msgstr[1] "%(counter)s articoli"
 
+#: themes/base/templates/components/garage_banner.html
+msgid "%(counter)s more has no fitment information."
+msgid_plural "%(counter)s more have no fitment information."
+msgstr[0] "Ancora %(counter)s articolo non ha dati di compatibilità."
+msgstr[1] "Altri %(counter)s articoli non hanno dati di compatibilità."
+
+#: themes/base/templates/components/garage_banner.html
+msgid "%(counter)s of %(total)s item fits."
+msgid_plural "%(counter)s of %(total)s items fit."
+msgstr[0] "%(counter)s di %(total)s articolo è adatto."
+msgstr[1] "%(counter)s di %(total)s articoli sono adatti."
+
 #: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid "%(counter)s pair fails."
 msgid_plural "%(counter)s pairs fail."
@@ -722,10 +734,10 @@ msgstr "Uno sconto percentuale non può superare 100."
 #: apps/vendors/models.py
 msgid ""
 "A phone number where we can reach you, with the country prefix, for example +39 06 1234 5678. "
-"Optional, up to 32 characters."
+"Required for every seller, up to 32 characters."
 msgstr ""
-"Un numero di telefono a cui possiamo chiamarti, con il prefisso internazionale, per esempio +39 06"
-" 1234 5678. Facoltativo, al massimo 32 caratteri."
+"Un numero di telefono a cui possiamo contattarla, con il prefisso internazionale, per esempio +39 "
+"06 1234 5678. Obbligatorio per ogni venditore, al massimo 32 caratteri."
 
 #: apps/cms/blocks.py
 msgid "A picture for the banner. If you leave it empty, the banner has no picture."
@@ -2649,6 +2661,11 @@ msgid ""
 msgstr ""
 "Controlla il carrello, poi vai alla cassa: nulla è ordinato o pagato finché non effettui l'ordine "
 "e paghi."
+
+#: apps/catalog/templates/catalog/includes/product_card.html
+#: themes/base/templates/components/badge.html
+msgid "Check the fit"
+msgstr "Controlla la compatibilità"
 
 #: apps/manager/event_forms.py
 msgid "Check the rule."
@@ -9053,7 +9070,7 @@ msgstr "SKU del prodotto"
 #: apps/catalog/templates/catalog/listing.html apps/catalog/templates/catalog/search.html
 #: apps/cms/templates/cms/term_landing_page.html apps/manager/event_block_forms.py
 #: apps/manager/event_forms.py apps/manager/product_views.py apps/manager/sections.py
-#: apps/manager/site_map.py apps/manager/templates/manager/shop/dashboard.html
+#: apps/manager/site_map.py apps/manager/templates/manager/shop/dashboard.html apps/seo/feed.py
 #: themes/ride/templates/catalog/listing.html themes/ride/templates/catalog/search.html
 #: themes/ride/templates/cms/term_landing_page.html
 msgid "Products"
