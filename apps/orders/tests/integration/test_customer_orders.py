@@ -12,6 +12,7 @@ import pytest
 from django.db import models
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.accounts.models import User
 from apps.accounts.tests.factories import UserFactory
@@ -21,6 +22,7 @@ from apps.orders import customer_views, services
 from apps.orders.models import Order, VendorOrder
 from apps.orders.tests.integration.test_retention import place
 from apps.shipping.tests.factories import CarrierFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -92,7 +94,7 @@ def test_the_list_is_empty_with_a_next_step_for_a_new_customer() -> None:
     client, _user = signed_in()
     response = client.get(reverse("customer_orders"))
     assert response.status_code == 200
-    assert "You have no orders yet" in response.content.decode()
+    assert escape(translated("You have no orders yet")) in response.content.decode()
 
 
 def test_a_draft_in_checkout_is_not_listed() -> None:
@@ -135,8 +137,8 @@ def test_the_detail_shows_each_vendor_part_with_its_lines_and_timeline() -> None
     assert "Cup" in body
     assert "12.20 EUR" in body  # 10.00 net + 22% VAT, with VAT, as the customer pays it
     assert 'aria-current="step"' in body
-    assert "Payment received" in body
-    assert "Waiting for the seller" in body
+    assert translated("Payment received") in body
+    assert translated("Waiting for the seller") in body
 
 
 def test_a_shipped_part_shows_carrier_number_and_a_link_from_the_carrier_record() -> None:
@@ -155,7 +157,7 @@ def test_a_shipped_part_shows_carrier_number_and_a_link_from_the_carrier_record(
     assert "AB123" in body
     assert 'href="https://t.example.com/AB123"' in body
     assert re.search(r"timeline__step--current[^>]*aria-current=\"step\"", body)
-    assert "Shipped" in body
+    assert translated("Shipped") in body
 
 
 def test_a_carrier_without_a_record_shows_the_number_without_a_link() -> None:

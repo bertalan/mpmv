@@ -9,6 +9,7 @@ import datetime as dt
 import threading
 import uuid
 import zoneinfo
+from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
 
@@ -72,6 +73,13 @@ COMMISSION = {
 
 # TAX.6 validity: the standard rate goes from 22 % to 23 % at this time (test `rate_change`).
 RATE_CHANGE = utc(2027, 3, 3)
+
+
+@pytest.fixture(autouse=True)
+def source_wording() -> Iterator[None]:
+    """Refusal messages are asserted in the source wording, whatever languages are configured."""
+    with translation.override("en"):
+        yield
 
 
 @pytest.fixture(autouse=True)
