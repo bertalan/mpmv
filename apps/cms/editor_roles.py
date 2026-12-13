@@ -46,7 +46,7 @@ def _role(name: str) -> roles.EditorRole:
 def _seed_group(role: roles.EditorRole, *, using: str) -> Group:
     group, _ = Group.objects.using(using).get_or_create(name=role.name)
     labels = [*ADMIN_PERMISSIONS, *role.model_permissions]
-    if role.images:
+    if role.images or role.translate:
         labels += TRANSLATION_PERMISSIONS
     group.permissions.add(*[p for p in (_permission(label, using=using) for label in labels) if p])
     if role.images:
