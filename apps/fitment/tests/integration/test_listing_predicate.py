@@ -252,7 +252,10 @@ def test_the_predicate_has_a_constant_query_budget(
     few = queries(2)
     many = queries(8)
     assert many == few  # the Exists filter is one query shape, whatever the product count
-    assert few <= 14  # profile lookup, scheme, relevant categories, count and page (search: FTS)
+    # Measured: the listing runs 7 (the profile or cookie lookup, the scheme, the relevant
+    # categories, the filter's page and count, the aggregate and the badge rows); the search 12
+    # (the FTS ranking and the exact-identifier lookups on top). Raise it only with a reason.
+    assert few <= (7 if view is _page_view else 12)
 
 
 def test_the_garage_cookie_can_never_share_a_cached_listing() -> None:
