@@ -31,3 +31,11 @@ def test_the_menu_allow_list_names_no_commerce_item() -> None:
 def test_only_the_blog_editors_add_pages() -> None:
     adders = {role.name for role in roles.ROLES if roles.ADD in role.page_permissions}
     assert adders == {roles.BLOG_EDITORS}
+
+
+def test_only_the_page_editors_have_an_extra_grant_and_it_is_change_alone() -> None:
+    """Owner decision, 8 Dec 2026: Page editors update event translations (`change_page` on the
+    event indexes). Never publish, lock or delete there."""
+    extras = {role.name: role.extra_page_grants for role in roles.ROLES if role.extra_page_grants}
+    assert extras == {roles.PAGE_EDITORS: (("events.EventIndexPage", (roles.CHANGE,)),)}
+    assert "events.EventIndexPage" in roles.ROLE_PAGE_MODELS

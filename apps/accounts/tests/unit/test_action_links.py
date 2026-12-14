@@ -2,7 +2,7 @@
 
 import pytest
 
-from apps.accounts import engine
+from apps.accounts import engine, services
 
 NOW = 1_800_000_000.0
 DAY = 24 * 3600
@@ -146,3 +146,25 @@ def test_an_email_bound_link_is_refused_for_another_address() -> None:
         )
         is None
     )
+
+
+def _purpose(**overrides: object) -> services.ActionPurpose:
+    values: dict[str, object] = {
+        "name": "tests.flags",
+        "version_of": lambda key: "1",
+        "url_of": lambda key: "/x/",
+    }
+    values.update(overrides)
+    return services.ActionPurpose(**values)  # type: ignore[arg-type]
+
+
+def test_email_bound_and_session_free_exclude_each_other() -> None:
+    with pytest.raises(ValueError, match="exclude each other"):
+        services.register_action_purpose(
+            _purpose(email_of=lambda key: "a@example.com", session_free=True)
+        )
+
+
+def test_a_link_path_needs_session_free() -> None:
+    with pytest.raises(ValueError, match="needs session_free"):
+        services.register_action_purpose(_purpose(link_path=lambda token: f"/x/{token}/"))

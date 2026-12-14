@@ -17,3 +17,12 @@ def clear_sessions(timestamp: int) -> None:
     rows left without a live session (CORE.24)."""
     SessionStore.clear_expired()
     logger.info("accounts.clear_sessions done")
+
+
+@task("accounts.send_password_reset", retry=NO_RETRY)
+def send_password_reset(sealed_address: str, ip: str | None) -> None:
+    """Behind a reset request (CORE.33): the lookup, the limit, the link and the mail. The
+    address is sealed (encrypted), so no plain address sits in the queue."""
+    from .password_reset import deliver_reset_request
+
+    deliver_reset_request(sealed_address, ip=ip)

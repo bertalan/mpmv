@@ -9,6 +9,7 @@ own uncaptioned image fields in `credit_disclosure_image_fields`.
 from typing import Any
 
 import pytest
+from django.contrib.auth.models import Permission
 from django.test import Client
 from wagtail import blocks, hooks
 from wagtail.blocks import StreamValue
@@ -155,6 +156,35 @@ def test_the_review_list_shows_images_without_metadata(client: Client) -> None:
     assert "Legacy lake" in html
     assert "Classified hills" not in html
     assert f"/admin/images/{legacy.pk}/" in html
+
+
+def test_the_image_preview_endpoint_answers_an_editor_who_may_choose_images(
+    client: Client,
+) -> None:
+    """OPS.7: the permission check goes through Wagtail's policy registry."""
+    image = MediaImageFactory.create(title="Preview me")
+    verified_login(client, UserFactory.create(superuser=True))
+
+    response = client.get(f"/admin/api/main/images/{image.pk}/")
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "Preview me"
+
+
+def test_the_image_preview_endpoint_refuses_a_user_without_image_permissions(
+    client: Client,
+) -> None:
+    """OPS.7: the policy lookup is not a blanket allow."""
+    image = MediaImageFactory.create(title="Preview me")
+    user = UserFactory.create(staff=True)
+    user.user_permissions.add(Permission.objects.get(codename="access_admin"))
+    verified_login(client, user)
+
+    response = client.get(f"/admin/api/main/images/{image.pk}/")
+
+    # Wagtail's admin turns PermissionDenied into a redirect with a message (as in test_localize).
+    assert response.status_code in (302, 403)
+    assert b"Preview me" not in response.content
 
 
 def test_unclassified_images_cannot_be_chosen_for_new_content() -> None:

@@ -15,7 +15,10 @@ pytestmark = pytest.mark.django_db
 def test_the_manager_switcher_next_is_the_pages_own_path_and_query(client: Client) -> None:
     verified_login(client, UserFactory.create(permissions=["core.platform_owner"]))
     html = client.get("/manager/platform/?tab=a").content.decode()
-    nexts = re.findall(r'name="next" value="([^"]*)"', html)
+    # The switcher only: the passkey window banner's "Close now" names the path alone (CORE.35).
+    switcher = re.search(r'<nav class="language-switcher.*?</nav>', html, re.DOTALL)
+    assert switcher is not None
+    nexts = re.findall(r'name="next" value="([^"]*)"', switcher.group(0))
     assert nexts
     assert set(nexts) == {"/manager/platform/?tab=a"}
 

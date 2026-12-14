@@ -16,6 +16,7 @@ from decimal import Decimal
 from .engine import (
     FeeCollection,
     InvalidSignature,
+    MovementKind,
     PaymentMismatch,
     PaymentRequest,
     PaymentResult,
@@ -25,6 +26,7 @@ from .engine import (
     RefundRequest,
     RefundResult,
     TransferConflict,
+    TransferMovement,
     TransferRequest,
     TransferResult,
     TransferReversal,
@@ -50,6 +52,7 @@ class FakePaymentProvider:
         # (payment, vendor order) -> (destination, transfer): one transfer per vendor order
         self._by_reference: dict[tuple[str, str], tuple[str, TransferResult]] = {}
         self.reversed_transfers: list[str] = []
+        self._movements: dict[str, TransferMovement] = {}  # VEN.8, by provider reference
 
     def supported_methods(self) -> Sequence[str]:
         return ("card",)
@@ -117,6 +120,16 @@ class FakePaymentProvider:
                 request.provider_ref,
             )
         )
+        self.simulate_movement(
+            TransferMovement(
+                result.transfer_ref,
+                MovementKind.TRANSFER,
+                request.vendor_account_ref,
+                request.amount,
+                request.currency,
+                datetime.now().astimezone(),
+            )
+        )
         return result
 
     def refunded_amount(self, *, provider_ref: str, charge_ref: str, currency: str) -> Decimal:
@@ -143,8 +156,7 @@ class FakePaymentProvider:
         self._refunded[request.provider_ref] = already + request.amount
         reversal_refs: tuple[str, ...] = ()
         if request.reversals is not None:
-            self.reversed_transfers.extend(r.transfer_ref for r in request.reversals)
-            reversal_refs = tuple(f"fake_trr_{r.transfer_ref}" for r in request.reversals)
+            reversal_refs = self._reverse(request.reversals, request.currency)
         elif request.reverse_vendor_shares:
             self.reversed_transfers.extend(result.transfer_refs)
         refund = RefundResult(
@@ -156,8 +168,35 @@ class FakePaymentProvider:
     def reverse_transfers(
         self, *, idempotency_key: str, currency: str, reversals: Sequence[TransferReversal]
     ) -> Sequence[str]:
+        return self._reverse(reversals, currency)
+
+    def _reverse(self, reversals: Sequence[TransferReversal], currency: str) -> tuple[str, ...]:
         self.reversed_transfers.extend(r.transfer_ref for r in reversals)
-        return tuple(f"fake_trr_{r.transfer_ref}" for r in reversals)
+        refs = tuple(f"fake_trr_{r.transfer_ref}" for r in reversals)
+        for ref, reversal in zip(refs, reversals, strict=True):
+            sent = self._movements.get(reversal.transfer_ref)
+            self.simulate_movement(
+                TransferMovement(
+                    ref,
+                    MovementKind.REVERSAL,
+                    sent.account_ref if sent else "",
+                    reversal.amount,
+                    currency,
+                    datetime.now().astimezone(),
+                    reversal.transfer_ref,
+                )
+            )
+        return refs
+
+    def list_transfer_movements(
+        self, *, since: datetime, until: datetime
+    ) -> list[TransferMovement]:
+        return [m for m in self._movements.values() if since <= m.created_at < until]
+
+    def simulate_movement(self, movement: TransferMovement) -> None:
+        """Test seam (VEN.8): a movement as the provider would list it, e.g. one made in the
+        provider's dashboard with no platform call. A later one with the same reference wins."""
+        self._movements[movement.ref] = movement
 
     def list_payouts(self, since: datetime) -> Sequence[PayoutRecord]:
         return [payout for payout in self._payouts if payout.paid_at >= since]

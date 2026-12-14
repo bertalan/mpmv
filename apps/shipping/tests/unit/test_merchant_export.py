@@ -81,7 +81,7 @@ def test_a_method_without_postcode_patterns_covers_the_whole_country() -> None:
 
 def test_the_free_shipping_threshold_is_carried_not_applied() -> None:
     result = export(method(zone(), free_shipping_threshold=D("120.00")))
-    assert {e.free_above_net for e in result.entries} == {D("120.00")}
+    assert {e.free_above for e in result.entries} == {D("120.00")}
     assert result.entries[0].price_net == D("9.90")
 
 

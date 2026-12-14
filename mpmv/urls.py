@@ -66,6 +66,7 @@ urlpatterns = [
     path("account/level/", include("apps.accounts.level_urls")),  # CORE.25 (D-32)
     path("account/sessions/", include("apps.accounts.session_urls")),  # CORE.24
     path("account/password/", include("apps.accounts.password_urls")),  # CORE.28
+    path("account/password/", include("apps.accounts.recovery_urls")),  # CORE.33
     path("account/link/", include("apps.accounts.action_link_urls")),  # CORE.15
     path("account/privacy/", include("apps.compliance.account_urls")),  # CMP.4 self-service
     path("account/orders/", include("apps.orders.account_urls")),  # My orders (ORD.7)
@@ -84,6 +85,7 @@ urlpatterns = [
     path("", include("apps.themes.favicon_urls")),  # /favicon.ico (THM.38)
     # Temporary staff "Site links" page for STAGE testing (OPS.12); remove before LIVE.
     path("_links/", include("apps.seo.urls")),
+    path("_shipping/", include("apps.orders.simulator_urls")),  # staff cart simulator (SHP.7)
     *i18n_patterns(
         path("vendor/apply/", include("apps.vendors.application_urls")),  # "Sell with us" (VEN.22)
         path("", include("apps.orders.ui.urls")),  # cart and checkout (ORD.5)

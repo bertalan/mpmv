@@ -18,6 +18,9 @@ class AccountsConfig(AppConfig):
         # CORE.15: an emailed link writes `accounts.action_link.sent` with its generation
         "actionlinkissue",
         "elevationgrant",  # CORE.25: grant and use are audited as `accounts.session.single_*`
+        # CORE.19: prepare, approve and each send write `accounts.activation.*`
+        "activationbatch",
+        "activationrecipient",
     )
     unaudited_models = {
         "usersession": (
@@ -27,6 +30,9 @@ class AccountsConfig(AppConfig):
     }
 
     def ready(self) -> None:
+        from .activation import register_activation_purpose
+
+        register_activation_purpose()  # CORE.19
         from django.contrib.auth.signals import user_logged_in, user_login_failed
 
         from .checks import (
@@ -36,6 +42,7 @@ class AccountsConfig(AppConfig):
             check_shop_owner_check,
         )
         from .lifetimes import stamp_on_login
+        from .password_reset import register_reset_purpose
         from .signals import (
             count_failed_login,
             flag_breached_on_login,
@@ -50,6 +57,7 @@ class AccountsConfig(AppConfig):
         user_logged_in.connect(index_session_on_login, dispatch_uid="accounts.index_session")
         user_logged_in.connect(stamp_on_login, dispatch_uid="accounts.session_lifetime")
         user_logged_in.connect(flag_breached_on_login, dispatch_uid="accounts.breached_password")
+        register_reset_purpose()  # CORE.33: the password reset link (CORE.15, no session)
         checks.register(check_captcha_settings, checks.Tags.security)
         checks.register(check_breach_check_url, checks.Tags.security)
         checks.register(check_mfa_middleware, checks.Tags.security)

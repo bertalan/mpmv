@@ -14,18 +14,20 @@ for warnings, edited by staff.
 """
 
 import datetime as dt
+from decimal import Decimal
 from typing import Any, ClassVar
 
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import PermissionDenied
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.catalog.models import Product
 from apps.core.fields import CountryField, EncryptedCharField, LanguageField
-from apps.core.models import BaseModel
+from apps.core.models import BaseModel, Versioned, valid_period_check
 from apps.orders.models import Order, VendorOrder
 from apps.vendors.models import Vendor
 from apps.vendors.scoping import VendorScopedManager
@@ -734,3 +736,85 @@ class WithdrawalStatement(BaseModel):
 
     def delete(self, *args: Any, **kwargs: Any) -> Any:
         raise PermissionError("A withdrawal statement is never deleted")
+
+
+def default_alert_levels() -> list[int]:
+    return list(engine.DEFAULT_ALERT_LEVELS)
+
+
+class SwissCounterConfig(Versioned):
+    """CMP.15: the data of the Swiss small-consignment counter, valid for a period.
+
+    Read and changed only through `services.swiss_counter_config` and the audited
+    `services.configure_swiss_counter`; a change is a new row (monthly CHF rate, new levels).
+    """
+
+    eur_chf_rate = models.DecimalField(
+        max_digits=10,
+        decimal_places=6,
+        validators=[MinValueValidator(Decimal("0.000001"))],
+        help_text=_(
+            "Swiss francs for one euro, as published by the Swiss tax administration for the "
+            "period, for example 0.94."
+        ),
+    )
+    import_vat_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+        help_text=_("The Swiss import VAT percentage, for example 8.1 for 8.1%."),
+    )
+    tax_limit_chf = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=engine.SMALL_CONSIGNMENT_TAX_LIMIT_CHF,
+        validators=[MinValueValidator(Decimal("0"))],
+        help_text=_(
+            "A consignment counts as small when its Swiss import tax is this many francs or less."
+        ),
+    )
+    threshold_chf = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=engine.DEEMED_SUPPLIER_THRESHOLD_CHF,
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text=_(
+            "Yearly francs of small consignments from which the platform becomes the Swiss "
+            "VAT supplier."
+        ),
+    )
+    alert_levels = ArrayField(
+        models.PositiveSmallIntegerField(),
+        default=default_alert_levels,
+        help_text=_(
+            "Percentages of the yearly limit at which the owner and staff get an email, for "
+            "example 70 and 90."
+        ),
+    )
+
+    class Meta:
+        ordering = ["-valid_from"]
+        constraints = [valid_period_check("compliance_swisscounterconfig_valid_period")]
+
+    def __str__(self) -> str:
+        return f"Swiss counter data from {self.valid_from:%Y-%m-%d}"
+
+
+class SwissCounterAlert(BaseModel):
+    """CMP.15: an alert level of the Swiss counter reached in a year; written once, by the
+    nightly job, so each level alerts the owner and staff once per year."""
+
+    year = models.PositiveSmallIntegerField()
+    level = models.PositiveSmallIntegerField()
+    total_chf = models.DecimalField(max_digits=12, decimal_places=2)
+    threshold_chf = models.DecimalField(max_digits=12, decimal_places=2)
+    sent_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-year", "level"]
+        constraints = [
+            models.UniqueConstraint(fields=["year", "level"], name="compliance_swiss_alert_once")
+        ]
+
+    def __str__(self) -> str:
+        return f"Swiss counter {self.year}: {self.level}%"

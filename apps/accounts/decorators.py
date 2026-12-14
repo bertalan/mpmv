@@ -25,7 +25,7 @@ from apps.core.http import client_ip
 
 from . import levels
 from .captcha import captcha_passes
-from .http import return_url, wants_json
+from .http import replay_url, return_url, wants_json
 from .mfa_session import is_recently_passkey_verified, is_recently_verified
 from .services import has_second_factor, record_registration_attempt, registration_retry_after
 
@@ -150,7 +150,7 @@ def _prompt(
             "shop_window": shop_window,
             "has_passkey": levels.has_passkey(request.user),
             "replay_method": request.method,
-            "replay_url": request.get_full_path(),
+            "replay_url": replay_url(request),
             "replay_fields": replay,
         },
         status=403,

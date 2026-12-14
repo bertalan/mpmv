@@ -6,6 +6,7 @@ from django.db import DEFAULT_DB_ALIAS, connections
 from wagtail.models import Page, WorkflowState
 
 from apps.cms.models import HomePage
+from apps.core.public_cache import purge_public_pages
 
 from . import services
 from .models import EventIndexPage, EventPage
@@ -54,6 +55,8 @@ def sync_status_of_workflow(
         page = page.specific
     if isinstance(page, EventPage):
         services.sync_event_status(page)
+        # A workflow step sends no publish signal, and `update(status=...)` sends no save signal.
+        purge_public_pages("event workflow")
 
 
 def add_review_workflow_after_migrate(using: str = DEFAULT_DB_ALIAS, **kwargs: Any) -> None:

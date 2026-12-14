@@ -102,7 +102,7 @@ ATTRIBUTES: Final[dict[str, tuple[Texts, list[tuple[str, Texts]]]]] = {
 }
 
 # The language every seed text exists in: the fallback when a language has no text (I18N.15).
-TEXT_FALLBACK: Final = "en"
+TEXT_FALLBACK: Final = "en"  # language-literal: the language every seed text exists in
 
 
 @dataclass(frozen=True)
@@ -126,7 +126,9 @@ SEED_SLUG_PREFIX: Final = "demo-"
 
 def _root(key: str, names: Texts, slugs: Texts, *children: Node) -> Node:
     prefixed = {lang: f"{SEED_SLUG_PREFIX}{slug}" for lang, slug in {"en": key, **slugs}.items()}
-    return Node(key=prefixed["en"], names=names, slugs=prefixed, children=children)
+    # language-literal: the EN slug is the stable key
+    key = prefixed["en"]
+    return Node(key=key, names=names, slugs=prefixed, children=children)
 
 
 CATEGORIES: Final = (
@@ -562,7 +564,7 @@ VENDORS: Final = (
         exempt_country="",
         oss_since=dt.date(2025, 7, 1),
         identity={
-            "registered_street": "Beispielstrasse",
+            "registered_street": "Beispielstraße",
             "registered_street_number": "4",
             "registered_postal_code": "10115",
             "registered_city": "Berlin",
@@ -658,7 +660,9 @@ class SalesTermsSeed:
 
     def values(self, language: str = TEXT_FALLBACK) -> dict[str, Any]:
         """The terms form values; clause titles in `language`, else English."""
-        body = "\n\n".join(self.body[code] for code in ("it", "en"))
+        # language-literal: demo text, IT then EN
+        order = ("it", "en")
+        body = "\n\n".join(self.body[code] for code in order)
         return {
             "body": body,
             "clauses": [
@@ -1249,16 +1253,20 @@ PRODUCTS: Final[dict[str, tuple[ProductSeed, ...]]] = {
 def product_description(title: Texts, vendor: VendorSeed) -> tuple[Texts, Texts]:
     """Short description and description (HTML) of a product, in EN and IT."""
     short = {
+        # language-literal: demo text table
         "en": f"{title['en']} by {vendor.display_name}. Synthetic demo product.",
+        # language-literal: demo text table
         "it": f"{title['it']} di {vendor.display_name}. Prodotto dimostrativo.",
     }
     long = {
         "en": (
+            # language-literal: demo text table
             f"<p>{title['en']}, made in small batches by {vendor.display_name}.</p>"
             "<p>This is demo content for a test marketplace: the product, its price and its "
             "stock are invented.</p>"
         ),
         "it": (
+            # language-literal: demo text table
             f"<p>{title['it']}, prodotto in piccoli lotti da {vendor.display_name}.</p>"
             "<p>Questo è un contenuto dimostrativo di un marketplace di prova: prodotto, prezzo "
             "e disponibilità sono inventati.</p>"
@@ -1376,13 +1384,9 @@ LANDING_STEPS: Final = (
     "<li><b>Set up.</b> Once approved, add your products and your shipping rates.</li>"
     "<li><b>Sell.</b> Customers find you, order and pay; you pack and ship.</li></ol>"
 )
-# No fee is invented: the operator's configuration has no published fee terms, so the section
-# says so and points to the plans and the contract.
-LANDING_FEES: Final = (
-    "<h2>Fees</h2><p><b>Example fee, set by the operator.</b> The operator of this marketplace "
-    "sets the commission on each sale and any plan fee. The figures that apply to you are in "
-    "the contract you accept before you start selling.</p>"
-)
+# No fee is invented: the terms come from the default commission rule through the
+# `commission_terms` block, which shows its own marked placeholder when no rule is in force.
+LANDING_FEES_HEADING: Final = "Fees"
 LANDING_QUOTES_HEADING: Final = "What our sellers say"
 LANDING_QUOTES: Final = (
     # (quote, author, role): invented sellers named by the demo vendors' pseudonyms
@@ -1480,6 +1484,7 @@ LEGAL_PAGES: Final[dict[str, PageSeed]] = {
         title=title,
         body={
             "en": "<p><strong>DEMO PLACEHOLDER, NOT A LEGAL TEXT.</strong> The real "
+            # language-literal: demo text table
             f"{title['en'].lower().removesuffix(' (demo)')} will be published here before "
             "launch.</p>",
             "it": "<p><strong>SEGNAPOSTO DIMOSTRATIVO, NON È UN TESTO LEGALE.</strong> Il testo "

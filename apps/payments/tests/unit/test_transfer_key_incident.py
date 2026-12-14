@@ -12,6 +12,7 @@ import json
 import secrets
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from decimal import Decimal
 from email.message import Message
 from typing import Any
@@ -141,11 +142,19 @@ class _ReversalSpy(FakeStripeClient):
         self.reversal_keys: list[str] = []
 
     def create_transfer_reversal(
-        self, *, transfer_id: str, amount_minor: int, idempotency_key: str
+        self,
+        *,
+        transfer_id: str,
+        amount_minor: int,
+        idempotency_key: str,
+        metadata: Mapping[str, str] | None = None,
     ) -> str:
         self.reversal_keys.append(idempotency_key)
         return super().create_transfer_reversal(
-            transfer_id=transfer_id, amount_minor=amount_minor, idempotency_key=idempotency_key
+            transfer_id=transfer_id,
+            amount_minor=amount_minor,
+            idempotency_key=idempotency_key,
+            metadata=metadata,
         )
 
 

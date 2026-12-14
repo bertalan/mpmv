@@ -12,6 +12,7 @@ from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.mfa import verified_login
 from apps.themes.context_processors import release
 from mpmv.settings import base
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -29,11 +30,12 @@ def test_staff_see_the_version_on_a_manager_page_and_in_the_account_menu(client:
     verified_login(client, UserFactory.create(staff=True, permissions=["core.platform_owner"]))
     manager = client.get(PLATFORM)
     assert manager.status_code == 200
-    assert f"Version {VERSION}" in manager.text
+    assert f"{translated('Version')} {VERSION}" in manager.text
     assert 'class="manager-footer__version"' in manager.text
     account = client.get(reverse("mfa:overview"))
     assert account.status_code == 200
-    assert f'<span class="user-menu__version">Version {VERSION}</span>' in account.text
+    label = translated("Version")
+    assert f'<span class="user-menu__version">{label} {VERSION}</span>' in account.text
 
 
 def test_a_customer_never_sees_the_version(client: Client) -> None:

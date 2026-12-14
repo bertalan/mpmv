@@ -50,18 +50,6 @@ class ConsentLogFactory(DjangoModelFactory[ConsentLog]):
     language = factory.LazyFunction(primary_language)
 
 
-class FeedPairFactory(DjangoModelFactory[FeedPair]):
-    """A current (open-ended) feed pair, off unless asked; pass `country` and `language`."""
-
-    class Meta:
-        model = FeedPair
-
-    country = factory.Iterator(sorted(EU_MEMBER_STATES))
-    language = factory.Sequence(lambda n: f"x{n}")
-    enabled = False
-    valid_from = factory.LazyFunction(lambda: timezone.now() - dt.timedelta(days=1))
-
-
 class FeedExclusionFactory(DjangoModelFactory[FeedExclusion]):
     """A rule on a new product ("never in the feed" unless asked); pass `category=` and
     `product=None` for a category rule."""
@@ -72,3 +60,15 @@ class FeedExclusionFactory(DjangoModelFactory[FeedExclusion]):
     category = None
     product = factory.SubFactory("apps.catalog.tests.factories.ProductFactory")
     mode = feed_exclusion_engine.NEVER
+
+
+class FeedPairFactory(DjangoModelFactory[FeedPair]):
+    """A current (open-ended) feed pair, off unless asked; pass `country` and `language`."""
+
+    class Meta:
+        model = FeedPair
+
+    country = factory.Iterator(sorted(EU_MEMBER_STATES))
+    language = factory.Sequence(lambda n: f"x{n}")
+    enabled = False
+    valid_from = factory.LazyFunction(lambda: timezone.now() - dt.timedelta(days=1))

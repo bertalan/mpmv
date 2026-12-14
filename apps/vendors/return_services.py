@@ -13,6 +13,7 @@ from typing import Any, Final
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import User
 from apps.core.audit import AuditContext
@@ -29,6 +30,18 @@ REJECTED: Final = "vendor.return_policy.rejected"
 MODEL: Final = "vendors.returnpolicyversion"
 
 Status = ReturnPolicyVersion.Status
+
+# VEN.45: shown on the dashboard, the storefront profile and the onboarding checklist while no
+# policy is approved (the default of VEN.40: 14 days, the shop pays the return shipping).
+RETURN_POLICY_NOTICE: Final = _(
+    "Without a return policy you pay the return shipping (14 days). "
+    "Set your policy if you want the customer to pay it."
+)
+
+
+def has_approved_return_policy(vendor: Vendor) -> bool:
+    """True once staff approved a version: pending, rejected and replaced ones do not count."""
+    return ReturnPolicyVersion.objects.filter(vendor=vendor, status=Status.APPROVED).exists()
 
 
 def _as_policy(version: ReturnPolicyVersion) -> engine.ReturnPolicy:

@@ -15,6 +15,7 @@ SIGNED_IN_PAGES = [
     "/account/level/options/",
     "/account/level/window/",
     "/_styleguide/",
+    "/_shipping/simulate/",
 ]
 
 

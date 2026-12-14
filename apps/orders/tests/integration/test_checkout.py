@@ -345,3 +345,90 @@ def test_a_ready_preview_places_an_order_with_the_previewed_totals() -> None:
     assert order.goods_net == result.totals.goods_net
     assert order.tax_total == result.totals.tax_total
     assert order.grand_total == result.totals.grand_total
+
+
+# --- ORD.42: the province never overrides the postcode
+
+
+def test_a_province_the_postcode_contradicts_blocks_and_prices_nothing() -> None:
+    cart = CartFactory.create()
+    add(cart, vendor(), "10.00")
+    result = preview(cart, {**ADDRESS, "postcode": "20100", "city": "Milano", "state": "SS"})
+    (block,) = [b for b in result.blocks if b.code == engine.ADDRESS_MISMATCH]
+    assert block.fields == ("state",)
+    assert [b.code for b in result.blocks] == [engine.ADDRESS_MISMATCH]  # one message only
+    assert all(p.totals is None and p.state != engine.QUOTE for p in result.packages)
+    assert not result.needs_quote
+    assert not result.placeable
+
+
+def test_a_sardinian_postcode_with_a_mainland_province_is_refused() -> None:
+    cart = CartFactory.create()
+    add(cart, vendor(), "10.00")
+    result = preview(cart, {**ADDRESS, "postcode": "07100", "city": "Sassari", "state": "MI"})
+    assert [b.fields for b in result.blocks if b.code == engine.ADDRESS_MISMATCH] == [("state",)]
+    assert not result.placeable
+
+
+def test_a_sardinian_address_is_priced_as_sardinia() -> None:
+    # The seeded Sardinia area has no treatment for this method: the default is a quote.
+    cart = CartFactory.create()
+    add(cart, vendor(), "10.00")
+    result = preview(cart, {**ADDRESS, "postcode": "07100", "city": "Sassari", "state": "SS"})
+    assert not [b for b in result.blocks if b.code == engine.ADDRESS_MISMATCH]
+    (package,) = result.packages
+    assert package.state == engine.QUOTE
+
+
+def test_a_mainland_address_with_its_own_province_is_ready() -> None:
+    cart = CartFactory.create()
+    add(cart, vendor(), "10.00")
+    result = preview(cart, {**ADDRESS, "postcode": "20121", "city": "Milano", "state": "MI"})
+    (package,) = result.packages
+    assert package.state == engine.READY
+
+
+def test_a_country_without_a_table_ignores_the_province() -> None:
+    cart = CartFactory.create()
+    add(cart, vendor(countries=("DE",)), "10.00")
+    address = {"line1": "Teststr. 1", "city": "Berlin", "postcode": "10115", "country": "DE"}
+    result = preview(cart, {**address, "state": "SS"})
+    assert not [b for b in result.blocks if b.code == engine.ADDRESS_MISMATCH]
+    (package,) = result.packages
+    assert package.state == engine.READY
+
+
+def test_a_confirmed_mismatch_goes_the_quote_way_and_is_never_priced() -> None:
+    # The escape hatch: the customer says the address is right as written; the seller quotes
+    # the shipping (it may be more than the postcode's price), nothing is priced automatically.
+    cart = CartFactory.create()
+    add(cart, vendor(), "10.00")
+    address = {**ADDRESS, "postcode": "20100", "city": "Milano", "state": "SS"}
+    result = preview(cart, address, province_confirmed=True)
+    assert not [b for b in result.blocks if b.code == engine.ADDRESS_MISMATCH]
+    (package,) = result.packages
+    assert package.state == engine.QUOTE
+    assert package.totals is None
+    assert [b.code for b in package.blocks] == [engine.NEEDS_QUOTE]
+    assert result.needs_quote
+    assert not result.placeable
+
+
+def test_a_confirmed_mismatch_is_blocked_when_quotes_are_off() -> None:
+    cart = CartFactory.create()
+    add(cart, vendor(), "10.00")
+    address = {**ADDRESS, "postcode": "20100", "city": "Milano", "state": "SS"}
+    result = preview(cart, address, province_confirmed=True, quotes_enabled=False)
+    (package,) = result.packages
+    assert package.state == engine.BLOCKED
+    assert package.totals is None
+    assert [b.code for b in package.blocks] == [engine.SHIPPING_BLOCKED]
+    assert not result.placeable
+
+
+def test_a_confirmation_without_a_mismatch_changes_nothing() -> None:
+    cart = CartFactory.create()
+    add(cart, vendor(), "10.00")
+    address = {**ADDRESS, "postcode": "20121", "city": "Milano", "state": "MI"}
+    (package,) = preview(cart, address, province_confirmed=True).packages
+    assert package.state == engine.READY

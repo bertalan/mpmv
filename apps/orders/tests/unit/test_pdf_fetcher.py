@@ -161,6 +161,12 @@ def test_a_document_with_remote_resources_fetches_none_of_them(
     """End to end through WeasyPrint: a stylesheet, an image and a CSS url() all aimed at a
     local server are refused, so the server sees no request and the PDF is still produced."""
     base, hits = local_server
+    try:
+        import weasyprint  # noqa: F401
+    except OSError as error:  # pragma: no cover (macOS without the Pango/GObject libraries)
+        if sys.platform == "linux":
+            raise  # CI and the runtime image must have the libraries: a real regression
+        pytest.skip(f"WeasyPrint system libraries are not loadable here: {error}")
     html = (
         f'<html><head><link rel="stylesheet" href="{base}/a.css">'
         f'<style>@import url("{base}/b.css"); p {{ background: url({base}/c.png) }}</style>'
@@ -342,6 +348,11 @@ def test_the_parent_process_never_imports_weasyprint() -> None:
 
 
 def test_a_memory_hog_hits_the_address_space_limit() -> None:
+    if sys.platform != "linux" and (
+        _run_limited("x = bytearray(1_000_000)") != 0  # setrlimit itself is refused
+        or _run_limited("x = bytearray(400_000_000)") == 0  # accepted but not enforced
+    ):
+        pytest.skip("RLIMIT_AS is not enforced on this platform (macOS)")
     assert _run_limited("x = bytearray(400_000_000)") != 0
     assert _run_limited("x = bytearray(1_000_000)") == 0
 

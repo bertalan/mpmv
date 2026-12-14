@@ -21,6 +21,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from wagtail.models import Collection
 
+from apps.core import ai_origin as ai_origin_rules
 from apps.core import tasks as core_tasks
 from apps.core import translations
 from apps.core.audit import AuditContext
@@ -28,6 +29,7 @@ from apps.core.changeset import ChangeSet
 from apps.core.fields import image_limits, read_upload
 from apps.core.i18n import configured_languages
 from apps.core.models import AuditLog, ImageLicence, MediaImage, TranslationStatus
+from apps.core.public_cache import purge_public_pages
 from apps.core.services import audit_changes
 from apps.vendors.engine import vendor_collection_name
 from apps.vendors.models import Vendor
@@ -46,6 +48,8 @@ IMAGE_COVER_LOCK_CHANGED = "catalog.product_image.cover_lock_changed"
 IMAGE_LANGUAGE_SET = "catalog.product_image.language_set"
 IMAGE_REORDERED = "catalog.product_image.reordered"
 IMAGE_AI_ORIGIN_SET = "catalog.product_image.ai_origin_set"
+MEDIA_IMAGE_MODEL = "core.mediaimage"
+MEDIA_IMAGE_AI_ORIGIN_SET = "catalog.media_image.ai_origin_set"
 IMAGE_DELETED = "catalog.product_image.deleted"
 IMAGE_TEXT_SET = "catalog.product_image.text_set"
 
@@ -137,12 +141,15 @@ def upload_image(
     caption: str = "",
     ai_origin: str = ai_labels.AI_NONE,
     dry_run: bool = False,
+    reuse_library: bool = True,
 ) -> ChangeSet:
     """Add an uploaded image to the product's gallery (or `variant`'s own), with renditions.
 
     The upload is checked like every image (SEC.2) and must carry its licence and author
     (CMS.8). A file the vendor already uploaded is reused, not stored again; the same file twice
-    in one gallery and language is refused. `alt_text` and `caption` are in the source language.
+    in one gallery and language is refused (`reuse_library=False` always makes an own library
+    entry, so a pipeline never shares one with another product).
+    `alt_text` and `caption` are in the source language.
     Returns the `ChangeSet`; the new row is `ProductImage.objects.filter(product=...)`'s latest.
     """
     _authorise(product.vendor, ctx)
@@ -183,6 +190,8 @@ def upload_image(
             )
             .select_related("image")
             .first()
+            if reuse_library
+            else None
         )
         image = known.image if known is not None else candidate
         last = _gallery(product, variant).order_by("-position").values_list("position", flat=True)
@@ -258,7 +267,9 @@ def set_cover(
             return changes
         if current is not None:
             ProductImage.objects.filter(pk=current.pk).update(is_cover=False, cover_locked=False)
+            purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         ProductImage.objects.filter(pk=stored.pk).update(is_cover=True, cover_locked=not automatic)
+        purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_COVER_SET)
     return changes
 
@@ -279,6 +290,7 @@ def lock_cover(
         if dry_run or changes.is_empty:
             return changes
         ProductImage.objects.filter(pk=stored.pk).update(cover_locked=locked)
+        purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_COVER_LOCK_CHANGED)
     return changes
 
@@ -320,6 +332,7 @@ def set_language(
         ProductImage.objects.filter(pk=stored.pk).update(
             language=language, is_cover=after["is_cover"], cover_locked=after["cover_locked"]
         )
+        purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_LANGUAGE_SET)
     return changes
 
@@ -344,7 +357,53 @@ def set_ai_origin(
         if dry_run or changes.is_empty:
             return changes
         ProductImage.objects.filter(pk=stored.pk).update(ai_origin=ai_origin)
+        purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_AI_ORIGIN_SET)
+    return changes
+
+
+def may_lower_media_ai_origin(user: Any) -> bool:
+    """Whether `user` may lower a library image's AI origin: platform staff only."""
+    return bool(is_platform_staff(user))
+
+
+def set_media_ai_origin(
+    image: MediaImage, ai_origin: str, *, ctx: AuditContext, dry_run: bool = False
+) -> ChangeSet:
+    """Say whether AI made or edited a library image (CMP.8): every CMS block and product page
+    that shows it then labels it (the figure, gallery and product blocks). Raising the origin
+    (none, then edited, then generated) is open to any signed-in editor or a pipeline; lowering it,
+    even from generated to edited, is for platform staff with the catalog write right, never a
+    pipeline. Every change is audited."""
+    _check_ai_origin(ai_origin)
+    require_catalog_editor(ctx)
+    user = None
+    if ctx.actor_id is None:
+        if ctx.source not in PIPELINE_SOURCES:
+            raise PermissionDenied("An image's AI origin is changed by a signed-in person.")
+    else:
+        user = get_user_model().objects.filter(pk=ctx.actor_id).first()
+        if user is None:
+            raise PermissionDenied("An image's AI origin is changed by a signed-in person.")
+    changes = ChangeSet()
+    with transaction.atomic():
+        stored = MediaImage.objects.select_for_update().get(pk=image.pk)
+        if ai_origin_rules.is_lowering(stored.ai_origin, ai_origin) and (
+            user is None or not may_lower_media_ai_origin(user)
+        ):  # a pipeline (no user) is raise-only too: a re-run never drops a label
+            raise PermissionDenied("Only platform staff lower an image's AI origin.")
+        changes.update(
+            MEDIA_IMAGE_MODEL,
+            str(stored.pk),
+            {"ai_origin": stored.ai_origin},
+            {"ai_origin": ai_origin},
+        )
+        if dry_run or changes.is_empty:
+            return changes
+        MediaImage.objects.filter(pk=stored.pk).update(ai_origin=ai_origin)
+        purge_public_pages("image AI origin")  # the AI label is shown on pages (SEO.6)
+        audit_changes(changes, ctx=ctx, action=MEDIA_IMAGE_AI_ORIGIN_SET)
+    image.ai_origin = ai_origin
     return changes
 
 
@@ -376,6 +435,7 @@ def reorder(
             return changes
         for position, pk in enumerate(ids):
             ProductImage.objects.filter(pk=pk).update(position=position)
+        purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_REORDERED)
     return changes
 
@@ -411,6 +471,7 @@ def delete_image(row: ProductImage, *, ctx: AuditContext, dry_run: bool = False)
         stored.delete()
         if heir is not None:
             ProductImage.objects.filter(pk=heir.pk).update(is_cover=True, cover_locked=False)
+            purge_public_pages("image")  # a bulk update sends no signal (SEO.6 2b)
         audit_changes(changes, ctx=ctx, action=IMAGE_DELETED)
     return changes
 
