@@ -5,10 +5,12 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.test import Client
+from django.utils.html import escape
 
 from apps.accounts.models import User
 from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.mfa import verified_login
+from tests.i18n import translated
 
 from .conftest import LOGIN, PLATFORM, SHOP
 
@@ -119,7 +121,16 @@ def test_a_signed_in_user_without_the_right_gets_an_explanatory_403(
     client.force_login(customer)
     response = client.get(path)
     assert response.status_code == 403
-    assert "do not have access" in response.text
+    assert (
+        escape(
+            translated(
+                "You are signed in as %(user)s, and you do not have access to this part of the "
+                "site."
+            )
+            % {"user": customer.email}
+        )
+        in response.text
+    )
     assert customer.email in response.text
 
 

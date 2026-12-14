@@ -18,7 +18,13 @@ default workflow task; only staff assign them, and the migration puts nobody in 
 Event moderators are assigned by staff too.
 
 All roles open the Wagtail admin; the three editor roles also choose and upload images and
-submit pages for translation.
+submit pages for translation. Event moderators submit pages for translation too (EVT.19, owner
+decision D-49), through the separate `translate` flag of `roles.EditorRole`: the flag gives
+`wagtail_localize.submit_translation` without the image rights. Wagtail-localize still needs the
+edit right on the source page, so a moderator translates events (language by language, drafts and
+updates) and no other page, and the guards on hidden and review-needed events apply. Migration
+`apps/cms/migrations/0032_event_moderators_translate.py` adds the permission once to a group
+seeded before.
 
 Page editors also hold `change_page`, and nothing else, on every language's events index,
 which events inherit (owner decision, 2026-12-08). wagtail-localize 1.15 lets a user update a

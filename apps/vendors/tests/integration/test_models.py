@@ -3,6 +3,7 @@
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.utils import translation
 
 from apps.core.i18n import primary_language
 from apps.vendors import engine
@@ -146,3 +147,11 @@ def test_translations_are_deleted_with_the_vendor() -> None:
     vendor = VendorFactory.create(languages=[primary_language()])
     vendor.delete()
     assert VendorTranslation.objects.count() == 0
+
+
+def test_phone_help_text_states_that_a_phone_is_required_for_every_seller() -> None:
+    """VEN.42: the help text no longer says the phone is optional."""
+    with translation.override("en"):
+        help_text = str(Vendor._meta.get_field("phone").help_text)
+    assert "Optional" not in help_text
+    assert "Required for every seller" in help_text

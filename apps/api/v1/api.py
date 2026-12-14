@@ -15,6 +15,7 @@ from ninja import NinjaAPI
 from ninja.openapi.docs import Swagger
 
 from .catalog import router as catalog_router
+from .catalog_search import router as catalog_search_router
 from .closures import router as closures_router
 from .docs_gate import restrict_docs
 from .endpoints import router as v1_router
@@ -71,6 +72,7 @@ def create_api(*, urls_namespace: str = "api-v1") -> ApiV1:
 api = create_api()
 api.add_router("", v1_router)
 api.add_router("/catalog", catalog_router)
+api.add_router("/catalog", catalog_search_router)
 api.add_router("/events", events_router)
 api.add_router("/vendors", closures_router)
 api.add_router("/import", import_router)

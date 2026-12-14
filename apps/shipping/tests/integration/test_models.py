@@ -363,7 +363,7 @@ def test_method_delivery_time_is_ordered_and_optional() -> None:
         ShippingMethodFactory.create(min_delivery_days=5, max_delivery_days=2)
 
 
-def test_method_free_shipping_threshold_is_net_money_and_not_negative() -> None:
+def test_method_free_shipping_threshold_is_gross_money_and_not_negative() -> None:
     method = ShippingMethodFactory.create(free_shipping_threshold=Decimal("99"))
     method.refresh_from_db()
     assert method.free_shipping_threshold == Decimal("99.00")
