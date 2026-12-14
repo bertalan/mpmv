@@ -46,3 +46,40 @@ regression would be hidden by the ignore. The header tests above are what guards
 3. On a htmx or other vendored library bump, recheck 10110 with
    `grep -c "eval(\|new Function" <file>` and confirm `allowEval` is still `false`.
 4. To audit the ignores, remove a line locally and run the scan against STAGE from the workflow.
+
+## Release image scan (OPS.16)
+
+The release workflow scans each architecture's image with Grype (`anchore/scan-action`, pinned by
+commit) right after the image SBOM and before the image is pushed, so a failing image never gets
+a registry digest. `tools/image_scan_check.py` reads the JSON report and fails the job when:
+
+- a finding of severity critical or high has a fix available and its id is not listed in
+  `security/scan-exceptions.yml`; or
+- an entry in that file is incomplete or expired.
+
+Findings with no fix yet never block. The checker prints the vulnerability database build date
+and the number of exceptions in force to the job log.
+
+### Exceptions
+
+Add an entry only in a PR that explains it:
+
+```yaml
+exceptions:
+  - id: CVE-2099-0000   # the id as Grype prints it
+    reason: "Why the finding cannot be reached or fixed now"
+    expires: 2027-01-31   # a date at most 90 days ahead
+```
+
+An expired entry fails the release again, so the exception gets reviewed instead of living
+forever; extending the date is a normal PR. `.github/CODEOWNERS` assigns the file to the
+owner account, so any change, an extended expiry included, needs that review (enforcing it needs
+the "Require review from Code Owners" branch protection rule).
+
+Run it locally against a report: `uv run python tools/image_scan_check.py report.json`.
+
+### Later slices
+
+Signed SBOM and provenance attestation, the weekly scan of the latest released image with one
+issue per new finding, and the downloadable release evidence are tracked in OPS.16 and not yet
+in place.
