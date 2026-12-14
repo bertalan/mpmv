@@ -242,13 +242,37 @@ FORMAL_SCOPE = (
     "apps/manager/templates/",
     "apps/vendors/templates/",
     "apps/accounts/templates/accounts/mfa/",
+    # I18N.13 register sweep, first slice: the Python sources whose strings only vendors and
+    # staff read (Manager forms and messages, CMS editor blocks and help, the staff admin pages).
+    "apps/manager/",
+    "apps/catalog/fields.py",
+    "apps/catalog/taxonomy.py",
+    "apps/catalog/taxonomy_admin.py",
+    "apps/cms/blocks.py",
+    "apps/cms/choosers.py",
+    "apps/cms/models.py",
+    "apps/cms/slugs.py",
+    "apps/events/admin_views.py",
+    "apps/themes/admin_views.py",
+    "apps/seo/templates/seo/admin/",
+    "apps/accounts/templates/accounts/admin/",
+    "apps/accounts/mfa_views.py",
+    # Left for the next slices (the Italian help texts there still use "tu"): the model help texts
+    # in apps/{vendors,catalog,core,events,shipping,compliance,tax}/models.py and
+    # apps/vendors/admin.py. Left out on purpose: apps/orders/amendments.py and
+    # apps/orders/amendment_engine.py (their messages also reach the customer who answers an
+    # offer) and the invoice notice mail (counsel's approved CMP.24 wording, Italian included).
 )
-SHARED_WITH_CUSTOMER = ("compliance/privacy_account.html", "apps/events/", "apps/orders/")
+SHARED_WITH_CUSTOMER = ("compliance/privacy_account.html",)
 
 INFORMAL_VERBS = {
-    "it": r"tu|tuo|tua|tuoi|tue|ti|hai|sei|puoi|potrai|vuoi|devi|riesci|ricordati|assicurati",
+    "it": (
+        r"tu|tuo|tua|tuoi|tue|ti|hai"
+        r"|sei(?!\s+(?:cifre|secondi|mesi|giorni|ore|slide|volte))"
+        r"|puoi|potrai|vuoi|devi|riesci|ricordati|assicurati|te"
+    ),
     "de": r"du|dein\w*|dir|dich|kannst|musst|willst|hast|bist|euch|euer\w*",
-    "fr": r"tu|ton|ta|tes|toi|te|peux|veux|dois|as|es",
+    "fr": r"tu|ton|ta|tes|toi|te|peux|veux|dois|[nlms]['\u2019](?:as|es)|t['\u2019](?:as|es|a|en)",
     "es": r"tú|tu|tus|ti|contigo|tienes|puedes|quieres|debes|eres",
 }
 IMPERATIVES = {
@@ -256,31 +280,88 @@ IMPERATIVES = {
         "annulla traduci scegli inserisci clicca vai scansiona guarda seleziona compila carica usa "
         "controlla verifica aggiungi salva conferma rimuovi elimina modifica crea invia apri "
         "scrivi digita premi torna leggi ricorda attendi prova imposta indica descrivi cerca "
-        "scarica collega configura registra chiedi usa trascina trova"
+        "scarica collega configura registra chiedi usa trascina trova lascia lascialo lasciala "
+        "spunta spuntala tieni mantieni dai riprova correggi contatta ritira spiega cambia"
     ),
     "de": (
         "gib wähle scanne sieh bewahre verwende klicke gehe füge speichere lösche bestätige prüfe "
         "trage lade nutze öffne schreibe melde lege stelle achte beachte wechsle kopiere suche "
-        "setze bearbeite starte aktiviere übersetze fordere gebe lies halte drücke nimm"
+        "setze bearbeite starte aktiviere übersetze fordere gebe lies halte drücke nimm lass "
+        "hake ändere versuche"
     ),
     "fr": (
         "ajoute choisis clique saisis vérifie enregistre supprime confirme ouvre écris scanne "
         "utilise garde conserve contrôle télécharge regarde sélectionne remplis crée envoie "
-        "modifie retourne reviens annule traduis va lis appuie renseigne indique ajoute"
+        "modifie retourne reviens annule traduis va lis appuie renseigne indique"
     ),
     "es": (
         "elige escanea introduce guárdalos haz pulsa selecciona añade guarda elimina confirma "
         "abre escribe revisa usa comprueba descarga vuelve cancela traduce crea envía ve busca "
         "rellena completa sube pide recuerda asegúrate indica configura conecta registra cambia "
-        "modifica"
+        "modifica deja dejalo déjalo corrige corrígelo inténtalo intenta"
     ),
 }
 SENTENCE_START = r"(?:^|[.:;!?]\s+|\(\s*)"
 INFORMAL_PRONOUN = {
     lang: re.compile(rf"\b({words})\b", re.IGNORECASE) for lang, words in INFORMAL_VERBS.items()
 }
+# Italian tu verb forms in the middle of a sentence ("Se non ne aggiungi", "Se la lasci vuota").
+# Only forms that differ from the formal and the third-person ones are listed: "clicca" or "usa"
+# would also match "il visitatore clicca", and "carichi" or "salvi" are also the formal
+# subjunctive ("oppure ne carichi uno nuovo"). The one exception is the purpose clause
+# "Per rivedere una proposta usa ...", where the verb is an unmistakable command. "lasci" counts
+# only after "se" ("Se la lasci vuota"): "La lasci vuota se non serve" is the formal imperative.
+# A sentence-initial word is not matched here (it is handled by the imperative check).
+MID_SENTENCE_TU = {
+    "it": re.compile(
+        r"(?<=\w[ ,])(?:aggiungi|assegni|scegli|inserisci|mantieni)\b"
+        r"|\bse\s+(?:(?:lo|la|li|le|ne)\s+)?lasci\b"
+        r"|\bper\s+\w+re\b[^.;:]{0,40}\s(?:usa|clicca|controlla|imposta)\b"
+        # Enclitic tu imperatives ("Attivalo", "Iniziane"): the formal form is "Lo attivi".
+        r"|\b(?:attiva|inizia(?!le\b)|aggiungi|invia|modifica|salva|spunta|seleziona|scrivi|applica|scarta"
+        r"|annulla|nascondi|revoca|offri|rileva|unisci|indica|usa|controlla|imposta|carica|apri"
+        r"|chiudi|elimina|scegli)(?:lo|la|li|le|ne|ci|mi)\b"
+        # Mid-sentence tu forms that are not also the formal subjunctive or the third person.
+        r"|\b(?:stai|puoi|vuoi|devi|hai|fai)\b"
+        # "scrivi", "unisci" and "indica" count only after the first word: a sentence-initial
+        # one is handled by the imperative check (and a short label may be an imperative).
+        r"|(?:(?<=\w )|(?<=[,:;] ))(?:scrivi|unisci|indica|contatta|riprova|correggi)\b"
+        r"|\bpiacerti\b"
+        # Infinitive + "ti" ("Dove trovarti", "per contattarti"): the formal form ends in "-La".
+        r"|\b(?:trovarti|contattarti|scriverti|aiutarti|avvisarti|vederti|chiamarti)\b"
+        r"|\bnon\s+(?:scrivere|usare|inserire|caricare|cliccare|modificare)\b",
+        re.IGNORECASE,
+    ),
+}
+
+
+def _informal(lang: str, text: str) -> bool:
+    mid = MID_SENTENCE_TU.get(lang)
+    return bool(
+        INFORMAL_PRONOUN[lang].search(text)
+        or (mid and mid.search(text))
+        or (not _is_label(text) and INFORMAL_IMPERATIVE[lang].search(text))
+    )
+
+
+def _imperative_alternative(word: str) -> str:
+    # "Modifica minore" / "Modifica sostanziale" are noun phrases (a minor / substantive change),
+    # not commands: the exemption belongs to this one word, not to every imperative.
+    if word == "modifica":
+        return r"modifica(?!\s+(?:minore|sostanziale)\b)"
+    # Help texts that say what a field does ("Indica a los buscadores de qué empresa se trata"):
+    # third person indicative, spelled like the informal command. Only these two subjects are
+    # exempt, so "Indica el motivo." (a command) is still flagged.
+    if word == "indica":
+        return r"indica(?!\s+a\s+los\s+(?:revisores|buscadores)\b)"
+    return word
+
+
 INFORMAL_IMPERATIVE = {
-    lang: re.compile(SENTENCE_START + "(" + "|".join(words.split()) + r")\b", re.IGNORECASE)
+    lang: re.compile(
+        SENTENCE_START + "(" + "|".join(_imperative_alternative(w) for w in words.split()) + r")\b",
+        re.IGNORECASE,
+    )
     for lang, words in IMPERATIVES.items()
 }
 
@@ -309,9 +390,7 @@ def test_formal_pages_have_no_informal_pronoun_or_sentence_imperative(lang: str)
     bad = []
     for entry in entries:
         for text in [entry.msgstr, *entry.msgstr_plural.values()]:
-            if INFORMAL_PRONOUN[lang].search(text) or (
-                not _is_label(text) and INFORMAL_IMPERATIVE[lang].search(text)
-            ):
+            if _informal(lang, text):
                 bad.append((entry.msgid, text))
     assert bad == []
 
@@ -328,15 +407,98 @@ def test_formal_pages_have_no_informal_pronoun_or_sentence_imperative(lang: str)
         ("de", "Wählen Sie eine Datei.", False),
         ("fr", "Choisis un fichier. Puis enregistre.", True),
         ("fr", "Choisissez un fichier.", False),
+        ("fr", "Si t'as oublié le code", True),
+        ("fr", "T'es sûr ?", True),
+        ("fr", "Si t\u2019as oublié le code", True),
+        ("fr", "Vous avez oublié le code, c'est tout.", False),
+        ("it", "Obbligatorio quando assegni un ruolo a te stesso", True),
+        ("it", "Se non ne aggiungi, la pagina resta vuota.", True),
+        ("it", "Per rivedere una proposta usa le azioni di approvazione.", True),
+        ("it", "Mantieni la regola già salvata: %(rule)s", True),
+        ("it", "Se non ne aggiunge, la pagina resta vuota.", False),
+        ("it", "Se la lasci vuota, la scheda usa il testo breve.", True),
+        ("it", "Se la lascia vuota, la scheda usa il testo breve.", False),
+        ("it", "Le parole su cui clicca il visitatore.", False),
+        ("it", "Scelga un file oppure ne carichi uno nuovo, poi salvi.", False),
+        ("it", "Lasci vuoto il campo.", False),
+        ("it", "Una riga breve. La lasci vuota se non serve.", False),
+        ("it", "Obbligatorio quando assegna un ruolo a se stesso", False),
         ("es", "Elige un archivo. Luego guarda.", True),
         ("es", "Elija un archivo.", False),
+        ("it", "Modifica minore", False),
+        ("it", "Modifica sostanziale: richiede il consenso. Modifica il testo.", True),
+        ("es", "Indica el motivo.", True),
+        ("es", "Indique el motivo.", False),
+        ("es", "Indica a los buscadores de qué empresa se trata.", False),
+        ("es", "Indica a tu cliente el motivo.", True),
+        ("fr", "Indique le motif de l'annulation.", True),
+        ("fr", "Indiquez le motif de l'annulation.", False),
+        ("fr", "N'as pas le droit.", True),
+        ("fr", "N'es pas sûr de rien.", True),
+        ("fr", "Vous n'avez pas le droit.", False),
+        ("it", "Attivalo solo quando serve.", True),
+        ("it", "Lo attivi solo quando serve.", False),
+        ("it", "Iniziane una nuova.", True),
+        ("it", "Ne inizi una nuova.", False),
+        ("it", "Aggiungine almeno uno.", True),
+        ("it", "Ne aggiunga almeno uno.", False),
+        ("it", "Inviala quando è pronta.", True),
+        ("it", "La invii quando è pronta.", False),
+        ("it", "Modificalo e salvalo.", True),
+        ("it", "Lo modifichi e lo salvi.", False),
+        ("it", "Scrivilo in parole semplici.", True),
+        ("it", "Lo scriva in parole semplici.", False),
+        ("it", "Per confermare, scrivi il codice.", True),
+        ("it", "Per confermare, scriva il codice.", False),
+        ("it", "Il modulo di cui stai cambiando i dati.", True),
+        ("it", "Il modulo di cui sta cambiando i dati.", False),
+        ("it", "Poi indica il motivo.", True),
+        ("it", "Poi indichi il motivo.", False),
+        ("it", "Esempio: unisci i due campi.", True),
+        ("it", "Esempio: unisca i due campi.", False),
+        ("it", "Se vuoi, usa il campo.", True),
+        ("it", "Se fai clic, il campo cambia.", True),
+        ("it", "Per favore non scrivere dati personali.", True),
+        ("it", "Per favore non scriva dati personali.", False),
+        ("it", "Potrebbe piacerti anche.", True),
+        ("it", "Potrebbe piacerLe anche.", False),
+        ("it", "Dai a ogni livello un nome.", True),
+        ("it", "Dia a ogni livello un nome.", False),
+        ("it", "Un file in sola lettura: cambia il file.", True),
+        ("it", "Un file in sola lettura: cambi il file.", False),
+        ("it", "Codice non valido. Riprova.", True),
+        ("it", "Codice non valido. Riprovi.", False),
+        ("it", "Correggi l'errore qui sotto.", True),
+        ("it", "Corregga l'errore qui sotto.", False),
+        ("it", "Se serve aiuto, contatta l'assistenza.", True),
+        ("it", "Se serve aiuto, contatti l'assistenza.", False),
+        ("it", "Vuoi ritirare la richiesta? Ritira la richiesta.", True),
+        ("it", "Vuole ritirare la richiesta? La ritiri.", False),
+        ("it", "Il testo: spiega perché unirsi.", True),
+        ("it", "Il testo: spieghi perché unirsi.", False),
+        ("it", "Dove trovarti in una fiera", True),
+        ("it", "Come contattarti o scriverti", True),
+        ("it", "Dove trovarLa in una fiera", False),
+        ("it", "Come contattarLa", False),
+        ("de", "Ein freier Termin hat keinen Preis: lass das Feld leer.", True),
+        ("de", "Ein freier Termin hat keinen Preis. Lassen Sie das Feld leer.", False),
+        ("de", "Setze es, wenn nötig: hake das Feld an.", True),
+        ("de", "Haken Sie das Feld an, wenn nötig: Ändern Sie oben das Datum.", False),
+        ("de", "Ungültiger Code. Versuche es erneut.", True),
+        ("de", "Ungültiger Code. Versuchen Sie es erneut.", False),
+        ("de", "Termin verschoben: ändere das Datum.", True),
+        ("es", "Un evento gratuito no tiene precio: deja el campo vacío.", True),
+        ("es", "Un evento gratuito no tiene precio: deje el campo vacío.", False),
+        ("es", "Déjalo vacío para mostrar el perfil.", True),
+        ("es", "Déjelo vacío para mostrar el perfil.", False),
+        ("es", "Código no válido. Inténtalo de nuevo.", True),
+        ("es", "Código no válido. Inténtelo de nuevo.", False),
+        ("es", "Corrige el error siguiente.", True),
+        ("es", "Corrija el error siguiente.", False),
     ],
 )
 def test_the_register_regexes_flag_what_they_should(lang: str, text: str, flagged: bool) -> None:
-    hit = bool(INFORMAL_PRONOUN[lang].search(text)) or (
-        not _is_label(text) and bool(INFORMAL_IMPERATIVE[lang].search(text))
-    )
-    assert hit is flagged
+    assert _informal(lang, text) is flagged
 
 
 # I18N.13 follow-up: the Italian help uses one apostrophe, the ASCII one (the large majority
