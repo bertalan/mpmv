@@ -957,6 +957,7 @@ class RowInput:
     year_to: int | None = None
     is_exclusion: bool = False
     note: FitmentNote | None = None
+    source: str | None = None  # keeps a row's own provenance; None takes the call's source
 
 
 def max_rows_per_product() -> int:
@@ -1032,7 +1033,12 @@ _SYSTEM_SOURCES = {AuditLog.Source.COMMAND, AuditLog.Source.TASK, AuditLog.Sourc
 
 
 def _check_actor(product: Product, ctx: AuditContext) -> None:
-    """The actor is platform staff or a member of the product's vendor with the products right.
+    """The actor is platform staff or a member of the product's vendor with the products right."""
+    check_vendor_actor(product.vendor, ctx)
+
+
+def check_vendor_actor(vendor: Vendor, ctx: AuditContext) -> None:
+    """The actor is platform staff or a member of `vendor` with the products right.
 
     A system run (command, task, feed refresh) carries no user and is allowed; a user context
     whose user is missing, or belongs to another vendor, is refused (spec 17 §17.2.4, FIT.2).
@@ -1046,7 +1052,7 @@ def _check_actor(product: Product, ctx: AuditContext) -> None:
         raise PermissionDenied("The actor does not exist or is inactive.")
     if is_platform_staff(user):
         return
-    if not vendors_services.has_vendor_permission(user, product.vendor, "products"):
+    if not vendors_services.has_vendor_permission(user, vendor, "products"):
         raise PermissionDenied("The actor may not change this product's fitment.")
 
 
@@ -1072,6 +1078,8 @@ def set_product_fitment(
     if source not in ProductFitment.Source.values:
         raise FitmentError(f"Unknown source {source!r}.")
     wanted = list(rows)
+    if any(r.source is not None and r.source not in ProductFitment.Source.values for r in wanted):
+        raise FitmentError("Unknown source on a row.")
     with transaction.atomic():
         scheme = current_scheme()
         low, high = _year_bounds(scheme)
@@ -1102,7 +1110,12 @@ def set_product_fitment(
             if node.status != NodeStatus.ACTIVE and node.pk not in known_nodes:
                 raise FitmentError(f"The node {node.name!r} is not active: choose an active node.")
             resolved.append(
-                (RowInput(node, row.year_from, row.year_to, row.is_exclusion, row.note), node)
+                (
+                    RowInput(
+                        node, row.year_from, row.year_to, row.is_exclusion, row.note, row.source
+                    ),
+                    node,
+                )
             )
         new_rows = [(r, _normalized_years(r, low, high)) for r, _ in resolved]
         checked = [
@@ -1125,13 +1138,14 @@ def set_product_fitment(
         to_create: list[tuple[RowInput, tuple[int | None, int | None]]] = []
         to_update: list[tuple[ProductFitment, RowInput]] = []
         for key, (row, years) in new_key.items():
-            snap = _row_snapshot(row.node, years, row.is_exclusion, row.note, source)
+            row_source = row.source or source
+            snap = _row_snapshot(row.node, years, row.is_exclusion, row.note, row_source)
             label = "fitment.productfitment"
             old = old_key.get(key)
             if old is None:
                 to_create.append((row, years))
                 changeset.create(label, f"{product.public_id}:{row.node.public_id}", snap)
-            elif old.note_id != (row.note.pk if row.note else None) or old.source != source:
+            elif old.note_id != (row.note.pk if row.note else None) or old.source != row_source:
                 before = _row_snapshot(old.node, key[1], old.is_exclusion, old.note, old.source)
                 to_update.append((old, row))
                 changeset.update(label, f"{product.public_id}:{row.node.public_id}", before, snap)
@@ -1178,7 +1192,7 @@ def set_product_fitment(
                 old.delete()
         for old, row in to_update:
             old.note = row.note
-            old.source = source
+            old.source = row.source or source
             old.save(update_fields=["note", "source", "updated_at"])
         ProductFitment.objects.bulk_create(
             [
@@ -1189,7 +1203,7 @@ def set_product_fitment(
                     years=None if years == (None, None) else NumericRange(years[0], years[1], "[]"),
                     is_exclusion=row.is_exclusion,
                     note=row.note,
-                    source=source,
+                    source=row.source or source,
                 )
                 for row, years in to_create
             ]
@@ -1200,7 +1214,8 @@ def set_product_fitment(
         state.rows_version += 1
         state.save()
         after_rows = [
-            _row_snapshot(r.node, years, r.is_exclusion, r.note, source) for r, years in new_rows
+            _row_snapshot(r.node, years, r.is_exclusion, r.note, r.source or source)
+            for r, years in new_rows
         ] + [
             _row_snapshot(r.node, (r.year_from, r.year_to), r.is_exclusion, r.note, r.source)
             for r in kept
@@ -1288,16 +1303,24 @@ def propose_node_for_vendor(
         return applied
 
 
-def _existing_inputs(product: Product) -> tuple[str, list[RowInput]]:
+def existing_inputs(product: Product, *, keep_source: bool = False) -> tuple[str, list[RowInput]]:
+    """The product's mode and rows; with `keep_source` each row carries its own provenance."""
     state = ProductFitmentState.objects.filter(product=product).first()
     rows = [
-        RowInput(r.node, r.year_from, r.year_to, r.is_exclusion, r.note)
+        RowInput(
+            r.node,
+            r.year_from,
+            r.year_to,
+            r.is_exclusion,
+            r.note,
+            r.source if keep_source else None,
+        )
         for r in ProductFitment.objects.filter(product=product).select_related("node", "note")
     ]
     return (state.mode if state else engine.UNDECLARED), rows
 
 
-def _row_key(row: RowInput) -> tuple[int, int | None, int | None, bool]:
+def row_key(row: RowInput) -> tuple[int, int | None, int | None, bool]:
     return (row.node.pk, row.year_from, row.year_to, row.is_exclusion)
 
 
@@ -1319,11 +1342,11 @@ def add_product_fitment(
     changeset = ChangeSet()
     with transaction.atomic():
         for product in products:
-            mode, current = _existing_inputs(product)
+            mode, current = existing_inputs(product, keep_source=True)
             if mode == engine.UNIVERSAL:
                 raise FitmentError(f"{product.sku} fits everything: it takes no extra rows.")
-            have = {_row_key(r) for r in current}
-            merged = current + [r for r in wanted if _row_key(r) not in have]
+            have = {row_key(r) for r in current}
+            merged = current + [r for r in wanted if row_key(r) not in have]
             result = set_product_fitment(
                 product,
                 engine.SPECIFIC,
@@ -1342,7 +1365,7 @@ def copy_product_fitment(
     """Make `target` declare what `source` declares (both of the same shop)."""
     if source.vendor_id != target.vendor_id:
         raise FitmentError("Copy only between products of the same shop.")
-    mode, rows = _existing_inputs(source)
+    mode, rows = existing_inputs(source)
     return set_product_fitment(
         target, mode, rows, ProductFitment.Source.MANUAL, ctx=ctx, dry_run=dry_run
     )
