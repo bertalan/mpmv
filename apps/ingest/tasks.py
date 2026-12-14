@@ -186,7 +186,9 @@ def daily_report(timestamp: int, dry_run: bool = False) -> None:  # `timestamp`:
     except Exception:
         logger.exception("ingest.daily_report for %s failed", day)
         return
-    logger.info("ingest.daily_report for %s: sent=%s", day, sent)
+    logger.info(
+        "ingest.daily_report for %s: dry_run=%s sent=%s", day, dry_run, sent and not dry_run
+    )
 
 
 @periodic("*/15 * * * *")

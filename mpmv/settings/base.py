@@ -672,6 +672,9 @@ GEOCODING_ADAPTERS = {
 INGEST_VAT_RATE_RESOLVER = "apps.tax.prices.supplier_vat_rate"
 # Lane-a decision (ING.8): an observation older than this many hours is stale (default 48).
 INGEST_STALE_MAX_AGE_HOURS = 48
+# ING.17: the product-line words whose change in a supplier title opens an identity review. The
+# spec leaves the vocabulary open, so it is empty (the title check is off) until the owner names it.
+INGEST_PRODUCT_LINES: tuple[str, ...] = ()
 
 GEOCODING_TRANSPORT = "apps.core.geocoding.adapters.http_get_json"
 GEOCODING_CONTACT = env_str("MPMV_GEOCODING_CONTACT", "")
