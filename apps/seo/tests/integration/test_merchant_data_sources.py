@@ -272,3 +272,64 @@ def test_a_sync_of_a_pair_that_is_not_enabled_is_refused(
     with pytest.raises(PairNotEnabled):
         sync_pair(IT, ctx=CTX)
     assert fake.calls == []
+
+
+OFF_BOTH = [PairSpec("IT", "it", False), PairSpec("DE", "de", False)]
+
+
+def _two_synced_pairs() -> None:
+    _sold("oss")
+    _enable(IT, DE)
+    sync_pair(IT, ctx=CTX)
+    sync_pair(DE, ctx=CTX)
+
+
+def test_disabling_several_pairs_without_confirmation_shows_every_count_and_touches_nothing(
+    fake: merchant_fake.FakeMerchantClient,
+) -> None:
+    _two_synced_pairs()
+    with pytest.raises(feed_pairs.RemovalNotConfirmed) as raised:
+        feed_pairs.set_feed_pairs(OFF_BOTH, ctx=CTX, stepped_up=True)
+    assert raised.value.counts == {"DE-de": 1, "IT-it": 1}
+    assert FeedPair.objects.filter(enabled=True, valid_to__isnull=True).count() == 2
+    assert fake.called("delete_data_source") == []
+    assert MerchantDataSource.objects.count() == 2
+
+
+def test_disabling_several_pairs_confirmed_deletes_every_pair(
+    fake: merchant_fake.FakeMerchantClient,
+) -> None:
+    _two_synced_pairs()
+    feed_pairs.set_feed_pairs(OFF_BOTH, ctx=CTX, stepped_up=True, confirm_removal=True)
+    assert len(fake.called("delete_product")) == 2
+    assert not fake.sources
+    assert not MerchantDataSource.objects.exists()
+    assert FeedPair.objects.filter(enabled=True, valid_to__isnull=True).count() == 0
+
+
+def test_a_dry_run_of_disabling_several_pairs_reports_each_count_and_deletes_nothing(
+    fake: merchant_fake.FakeMerchantClient,
+) -> None:
+    _two_synced_pairs()
+    changes = feed_pairs.set_feed_pairs(OFF_BOTH, ctx=CTX, stepped_up=True, dry_run=True)
+    gone = {c.key: c.before for c in changes.changes if c.model == merchant_sources.MODEL}
+    assert gone == {"DE-de": {"items": 1}, "IT-it": {"items": 1}}
+    assert fake.called("delete_data_source") == []
+    assert MerchantDataSource.objects.count() == 2
+
+
+def test_a_failed_local_write_with_several_pairs_never_reaches_google(
+    fake: merchant_fake.FakeMerchantClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _two_synced_pairs()
+
+    def boom(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("write failed")
+
+    monkeypatch.setattr(FeedPair.objects, "bulk_create", boom)
+    with pytest.raises(RuntimeError):
+        feed_pairs.set_feed_pairs(OFF_BOTH, ctx=CTX, stepped_up=True, confirm_removal=True)
+    assert fake.called("delete_data_source") == []
+    assert fake.called("delete_product") == []
+    assert MerchantDataSource.objects.count() == 2
+    assert FeedPair.objects.filter(enabled=True, valid_to__isnull=True).count() == 2
