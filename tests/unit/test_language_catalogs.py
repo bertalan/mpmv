@@ -269,10 +269,10 @@ INFORMAL_VERBS = {
     "it": (
         r"tu|tuo|tua|tuoi|tue|ti|hai"
         r"|sei(?!\s+(?:cifre|secondi|mesi|giorni|ore|slide|volte))"
-        r"|puoi|potrai|vuoi|devi|riesci|ricordati|assicurati"
+        r"|puoi|potrai|vuoi|devi|riesci|ricordati|assicurati|te"
     ),
     "de": r"du|dein\w*|dir|dich|kannst|musst|willst|hast|bist|euch|euer\w*",
-    "fr": r"tu|ton|ta|tes|toi|te|peux|veux|dois",
+    "fr": r"tu|ton|ta|tes|toi|te|peux|veux|dois|t['\u2019](?:as|es|a|en)",
     "es": r"tú|tu|tus|ti|contigo|tienes|puedes|quieres|debes|eres",
 }
 IMPERATIVES = {
@@ -281,7 +281,7 @@ IMPERATIVES = {
         "controlla verifica aggiungi salva conferma rimuovi elimina modifica crea invia apri "
         "scrivi digita premi torna leggi ricorda attendi prova imposta indica descrivi cerca "
         "scarica collega configura registra chiedi usa trascina trova lascia lascialo lasciala "
-        "spunta spuntala tieni"
+        "spunta spuntala tieni mantieni"
     ),
     "de": (
         "gib wähle scanne sieh bewahre verwende klicke gehe füge speichere lösche bestätige prüfe "
@@ -304,6 +304,30 @@ SENTENCE_START = r"(?:^|[.:;!?]\s+|\(\s*)"
 INFORMAL_PRONOUN = {
     lang: re.compile(rf"\b({words})\b", re.IGNORECASE) for lang, words in INFORMAL_VERBS.items()
 }
+# Italian tu verb forms in the middle of a sentence ("Se non ne aggiungi", "Se la lasci vuota").
+# Only forms that differ from the formal and the third-person ones are listed: "clicca" or "usa"
+# would also match "il visitatore clicca", and "carichi" or "salvi" are also the formal
+# subjunctive ("oppure ne carichi uno nuovo"). The one exception is the purpose clause
+# "Per rivedere una proposta usa ...", where the verb is an unmistakable command. "lasci" counts
+# only after "se" ("Se la lasci vuota"): "La lasci vuota se non serve" is the formal imperative.
+# A sentence-initial word is not matched here (it is handled by the imperative check).
+MID_SENTENCE_TU = {
+    "it": re.compile(
+        r"(?<=\w[ ,])(?:aggiungi|assegni|scegli|inserisci|mantieni)\b"
+        r"|\bse\s+(?:(?:lo|la|li|le|ne)\s+)?lasci\b"
+        r"|\bper\s+\w+re\b[^.;:]{0,40}\s(?:usa|clicca|controlla|imposta)\b",
+        re.IGNORECASE,
+    ),
+}
+
+
+def _informal(lang: str, text: str) -> bool:
+    mid = MID_SENTENCE_TU.get(lang)
+    return bool(
+        INFORMAL_PRONOUN[lang].search(text)
+        or (mid and mid.search(text))
+        or (not _is_label(text) and INFORMAL_IMPERATIVE[lang].search(text))
+    )
 
 
 def _imperative_alternative(word: str) -> str:
@@ -352,9 +376,7 @@ def test_formal_pages_have_no_informal_pronoun_or_sentence_imperative(lang: str)
     bad = []
     for entry in entries:
         for text in [entry.msgstr, *entry.msgstr_plural.values()]:
-            if INFORMAL_PRONOUN[lang].search(text) or (
-                not _is_label(text) and INFORMAL_IMPERATIVE[lang].search(text)
-            ):
+            if _informal(lang, text):
                 bad.append((entry.msgid, text))
     assert bad == []
 
@@ -371,6 +393,22 @@ def test_formal_pages_have_no_informal_pronoun_or_sentence_imperative(lang: str)
         ("de", "Wählen Sie eine Datei.", False),
         ("fr", "Choisis un fichier. Puis enregistre.", True),
         ("fr", "Choisissez un fichier.", False),
+        ("fr", "Si t'as oublié le code", True),
+        ("fr", "T'es sûr ?", True),
+        ("fr", "Si t\u2019as oublié le code", True),
+        ("fr", "Vous avez oublié le code, c'est tout.", False),
+        ("it", "Obbligatorio quando assegni un ruolo a te stesso", True),
+        ("it", "Se non ne aggiungi, la pagina resta vuota.", True),
+        ("it", "Per rivedere una proposta usa le azioni di approvazione.", True),
+        ("it", "Mantieni la regola già salvata: %(rule)s", True),
+        ("it", "Se non ne aggiunge, la pagina resta vuota.", False),
+        ("it", "Se la lasci vuota, la scheda usa il testo breve.", True),
+        ("it", "Se la lascia vuota, la scheda usa il testo breve.", False),
+        ("it", "Le parole su cui clicca il visitatore.", False),
+        ("it", "Scelga un file oppure ne carichi uno nuovo, poi salvi.", False),
+        ("it", "Lasci vuoto il campo.", False),
+        ("it", "Una riga breve. La lasci vuota se non serve.", False),
+        ("it", "Obbligatorio quando assegna un ruolo a se stesso", False),
         ("es", "Elige un archivo. Luego guarda.", True),
         ("es", "Elija un archivo.", False),
         ("it", "Modifica minore", False),
@@ -384,10 +422,7 @@ def test_formal_pages_have_no_informal_pronoun_or_sentence_imperative(lang: str)
     ],
 )
 def test_the_register_regexes_flag_what_they_should(lang: str, text: str, flagged: bool) -> None:
-    hit = bool(INFORMAL_PRONOUN[lang].search(text)) or (
-        not _is_label(text) and bool(INFORMAL_IMPERATIVE[lang].search(text))
-    )
-    assert hit is flagged
+    assert _informal(lang, text) is flagged
 
 
 # I18N.13 follow-up: the Italian help uses one apostrophe, the ASCII one (the large majority

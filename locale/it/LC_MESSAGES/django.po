@@ -557,7 +557,7 @@ msgid ""
 "A few sentences about the author, shown on the author's page. If you leave it empty, the page "
 "shows only the name."
 msgstr ""
-"Poche frasi sull'autore, mostrate nella sua pagina. Se lo lasci vuoto, la pagina mostra solo il "
+"Poche frasi sull'autore, mostrate nella sua pagina. Se lo lascia vuoto, la pagina mostra solo il "
 "nome."
 
 #: apps/catalog/models.py
@@ -572,7 +572,7 @@ msgid ""
 "A few words shown at the top of the blog, above the list of articles. If you leave it empty, the "
 "list starts right under the title."
 msgstr ""
-"Poche parole mostrate in cima al blog, sopra l'elenco degli articoli. Se lo lasci vuoto, l'elenco "
+"Poche parole mostrate in cima al blog, sopra l'elenco degli articoli. Se lo lascia vuoto, l'elenco "
 "parte subito sotto il titolo."
 
 #: apps/events/models.py
@@ -589,7 +589,7 @@ msgid ""
 "leave it empty, nothing is shown above."
 msgstr ""
 "Poche parole in piccolo sopra il titolo, per esempio 'La nostra gamma'. Al massimo 80 caratteri. "
-"Se lo lasci vuoto, sopra non appare nulla."
+"Se lo lascia vuoto, sopra non appare nulla."
 
 #: apps/vendors/models.py
 msgid ""
@@ -752,7 +752,7 @@ msgstr ""
 
 #: apps/cms/blocks.py
 msgid "A picture for the banner. If you leave it empty, the banner has no picture."
-msgstr "Un'immagine per il banner. Se la lasci vuota, il banner non ha immagine."
+msgstr "Un'immagine per il banner. Se la lascia vuota, il banner non ha immagine."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -761,19 +761,19 @@ msgid ""
 "the theme's own artwork."
 msgstr ""
 "Un'immagine per la scheda: la home la mostra dietro il titolo e la striscia del blog sopra. Se la "
-"lasci vuota, una scheda verso un articolo del blog usa l'immagine principale dell'articolo, e ogni"
+"lascia vuota, una scheda verso un articolo del blog usa l'immagine principale dell'articolo, e ogni"
 " altra scheda mostra la grafica del tema."
 
 #: apps/cms/blocks.py
 msgid "A picture for the slide. If you leave it empty, the slide has no picture."
-msgstr "Un'immagine per la slide. Se la lasci vuota, la slide non ha immagine."
+msgstr "Un'immagine per la slide. Se la lascia vuota, la slide non ha immagine."
 
 #: apps/cms/blocks.py
 msgid ""
 "A picture shown before anyone plays the video. If you leave it empty, only the play button is "
 "shown."
 msgstr ""
-"Un'immagine mostrata prima che qualcuno avvii il video. Se la lasci vuota, appare solo il pulsante"
+"Un'immagine mostrata prima che qualcuno avvii il video. Se la lascia vuota, appare solo il pulsante"
 " di avvio."
 
 #: apps/manager/amendment_forms.py
@@ -788,7 +788,7 @@ msgstr "Un proprietario della piattaforma si è assegnato un ruolo"
 msgid ""
 "A portrait of the author, shown on the author's page. If you leave it empty, no photo is shown."
 msgstr ""
-"Un ritratto dell'autore, mostrato nella sua pagina. Se lo lasci vuoto, non viene mostrata alcuna "
+"Un ritratto dell'autore, mostrato nella sua pagina. Se lo lascia vuoto, non viene mostrata alcuna "
 "foto."
 
 #: apps/orders/ui/views.py
@@ -899,7 +899,7 @@ msgid ""
 "A sentence or two about the launch, up to 400 characters. If you leave it empty, only the title "
 "and the clock are shown."
 msgstr ""
-"Una o due frasi sul lancio, fino a 400 caratteri. Se lo lasci vuoto, si vedono solo il titolo e il"
+"Una o due frasi sul lancio, fino a 400 caratteri. Se lo lascia vuoto, si vedono solo il titolo e il"
 " conto alla rovescia."
 
 #: apps/cms/blocks.py
@@ -907,7 +907,7 @@ msgid ""
 "A sentence or two that says why to click, up to 400 characters. If you leave it empty, only the "
 "title and the button are shown."
 msgstr ""
-"Una o due frasi che spiegano perché cliccare, fino a 400 caratteri. Se lo lasci vuoto, si vedono "
+"Una o due frasi che spiegano perché cliccare, fino a 400 caratteri. Se lo lascia vuoto, si vedono "
 "solo il titolo e il pulsante."
 
 #: apps/manager/event_block_forms.py
@@ -987,7 +987,7 @@ msgid ""
 "A short line shown under the main picture, up to 250 characters. If you leave it empty, no caption"
 " is shown."
 msgstr ""
-"Una breve riga mostrata sotto l'immagine principale, fino a 250 caratteri. Se la lasci vuota, non "
+"Una breve riga mostrata sotto l'immagine principale, fino a 250 caratteri. Se la lascia vuota, non "
 "viene mostrata alcuna didascalia."
 
 #: apps/cms/blocks.py
@@ -995,7 +995,7 @@ msgid ""
 "A short line shown under the picture, up to 250 characters. If you leave it empty, no caption is "
 "shown."
 msgstr ""
-"Una breve riga mostrata sotto l'immagine, fino a 250 caratteri. Se la lasci vuota, non viene "
+"Una breve riga mostrata sotto l'immagine, fino a 250 caratteri. Se la lascia vuota, non viene "
 "mostrata alcuna didascalia."
 
 #: apps/manager/event_block_forms.py
@@ -1007,7 +1007,7 @@ msgid ""
 "A short line under the title, up to 250 characters. If you leave it empty, the card uses the short"
 " text of what it points to, if any."
 msgstr ""
-"Una breve riga sotto il titolo, fino a 250 caratteri. Se la lasci vuota, la scheda usa il testo "
+"Una breve riga sotto il titolo, fino a 250 caratteri. Se la lascia vuota, la scheda usa il testo "
 "breve di ciò a cui rimanda, se c'è."
 
 #: apps/vendors/models.py
@@ -1075,7 +1075,7 @@ msgid ""
 "A short sign after the number, for example '+' or '%'. If you leave it empty, the number stands "
 "alone."
 msgstr ""
-"Un breve segno dopo il numero, per esempio '+' o '%'. Se lo lasci vuoto, il numero appare da solo."
+"Un breve segno dopo il numero, per esempio '+' o '%'. Se lo lascia vuoto, il numero appare da solo."
 
 #: apps/catalog/models.py
 msgid ""
@@ -1090,7 +1090,7 @@ msgid ""
 "A short teaser shown in the blog list, up to 300 characters. If you leave it empty, the list shows"
 " no teaser."
 msgstr ""
-"Un breve riassunto mostrato nell'elenco del blog, fino a 300 caratteri. Se lo lasci vuoto, "
+"Un breve riassunto mostrato nell'elenco del blog, fino a 300 caratteri. Se lo lascia vuoto, "
 "l'elenco non mostra alcun riassunto."
 
 #: apps/cms/forms_pages.py
@@ -1106,7 +1106,7 @@ msgid ""
 "A short text shown above the products of this category or tag. If you add none, the page starts "
 "with its products."
 msgstr ""
-"Un breve testo mostrato sopra i prodotti di questa categoria o etichetta. Se non ne aggiungi, la "
+"Un breve testo mostrato sopra i prodotti di questa categoria o etichetta. Se non ne aggiunge, la "
 "pagina parte direttamente dai prodotti."
 
 #: apps/manager/templates/manager/platform/ingest_sources.html
@@ -1138,7 +1138,7 @@ msgid ""
 "A title above the cards, for example 'You may also like'. If you leave it empty, the cards have no"
 " title."
 msgstr ""
-"Un titolo sopra le schede, per esempio 'Potrebbe piacerti anche'. Se lo lasci vuoto, le schede non"
+"Un titolo sopra le schede, per esempio 'Potrebbe piacerti anche'. Se lo lascia vuoto, le schede non"
 " hanno titolo."
 
 #: apps/cms/blocks.py
@@ -1146,7 +1146,7 @@ msgid ""
 "A title above the products, up to 120 characters. If you leave it empty, the title is the name of "
 "the chosen category, tag, brand or shop."
 msgstr ""
-"Un titolo sopra i prodotti, fino a 120 caratteri. Se lo lasci vuoto, il titolo è il nome della "
+"Un titolo sopra i prodotti, fino a 120 caratteri. Se lo lascia vuoto, il titolo è il nome della "
 "categoria, dell'etichetta, della marca o del negozio scelti."
 
 #: apps/manager/event_block_forms.py
@@ -1162,7 +1162,7 @@ msgid ""
 "A title above the questions, for example 'Questions and answers'. If you leave it empty, the "
 "questions have no title."
 msgstr ""
-"Un titolo sopra le domande, per esempio 'Domande e risposte'. Se lo lasci vuoto, le domande non "
+"Un titolo sopra le domande, per esempio 'Domande e risposte'. Se lo lascia vuoto, le domande non "
 "hanno titolo."
 
 #: apps/manager/event_block_forms.py
@@ -1174,7 +1174,7 @@ msgid ""
 "A title above the strip, for example 'From the blog'. Up to 120 characters. If you leave it empty,"
 " the strip has no title."
 msgstr ""
-"Un titolo sopra la striscia, per esempio 'Dal blog'. Fino a 120 caratteri. Se lo lasci vuoto, la "
+"Un titolo sopra la striscia, per esempio 'Dal blog'. Fino a 120 caratteri. Se lo lascia vuoto, la "
 "striscia non ha titolo."
 
 #: apps/cms/blocks.py
@@ -1183,7 +1183,7 @@ msgid ""
 " it empty, no title is shown."
 msgstr ""
 "Un titolo mostrato sopra i prodotti, per esempio 'I nostri preferiti'. Fino a 120 caratteri. Se lo"
-" lasci vuoto, non viene mostrato nessun titolo."
+" lascia vuoto, non viene mostrato nessun titolo."
 
 #: apps/manager/config_views.py
 msgid "A vendor may be based in one of these countries"
@@ -1908,7 +1908,7 @@ msgstr "Articoli"
 #: apps/cms/models.py
 msgid "Articles or pages to suggest under the products. If you add none, nothing is suggested."
 msgstr ""
-"Articoli o pagine da suggerire sotto i prodotti. Se non ne aggiungi, non viene suggerito nulla."
+"Articoli o pagine da suggerire sotto i prodotti. Se non ne aggiunge, non viene suggerito nulla."
 
 #: apps/orders/templates/email/orders/rest_cancelled/body.html
 #: apps/orders/templates/email/orders/rest_cancelled/body.txt
@@ -3675,7 +3675,7 @@ msgstr "immagine di condivisione predefinita"
 
 #: apps/cms/models.py
 msgid "Defaults to 'Apply now'."
-msgstr "Se lo lasci vuoto, il pulsante dice 'Candidati ora'."
+msgstr "Se lo lascia vuoto, il pulsante dice 'Candidati ora'."
 
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
@@ -5346,7 +5346,7 @@ msgid ""
 "How many products to show, from 1 up to the maximum allowed. If you leave it empty, the default "
 "number is used."
 msgstr ""
-"Quanti prodotti mostrare, da 1 fino al massimo consentito. Se lo lasci vuoto, si usa il numero "
+"Quanti prodotti mostrare, da 1 fino al massimo consentito. Se lo lascia vuoto, si usa il numero "
 "predefinito."
 
 #: apps/ingest/models.py
@@ -5426,7 +5426,7 @@ msgid ""
 "How the price reads to visitors, for example 'No monthly fee'. If you leave it empty, no price is "
 "shown."
 msgstr ""
-"Come viene scritto il prezzo per i visitatori, per esempio 'Nessun canone mensile'. Se lo lasci "
+"Come viene scritto il prezzo per i visitatori, per esempio 'Nessun canone mensile'. Se lo lascia "
 "vuoto, non viene mostrato alcun prezzo."
 
 #: apps/shipping/models.py
@@ -5956,7 +5956,7 @@ msgstr "Tieni il resto"
 
 #: apps/manager/event_forms.py
 msgid "Keep the rule already saved: %(rule)s"
-msgstr "Mantieni la regola già salvata: %(rule)s"
+msgstr "Mantenga la regola già salvata: %(rule)s"
 
 #: apps/compliance/templates/compliance/withdrawal_done.html
 msgid "Keep this page's reference as proof; the confirmation email could not be queued."
@@ -7505,7 +7505,7 @@ msgid ""
 "One or two sentences under the title, up to 250 characters. If you leave it empty, nothing is "
 "shown below."
 msgstr ""
-"Una o due frasi sotto il titolo, al massimo 250 caratteri. Se lo lasci vuoto, sotto non appare "
+"Una o due frasi sotto il titolo, al massimo 250 caratteri. Se lo lascia vuoto, sotto non appare "
 "nulla."
 
 #: apps/cms/blocks.py
@@ -7513,11 +7513,11 @@ msgid ""
 "One or two sentences under the title, up to 400 characters. If you leave it empty, only the title "
 "is shown."
 msgstr ""
-"Una o due frasi sotto il titolo, fino a 400 caratteri. Se le lasci vuote, si vede solo il titolo."
+"Una o due frasi sotto il titolo, fino a 400 caratteri. Se le lascia vuote, si vede solo il titolo."
 
 #: apps/cms/blocks.py
 msgid "One or two sentences under the title. If you leave it empty, only the title."
-msgstr "Una o due frasi sotto il titolo. Se la lasci vuota, c'è solo il titolo."
+msgstr "Una o due frasi sotto il titolo. Se la lascia vuota, c'è solo il titolo."
 
 #: apps/orders/simulator_views.py
 msgid ""
@@ -7591,7 +7591,7 @@ msgid ""
 " and merge actions to review a proposal. Example: Approved."
 msgstr ""
 "Solo i marchi approvati hanno una pagina pubblica e possono essere scelti da ogni venditore. Per "
-"rivedere una proposta usa le azioni di approvazione, rifiuto e unione. Esempio: Approvata."
+"rivedere una proposta usi le azioni di approvazione, rifiuto e unione. Esempio: Approvata."
 
 #: apps/events/templates/events/_filters.html
 msgid "Only events for my garage"
@@ -9729,7 +9729,7 @@ msgstr "Obbligatoria per lo staff della piattaforma. Il cliente non la vede."
 
 #: apps/manager/forms.py
 msgid "Required when you give a role to yourself; kept in the audit log."
-msgstr "Obbligatorio quando assegni un ruolo a te stesso; resta nel registro di audit."
+msgstr "Obbligatorio quando assegna un ruolo a se stesso; resta nel registro di audit."
 
 #: apps/manager/staff_draft_views.py
 msgid "Required. Why you do this, for example who asked and how. The customer does not see it."
@@ -11583,7 +11583,7 @@ msgstr ""
 
 #: apps/cms/models.py
 msgid "The author page's address; made from the name when left empty."
-msgstr "L'indirizzo della pagina dell'autore. Se lo lasci vuoto, viene ricavato dal nome."
+msgstr "L'indirizzo della pagina dell'autore. Se lo lascia vuoto, viene ricavato dal nome."
 
 #: apps/cms/models.py
 msgid "The author's profiles elsewhere (a social network, a personal site)."
@@ -11657,8 +11657,8 @@ msgid ""
 "from the library that already has its licence and author. Example: the official logo as PNG or "
 "SVG."
 msgstr ""
-"Il logo del marchio mostrato sulla sua pagina. Caricane uno nuovo con i campi file qui sotto, "
-"oppure scegli un'immagine della libreria che ha già licenza e autore. Esempio: il logo ufficiale "
+"Il logo del marchio mostrato sulla sua pagina. Ne carichi uno nuovo con i campi file qui sotto, "
+"oppure scelga un'immagine della libreria che ha già licenza e autore. Esempio: il logo ufficiale "
 "in PNG o SVG."
 
 #: apps/catalog/models.py
@@ -13448,7 +13448,7 @@ msgid ""
 " page starts with the plans."
 msgstr ""
 "L'apertura della pagina, costruita a blocchi: spiega perché un venditore dovrebbe unirsi a voi. Se"
-" non ne aggiungi, la pagina parte dai piani."
+" non ne aggiunge, la pagina parte dai piani."
 
 #: apps/cms/templates/cms/blocks/commission_terms.html
 msgid ""
@@ -13664,12 +13664,12 @@ msgid ""
 "The picture at the top of the article and in the blog list. If you leave it empty, the article has"
 " no top picture."
 msgstr ""
-"L'immagine in cima all'articolo e nell'elenco del blog. Se la lasci vuota, l'articolo non ha "
+"L'immagine in cima all'articolo e nell'elenco del blog. Se la lascia vuota, l'articolo non ha "
 "un'immagine in cima."
 
 #: apps/cms/models.py
 msgid "The picture at the top of the page. If you leave it empty, the page has no top picture."
-msgstr "L'immagine in cima alla pagina. Se la lasci vuota, la pagina non ha un'immagine in cima."
+msgstr "L'immagine in cima alla pagina. Se la lascia vuota, la pagina non ha un'immagine in cima."
 
 #: apps/events/models.py
 msgid ""
@@ -13692,7 +13692,7 @@ msgid ""
 "The picture shown when this page is shared on social networks. If you leave it empty, the main "
 "image of the page, the site default or the logo is used."
 msgstr ""
-"L'immagine mostrata quando questa pagina viene condivisa sui social network. Se lasci vuoto, "
+"L'immagine mostrata quando questa pagina viene condivisa sui social network. Se lascia vuoto, "
 "vengono usati l'immagine principale della pagina, quella predefinita del sito o il logo."
 
 #: apps/ingest/models.py
@@ -13717,7 +13717,7 @@ msgstr ""
 msgid ""
 "The plans a new seller can choose from, side by side. If you add none, the page shows no plans."
 msgstr ""
-"I piani tra cui può scegliere un nuovo venditore, affiancati. Se non ne aggiungi, la pagina non "
+"I piani tra cui può scegliere un nuovo venditore, affiancati. Se non ne aggiunge, la pagina non "
 "mostra piani."
 
 #: apps/manager/templates/manager/shop/order.html
@@ -14501,7 +14501,7 @@ msgid ""
 "none, the page shows only the title."
 msgstr ""
 "La storia del negozio, costruita a blocchi: la sua storia, il suo laboratorio, le sue immagini. Se"
-" non ne aggiungi, la pagina mostra solo il titolo."
+" non ne aggiunge, la pagina mostra solo il titolo."
 
 #: apps/events/models.py
 msgid ""
@@ -14718,7 +14718,7 @@ msgid ""
 "The title on the card, up to 100 characters. If you leave it empty, the card uses the name of what"
 " it points to."
 msgstr ""
-"Il titolo sulla scheda, fino a 100 caratteri. Se lo lasci vuoto, la scheda usa il nome di ciò a "
+"Il titolo sulla scheda, fino a 100 caratteri. Se lo lascia vuoto, la scheda usa il nome di ciò a "
 "cui rimanda."
 
 #: apps/catalog/taxonomy.py
@@ -15074,7 +15074,7 @@ msgid ""
 "The words of the link, for example 'Terms of sale'. Up to 120 characters. If you leave it empty, "
 "the title of the file is used."
 msgstr ""
-"Le parole del link, per esempio 'Condizioni di vendita'. Al massimo 120 caratteri. Se lo lasci "
+"Le parole del link, per esempio 'Condizioni di vendita'. Al massimo 120 caratteri. Se lo lascia "
 "vuoto, viene usato il titolo del file."
 
 #: apps/cms/blocks.py
@@ -15082,7 +15082,7 @@ msgid ""
 "The words on the button before the launch, for example 'Get notified'. If you leave it empty, "
 "there is no button."
 msgstr ""
-"Le parole sul pulsante prima del lancio, per esempio 'Avvisami'. Se le lasci vuote, non c'è alcun "
+"Le parole sul pulsante prima del lancio, per esempio 'Avvisami'. Se le lascia vuote, non c'è alcun "
 "pulsante."
 
 #: apps/cms/models.py
@@ -15090,7 +15090,7 @@ msgid ""
 "The words shown in the menu, for example 'About us'. If you leave it empty, the menu shows the "
 "title of the page."
 msgstr ""
-"Le parole mostrate nel menu, per esempio 'Chi siamo'. Se le lasci vuote, il menu mostra il titolo "
+"Le parole mostrate nel menu, per esempio 'Chi siamo'. Se le lascia vuote, il menu mostra il titolo "
 "della pagina."
 
 #: apps/cms/models.py
@@ -15106,7 +15106,7 @@ msgid ""
 "The words shown once the launch has passed, up to 120 characters. If you leave it empty, visitors "
 "read 'Available now'."
 msgstr ""
-"Le parole mostrate dopo il lancio, fino a 120 caratteri. Se le lasci vuote, i visitatori leggono "
+"Le parole mostrate dopo il lancio, fino a 120 caratteri. Se le lascia vuote, i visitatori leggono "
 "'Disponibile ora'."
 
 #: apps/catalog/models.py
@@ -16511,11 +16511,11 @@ msgstr "Fino a %(currency)s %(amount)s"
 
 #: apps/cms/blocks.py
 msgid "Up to two buttons on the slide. If you add none, the slide has no buttons."
-msgstr "Fino a due pulsanti sulla slide. Se non ne aggiungi, la slide non ha pulsanti."
+msgstr "Fino a due pulsanti sulla slide. Se non ne aggiunge, la slide non ha pulsanti."
 
 #: apps/cms/blocks.py
 msgid "Up to two buttons under the text. If you add none, the banner has no buttons."
-msgstr "Fino a due pulsanti sotto il testo. Se non ne aggiungi, il banner non ha pulsanti."
+msgstr "Fino a due pulsanti sotto il testo. Se non ne aggiunge, il banner non ha pulsanti."
 
 #: apps/events/templates/events/_links.html apps/events/templates/events/_storefront.html
 msgid "Upcoming events"
@@ -17220,7 +17220,7 @@ msgid ""
 "What the author does, for example 'Master potter'. Up to 120 characters. If you leave it empty, no"
 " title is shown."
 msgstr ""
-"Che cosa fa l'autore, per esempio 'Maestro ceramista'. Fino a 120 caratteri. Se lo lasci vuoto, "
+"Che cosa fa l'autore, per esempio 'Maestro ceramista'. Fino a 120 caratteri. Se lo lascia vuoto, "
 "non viene mostrata alcuna qualifica."
 
 #: apps/compliance/models.py
@@ -17578,7 +17578,7 @@ msgid ""
 "Where the button leads, for example 'https://example.com/launch'. If you leave it empty, it leads "
 "to the chosen product or category."
 msgstr ""
-"Dove porta il pulsante, per esempio 'https://example.com/lancio'. Se lo lasci vuoto, porta al "
+"Dove porta il pulsante, per esempio 'https://example.com/lancio'. Se lo lascia vuoto, porta al "
 "prodotto o alla categoria scelti."
 
 #: apps/ingest/models.py
@@ -17599,7 +17599,7 @@ msgid ""
 "Where the link leads once the launch has passed. If you leave it empty, it leads to the chosen "
 "product or category."
 msgstr ""
-"Dove porta il link dopo il lancio. Se lo lasci vuoto, porta al prodotto o alla categoria scelti."
+"Dove porta il link dopo il lancio. Se lo lascia vuoto, porta al prodotto o alla categoria scelti."
 
 #: apps/catalog/taxonomy_admin.py
 msgid "Where the logo comes from; some licences require it. Example: the brand's press page."
@@ -17847,7 +17847,7 @@ msgid ""
 "Who the plan is for, in a sentence or two, up to 300 characters. If you leave it empty, only the "
 "name and the price are shown."
 msgstr ""
-"A chi è rivolto il piano, in una o due frasi, fino a 300 caratteri. Se lo lasci vuoto, si vedono "
+"A chi è rivolto il piano, in una o due frasi, fino a 300 caratteri. Se lo lascia vuoto, si vedono "
 "solo il nome e il prezzo."
 
 #: apps/catalog/taxonomy_admin.py
@@ -17860,7 +17860,7 @@ msgid ""
 "leave it empty, no author is shown."
 msgstr ""
 "Chi ha scritto l'articolo. Il nome compare sotto il titolo e rimanda alla pagina dell'autore. Se "
-"lo lasci vuoto, non viene mostrato alcun autore."
+"lo lascia vuoto, non viene mostrato alcun autore."
 
 #: apps/catalog/models.py
 msgid ""
