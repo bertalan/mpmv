@@ -59,7 +59,10 @@ def subprocessors(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "compliance/subprocessors.html",
-        {"entries": subprocessors_register.public_register()},
+        {
+            "entries": subprocessors_register.our_sub_processors(),
+            "vendor_entries": subprocessors_register.vendor_chosen(),
+        },
     )
 
 
