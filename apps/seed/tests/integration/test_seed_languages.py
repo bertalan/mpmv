@@ -52,3 +52,17 @@ def test_the_primary_language_has_every_translated_entity(demo_seed: ChangeSet) 
 def test_a_second_whole_seed_run_changes_nothing(demo_seed: ChangeSet) -> None:
     assert not demo_seed.is_empty
     assert seed(ctx=TEST_CONTEXT).is_empty
+
+
+def test_translated_rows_follow_the_configured_languages_in_order(demo_seed: ChangeSet) -> None:
+    """ARC.38: Locales are exactly `MPMV_LANGUAGES`, in order; stored rows stay within them."""
+    configured = list(configured_languages())
+    assert configured[0] == primary_language()
+    locales = list(Locale.objects.order_by("pk").values_list("language_code", flat=True))
+    assert locales == [code for code in configured if code in locales]
+    assert set(locales) == set(configured)
+    stored = set(
+        apps.get_model("catalog.ProductTranslation").objects.values_list("language", flat=True)
+    )
+    assert primary_language() in stored
+    assert stored <= set(configured)

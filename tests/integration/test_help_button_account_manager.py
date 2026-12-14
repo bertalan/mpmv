@@ -161,11 +161,13 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:fitment_node_merge": "platform",
         "manager:platform:catalog_products": "platform",  # CAT.11
         "manager:platform:catalog_product": "platform",
+        "manager:platform:translation_queue": "platform",  # I18N.4
         "manager:shop:termination": "shop",
         "manager:shop:statements": "shop",
         "manager:shop:sales_terms": "shop",
         "manager:shop:shop_slug": "shop",  # VEN.37
         "manager:shop:return_policy": "shop",
+        "manager:shop:ai_provider": "shop",
         "manager:shop:closures": "shop",  # VEN.20
         "manager:shop:closure_edit": "shop",
         "manager:shop:closure_remove": "shop",

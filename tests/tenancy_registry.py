@@ -119,6 +119,7 @@ from apps.ingest.models import (
     SourceStateVersion,
     SourceVariation,
     SupplierSource,
+    VendorAIProvider,
 )
 from apps.ingest.tests.factories import (
     EnrichmentVersionFactory,
@@ -134,6 +135,7 @@ from apps.ingest.tests.factories import (
     SourceStateVersionFactory,
     SourceVariationFactory,
     SupplierSourceFactory,
+    VendorAIProviderFactory,
 )
 from apps.ledger.models import EntryExternalRef, LedgerEntry, Refund
 from apps.ledger.tests.factories import EntryExternalRefFactory, LedgerEntryFactory, RefundFactory
@@ -312,6 +314,7 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     GpsrInfo: lambda vendor: GpsrInfoFactory.create(product=ProductFactory.create(vendor=vendor)),
     VendorGpsrDefaults: lambda vendor: VendorGpsrDefaultsFactory.create(vendor=vendor),
     SupplierSource: lambda vendor: SupplierSourceFactory.create(vendor=vendor),
+    VendorAIProvider: lambda vendor: VendorAIProviderFactory.create(vendor=vendor),
     SourceItem: lambda vendor: SourceItemFactory.create(source__vendor=vendor),
     SourceObservation: lambda vendor: SourceObservationFactory.create(item__source__vendor=vendor),
     ProductDraft: lambda vendor: ProductDraftFactory.create(item__source__vendor=vendor),
@@ -430,6 +433,10 @@ NOT_VENDOR_OWNED: dict[str, str] = {
         "Storefront texts of a shared brand (CAT.20); reaches a vendor only through the brand "
         "that vendor proposed, and is edited by staff only."
     ),
+    "seo.FeedExclusion": (
+        "Platform feed rule managed by platform staff only (SEO.27): its optional product is "
+        "the target of the rule, not an owner; no vendor endpoint lists or edits it."
+    ),
     "catalog.Redirect": (
         "Platform SEO rule managed by staff only (CAT.6): its optional target product is where a "
         "legacy URL lands, not an owner; no vendor endpoint lists or edits redirects."
@@ -460,6 +467,15 @@ def member_with_landing_taxonomy(client: Client, tenants: CrossTenant) -> dict[s
 def manager_vendor(vendor: Vendor) -> Vendor:
     """The Manager's shop pages show the selected vendor itself (CORE.17)."""
     return vendor
+
+
+def ai_provider_row(vendor: Vendor) -> VendorAIProvider:
+    """A provider choice with a model name of its own, the one field the page shows (ING.14)."""
+    return VendorAIProviderFactory.create(vendor=vendor, model=f"model-{secrets.token_hex(6)}")
+
+
+def ai_provider_model(row: models.Model) -> str:
+    return str(row.model)  # type: ignore[attr-defined]
 
 
 def ledger_entry_with_ref(vendor: Vendor) -> LedgerEntry:
@@ -784,6 +800,8 @@ ENDPOINTS: dict[str, Access] = {
     "manager:shop:return_policy": VendorScopedList(
         make=manager_vendor, identify=vendor_display_name
     ),
+    # The page shows the shop's own provider model; the key is write-only and never listed.
+    "manager:shop:ai_provider": VendorScopedList(make=ai_provider_row, identify=ai_provider_model),
     "manager:shop:termination": VendorScopedList(make=manager_vendor, identify=vendor_display_name),
     # The statements of reasons of the selected shop (DSA art. 17); another shop's are never listed.
     "manager:shop:statements": VendorScopedList(
@@ -1185,6 +1203,10 @@ ENDPOINTS: dict[str, Access] = {
         "Product list of the platform (CAT.11): Catalogue and moderation writes, the owner reads, "
         "Finance, Support and a vendor member get 404; rows come from for_actor."
     ),
+    "manager:platform:translation_queue": StaffOnly(
+        "Translation queue of the platform (I18N.4): Catalogue and moderation, Support and the "
+        "owner read, Finance and a vendor member get 404; rows come from for_actor."
+    ),
     "manager:platform:catalog_product": StaffOnly(
         "One product, preview and audited fields (CAT.11): same roles as the list.",
         kwargs={"public_id": "00000000-0000-0000-0000-000000000000"},
@@ -1449,6 +1471,11 @@ API_OPERATIONS: dict[str, Access] = {
     ),
     "GET /api/v1/catalog/products/{public_id}": VendorScoped(
         make=lambda vendor: ProductFactory.create(vendor=vendor)
+    ),
+    # AI.3
+    "GET /api/v1/catalog/search": NoVendorData(
+        "Public listing of published products of active vendors by taxonomy term: the same for "
+        "every key, vendor or platform, with no vendor identifier and no private field."
     ),
     # ING.12
     "POST /api/v1/import/products": NoVendorData(

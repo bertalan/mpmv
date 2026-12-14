@@ -54,6 +54,12 @@ def _is_reviewed(code: str) -> bool:
     return False
 
 
+def is_language_gated(code: str) -> bool:
+    """A listed language whose sensitive strings are not yet reviewed (I18N.19): customers do
+    not get it as a feed or page language until `mark-reviewed` has been run for it."""
+    return code not in UNGATED_LANGUAGES and not _is_reviewed(code)
+
+
 def _catalog_gap(code: str) -> tuple[int, int] | None:
     """`(missing, total)` of the first catalog found for `code`; None when no catalog exists."""
     for root in settings.LOCALE_PATHS:

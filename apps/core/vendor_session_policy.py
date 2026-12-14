@@ -39,6 +39,7 @@ VENDOR_ACTIONS: Final = frozenset(
         "bulk_edit",
         "sales_terms_publish",
         "vendor_slug_change",
+        "ai_provider_key",
     }
 )
 _GROUPS: Final = {

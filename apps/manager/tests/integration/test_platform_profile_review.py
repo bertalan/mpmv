@@ -20,6 +20,7 @@ from apps.vendors.services import (
     set_vendor_logo,
 )
 from apps.vendors.tests.factories import VendorTranslationFactory
+from tests.i18n import translated
 from tests.upload_corpus import png
 
 from .conftest import PLATFORM, SHOP
@@ -40,7 +41,9 @@ def changed(vendor: Vendor, owner: User) -> AuditLog:
     VendorTranslationFactory.create(
         vendor=vendor, language=primary_language(), tagline="Old tagline"
     )
-    save_storefront_profile(vendor, "en", {"tagline": "New tagline"}, actor=owner, ctx=CTX)
+    save_storefront_profile(
+        vendor, primary_language(), {"tagline": "New tagline"}, actor=owner, ctx=CTX
+    )
     return AuditLog.objects.get(action="vendor.profile_changed")
 
 
@@ -113,7 +116,7 @@ def test_the_reviewer_reverts_with_a_reason(
     log = AuditLog.objects.get(action="vendor.profile_reverted")
     assert log.actor_id == reviewer.pk
     assert log.source == AuditLog.Source.ADMIN
-    assert "reverted" in client.get(PAGE).text.lower()
+    assert translated("Reverted").lower() in client.get(PAGE).text.lower()
 
 
 def test_the_revert_is_post_only(client: Client, reviewer: User, changed: AuditLog) -> None:
@@ -156,7 +159,7 @@ def test_a_revert_marks_the_change_reverted_without_a_limit_on_the_list(
     verified_login(client, reviewer)
     client.post(revert_url(changed), {"reason": "Misleading policy"})
     page = client.get(PAGE).text
-    assert "Reverted" in page
+    assert translated("Reverted") in page
     assert f'action="{revert_url(changed)}"' not in page
 
 
@@ -257,7 +260,13 @@ def test_the_reason_field_warns_against_personal_data(
     client: Client, reviewer: User, changed: AuditLog
 ) -> None:
     verified_login(client, reviewer)
-    assert "personal data" in client.get(PAGE).text
+    assert (
+        translated(
+            "Plain text. The owners and the audit trail keep it: do not write personal data, "
+            "such as names, emails or phone numbers."
+        )
+        in client.get(PAGE).text
+    )
 
 
 def test_the_notice_decisions_are_a_group_2_action(client: Client) -> None:

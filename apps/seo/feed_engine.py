@@ -6,8 +6,10 @@ catalogue only, Q-33), without a price the tax engine decided, or that checkout 
 weight, no band for its weight, no method: `shipping_gap`). An item is never listed without
 `g:shipping`, which Merchant would price from the account settings, not from checkout. The price
 in a snapshot is the gross consumer price; the engine never computes tax. The MPN is the
-product's own `mpn` field, never the vendor SKU. `feed_xml` writes an RSS 2.0 feed with the `g:`
-namespace; every value goes through `escape` and characters XML cannot hold are removed.
+product's own `mpn` field, never the vendor SKU. A product without an image is left out (Merchant
+rejects it). A variant is its own snapshot with `item_group_id` (the parent's public id) and Google
+attributes. `feed_xml` writes an RSS 2.0 feed with the `g:` namespace; every value goes through
+`escape` and characters XML cannot hold are removed.
 """
 
 import re
@@ -27,6 +29,7 @@ AVAILABILITY = {
 }
 MAX_TITLE = 150  # the Merchant limits
 MAX_DESCRIPTION = 5000
+MAX_ADDITIONAL_IMAGES = 10  # the Merchant limit
 NAMESPACE = "http://base.google.com/ns/1.0"
 _ILLEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f￾￿]")
 _CENT = Decimal("0.01")
@@ -71,14 +74,18 @@ class FeedProduct:
     currency: str
     legacy_id: int | None = None  # the legacy post id of this language
     image_link: str = ""
+    additional_images: tuple[str, ...] = ()
+    item_group_id: str = ""  # a variant: the parent product's public id
+    attributes: tuple[tuple[str, str], ...] = ()  # Google names (size, color...) and values
     gtin: str = ""
     mpn: str = ""
     brand: str = ""
     google_category_id: int | None = None
     weight_kg: Decimal | None = None
     shipping: tuple[FeedShipping, ...] = ()
-    price_net: Decimal | None = None  # the net unit price (kept for reference)
-    vendor_id: int | None = None  # whose shipping skips explain a missing entry (`shipping_gap`)
+    vendor_id: int = 0  # whose shipping skips explain a missing entry (`shipping_gap`)
+    vendor_public_id: str = ""  # SEO.21: the Merchant `external_seller_id`
+    country_prices: tuple[tuple[str, Decimal | None], ...] = ()  # gross per target country
 
 
 @dataclass(frozen=True)
@@ -88,6 +95,9 @@ class FeedItem:
     description: str
     link: str
     image_link: str
+    additional_images: tuple[str, ...]
+    item_group_id: str
+    attributes: tuple[tuple[str, str], ...]
     availability: str
     price: str  # "12.20 EUR"
     gtin: str
@@ -96,6 +106,9 @@ class FeedItem:
     google_category_id: int | None
     identifier_exists: bool
     shipping: tuple[FeedShipping, ...]
+    external_seller_id: str = ""  # SEO.21: the vendor's public id, the same in every pair
+    feed_label: str = ""  # SEO.21: the pair's country
+    content_language: str = ""  # SEO.21: the pair's language
 
 
 def item_id(product: FeedProduct) -> str:
@@ -152,6 +165,7 @@ def listed(product: FeedProduct) -> bool:
         and product.price_gross > 0
         and bool(product.title.strip())
         and bool(product.link)
+        and bool(product.image_link)
     )
 
 
@@ -167,6 +181,9 @@ def build_item(product: FeedProduct) -> FeedItem | None:
         description=product.description.strip()[:MAX_DESCRIPTION],
         link=product.link,
         image_link=product.image_link,
+        additional_images=product.additional_images[:MAX_ADDITIONAL_IMAGES],
+        item_group_id=product.item_group_id,
+        attributes=product.attributes,
         availability=AVAILABILITY.get(product.stock_status, "out_of_stock"),
         price=money(product.price_gross, product.currency),
         gtin=product.gtin,
@@ -212,8 +229,12 @@ def _item_xml(item: FeedItem) -> str:
     ]
     if item.image_link:
         parts.append(_tag("image_link", item.image_link))
+    parts += [_tag("additional_image_link", url) for url in item.additional_images]
     parts += [_tag("availability", item.availability), _tag("price", item.price)]
     parts.append(_tag("condition", "new"))
+    if item.item_group_id:
+        parts.append(_tag("item_group_id", item.item_group_id))
+    parts += [_tag(name, value) for name, value in item.attributes]
     if item.brand:
         parts.append(_tag("brand", item.brand))
     if item.gtin:
@@ -224,6 +245,8 @@ def _item_xml(item: FeedItem) -> str:
         parts.append(_tag("identifier_exists", "no"))
     if item.google_category_id is not None:
         parts.append(_tag("google_product_category", item.google_category_id))
+    if item.external_seller_id:
+        parts.append(_tag("external_seller_id", item.external_seller_id))
     parts += [_shipping(entry) for entry in item.shipping]
     return "<item>" + "".join(parts) + "</item>"
 

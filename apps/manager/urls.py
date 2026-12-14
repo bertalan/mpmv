@@ -8,6 +8,7 @@ outside `/manager/`.
 from django.urls import include, path
 
 from . import (
+    ai_provider_views,
     amendment_views,
     closure_staff_views,
     closure_views,
@@ -32,6 +33,7 @@ from . import (
     stray_views,
     swiss_counter_views,
     termination_views,
+    translation_queue_views,
     trust_edit_views,
     trust_views,
     views,
@@ -60,6 +62,7 @@ shop = (
         path(
             "return-policy/", return_policy_views.ReturnPolicyView.as_view(), name="return_policy"
         ),
+        path("ai-provider/", ai_provider_views.AIProviderView.as_view(), name="ai_provider"),
         # VEN.20: the shop's holidays and closures (list and add, edit, remove).
         # VEN.11: tax regime change requests (list and submit, withdraw).
         path("settings/tax-regime/", regime_views.RegimeRequestsView.as_view(), name="tax_regime"),
@@ -402,6 +405,12 @@ platform = (
             "catalog/products/<uuid:public_id>/",
             product_views.ProductDetailView.as_view(),
             name="catalog_product",
+        ),
+        # I18N.4: the translation queue (read-only list, filters by language, shop and status).
+        path(
+            "translations/",
+            translation_queue_views.TranslationQueue.as_view(),
+            name="translation_queue",
         ),
     ],
     "platform",

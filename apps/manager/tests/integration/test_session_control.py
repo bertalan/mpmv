@@ -11,6 +11,7 @@ import pytest
 from django.contrib.auth import SESSION_KEY
 from django.core.exceptions import PermissionDenied
 from django.test import Client
+from django.utils.html import escape
 from django.utils.translation import override
 
 from apps.accounts import levels, services
@@ -20,7 +21,7 @@ from apps.accounts.tests.mfa import verified_login
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog, OutboxEmail
 from apps.vendors.tests.factories import VendorMemberFactory
-from tests.i18n import other_language
+from tests.i18n import other_language, translated
 
 pytestmark = pytest.mark.django_db
 
@@ -66,7 +67,7 @@ def test_support_sees_a_users_sessions_and_ends_them_with_a_reason() -> None:
     assert found.status_code == 302
     page = client.get(found["Location"])
     assert page.status_code == 200
-    assert b"End this user" in page.content
+    assert translated("End this user's sessions").encode() in page.content
     response = client.post(
         USER_SESSIONS, {"user": str(target.public_id), "reason": "Suspected account takeover"}
     )
@@ -170,7 +171,7 @@ def test_an_unknown_email_is_reported_on_the_page() -> None:
     client, _ = staff_client("support", passkey=True)
     response = client.post(FIND, {"email": "nobody@example.com"})
     assert response.status_code == 400
-    assert b"There is no account with that email." in response.content
+    assert escape(translated("There is no account with that email.")).encode() in response.content
 
 
 # --- The platform owner: "End every session"
@@ -183,7 +184,7 @@ def test_the_panic_button_keeps_the_caller_and_ends_every_other_session(settings
     customer = signed_in_client(UserFactory.create())
     vendor = signed_in_client(VendorMemberFactory.create().user)
     assert client.get(PANIC).status_code == 200
-    response = client.post(PANIC, {"confirm": WORD})
+    response = client.post(PANIC, {"confirm": translated(WORD)})
     assert response.status_code == 302
     assert is_signed_in(client)
     assert client.get(PANIC).status_code == 200  # still signed in and verified
@@ -211,13 +212,14 @@ def test_the_typed_word_is_in_the_language_of_the_page() -> None:
     with override(other_language()):
         from django.utils.translation import gettext
 
-        assert gettext(WORD) == "TERMINA OGNI SESSIONE"
+        expected = {"it": "TERMINA OGNI SESSIONE", "de": "ALLE SITZUNGEN BEENDEN"}
+        assert gettext(WORD) == expected[other_language()]
 
 
 def test_the_panic_button_without_a_fresh_passkey_is_refused() -> None:
     client, _ = staff_client("owner")  # window open, TOTP only
     other = signed_in_client(UserFactory.create())
-    response = client.post(PANIC, {"confirm": WORD})
+    response = client.post(PANIC, {"confirm": translated(WORD)})
     assert response.status_code == 302
     assert "factor=passkey" in response["Location"]
     assert is_signed_in(other)
@@ -226,7 +228,7 @@ def test_the_panic_button_without_a_fresh_passkey_is_refused() -> None:
 def test_the_panic_button_with_no_window_gets_the_passkey_prompt() -> None:
     client, _ = staff_client("owner", passkey=True, level=levels.NO_WINDOW)
     other = signed_in_client(UserFactory.create())
-    assert client.post(PANIC, {"confirm": WORD}).status_code == 403
+    assert client.post(PANIC, {"confirm": translated(WORD)}).status_code == 403
     assert is_signed_in(other)
 
 
@@ -235,7 +237,7 @@ def test_no_other_platform_role_reaches_the_panic_button(role: str) -> None:
     client, _ = staff_client(role, passkey=True)
     other = signed_in_client(UserFactory.create())
     assert client.get(PANIC).status_code == 404
-    assert client.post(PANIC, {"confirm": WORD}).status_code == 404
+    assert client.post(PANIC, {"confirm": translated(WORD)}).status_code == 404
     assert is_signed_in(other)
 
 
@@ -245,7 +247,7 @@ def test_a_vendor_member_is_refused_both_actions() -> None:
     verified_login(client, member, passkey=True)
     target = UserFactory.create()
     victim = signed_in_client(target)
-    assert client.post(PANIC, {"confirm": WORD}).status_code in (403, 404)
+    assert client.post(PANIC, {"confirm": translated(WORD)}).status_code in (403, 404)
     response = client.post(USER_SESSIONS, {"user": str(target.public_id), "reason": "x"})
     assert response.status_code in (403, 404)
     assert is_signed_in(victim)
