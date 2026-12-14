@@ -62,6 +62,24 @@ and reports `0 changes`. The keys:
 - pages and events: `demo-` slugs; images: their "Demo placeholder" titles and seed author;
 - products: the vendor's SKUs (`DEMO-A-01` …).
 
+## Languages (ARC.38)
+
+The seed follows the operator's languages (`MPMV_LANGUAGES`), not a fixed English and Italian
+pair. It writes every row in `configured_languages()`, in that order, the primary language first
+(the source of the row and of its slugs). With `MPMV_LANGUAGES=it,de` the demo pages and products
+are Italian with a German version and there is no English page; with the default set the content
+is the same as before.
+
+A configured language with no demo text of its own gets a copy of the primary (or English) text
+with the visible marker `[XX] ` in front, `XX` being the upper-cased language code (for example
+`[DE] `), so it is never mistaken for a translation (#1460, #1473). Slugs never carry the marker.
+This happens only in the seed, which never runs on LIVE.
+
+Language codes may appear in seed code only as keys of a demo text table (`{"en": "Shop", ...}`).
+`apps/seed/tests/unit/test_seed_language_literals.py` parses the seed modules with `ast` and fails
+on any other language-code literal, unless the line (or the one above) has a
+`# language-literal: <reason>` pragma.
+
 ## Reset
 
 `--reset` removes only rows with the seed's keys, and keeps a classification row that a non-seed

@@ -46,6 +46,14 @@ New outbound call sites are registered in `OUTBOUND_CALL_SITES` in
 Callers: `apps/ingest/image_fetch.py` (ING.6, vendor photo references: https only, 3 redirects, the
 upload size cap). It calls `safe_get`, so it needs no `OUTBOUND_CALL_SITES` line.
 
+`apps/ingest/adapters/store_api_transport.py` (ING.3, the Store API transport) is the second
+caller. Its rules: https only (`allowed_schemes=("https",)`), no redirects (`max_redirects=0`), and
+a request only to an origin on the source's allow-list (`TransportLimits.allowed_origins`); any
+other origin raises `StoreApiHttpError` before a request is made. It also passes the byte cap, the
+connect/read timeouts and a total deadline. Every failure is a fixed-text `StoreApiError`: the URL,
+its query, caller headers (an API key header, say) and the guard's own message never reach an
+error, and the cause is dropped. It needs no `OUTBOUND_CALL_SITES` line either.
+
 The photo fetcher is https only. A feed with `http://` photo URLs is not broken: each such photo is
 refused as `UnsafeUrl` and counted as an error in the run, and the batch goes on. Ask the vendor
 for https URLs. Dry-run change sets and the "rejected" log line show a photo reference without
