@@ -16,16 +16,17 @@ How a commit becomes a release and reaches STAGE and LIVE. The mechanics are in
 Owner rule: every STAGE release is preceded by a coherence check on the exact commit being
 released.
 
-1. lane-a announces "release candidate" on the Lane board issue (#726). lane-b runs the
-   coherence check on current `main` and opens one PR (docs and tests only).
+1. lane-a announces "release candidate" on the Lane board issue (#726) and runs the coherence
+   check on current `main` with a dedicated agent (owner decision 2026-12-08). The agent opens
+   one PR (docs and tests only).
 2. lane-a merges that PR with no other merge in between, then cuts the pre-release from that
    merge commit, named by its full SHA, after green CI.
 3. A major finding that the PR does not fix blocks the tag until lane-a decides. If anything
    else merges after the check, the next tag needs a new check.
 
 Before every coherence check, the lane running it first compiles the **backlog of pending work**
-(owner rule 2026-11-18). Lane-b compiles the pass; each item goes to the lane that owns it, so
-lane-a acts on the merge train, the owner-question register and the Lane board asks
+(owner rule 2026-11-18). Lane-a's check agent compiles the pass; each item goes to the lane that
+owns it, so lane-a acts on the merge train, the owner-question register and the Lane board asks
 ([parallel-lanes.md](parallel-lanes.md)):
 
 - open PRs with red CI, a conflict with `main` or a review waiting;

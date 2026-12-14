@@ -5,6 +5,7 @@ Names, addresses and contacts are synthetic (example.* domains), never real manu
 
 import datetime as dt
 import uuid
+from decimal import Decimal
 
 import factory
 from django.utils import timezone
@@ -22,6 +23,8 @@ from apps.compliance.models import (
     SafetyCase,
     StatementOfReasons,
     SuppressedEmail,
+    SwissCounterAlert,
+    SwissCounterConfig,
     TerminationNotice,
     TransparencySubmission,
     VendorGpsrDefaults,
@@ -195,3 +198,27 @@ class WithdrawalStatementFactory(DjangoModelFactory[WithdrawalStatement]):
     order = factory.SelfAttribute("vendor_order.order")
     submitted_at = factory.LazyFunction(timezone.now)
     language = factory.LazyFunction(primary_language)
+
+
+class SwissCounterConfigFactory(DjangoModelFactory[SwissCounterConfig]):
+    """Swiss counter data (CMP.15), open-ended. Tests that change it use the audited service."""
+
+    class Meta:
+        model = SwissCounterConfig
+
+    eur_chf_rate = Decimal("0.94")
+    import_vat_rate = Decimal("8.1")
+    valid_from = factory.LazyFunction(lambda: dt.datetime(2020, 1, 1, tzinfo=dt.UTC))
+
+
+class SwissCounterAlertFactory(DjangoModelFactory[SwissCounterAlert]):
+    """A Swiss counter alert level already sent this year (CMP.15)."""
+
+    class Meta:
+        model = SwissCounterAlert
+
+    year = factory.LazyFunction(lambda: timezone.now().year)
+    level = factory.Sequence(lambda n: 70 + n)  # distinct per row: (year, level) is unique
+    total_chf = Decimal("70000.00")
+    threshold_chf = Decimal("100000.00")
+    sent_at = factory.LazyFunction(timezone.now)

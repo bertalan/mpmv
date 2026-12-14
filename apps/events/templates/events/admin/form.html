@@ -2,7 +2,7 @@
 {% load i18n wagtailadmin_tags %}
 {% block main_content %}
   {% include "events/admin/_errors.html" %}
-  <form action="{{ request.get_full_path }}" method="post">
+  <form action="{{ request.path }}" method="post">
     {% csrf_token %}
     {% for field in form %}{% formattedfield field %}{% endfor %}
     <div>

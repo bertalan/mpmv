@@ -480,3 +480,38 @@ def test_another_weight_band_is_a_shipping_service_with_a_weight_condition() -> 
     weight = open_ended["hasShippingService"]["shippingConditions"]["weight"]
     assert "maxValue" not in weight
     assert schema_check.rich_result_errors({"@graph": [open_ended]}) == []
+
+
+def test_a_handling_time_goes_in_the_delivery_time_and_zero_is_omitted() -> None:
+    delayed = pg.shipping_node(
+        node_id=SHIPPING,
+        countries=("IT",),
+        rate=Decimal("5"),
+        currency="EUR",
+        min_days=1,
+        max_days=3,
+        handling_days=10,
+    )
+    delivery = delayed["deliveryTime"]
+    assert delivery["handlingTime"] == {
+        "@type": "QuantitativeValue",
+        "minValue": 0,
+        "maxValue": 10,
+        "unitCode": "DAY",
+    }
+    assert delivery["transitTime"]["maxValue"] == 3
+    only = pg.shipping_node(
+        node_id=SHIPPING, countries=("IT",), rate=Decimal("5"), currency="EUR", handling_days=2
+    )
+    assert only["deliveryTime"]["handlingTime"]["maxValue"] == 2
+    assert "transitTime" not in only["deliveryTime"]
+    for none in (0, None):
+        node = pg.shipping_node(
+            node_id=SHIPPING,
+            countries=("IT",),
+            rate=Decimal("5"),
+            currency="EUR",
+            max_days=3,
+            handling_days=none,
+        )
+        assert "handlingTime" not in node["deliveryTime"]

@@ -4,17 +4,20 @@ Any page or fragment cache that renders a `content_snippet` block (SEO.6's anony
 a fragment cache) puts `generation()` in its key. The generation moves when a snippet is
 published, unpublished or deleted, which are the only moments the live text changes; a draft
 save or a submission for moderation changes nothing a visitor sees.
+
+The number lives in the database (ARC.40, `apps.core.cache_generations`): a change in one worker
+reaches every worker within `cache_generations.MEMO_SECONDS`.
 """
 
 from typing import Any
 
-from django.core.cache import cache
+from apps.core import cache_generations
 
-GENERATION_KEY = "cms:snippet:generation"
+GENERATION = "cms.snippet"
 
 
 def generation() -> int:
-    return int(cache.get_or_set(GENERATION_KEY, 1, None) or 1)
+    return cache_generations.generation(GENERATION)
 
 
 def fragment_key(site_id: int, language: str) -> str:
@@ -23,4 +26,4 @@ def fragment_key(site_id: int, language: str) -> str:
 
 def drop_snippet_cache(**kwargs: Any) -> None:
     """Start a new generation of cached pages and fragments that show snippets."""
-    cache.set(GENERATION_KEY, generation() + 1, None)
+    cache_generations.bump(GENERATION)

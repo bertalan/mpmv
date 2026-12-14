@@ -5,7 +5,7 @@ import logging
 from apps.core.tasks import NO_RETRY, locked, periodic, task
 from apps.payments.models import Payment
 
-from . import refunds, settlement
+from . import reconciliation, refunds, settlement
 
 logger = logging.getLogger(__name__)
 
@@ -57,3 +57,17 @@ def alert_refunds_near_due(timestamp: int) -> None:
     once per refund and repeat window."""
     count = refunds.alert_refunds_near_due()
     logger.info("ledger.alert_refunds_near_due: %d alerted", count)
+
+
+@periodic("43 3 * * *")  # 03:43 business time, after the business day closed
+@locked()
+@task("ledger.reconcile_with_provider", retry=NO_RETRY)
+def reconcile_with_provider(timestamp: int) -> None:
+    """Nightly (VEN.8): reconcile the ledger's transfers and reversals with the provider's for
+    the business days since the last run; anomalies are stored and alerted to staff."""
+    try:
+        changes = reconciliation.run_reconciliation()
+    except reconciliation.ReconciliationUnavailable as exc:
+        logger.warning("ledger.reconcile_with_provider: not reconciled (%s)", exc)
+        return
+    logger.info("ledger.reconcile_with_provider: %d run(s) stored", len(changes.changes))

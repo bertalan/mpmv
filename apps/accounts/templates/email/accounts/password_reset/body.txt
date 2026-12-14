@@ -1,0 +1,5 @@
+{% load i18n %}{% blocktranslate %}Someone asked to reset the password of your account. If it was you, open the link below within {{ expires_minutes }} minutes and choose a new one.{% endblocktranslate %}
+
+{{ action_url }}
+
+{% blocktranslate %}If it was not you, ignore this email: your password stays as it is.{% endblocktranslate %}

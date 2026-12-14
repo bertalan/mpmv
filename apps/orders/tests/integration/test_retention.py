@@ -2,7 +2,9 @@
 service (restrict after the active phase, anonymise after year 10) may change them."""
 
 import datetime as dt
+import json
 import zoneinfo
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
@@ -12,11 +14,18 @@ from django.utils import timezone
 
 from apps.accounts.tests.factories import UserFactory
 from apps.core.audit import AuditContext
+from apps.core.changeset import ChangeSet
 from apps.core.models import AuditLog
-from apps.orders import engine, services
+from apps.orders import amendment_engine as am
+from apps.orders import engine, services, versions
 from apps.orders.models import Order, VendorOrder
 from apps.orders.services import LineInput, ScrubNotDue, VendorOrderInput
-from apps.orders.tests.factories import OrderFactory, VendorOrderFactory, unchecked
+from apps.orders.tests.factories import (
+    OrderAmendmentFactory,
+    OrderFactory,
+    VendorOrderFactory,
+    unchecked,
+)
 from apps.vendors.tests.factories import VendorFactory
 
 pytestmark = pytest.mark.django_db
@@ -328,6 +337,102 @@ def test_after_anonymisation_the_personal_fields_are_immutable_again() -> None:
         Order.objects.filter(pk=order.pk).update(email="back@example.com")
 
 
+# --- CMP.12 2a: the supplier contact frozen in vendor_snapshot ends with the retention ---------
+
+
+def italian_place(created: dt.datetime) -> Order:
+    sub = VendorOrderInput(
+        vendor=VendorFactory.create(italian_company=True),
+        lines=[
+            LineInput(
+                product=None,
+                sku="S1",
+                title="Cup",
+                unit_price_net=Decimal("10.00"),
+                quantity=1,
+                tax_rate=Decimal("22"),
+                tax_reason="domestic",
+            )
+        ],
+        commission_snapshot=COMMISSION,
+    )
+    return place(created=created, vendor_orders=[sub])
+
+
+def test_anonymisation_drops_the_supplier_contact_and_keeps_the_business_identity() -> None:
+    order = italian_place(OLD)
+    sub = order.vendor_orders.get()
+    frozen = dict(sub.vendor_snapshot)
+    assert frozen["registered_office"]["city"] == "Rome"
+    assert frozen["contact_email"]
+    services.anonymise_order(order, ctx=CTX)
+    sub.refresh_from_db()
+    assert "registered_office" not in sub.vendor_snapshot
+    assert "contact_email" not in sub.vendor_snapshot
+    kept = {k: v for k, v in frozen.items() if k not in services.SUPPLIER_CONTACT_KEYS}
+    assert sub.vendor_snapshot == kept, "name, VAT number and country stay"
+    entries = AuditLog.objects.filter(action="orders.anonymise")
+    assert any("supplier_contact" in str(e.after) for e in entries)
+    assert all(frozen["contact_email"] not in str(e.before) + str(e.after) for e in entries)
+
+
+def vendor_snapshot_sql(sub: VendorOrder, mode: str, expression: str) -> None:
+    run_sql(
+        ("SELECT set_config('mpmv.order_scrub', %s, true)", [mode]),
+        (f"UPDATE orders_vendororder SET vendor_snapshot = {expression} WHERE id = %s", [sub.pk]),  # noqa: S608 (expression written in the test, id bound)
+    )
+
+
+DROP_CONTACT = "vendor_snapshot - 'registered_office' - 'contact_email'"
+
+
+def test_nothing_else_can_edit_the_vendor_snapshot() -> None:
+    order = italian_place(OLD)
+    sub = order.vendor_orders.get()
+    with pytest.raises(IntegrityError):  # outside the scrub
+        vendor_snapshot_sql(sub, "", DROP_CONTACT)
+    with pytest.raises(IntegrityError):  # the scrub, but the order is not anonymised yet
+        vendor_snapshot_sql(sub, "anonymise", DROP_CONTACT)
+    services.anonymise_order(order, ctx=CTX)
+    sub.refresh_from_db()
+    for expression in (
+        'vendor_snapshot || \'{"legal_name": "Other"}\'::jsonb',
+        "vendor_snapshot - 'vat_number'",
+        'vendor_snapshot || \'{"contact_email": "back@example.com"}\'::jsonb',
+    ):
+        with pytest.raises(IntegrityError):  # even on an anonymised order, only the drop
+            vendor_snapshot_sql(sub, "anonymise", expression)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        VendorOrder.objects.filter(pk=sub.pk).update(vendor_snapshot={})
+
+
+def test_the_scrub_may_drop_the_contact_of_an_anonymised_order_only() -> None:
+    order = italian_place(OLD)
+    sub = order.vendor_orders.get()
+    run_sql(
+        ("SELECT set_config('mpmv.order_scrub', 'anonymise', true)", []),
+        (
+            "UPDATE orders_order SET email = %s, customer_name = %s, customer_vat_number = %s,"
+            " customer_tax_id = %s, billing_address = %s::jsonb, shipping_address = %s::jsonb,"
+            " vat_validation = %s::jsonb, privacy_status = 'anonymized', anonymised_at = now()"
+            " WHERE id = %s",
+            [
+                engine.ANONYMISED_EMAIL,
+                engine.ANONYMISED,
+                engine.ANONYMISED,
+                engine.ANONYMISED,
+                '{"anonymised": true}',
+                '{"anonymised": true}',
+                '{"anonymised": true}',
+                order.pk,
+            ],
+        ),
+        (f"UPDATE orders_vendororder SET vendor_snapshot = {DROP_CONTACT} WHERE id = %s", [sub.pk]),  # noqa: S608 (constant expression, id bound)
+    )
+    sub.refresh_from_db()
+    assert "contact_email" not in sub.vendor_snapshot
+
+
 # --- the trigger enforces the gates itself (raw SQL) --------------------------------------------
 
 
@@ -450,6 +555,158 @@ def test_a_legacy_order_counts_the_retention_from_its_original_date() -> None:
         placed_at=dt.datetime(2014, 12, 31, 23, 30, tzinfo=dt.UTC),
     )
     assert late.tax_retention_until == dt.date(2025, 12, 31)
+
+
+# --- CMP.12: the retention year is the year of the latest tax date ----------------------------
+
+
+def test_an_order_created_on_30_december_and_paid_on_2_january_counts_from_the_payment() -> None:
+    order = place(
+        state="closed",
+        legacy_wp_order_id=902,
+        placed_at=dt.datetime(2026, 12, 30, 10, 0, tzinfo=dt.UTC),
+        paid_at=dt.datetime(2027, 1, 2, 10, 0, tzinfo=dt.UTC),
+    )
+    assert order.tax_retention_until == dt.date(2037, 12, 31)
+
+    order.tax_retention_until = dt.date(2036, 12, 31)  # a copy read before v1 was written
+    order.save()  # is never written back
+    order.refresh_from_db()
+
+    assert order.tax_retention_until == dt.date(2037, 12, 31)
+
+
+def test_a_paid_order_in_the_same_year_keeps_the_end_of_year_ten() -> None:
+    order = place(state="closed", legacy_wp_order_id=904, placed_at=PLACED, paid_at=PLACED)
+    assert order.tax_retention_until == dt.date(2037, 12, 31)
+
+
+def amend(order: Order, *, on: dt.date) -> None:
+    """v2 of the order's package with one more unit taxed on `on` (an amendment's tax date)."""
+    sub = order.vendor_orders.get()
+    v1 = sub.versions.get(number=1)
+    snapshot = am.VersionSnapshot.from_json(v1.snapshot)
+    [line] = snapshot.lines
+    extra = replace(line.portions[0], tax_on=on)
+    after = replace(snapshot, lines=(replace(line, quantity=2, portions=(*line.portions, extra)),))
+    versions.create_next_version(
+        sub,
+        after,
+        number=v1.number + 1,
+        amendment=OrderAmendmentFactory.create(vendor_order=sub, from_version=v1),
+        shipping_address=None,
+    )
+
+
+def test_an_amendment_taxed_in_a_later_year_moves_the_retention_on() -> None:
+    order = place(state="closed", legacy_wp_order_id=905, placed_at=PLACED, paid_at=PLACED)
+
+    amend(order, on=dt.date(2028, 1, 3))
+
+    order.refresh_from_db()
+    assert order.tax_retention_until == dt.date(2038, 12, 31)
+
+
+def test_an_amendment_in_the_same_year_never_shortens_the_retention() -> None:
+    order = place(
+        state="closed",
+        legacy_wp_order_id=906,
+        placed_at=dt.datetime(2026, 12, 30, 10, 0, tzinfo=dt.UTC),
+        paid_at=dt.datetime(2027, 1, 2, 10, 0, tzinfo=dt.UTC),
+    )
+
+    amend(order, on=dt.date(2027, 1, 5))
+
+    order.refresh_from_db()
+    assert order.tax_retention_until == dt.date(2037, 12, 31)
+
+
+def test_the_retention_date_cannot_be_moved_on_by_hand() -> None:
+    order = place()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Order.objects.filter(pk=order.pk).update(tax_retention_until=dt.date(2099, 12, 31))
+
+
+SET_FLAG: tuple[tuple[str, list[Any]], ...] = (
+    ("SET LOCAL mpmv.retention_extend = 'version'", []),
+    ("SELECT set_config('mpmv.retention_extend', 'version', true)", []),
+)
+
+
+@pytest.mark.parametrize("set_flag", SET_FLAG, ids=["set-local", "set-config"])
+def test_a_session_setting_the_extension_flag_itself_cannot_extend_the_retention(
+    set_flag: tuple[str, list[Any]],
+) -> None:
+    """Over-retention: only the version trigger may move the date on, never a client that sets
+    the trigger's flag itself (the guard also needs to run inside another trigger)."""
+    order = place()
+    update = (
+        "UPDATE orders_order SET tax_retention_until = '2099-12-31' WHERE id = %s",
+        [order.pk],
+    )
+    with pytest.raises(IntegrityError, match="later tax year"):
+        run_sql(set_flag, update)
+    order.refresh_from_db()
+    assert order.tax_retention_until < dt.date(2099, 12, 31)
+
+
+def test_a_session_with_the_extension_flag_cannot_shorten_the_retention_either() -> None:
+    order = place()
+    shorter = order.tax_retention_until.replace(year=order.tax_retention_until.year - 1)
+    with pytest.raises(IntegrityError, match="later tax year"):
+        run_sql(
+            SET_FLAG[0],
+            ("UPDATE orders_order SET tax_retention_until = %s WHERE id = %s", [shorter, order.pk]),
+        )
+
+
+def latest_tax_on(snapshot: object) -> dt.date:
+    """The database's own reading of a version snapshot (`orders_latest_tax_on`)."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT orders_latest_tax_on(%s::jsonb)", [json.dumps(snapshot)])
+        row = cursor.fetchone()
+    assert row is not None
+    value: dt.date = row[0]
+    return value
+
+
+def test_a_live_checkout_paid_in_a_later_year_counts_the_retention_from_the_payment() -> None:
+    """The live path: a checkout created last year (backdated) and paid now gets v1 taxed today
+    (`_write_version_one`), and the version trigger moves the date to this year + 10."""
+    rome = zoneinfo.ZoneInfo("Europe/Rome")
+    this_year = timezone.now().astimezone(rome).year
+    order = place(created=dt.datetime(this_year - 1, 12, 30, 10, 0, tzinfo=dt.UTC))
+    assert order.legacy_wp_order_id is None
+    assert order.tax_retention_until == dt.date(this_year + 9, 12, 31)
+
+    services.transition_order(order, "awaiting_payment", ctx=CTX)
+    services.transition_order(order, "paid", ctx=CTX)
+
+    order.refresh_from_db()
+    assert order.paid_at is not None
+    v1 = order.vendor_orders.get().versions.get(number=1)
+    assert latest_tax_on(v1.snapshot) == order.paid_at.astimezone(rome).date()
+    assert order.tax_retention_until == dt.date(this_year + 10, 12, 31)
+
+
+def test_a_payment_at_2330_utc_on_31_december_is_taxed_and_retained_in_the_next_year() -> None:
+    """A live order paid at 23:30 UTC on 31 December 2027 is paid on 1 January 2028 in the
+    business time zone: v1 is taxed then, and the retention ends on 31 December 2038, a year after
+    the order's own year (2027 in Rome too). The database stamps `paid_at` at `now()`, so the test
+    sets it without the triggers and then runs the live v1 step of the payment."""
+    order = place(created=dt.datetime(2027, 12, 31, 20, 0, tzinfo=dt.UTC))
+    assert order.tax_retention_until == dt.date(2037, 12, 31)
+    paid_at = dt.datetime(2027, 12, 31, 23, 30, tzinfo=dt.UTC)
+    with transaction.atomic():
+        with unchecked():
+            Order.objects.filter(pk=order.pk).update(state="paid", paid_at=paid_at)
+        services._write_version_one(order, ChangeSet())
+
+    order.refresh_from_db()
+    sub = order.vendor_orders.get()
+    assert versions.tax_date(sub) == dt.date(2028, 1, 1)
+    assert latest_tax_on(sub.versions.get(number=1).snapshot) == dt.date(2028, 1, 1)
+    assert order.tax_retention_until == dt.date(2038, 12, 31)
 
 
 def test_a_new_order_starts_active() -> None:

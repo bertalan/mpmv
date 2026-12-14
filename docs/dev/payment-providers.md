@@ -112,6 +112,12 @@ request still in flight). Two rules follow:
   - Refund reversals: `<refund key>:reverse:<transfer>`, amount-free on purpose (the transfer id
     names the destination). The same refund and transfer always get the same key, so a retry with
     a changed amount fails closed with `idempotency_error` instead of becoming a second reversal.
+    The refund key part is `ledger.refunds.reversal_key()`: the refund's own key, or
+    `<refund key>:rearm-<n>` after the n-th staff re-arm of a stale reversal (PAY.9,
+    `manage.py resolve_stale_reversal ... not_reversed`), so a re-armed retry never reuses a
+    key past Stripe's window. Every reversal call sends `metadata[refund]` (the refund's public
+    id); PAY.9 reads the transfer's reversals back (`GET /transfers/{id}/reversals`, no key, at
+    most `MAX_REVERSAL_PAGES` pages of 100) before staff may record or re-arm one.
   - The order-derived PaymentIntent key and its `<key>:transfer:<n>` shares, made once at
     checkout.
 

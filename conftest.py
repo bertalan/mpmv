@@ -7,6 +7,7 @@ Test data comes from factory_boy factories, reseeded before every test (ARC.12).
 """
 
 import os
+import warnings
 import zlib
 from datetime import timedelta
 from pathlib import Path
@@ -16,14 +17,38 @@ import factory.random
 import pytest
 from hypothesis import HealthCheck, settings
 
+from tests._flush_last_plugin import flushes_database
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
     from django.test import Client
+    from pytest_django.plugin import DjangoDbBlocker
 
     from apps.accounts.models import User
     from apps.core.changeset import ChangeSet
     from tests.tenancy import CrossTenant
+
+
+@pytest.fixture(autouse=True)
+def _migration_tests_restore_schema(request: pytest.FixtureRequest) -> "Iterator[None]":
+    """I18N.26: a migration test moves the shared test database back in time and restores it as
+    its last line. When an assertion failed first, the schema stayed old and every later
+    `transaction=True` test on the same xdist worker failed on a missing table or column. For the
+    modules that use `MigrationExecutor`, always migrate forward to the leaf nodes at teardown."""
+    module = request.module
+    marker = request.node.get_closest_marker("django_db")
+    transactional = marker is not None and bool(
+        marker.kwargs.get("transaction") or marker.kwargs.get("reset_sequences")
+    )
+    if "MigrationExecutor" not in vars(module) or not transactional:
+        yield
+        return
+    request.getfixturevalue("transactional_db")  # set up first: this teardown runs before the flush
+    yield
+    from tests.migration_restore import restore_leaf_schema
+
+    restore_leaf_schema()
 
 
 @pytest.fixture
@@ -125,6 +150,9 @@ for _name, _profile in HYPOTHESIS_PROFILES.items():
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "ci"))
 
 
+pytest_plugins = ["tests._flush_last_plugin"]
+
+
 def suite_for(path: Path) -> str | None:
     """Return the suite a test file belongs to, from its parent directories."""
     for part in reversed(path.parts[:-1]):
@@ -181,7 +209,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         item.add_marker(getattr(pytest.mark, suite))
         if "security" in Path(str(item.path)).parts[:-1]:
             item.add_marker(pytest.mark.security)
-        if _flushes_database(item):
+        if _runs_migrations(item):
+            item.add_marker(pytest.mark.slow)
+        if flushes_database(item):
             # Under xdist (--dist loadgroup) a transactional test flushes the rows its worker's
             # database got from data migrations. pytest-django runs those tests last; the group
             # keeps that order: the group starts only after every other test is handed out, and
@@ -189,17 +219,41 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(pytest.mark.xdist_group(name=f"flush-{item.nodeid}"))
 
 
-def _flushes_database(item: pytest.Item) -> bool:
-    """True for a test that truncates the database (transaction=True, TransactionTestCase)."""
-    marker = item.get_closest_marker("django_db")
-    if marker is not None and marker.kwargs.get("transaction"):
-        return True
-    cls = getattr(item, "cls", None)
-    if cls is not None:
-        from django.test import TestCase, TransactionTestCase
+def _runs_migrations(item: pytest.Item) -> bool:
+    """OPS.7: a module that moves the schema with a `MigrationExecutor` (migration round trips)."""
+    return getattr(getattr(item, "module", None), "MigrationExecutor", None) is not None
 
-        return issubclass(cls, TransactionTestCase) and not issubclass(cls, TestCase)
-    return "transactional_db" in getattr(item, "fixturenames", ())
+
+@pytest.fixture(scope="session")
+def django_db_keepdb(
+    request: pytest.FixtureRequest, django_db_modify_db_settings: None
+) -> "Iterator[bool]":
+    """ARC.39: with `MPMV_TEST_DB_TEMPLATE=1` the worktree's test database is a fresh clone of the
+    migrated template, made at the start of every session and dropped at its end (a kept database
+    would have lost its data-migration rows to the first transactional test). Anything else (CI,
+    no template, stale template, `--create-db`) keeps the stock pytest-django behaviour."""
+    stock: bool = request.config.getvalue("reuse_db")
+    from tests import db_template
+
+    if not db_template.enabled() or request.config.getvalue("create_db"):
+        yield stock
+        return
+    from django.db import connection
+
+    name = connection.settings_dict["TEST"]["NAME"] or ""
+    admin = None
+    try:
+        admin = db_template.PostgresAdmin()
+        cloned = db_template.prepare_clone(admin, name, db_template.fingerprint())
+    except Exception as exc:  # no server or a refused name: the stock creation reports it
+        warnings.warn(f"test db template skipped, full migrate instead: {exc}", stacklevel=1)
+        yield stock
+        return
+    if not cloned:
+        yield stock
+        return
+    yield True  # the clone exists: keepdb makes pytest-django use it instead of migrating
+    admin.drop(name)
 
 
 def pytest_report_header() -> str:
@@ -221,6 +275,20 @@ def _reproducible_factories(factory_seed: int) -> None:
         factory_class.reset_sequence()
 
 
+@pytest.fixture
+def role_groups(transactional_db: None) -> None:
+    """The staff role groups for a transactional test: it may start from a flushed database,
+    without the rows the data migration made. Idempotent (`sync_role_groups`), and here rather
+    than in an app's tests, so a lower layer's test does not import `apps.manager`."""
+    from django.apps import apps as django_apps
+    from django.contrib.auth.models import Group, Permission
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.manager.role_groups import sync_role_groups
+
+    sync_role_groups(Group, Permission, ContentType, django_apps.get_model)
+
+
 @pytest.fixture(autouse=True)
 def _migration_tests_start_from_flushed_tables(request: pytest.FixtureRequest) -> None:
     """A test that rolls migrations back starts from empty tables, whatever ran before it.
@@ -233,7 +301,7 @@ def _migration_tests_start_from_flushed_tables(request: pytest.FixtureRequest) -
     anyway, and these tests run last (see `xdist_group` above).
     """
     module = request.module
-    if "MigrationExecutor" not in vars(module) or not _flushes_database(request.node):
+    if "MigrationExecutor" not in vars(module) or not flushes_database(request.node):
         return
     request.getfixturevalue("transactional_db")
     from django.core.management import call_command
@@ -306,13 +374,73 @@ def cross_tenant(db: None) -> "CrossTenant":
     return make_cross_tenant(OWNED_OBJECTS.values())
 
 
-@pytest.fixture
-def demo_seed(db: None) -> "ChangeSet":
-    """The ARC.10 demo data set: vendors A-E with every VAT regime, 50 EN/IT products, shipping,
-    CMS pages and events, built through the services (`apps.seed`, docs/dev/demo-seed.md)."""
+@pytest.fixture(scope="module")
+def _module_seed(
+    django_db_setup: None, django_db_blocker: "DjangoDbBlocker", request: pytest.FixtureRequest
+) -> "Iterator[ChangeSet]":
+    """OPS.7: the demo seed, built once per test module inside one open transaction.
+
+    Every test then runs in a savepoint on top of it and rolls back its own changes, so the
+    seed (about 5 s) is not rebuilt for each test. The transaction is rolled back at the end of
+    the module. A test of the module that does not ask for `demo_seed` would see the seeded rows:
+    `_no_unseeded_test_in_a_seeded_module` fails it, so such tests go before the first seeded one
+    or into their own module.
+
+    A module that uses `demo_seed` must not hold a `transaction=True` test or import
+    `MigrationExecutor`: their flush or DDL would run inside the open module transaction
+    (guarded: the fixture and `_no_unseeded_test_in_a_seeded_module` fail loudly).
+    """
+    from django.db import transaction
+
+    if "MigrationExecutor" in vars(request.module):
+        pytest.fail("a module that uses `demo_seed` must not import MigrationExecutor (OPS.7)")
+
     from apps.seed.services import TEST_CONTEXT, seed
 
-    return seed(ctx=TEST_CONTEXT)
+    with django_db_blocker.unblock():
+        atomic = transaction.atomic()
+        atomic.__enter__()
+        request.module._MODULE_SEED_ACTIVE = True
+        try:
+            yield seed(ctx=TEST_CONTEXT)
+        finally:
+            request.module._MODULE_SEED_ACTIVE = False
+            transaction.set_rollback(True)
+            atomic.__exit__(None, None, None)
+
+
+@pytest.fixture(autouse=True)
+def _no_unseeded_test_in_a_seeded_module(request: pytest.FixtureRequest) -> None:
+    """Fail a test that would see the module's shared seed without asking for it.
+
+    The guard depends on test order: it trips for a non-seed test that runs after the first
+    seeded test of its module. CI (xdist `load`/`loadgroup`, collection order) never does that,
+    but local reordering does (`--ff`, `--lf`, a hand-picked node-id order, pytest-randomly):
+    such a failure is this guard, not a broken test. Run the module in file order instead.
+    A `transaction=True` test in a seeded module fails too: its flush would wipe the seed.
+    """
+    if getattr(request.module, "_MODULE_SEED_ACTIVE", False) and flushes_database(request.node):
+        pytest.fail(
+            "a transaction=True test cannot share a module with `demo_seed`: its flush would "
+            "truncate inside the module's open transaction; move it to another module"
+        )
+    if getattr(request.module, "_MODULE_SEED_ACTIVE", False) and "demo_seed" not in (
+        request.fixturenames
+    ):
+        pytest.fail(
+            "this test runs after the module's shared demo seed was built and would see its "
+            "rows: move it above the first test that uses `demo_seed`, or into another module"
+        )
+
+
+@pytest.fixture
+def demo_seed(db: None, _module_seed: "ChangeSet") -> "ChangeSet":
+    """The ARC.10 demo data set: vendors A-E with every VAT regime, 50 EN/IT products, shipping,
+    CMS pages and events, built through the services (`apps.seed`, docs/dev/demo-seed.md).
+
+    Built once per test module (OPS.7, `_module_seed`); each test sees it and rolls back its own
+    changes. The value is the ChangeSet of that first run."""
+    return _module_seed
 
 
 @pytest.fixture
@@ -375,14 +503,19 @@ def consumer_prices(db: None) -> "Iterator[None]":
 
 
 @pytest.fixture(autouse=True)
-def _no_footer_cache_leaks_between_tests() -> "Iterator[None]":
-    """The cached footer (CMS.17) is keyed by site id; a rolled-back site or footer row fires no
-    signal, so the next test would read the previous test's footer."""
-    from apps.cms.footer_cache import drop_footer_cache
+def _no_cache_leaks_between_tests() -> "Iterator[None]":
+    """Every test starts with an empty local cache and no generation memo (ARC.40). A rolled-back
+    row fires no signal, and a rolled-back generation (CMS.17 footer, ARC.32 help) comes back to
+    a number the previous test may have cached a payload under."""
+    from django.core.cache import cache
 
-    drop_footer_cache()
+    from apps.core import cache_generations
+
+    cache.clear()
+    cache_generations.forget()
     yield
-    drop_footer_cache()
+    cache.clear()
+    cache_generations.forget()
 
 
 @pytest.fixture(autouse=True)

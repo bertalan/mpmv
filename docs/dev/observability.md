@@ -47,6 +47,9 @@ address.
   exists yet; the CHK tasks call it). Reports the exception type only. Call it after the
   transaction rolled back (in the `except` clause, outside `atomic`), or the outbox e-mail rolls
   back with it (a warning is logged when it is called inside a transaction). The e-mail repeats per exception class and message (digits ignored).
+- `page_cache:purge_failed` (SEO.6): raised by `apps.seo.page_cache.invalidate_on_commit()` when the
+  page-cache purge fails after a commit (the response is already sent, so nothing is raised to the
+  caller). Purge by hand: pages stay stale until the next purge or expiry.
 - `/readyz` logs a failure at most once per dependency per minute.
 - `uv run python manage.py check_ops`: for the host's timer. Exit 1 when an alert is raised.
 

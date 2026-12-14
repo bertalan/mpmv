@@ -37,7 +37,9 @@ D = Decimal
 
 
 def pkg(vendor_id: int, weight: str = "1", goods: str = "50.00") -> VendorPackage:
-    return VendorPackage(vendor_id=vendor_id, lines=(PackageLine(D(weight), 1, D(goods)),))
+    return VendorPackage(
+        vendor_id=vendor_id, lines=(PackageLine(D(weight), 1, D(goods), D(goods)),)
+    )
 
 
 def priced_method(vendor: Vendor, zone: ShippingZone, **kwargs: Any) -> ShippingMethod:

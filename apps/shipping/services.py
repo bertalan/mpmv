@@ -9,7 +9,8 @@ before and after (spec 01 conventions, docs/dev/audit-trail.md).
 """
 
 import datetime as dt
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from decimal import Decimal
 from typing import Any
 
 from django.db import models, transaction
@@ -19,12 +20,14 @@ from apps.core.audit import VENDOR_FIELD, AuditContext
 from apps.core.changeset import ChangeSet
 from apps.core.countries import EU_MEMBER_STATES
 from apps.core.models import TranslationStatus
-from apps.core.services import run_mutation, save_audited
+from apps.core.money import CURRENCY
+from apps.core.services import current_operator, run_mutation, save_audited
 from apps.core.translations import source_language
 from apps.vendors.models import Vendor, VendorClosure
 
 from . import engine as shipping_engine
 from .engine import (
+    QUOTE,
     AreaTreatment,
     BandSnap,
     ClosedPeriod,
@@ -32,6 +35,7 @@ from .engine import (
     ClosureOutlook,
     ClosureRule,
     Destination,
+    MerchantExport,
     MethodSnap,
     PickupSnap,
     ShippingConfigSnap,
@@ -43,6 +47,7 @@ from .engine import (
     closure_outlook,
     expand_closures,
 )
+from .engine import merchant_shipping as engine_merchant_shipping
 from .engine import quote_shipping as engine_quote_shipping
 from .engine import special_area_treatment as resolve_area_treatment
 from .models import (
@@ -198,6 +203,28 @@ def delete_config(
 # --- Zones a vendor can use, as snapshots for `engine.resolve_zone`
 
 
+def destination_countries(candidates: Iterable[str]) -> frozenset[str]:
+    """The `candidates` that at least one active vendor's method ships to (SEO.20).
+
+    A method counts when its vendor is active, its carrier is active and its zone covers the
+    country, by an explicit code, by a country group or by the rest of the world. Read by the
+    feed pairs of `seo` (shipping never imports seo): the caller passes the countries it cares
+    about, so the answer never lists countries it did not ask for.
+    """
+    wanted = frozenset(candidates)
+    groups = {group.code: frozenset(group.countries) for group in CountryGroup.objects.all()}
+    zones = ShippingZone.objects.filter(
+        methods__vendor__status=Vendor.Status.ACTIVE, methods__carrier__is_active=True
+    ).distinct()
+    found: set[str] = set()
+    for zone in zones:
+        covered = frozenset(zone.countries).union(
+            *(groups.get(code, frozenset()) for code in zone.country_groups)
+        )
+        found |= wanted if shipping_engine.WORLD in covered else wanted & covered
+    return frozenset(found)
+
+
 def zones_available_to(vendor: Vendor) -> "models.QuerySet[ShippingZone]":
     """The platform zones and `vendor`'s own zones: never another vendor's."""
     return ShippingZone.objects.filter(Q(vendor__isnull=True) | Q(vendor=vendor))
@@ -286,8 +313,18 @@ def shipping_config_snap(
     """The configuration `engine.quote_shipping` reads for `vendor`: its methods in the zones it
     can use (platform zones and its own), bands, special-area treatments, pickups and the special
     areas. A fixed number of queries, whatever the number of methods."""
+    (snap,) = shipping_config_snaps([vendor], quotes_enabled=quotes_enabled, language=language)
+    return snap
+
+
+def shipping_config_snaps(
+    vendors: Iterable[Vendor], *, quotes_enabled: bool = True, language: str = "en"
+) -> list[ShippingConfigSnap]:
+    """`shipping_config_snap` of many vendors, in their order, in a fixed number of queries
+    whatever the number of vendors (the Google feed reads every vendor, SEO.21)."""
+    vendor_list = list(vendors)
     methods = list(
-        ShippingMethod.objects.filter(vendor=vendor)
+        ShippingMethod.objects.filter(vendor__in=vendor_list)
         .select_related("zone", "carrier")
         .prefetch_related("bands", "translations")
     )
@@ -301,44 +338,52 @@ def shipping_config_snap(
     rows = SpecialAreaTreatment.objects.filter(method__in=methods).select_related("area")
     for row in rows:
         treatments.setdefault(row.method_id, {})[row.area.code] = row.snap()
-    pickups = PickupOption.objects.filter(vendor=vendor).prefetch_related("translations")
-    return ShippingConfigSnap(
-        methods=tuple(
-            MethodSnap(
-                key=m.key,
-                name=_translated(m.translations.all(), language, m.key),
-                vendor_id=vendor.pk,
-                zone=zone_by_id[m.zone_id],
-                carrier_code=m.carrier.code,
-                carrier_active=m.carrier.is_active,
-                service_level=m.service_level,
-                min_delivery_days=m.min_delivery_days,
-                max_delivery_days=m.max_delivery_days,
-                is_default=m.is_default,
-                free_shipping_threshold=m.free_shipping_threshold,
-                tax_treatment=m.tax_treatment,
-                over_max_weight=m.over_max_weight,
-                bands=tuple(
-                    BandSnap(b.from_kg, b.to_kg, b.cost_net, b.surcharge_net)
-                    for b in sorted(m.bands.all(), key=lambda b: b.from_kg)
-                ),
-                treatments=treatments.get(m.pk, {}),
-            )
-            for m in methods
-        ),
-        pickups=tuple(
-            PickupSnap(
-                vendor_id=vendor.pk,
-                key=p.key,
-                label=_translated(p.translations.all(), language, p.key),
-                cost_net=p.cost_net,
-                address=p.address,
-            )
-            for p in pickups
-        ),
-        areas=tuple(special_area_snaps()),
-        quotes_enabled=quotes_enabled,
+    pickups = list(
+        PickupOption.objects.filter(vendor__in=vendor_list).prefetch_related("translations")
     )
+    areas = tuple(special_area_snaps())
+    return [
+        ShippingConfigSnap(
+            methods=tuple(
+                MethodSnap(
+                    key=m.key,
+                    name=_translated(m.translations.all(), language, m.key),
+                    vendor_id=vendor.pk,
+                    zone=zone_by_id[m.zone_id],
+                    carrier_code=m.carrier.code,
+                    carrier_active=m.carrier.is_active,
+                    service_level=m.service_level,
+                    min_delivery_days=m.min_delivery_days,
+                    max_delivery_days=m.max_delivery_days,
+                    is_default=m.is_default,
+                    free_shipping_threshold=m.free_shipping_threshold,
+                    tax_treatment=m.tax_treatment,
+                    over_max_weight=m.over_max_weight,
+                    bands=tuple(
+                        BandSnap(b.from_kg, b.to_kg, b.cost_net, b.surcharge_net)
+                        for b in sorted(m.bands.all(), key=lambda b: b.from_kg)
+                    ),
+                    treatments=treatments.get(m.pk, {}),
+                )
+                for m in methods
+                if m.vendor_id == vendor.pk
+            ),
+            pickups=tuple(
+                PickupSnap(
+                    vendor_id=vendor.pk,
+                    key=p.key,
+                    label=_translated(p.translations.all(), language, p.key),
+                    cost_net=p.cost_net,
+                    address=p.address,
+                )
+                for p in pickups
+                if p.vendor_id == vendor.pk
+            ),
+            areas=areas,
+            quotes_enabled=quotes_enabled,
+        )
+        for vendor in vendor_list
+    ]
 
 
 def quote_shipping(
@@ -421,6 +466,32 @@ def closure_notices(vendor_ids: Iterable[int], today: dt.date) -> dict[int, Clos
 def closure_notice(vendor_id: int, today: dt.date) -> ClosureNotice | None:
     """The neutral notice of one vendor on `today`, or None (see `closure_notices`)."""
     return closure_notices([vendor_id], today)[vendor_id]
+
+
+def merchant_shipping_export(
+    vendors: Iterable[Vendor], weights: Mapping[int, Iterable[Decimal]] | None = None
+) -> MerchantExport:
+    """The Google Merchant `shipping` entries of `vendors` (SHP.11), read from their shipping
+    tables, never typed in the feed. `weights` maps a vendor id to the weights (kg) of its
+    products, passed in because `shipping` does not import `catalog`: every entry is priced like
+    `quote_shipping` for a package of that weight alone ("the feed shows what checkout charges").
+    Shipped from the platform country (`current_operator()`). Prices are NET of VAT (`price_net`;
+    `apps.seo.merchant_shipping` adds the VAT, as `shipping` cannot import `tax`) and the currency
+    is the platform's. The platform's special areas complete the entries (surcharged areas, areas
+    not offered), as checkout does."""
+    ship_from = current_operator().country
+    configs = shipping_config_snaps(list(vendors))
+    methods = [m for cfg in configs for m in cfg.methods]
+    return engine_merchant_shipping(
+        methods,
+        currency=CURRENCY,
+        ship_from=ship_from,
+        areas=special_area_snaps(),
+        weights=weights,
+        # The policy checkout uses: `shipping_config_snap` leaves it at the QUOTE default (no
+        # platform setting yet), so the export passes the same constant.
+        default_over_max_weight=QUOTE,
+    )
 
 
 # --- The daily health check (SHP.8): read-only, runs the seven pure checks of the engine -------

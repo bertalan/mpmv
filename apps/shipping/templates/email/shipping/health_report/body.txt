@@ -1,0 +1,6 @@
+{% load i18n %}{% translate "Daily shipping health check. Fix the problems in the staff admin." %}
+{% for section in sections %}
+{{ section.count }} - {% if section.key == "vendors_without_zones" %}{% translate "Active vendors with no shipping method" %}{% elif section.key == "uncovered_countries" %}{% translate "EU countries that no shipping zone covers" %}{% elif section.key == "empty_bands" %}{% translate "Shipping methods without weight bands" %}{% elif section.key == "band_gaps" %}{% translate "Shipping methods with gaps between weight bands" %}{% elif section.key == "products_without_weight" %}{% translate "Published products without a weight" %}{% elif section.key == "inactive_vendor_zones" %}{% translate "Vendors that are not active but still have shipping methods" %}{% elif section.key == "no_default_method" %}{% translate "Vendor zones with no default shipping method" %}{% endif %}{% for item in section.items %}
+  * {{ item.subject }}{% if item.detail %} ({{ item.detail }}){% endif %}{% endfor %}{% if section.more %}
+  {% blocktranslate with more=section.more %}And {{ more }} more.{% endblocktranslate %}{% endif %}
+{% endfor %}

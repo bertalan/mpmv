@@ -34,7 +34,7 @@ def operator(**extra: object) -> PlatformOperator:
         "valid_from": timezone.now() - dt.timedelta(days=1),
         "country": "AT",
         "authority_contact_email": "authorities@example.com",
-        "authority_contact_languages": ["de", primary_language()],
+        "authority_contact_languages": ["de", "en"],
         "support_email": "support@example.com",
         "user_contact_url": "https://example.com/contact",
         "user_contact_languages": ["de", primary_language(), other_language()],
@@ -215,7 +215,7 @@ def test_language_codes_are_stored_lower_case_without_duplicates() -> None:
     configure_platform_operator(new, ctx=CTX)
     assert PlatformOperator.objects.get(pk=new.pk).authority_contact_languages == [
         "de-at",
-        primary_language(),
+        "en",
         "nl",
     ]
 

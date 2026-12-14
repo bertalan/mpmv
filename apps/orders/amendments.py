@@ -50,6 +50,7 @@ from apps.core.audit import VENDOR_FIELD, AuditContext, record
 from apps.core.changeset import Change, ChangeSet
 from apps.core.countries import InvalidCountry
 from apps.core.models import MIN_AMENDMENT_CANCEL_HOLD_HOURS, AuditLog
+from apps.core.money import round_line
 from apps.core.services import (
     PLATFORM_OWNER_PERMISSION,
     NoPlatformOperator,
@@ -58,6 +59,7 @@ from apps.core.services import (
     current_operator,
 )
 from apps.shipping import engine as shipping_engine
+from apps.shipping import provinces
 from apps.shipping.services import quote_shipping
 from apps.tax import engine as tax_engine
 from apps.tax import services as tax_services
@@ -217,7 +219,27 @@ def _offer(rate: shipping_engine.ShippingRate) -> am.ShippingOffer:
     )
 
 
-def _package(sub: VendorOrder, snapshot: am.VersionSnapshot) -> shipping_engine.VendorPackage:
+def _consumer_gross(line: am.VersionLine, tax: tax_engine.TaxContext | None) -> Decimal:
+    """The line's gross before any coupon at the CONSUMER rate of the destination (SHP.17): the
+    context is built without a customer VAT number, so a reverse-charge order is compared on the
+    same gross as a consumer. A legacy line without a fiscal category keeps the rate it was sold
+    at. When the destination rate cannot be found the threshold is not met (gross 0.00): shipping
+    is charged, the amendment is never blocked for it."""
+    if line.fiscal_category:
+        if tax is None:
+            return Decimal("0.00")
+        try:
+            rate = tax_engine.resolve_goods_tax(tax, line.fiscal_category).rate
+        except (tax_engine.BlockingTaxError, LookupError):
+            return Decimal("0.00")
+    else:
+        rate = line.portions[0].rate if line.portions else Decimal("0")
+    return tax_engine.gross_amount(round_line(line.unit_price_net * line.quantity), rate)
+
+
+def _package(
+    sub: VendorOrder, snapshot: am.VersionSnapshot, tax: tax_engine.TaxContext | None
+) -> shipping_engine.VendorPackage:
     """The package as the shipping engine reads it, from the weights snapshotted when the order
     was placed (never the live product). A legacy line without a weight counts 0 kg: the shipping
     engine then asks a quote, which refuses the change."""
@@ -228,6 +250,7 @@ def _package(sub: VendorOrder, snapshot: am.VersionSnapshot) -> shipping_engine.
                 weight_kg=line.weight_kg or Decimal("0"),
                 quantity=line.quantity,
                 net_goods=line.net,
+                gross_goods=_consumer_gross(line, tax),
             )
             for line in snapshot.lines
         ),
@@ -239,11 +262,20 @@ def _rates(
     snapshot: am.VersionSnapshot,
     destination: shipping_engine.Destination,
     place: str,
+    at: dt.datetime | None = None,
 ) -> tuple[shipping_engine.ShippingRate, ...]:
     """The exact rates of the package to `destination`, or a plain refusal."""
-    outcome = quote_shipping(
-        sub.vendor, _package(sub, snapshot), destination, language=sub.order.language
-    )
+    try:
+        consumer_tax: tax_engine.TaxContext | None = tax_services.build_tax_context(
+            sub.vendor,
+            destination_country=destination.country,
+            destination_postcode=destination.postcode or None,
+            at=at,
+        )
+    except (tax_engine.BlockingTaxError, LookupError):
+        consumer_tax = None  # the threshold is then not met (see `_consumer_gross`)
+    package = _package(sub, snapshot, consumer_tax)
+    outcome = quote_shipping(sub.vendor, package, destination, language=sub.order.language)
     if isinstance(outcome, shipping_engine.Blocked):
         raise AmendmentBlocked(
             gettext(
@@ -298,6 +330,14 @@ def check_destination(
         raise AmendmentRefused(
             gettext("%(country)r is not a country the address can be in.") % {"country": country}
         ) from None
+    if provinces.contradicts(destination.country, destination.postcode, destination.state):
+        # ORD.42: the shipping follows the postcode, so the province must agree with it.
+        raise AmendmentRefused(
+            gettext(
+                "The province of the new address does not match its postcode, so the address "
+                "cannot be changed to it."
+            )
+        )
     place = _place(destination.country, postcode)
 
     def blocked(error: Exception) -> AmendmentBlocked:
@@ -338,7 +378,7 @@ def check_destination(
             )
             % {"place": place}
         )
-    rates = _rates(sub, snapshot, destination, place)
+    rates = _rates(sub, snapshot, destination, place, at=at)
     current = next((r for r in rates if r.key == snapshot.shipping.key), None)
     if current is None:
         raise AmendmentBlocked(
@@ -394,7 +434,7 @@ def _recompute(
                 str(address_after.get("state") or ""),
             )
             place = _place(destination.country, destination.postcode)
-            rates = _rates(sub, snapshot, destination, place)
+            rates = _rates(sub, snapshot, destination, place, at=at)
             rate = next((r for r in rates if r.key == change.offer.key), None)
             if rate is None:
                 raise AmendmentRefused(
@@ -428,7 +468,7 @@ def _recompute(
     )
     try:
         preview = am.recompute_vendor_order(snapshot, resolved, ctx)
-        requoted = _requote_lighter(sub, snapshot, preview, resolved, address_after)
+        requoted = _requote_lighter(sub, snapshot, preview, resolved, address_after, at)
         if requoted is not None:
             ctx = replace(ctx, requoted_shipping_net=requoted)
             preview = am.recompute_vendor_order(snapshot, resolved, ctx)
@@ -445,6 +485,7 @@ def _requote_lighter(
     preview: am.AmendmentPreview,
     changes: Sequence[am.AmendmentChange],
     address: Mapping[str, Any],
+    at: dt.datetime,
 ) -> Decimal | None:
     """Owner decision 2026-11-16 (choice 4): after a removal or a lower quantity, quote the
     package's same method again for the lighter package (snapshot weights). Returns the new net,
@@ -460,7 +501,7 @@ def _requote_lighter(
             str(address.get("postcode") or ""),
             str(address.get("state") or ""),
         )
-        rates = _rates(sub, preview.after, destination, "the delivery address")
+        rates = _rates(sub, preview.after, destination, "the delivery address", at=at)
     except (AmendmentRefused, InvalidCountry):
         return None
     rate = next((r for r in rates if r.key == snapshot.shipping.key), None)

@@ -56,6 +56,8 @@ Guidance for AI agents working in this repository. Read [README.md](README.md) a
   generate test passwords with `secrets.token_urlsafe()`.
 - Parallel work (worktrees, agents): set `MPMV_TEST_DB_NAME=test_mpmv_<branch>` so test databases
   do not collide on the shared local PostgreSQL.
+  Build the template once (`make test-db-template`) and set `MPMV_TEST_DB_TEMPLATE=1` to clone
+  fresh databases in seconds ([docs/dev/test-databases.md](docs/dev/test-databases.md)).
 
 ## Commands
 

@@ -32,6 +32,8 @@ shows no amount, never the net price.
 """
 
 import datetime as dt
+import enum
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Protocol
@@ -54,6 +56,7 @@ from .services import (
     rate_table,
     territory_rules,
     vendor_tax_snapshot,
+    vendor_territory,
 )
 
 # The owner's wording (2026-11-16) under every consumer price.
@@ -158,6 +161,16 @@ def _tables(request: HttpRequest | None, at: dt.datetime | None) -> _Tables:
     return tables
 
 
+PriceTables = _Tables  # the public name for batch callers
+
+
+def load_tables(at: dt.datetime | None = None) -> PriceTables:
+    """The operator, rates, territories and (on first use) vendor profiles, for a batch caller
+    with no request (a feed): pass it as `consumer_price(..., tables=...)` so the database is read
+    once, not per product. Raises PriceUnavailable when there is no operator."""
+    return _tables(None, at)
+
+
 def _vendor_profile(tables: _Tables, vendor: Vendor) -> engine.VendorTaxProfileSnapshot:
     """The vendor's profile; all profiles are read once per request (a grid of many vendors)."""
     known = tables.vendors.get(vendor.pk)
@@ -168,7 +181,7 @@ def _vendor_profile(tables: _Tables, vendor: Vendor) -> engine.VendorTaxProfileS
         try:
             if profile is None:
                 raise NoVendorTaxProfile(f"vendor {vendor.public_id} has no valid tax profile")
-            known = vendor_tax_snapshot(vendor, tables.at, tables.territories, profile=profile)
+            known = vendor_tax_snapshot(vendor, tables.at, profile=profile)
         except (NoValidRow, engine.BlockingTaxError) as exc:
             known = exc
         tables.vendors[vendor.pk] = known
@@ -215,6 +228,7 @@ def consumer_price(
     country: str | None = None,
     postcode: str | None = None,
     at: dt.datetime | None = None,
+    tables: _Tables | None = None,
 ) -> ConsumerPrice:
     """The price of one unit (or one line) of `vendor`'s product for a consumer: `net` plus the
     VAT checkout will charge for this vendor and destination, ROUND_HALF_UP to the cent.
@@ -227,7 +241,7 @@ def consumer_price(
     """
     if not isinstance(net, Decimal):
         raise TypeError("net must be a Decimal")
-    tables = _tables(request, at)
+    tables = tables or _tables(request, at)
     if country is not None:
         chosen, where, estimated = country, postcode or "", False
     else:
@@ -261,6 +275,7 @@ def _decide(
             on=tables.at.date(),
             platform_country=tables.operator_country,
             territories=tables.territories,
+            vendor_territory=vendor_territory(vendor, tables.territories),
         )
         return engine.resolve_goods_tax(ctx, fiscal_category), normalize_country(country)
     except (engine.BlockingTaxError, InvalidCountry, ValueError) as exc:
@@ -299,6 +314,69 @@ class PriceCheck:
         except PriceUnavailable:
             return False
         return True
+
+
+class PricingGap(enum.StrEnum):
+    """The piece missing when a vendor's product cannot get a consumer price (VEN.43)."""
+
+    OPERATOR = "operator"  # no platform operator in force, so no platform country or tax position
+    PROFILE = "profile"  # the vendor has no usable tax profile
+    LOCATION = "location"  # the vendor's country or territory cannot be taxed yet
+    RATE = "rate"  # no VAT rate for the operator's country and the product's category
+
+
+# Order matters: UnresolvedTerritory is a BlockingTaxError, and both a blank or invalid country and
+# an unresolved territory are the vendor's location, not its tax profile (a regime request fixes
+# neither). The operator has already loaded here, so none of these blames the operator.
+_GAP_OF_CAUSE: tuple[tuple[type[Exception], PricingGap], ...] = (
+    (engine.MissingTaxRate, PricingGap.RATE),
+    (InvalidCountry, PricingGap.LOCATION),
+    (engine.UnresolvedTerritory, PricingGap.LOCATION),
+    (engine.BlockingTaxError, PricingGap.PROFILE),  # an incomplete profile
+)
+
+
+def _gap_of(exc: PriceUnavailable) -> PricingGap:
+    cause = exc.__cause__
+    return next((g for kind, g in _GAP_OF_CAUSE if isinstance(cause, kind)), PricingGap.PROFILE)
+
+
+def pricing_gaps(
+    vendors: Iterable[Vendor],
+    categories: Mapping[int, Iterable[str]],
+    *,
+    at: dt.datetime | None = None,
+) -> dict[int, dict[PricingGap, frozenset[str]]]:
+    """Why some of the fiscal `categories` (by vendor id) of each vendor cannot get a consumer
+    price, as the reasons and the categories each one blocks (VEN.43). A vendor with no gap is
+    absent. Read only: the same decision as `consumer_price`, taken for a consumer in the
+    operator's country; rates, territories and profiles are read once for all vendors."""
+    found: dict[int, dict[PricingGap, frozenset[str]]] = {}
+    try:
+        tables = _tables(None, at)
+    except PriceUnavailable:
+        tables = None
+    for vendor in vendors:
+        wanted = frozenset(categories.get(vendor.pk, ()))
+        if not wanted:
+            continue
+        if tables is None:
+            found[vendor.pk] = {PricingGap.OPERATOR: wanted}
+            continue
+        blocked: dict[PricingGap, set[str]] = {}
+        try:
+            _vendor_profile(tables, vendor)
+        except PriceUnavailable as exc:
+            found[vendor.pk] = {_gap_of(exc): wanted}
+            continue
+        for category in sorted(wanted):
+            try:
+                _decide(tables, category, vendor, tables.operator_country, "")
+            except PriceUnavailable as exc:
+                blocked.setdefault(_gap_of(exc), set()).add(category)
+        if blocked:
+            found[vendor.pk] = {gap: frozenset(cats) for gap, cats in blocked.items()}
+    return found
 
 
 class _SoldItem(Protocol):

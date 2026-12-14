@@ -123,3 +123,20 @@ def test_the_vendor_page_shows_the_onboarding_checklist(staff_client: Client) ->
     checklist = staff_client.get(url).content.decode()
     assert "Platform duties: complete" in checklist
     assert "Ready to activate" in checklist
+
+
+def test_the_checklist_shows_the_return_policy_notice_until_one_is_approved(
+    staff_client: Client,
+) -> None:
+    """VEN.45: the same sentence as the Manager notice; it never blocks activation."""
+    from apps.vendors.return_services import RETURN_POLICY_NOTICE
+    from apps.vendors.tests.factories import ReturnPolicyVersionFactory
+
+    vendor = VendorFactory.create(status="onboarding")
+    url = reverse("admin:vendors_vendor_change", args=[vendor.pk])
+    page = staff_client.get(url).content.decode()
+    assert str(RETURN_POLICY_NOTICE) in page
+    ReturnPolicyVersionFactory.create(vendor=vendor, status="approved")
+    page = staff_client.get(url).content.decode()
+    assert str(RETURN_POLICY_NOTICE) not in page
+    assert "Return policy: set" in page

@@ -7,17 +7,37 @@ from django.http import HttpRequest
 from django.urls import Resolver404, resolve
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from mpmv.log_redaction import has_secret_path, has_secret_query_name
+
 from .engine import RelyingParty
 
 
 def safe_next(request: HttpRequest, default: str = "/") -> str:
-    """The `next` URL from the query string or form, if it stays on this site."""
+    """The `next` URL from the query string or form, if it stays on this site and holds no
+    secret path (CORE.35: a one-shot token URL is never written back into a page)."""
     candidate = request.POST.get("next") or request.GET.get("next") or ""
-    if candidate and url_has_allowed_host_and_scheme(
-        candidate, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    if (
+        candidate
+        and url_has_allowed_host_and_scheme(
+            candidate, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        )
+        and not has_secret_path(candidate)
     ):
         return candidate
     return default
+
+
+def replay_url(request: HttpRequest, default: str = "/") -> str:
+    """The URL a passkey prompt replays (CORE.36): the full path, so a replayed request keeps its
+    query; the path alone when the query holds a secret (a parameter named like a credential, or a
+    secret path relayed in it); `default` when the path itself holds a secret path (no gated route
+    lives under one: defence in depth)."""
+    if has_secret_path(request.path):
+        return default
+    full_path = request.get_full_path()
+    if has_secret_path(full_path) or has_secret_query_name(request.GET):
+        return request.path
+    return full_path
 
 
 # Pages that must never be the target of a `next` taken from a Referer: sign-in and sign-out

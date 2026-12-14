@@ -16,6 +16,8 @@ from apps.accounts import engine
 from apps.accounts.models import (
     ActionLinkIssue,
     ActionLinkUse,
+    ActivationBatch,
+    ActivationRecipient,
     ElevationGrant,
     PasskeyDevice,
     RecoveryCode,
@@ -203,3 +205,25 @@ class UserSessionFactory(DjangoModelFactory[UserSession]):
             session_key=obj.session_key,
             defaults={"session_data": "", "expire_date": timezone.now() + timedelta(days=1)},
         )
+
+
+class ActivationBatchFactory(DjangoModelFactory[ActivationBatch]):
+    """An approved batch with no recipients (CORE.19)."""
+
+    class Meta:
+        model = ActivationBatch
+
+    label = factory.Sequence(lambda n: f"batch {n}")
+    status = ActivationBatch.Status.APPROVED
+    created_by = factory.SubFactory(UserFactory)
+
+
+class ActivationRecipientFactory(DjangoModelFactory[ActivationRecipient]):
+    """A pending notice for a new account in a new batch (CORE.19)."""
+
+    class Meta:
+        model = ActivationRecipient
+
+    batch = factory.SubFactory(ActivationBatchFactory)
+    user = factory.SubFactory(UserFactory)
+    kind = ActivationRecipient.Kind.NOTICE

@@ -25,6 +25,7 @@ from apps.trust import engine
 from apps.trust.models import TrustRules
 from apps.trust.services import RULES_CHANGED
 from apps.trust.tests.factories import TrustRulesFactory
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -93,7 +94,7 @@ def test_the_list_offers_new_version_and_the_form_is_prefilled(role: str, curren
     assert 'name="orders_tiers"' in body
     assert 'value="10, 50, 100, 500, 1000"' in body
     assert 'value="90"' in body, "the in-force percent, written without an exponent"
-    assert "Dispatch on time" in body
+    assert translated("Dispatch on time") in body
 
 
 @pytest.mark.parametrize("role", ["support", "catalog", "finance"])
@@ -118,11 +119,13 @@ def test_the_preview_writes_nothing_and_shows_counts_and_diff(
     body = response.text
     assert TrustRules.objects.count() == 1
     assert audits() == 0
-    assert "Vendors checked" in body
-    assert "Version 2" in body
-    for text in ("Earned at", "92%", "90%"):
+    assert translated("Vendors checked") in body
+    assert translated("Version %(n)s") % {"n": 2} in body
+    for text in (translated("Earned at"), "92%", "90%"):
         assert text in body, "the changed threshold"
-    assert "Window of the per-buyer cap" not in body, "an unchanged threshold is not in the diff"
+    assert translated("Window of the per-buyer cap") not in body, (
+        "an unchanged threshold is not in the diff"
+    )
     assert 'name="confirm"' in body
     assert 'name="dispatch_earn_percent" value="92"' in body
 
