@@ -19,6 +19,7 @@ from django.contrib.auth.hashers import get_hasher
 from django.contrib.sessions.backends.db import SessionStore
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.accounts import services
 from apps.accounts.mfa_session import VERIFIED_AT_SESSION_KEY
@@ -111,27 +112,23 @@ def _generic_error_text(form: Any) -> str:
     return str(invalid.message % invalid.params)
 
 
-def _generic_error_shown(response: Any) -> bool:
-    """The form shows Django's own "wrong credentials" error, in whatever language is active.
-
-    The expected text comes from the form (`get_invalid_login_error`), not from a literal, so the
-    check holds under any `MPMV_LANGUAGES`.
-    """
-    form = response.context["form"]
-    expected = _generic_error_text(form)
-    return expected in [str(error) for error in form.non_field_errors()]
-
-
 def _blank_login_form(client: Client) -> Any:
     return client.get(LOGIN_URL).context["form"]
 
 
-def _attempt_cost(client: Client, email: str, calls: list[str]) -> tuple[int, int, bool]:
-    """(hashes computed, status code, generic error shown) for one wrong-password login."""
+def _attempt_cost(
+    client: Client, email: str, calls: list[str], expected: str
+) -> tuple[int, int, tuple[str, ...], bool]:
+    """(hashes, status, form errors, error text rendered) for one wrong-password login.
+
+    `expected` is the generic text of an unbound form, computed before any attempt, so a product
+    override that words the error per account cannot move the reference along with it.
+    """
     calls.clear()
     response = _login(client, email, _password())
-    shown = _generic_error_shown(response) if response.status_code == 200 else False
-    return len(calls), response.status_code, shown
+    errors = tuple(str(e) for e in response.context["form"].non_field_errors())
+    rendered = escape(expected) in response.content.decode()
+    return len(calls), response.status_code, errors, rendered
 
 
 def _locked_attempt(
@@ -150,8 +147,9 @@ def test_login_does_the_same_work_whether_or_not_the_account_exists(
     UserFactory.create(email="staff@example.com", staff=True)
     UserFactory.create(email="customer@example.com")
     UserFactory.create(email="gone@example.com", staff=True, is_active=False)
+    expected = _generic_error_text(_blank_login_form(client))
     costs = {
-        email: _attempt_cost(client, email, hash_calls)
+        email: _attempt_cost(client, email, hash_calls, expected)
         for email in (
             "staff@example.com",
             "customer@example.com",
@@ -159,7 +157,7 @@ def test_login_does_the_same_work_whether_or_not_the_account_exists(
             "nobody@example.com",
         )
     }
-    assert set(costs.values()) == {(1, 200, True)}, costs
+    assert set(costs.values()) == {(1, 200, (expected,), True)}, costs
     assert AuditLog.objects.filter(action=services.LOGIN_FAILED).count() == len(costs)
 
 
