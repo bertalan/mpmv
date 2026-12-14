@@ -20,7 +20,7 @@ variants and their options are prefetched: the query count does not grow with th
 import logging
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from django.db.models import Prefetch, QuerySet
@@ -40,7 +40,7 @@ from apps.shipping.engine import SkippedMethod
 from apps.tax.prices import PriceTables, PriceUnavailable, consumer_price, load_tables
 
 from . import feed_engine as engine
-from .merchant_shipping import merchant_shipping_gross
+from .merchant_shipping import GrossMerchantShipping, merchant_shipping_gross
 from .sitemaps import public_product_texts
 
 logger = logging.getLogger(__name__)
@@ -49,16 +49,35 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class FeedReport:
     """The candidates of a language and what the shipping export left out (SHP.11): a country
-    skipped for a vendor's method has no shipping entry, so staff must see why it disappeared."""
+    skipped for a vendor's method has no shipping entry, so staff must see why it disappeared.
+    `left_out` counts the items checkout cannot ship (`engine.shipping_gap`, the reason codes of
+    SEO.21): they are not listed, never listed without shipping."""
 
     products: list[engine.FeedProduct]
     skipped: tuple[SkippedMethod, ...] = ()
     unpriced: int = 0  # products for sale left without a price (tax engine could not decide)
     no_tax_table: bool = False  # no tax table at all: every product is unpriced
+    left_out: dict[str, int] = field(default_factory=dict)  # items without shipping, by reason
 
     def skipped_countries(self) -> dict[str, int]:
         """Per country, how many methods were skipped (the empty key is a method-wide skip)."""
         return dict(sorted(Counter(item.country for item in self.skipped).items()))
+
+
+def feed_shipping(gross: GrossMerchantShipping) -> engine.FeedShipping:
+    """The feed's entry for a gross export entry, with the method's threshold and the price
+    checkout charges once an item reaches it (`engine.applicable_shipping` applies them)."""
+    entry = gross.entry
+    return engine.FeedShipping(
+        country=entry.country,
+        service=entry.service,
+        price=gross.price,
+        currency=entry.currency,
+        weight_kg=entry.weight_kg,
+        postal_codes=gross.postal_codes,
+        free_from=entry.goods_threshold,
+        free_price=gross.price_free,
+    )
 
 
 def feed_products(language: str) -> list[engine.FeedProduct]:
@@ -104,28 +123,20 @@ def feed_report(language: str) -> FeedReport:
     vendors = {row.product.vendor_id: row.product.vendor for row in rows}
     shipping: dict[int, list[engine.FeedShipping]] = {}
     export = merchant_shipping_gross(vendors.values())
+    skips: dict[int, set[str]] = {}
     for item in export.skipped:
+        skips.setdefault(item.vendor_id, set()).add(item.reason)
         logger.warning(
-            "Merchant feed %s: shipping skipped for vendor %s, method %s, country %s: %s %s",
+            "Merchant feed %s: shipping skipped for vendor %s, method %s, country %s: %s%s",
             language,
             item.vendor_id,
             item.method_key,
             item.country or "-",
             item.reason,
-            item.detail,
+            f" {item.detail}" if item.detail else "",
         )
     for gross in export.entries:
-        entry = gross.entry
-        shipping.setdefault(entry.vendor_id, []).append(
-            engine.FeedShipping(
-                country=entry.country,
-                service=entry.service,
-                price=gross.price,
-                currency=entry.currency,
-                weight_kg=entry.weight_kg,
-                postal_codes=gross.postal_codes,
-            )
-        )
+        shipping.setdefault(gross.entry.vendor_id, []).append(feed_shipping(gross))
     try:
         tables = load_tables()  # once per feed, not per product
     except PriceUnavailable:
@@ -147,7 +158,29 @@ def feed_report(language: str) -> FeedReport:
         logger.warning(
             "Merchant feed %s: %s products left unpriced by the tax engine", language, unpriced
         )
-    return FeedReport(out, tuple(export.skipped), unpriced, tables is None)
+    left_out = _left_out(out, skips)
+    for reason, count in left_out.items():
+        logger.warning(
+            "Merchant feed %s: %s items left out, checkout cannot ship them: %s",
+            language,
+            count,
+            reason,
+        )
+    return FeedReport(out, tuple(export.skipped), unpriced, tables is None, left_out)
+
+
+def _left_out(products: list[engine.FeedProduct], skips: dict[int, set[str]]) -> dict[str, int]:
+    """Per reason, the items that would be listed but that checkout cannot ship. An item counts
+    once: an unpriced one is in `unpriced` already."""
+    reasons: Counter[str] = Counter()
+    for item in products:
+        if not engine.listed(item):
+            continue
+        vendor_skips = skips.get(item.vendor_id, set()) if item.vendor_id is not None else set()
+        reason = engine.shipping_gap(item, vendor_skips)
+        if reason is not None:
+            reasons[reason] += 1
+    return dict(sorted(reasons.items()))
 
 
 IMAGE_FILTER = "width-1200"  # a rendition the image job makes (core.images.EXTRA_OPERATIONS)
