@@ -137,3 +137,74 @@ def test_the_item_list_follows_pages_and_keeps_this_data_source(
         mc, "open_url", lambda request, *, timeout: _Answer(json.dumps(pages.pop(0)).encode())
     )
     assert mc.HttpMerchantClient("9", secrets.token_urlsafe(8)).list_item_ids("ds1") == ["a", "c"]
+
+
+def _client() -> mc.HttpMerchantClient:
+    return mc.HttpMerchantClient("9", secrets.token_urlsafe(8))
+
+
+def test_a_repeated_page_token_stops_the_listing(monkeypatch: pytest.MonkeyPatch) -> None:
+    page = json.dumps({"products": [], "nextPageToken": "same"}).encode()
+    monkeypatch.setattr(mc, "open_url", lambda request, *, timeout: _Answer(page))
+    with pytest.raises(mc.MerchantError, match="repeated"):
+        _client().list_item_ids("ds1")
+
+
+def test_the_listing_stops_at_the_page_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+
+    def endless(request: urllib.request.Request, *, timeout: float) -> _Answer:
+        calls.append(1)
+        return _Answer(json.dumps({"products": [], "nextPageToken": f"t{len(calls)}"}).encode())
+
+    monkeypatch.setattr(mc, "open_url", endless)
+    with pytest.raises(mc.MerchantError, match="pages"):
+        _client().list_item_ids("ds1")
+    assert len(calls) == mc.MAX_PAGES
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "",
+        "accounts/9/dataSources/5/../../x",
+        "accounts/9/dataSources/5?x=1",
+        "accounts/9/dataSources/abc",
+        "accounts/9/dataSources/5\n",
+        "../accounts/9/dataSources/5",
+        "accounts/9/products/5",
+    ],
+)
+def test_a_malformed_data_source_name_is_refused_before_any_request(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setattr(mc, "open_url", lambda *a, **k: pytest.fail("no request"))
+    with pytest.raises(mc.MerchantError, match="name"):
+        _client().delete_data_source(name)
+
+
+@pytest.mark.parametrize("failure", [urllib.error.URLError("no host"), TimeoutError("slow")])
+def test_an_unreachable_host_or_a_timeout_is_a_merchant_error(
+    monkeypatch: pytest.MonkeyPatch, failure: Exception
+) -> None:
+    def fail(request: urllib.request.Request, *, timeout: float) -> _Answer:
+        raise failure
+
+    monkeypatch.setattr(mc, "open_url", fail)
+    with pytest.raises(mc.MerchantError, match="unreachable"):
+        _client().list_item_ids("ds1")
+
+
+def test_invalid_json_in_an_answer_is_a_merchant_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(mc, "open_url", lambda request, *, timeout: _Answer(b"<html>"))
+    with pytest.raises(mc.MerchantError, match="invalid JSON"):
+        _client().list_item_ids("ds1")
+
+
+@pytest.mark.parametrize("answer", [b"{}", b'{"name": ""}', b'{"name": 5}'])
+def test_a_create_answer_without_a_name_is_a_merchant_error(
+    monkeypatch: pytest.MonkeyPatch, answer: bytes
+) -> None:
+    monkeypatch.setattr(mc, "open_url", lambda request, *, timeout: _Answer(answer))
+    with pytest.raises(mc.MerchantError, match="name"):
+        _client().create_data_source(display_name="x", country="IT", language="it")

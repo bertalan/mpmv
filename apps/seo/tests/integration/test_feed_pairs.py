@@ -94,7 +94,7 @@ def test_a_dry_run_shows_the_diff_and_writes_nothing() -> None:
     changes = feed_pairs.set_feed_pairs(
         [PairSpec("IT", "it", True)], ctx=CTX, stepped_up=False, dry_run=True
     )
-    assert changes.summary()["create"] == 1
+    assert len([c for c in changes.changes if c.model == feed_pairs.MODEL]) == 1
     assert not FeedPair.objects.exists()
     assert not AuditLog.objects.filter(action=feed_pairs.FEED_PAIRS_CHANGED).exists()
 
