@@ -15,6 +15,7 @@ from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.test import Client
+from django.utils.html import escape
 
 from apps.accounts import levels
 from apps.accounts.models import User
@@ -364,7 +365,8 @@ def test_a_refusal_is_shown_on_the_page_and_changes_nothing(client: Client) -> N
     login(client, owner)
     response = client.post(URL, grant_post(target.email, "config"))
     assert response.status_code == 200
-    assert "one-person-team" in response.text
+    after_names = translated(TOGETHER).split("%(names)s", 1)[1]
+    assert escape(after_names) in response.text
     assert held(target) == {"finance"}
 
 
