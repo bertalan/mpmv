@@ -7,6 +7,7 @@ one-person-team setting and its permanent warning.
 """
 
 import json
+import re
 
 import pytest
 from django.apps import apps as django_apps
@@ -25,6 +26,18 @@ from apps.manager import roles, staff_roles
 from apps.manager.role_groups import sync_role_groups, user_roles
 from apps.vendors.tests.factories import VendorMemberFactory
 from tests.i18n import translated
+
+NOT_STAFF = (
+    "Only an account created as staff can receive a platform role; "
+    "create the staff account in the Django admin first."
+)
+IS_CUSTOMER = "That account is a customer (it has placed orders), so it cannot receive a role."
+SELF_NEEDS_REASON = "Giving yourself a role needs a reason."
+LAST_OWNER = "The last platform owner cannot be removed or demoted."
+TOGETHER = (
+    "%(names)s cannot be held by one person unless a superuser switches on the "
+    "one-person-team setting."
+)
 
 pytestmark = pytest.mark.django_db
 CTX = AuditContext(actor_label="staff:test", source=AuditLog.Source.ADMIN)
@@ -89,7 +102,7 @@ def test_a_vendor_member_is_refused() -> None:
 
 def test_a_customer_account_is_refused_a_role() -> None:
     customer = UserFactory.create()  # not created as staff
-    with pytest.raises(staff_roles.RoleAssignmentError, match="staff"):
+    with pytest.raises(staff_roles.RoleAssignmentError, match=re.escape(translated(NOT_STAFF))):
         staff_roles.grant_role(customer, "support", actor=staff("owner"), ctx=CTX)
     customer.refresh_from_db()
     assert held(customer) == frozenset()
@@ -109,7 +122,7 @@ def test_an_account_with_orders_is_refused_even_when_marked_staff() -> None:
 
     buyer = UserFactory.create(staff=True)
     OrderFactory.create(customer=buyer)
-    with pytest.raises(staff_roles.RoleAssignmentError, match="customer"):
+    with pytest.raises(staff_roles.RoleAssignmentError, match=re.escape(translated(IS_CUSTOMER))):
         staff_roles.grant_role(buyer, "support", actor=staff("owner"), ctx=CTX)
 
 
@@ -122,8 +135,12 @@ def test_an_inactive_account_is_refused() -> None:
 
 def test_finance_and_config_together_are_refused_unless_one_person_team(settings: object) -> None:
     owner, target = staff("owner"), staff("finance")
-    with pytest.raises(staff_roles.RoleAssignmentError, match="one-person-team"):
+    with pytest.raises(staff_roles.RoleAssignmentError) as refused:
         staff_roles.grant_role(target, "config", actor=owner, ctx=CTX)
+    labels = [str(roles.role(k).label) for k in ("finance", "config")]
+    assert str(refused.value) in {
+        translated(TOGETHER) % {"names": " + ".join(pair)} for pair in (labels, labels[::-1])
+    }
     assert held(target) == {"finance"}
     settings.FEATURE_FLAGS = {"one_person_team": True}  # type: ignore[attr-defined]
     staff_roles.grant_role(target, "config", actor=owner, ctx=CTX)
@@ -141,7 +158,9 @@ def test_self_assignment_needs_a_reason_and_emails_the_other_owners_and_superuse
     owner, other_owner = staff("owner"), staff("owner")
     superuser = UserFactory.create(superuser=True)
     staff("support")  # not a recipient
-    with pytest.raises(staff_roles.RoleAssignmentError, match="reason"):
+    with pytest.raises(
+        staff_roles.RoleAssignmentError, match=re.escape(translated(SELF_NEEDS_REASON))
+    ):
         staff_roles.grant_role(owner, "support", actor=owner, ctx=CTX)
     assert held(owner) == {"owner"}
     staff_roles.grant_role(owner, "support", actor=owner, ctx=CTX, reason="cover leave")
@@ -178,7 +197,7 @@ def test_a_revocation_keeps_is_staff_while_another_role_remains() -> None:
 
 def test_the_last_platform_owner_is_never_removed() -> None:
     owner = staff("owner")
-    with pytest.raises(staff_roles.RoleAssignmentError, match="last platform owner"):
+    with pytest.raises(staff_roles.RoleAssignmentError, match=re.escape(translated(LAST_OWNER))):
         staff_roles.revoke_role(owner, "owner", actor=owner, ctx=CTX)
     assert held(owner) == {"owner"}
     second = staff("owner")
@@ -246,7 +265,7 @@ def test_revoking_owner_also_removes_a_directly_granted_owner_permission() -> No
 
 def test_a_direct_only_owner_can_be_revoked_and_the_last_owner_rule_still_holds() -> None:
     bootstrap = UserFactory.create(staff=True, permissions=["core.platform_owner"])
-    with pytest.raises(staff_roles.RoleAssignmentError, match="last platform owner"):
+    with pytest.raises(staff_roles.RoleAssignmentError, match=re.escape(translated(LAST_OWNER))):
         staff_roles.revoke_role(bootstrap, "owner", actor=bootstrap, ctx=CTX)
     other = staff("owner")
     staff_roles.revoke_role(bootstrap, "owner", actor=other, ctx=CTX)
