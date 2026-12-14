@@ -97,13 +97,19 @@ from apps.events.tests.factories import (
     EventPageFactory,
     VendorEventPolicyFactory,
 )
-from apps.fitment.models import FitmentNodeProposal, ProductFitment, ProductFitmentState
+from apps.fitment.models import (
+    FitmentNodeProposal,
+    ProductFitment,
+    ProductFitmentState,
+    StagedFitment,
+)
 from apps.fitment.tests.factories import (
     FitmentCategoryFactory,
     FitmentNodeFactory,
     FitmentNodeProposalFactory,
     ProductFitmentFactory,
     ProductFitmentStateFactory,
+    StagedFitmentFactory,
 )
 from apps.ingest.models import (
     EnrichmentVersion,
@@ -274,6 +280,7 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
         product=ProductFactory.create(vendor=vendor)
     ),
     FitmentNodeProposal: lambda vendor: FitmentNodeProposalFactory.create(vendor=vendor),
+    StagedFitment: lambda vendor: StagedFitmentFactory.create(vendor=vendor),
     ProductFitmentState: lambda vendor: ProductFitmentStateFactory.create(
         product=ProductFactory.create(vendor=vendor)
     ),
@@ -1206,6 +1213,10 @@ ENDPOINTS: dict[str, Access] = {
         "Product list of the platform (CAT.11): Catalogue and moderation writes, the owner reads, "
         "Finance, Support and a vendor member get 404; rows come from for_actor."
     ),
+    "manager:platform:translation_queue": StaffOnly(
+        "Translation queue of the platform (I18N.4): Catalogue and moderation, Support and the "
+        "owner read, Finance and a vendor member get 404; rows come from for_actor."
+    ),
     "manager:platform:catalog_product": StaffOnly(
         "One product, preview and audited fields (CAT.11): same roles as the list.",
         kwargs={"public_id": "00000000-0000-0000-0000-000000000000"},
@@ -1470,6 +1481,11 @@ API_OPERATIONS: dict[str, Access] = {
     ),
     "GET /api/v1/catalog/products/{public_id}": VendorScoped(
         make=lambda vendor: ProductFactory.create(vendor=vendor)
+    ),
+    # AI.3
+    "GET /api/v1/catalog/search": NoVendorData(
+        "Public listing of published products of active vendors by taxonomy term: the same for "
+        "every key, vendor or platform, with no vendor identifier and no private field."
     ),
     # ING.12
     "POST /api/v1/import/products": NoVendorData(

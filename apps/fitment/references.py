@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 from django.db import models
 
-from .models import FitmentNode, FitmentNodeMerge, FitmentNodeProposal
+from .models import FitmentNode, FitmentNodeMerge, FitmentNodeProposal, StagedFitment
 
 
 @dataclass(frozen=True)
@@ -97,6 +97,8 @@ def register_builtin_references() -> None:
     register_proposal_reference()
     if ("fitment.garageprofile", "node") not in registered_fields():
         _register_garage_profiles()
+    if ("fitment.stagedfitment", "node") not in registered_fields():
+        register_node_reference(StagedFitment, "node")
 
 
 def _register_product_rows() -> None:

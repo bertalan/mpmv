@@ -6,6 +6,8 @@ the erasure holds no email and no name. While the erasure is pending (or the acc
 inactive) staff can neither make a new draft nor send a link. Needs human review: orders, GDPR.
 """
 
+import re
+
 import pytest
 from django.test import Client
 from django.urls import reverse
@@ -28,9 +30,17 @@ from apps.orders.tests.integration.test_staff_drafts import (
     sent_token,
     staff,
 )
+from tests.i18n import translated
 
 # Items in a cart need a consumer price (TAX.12, ORD.19 on main): operator, rates, tax profiles.
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("consumer_prices")]
+
+IN_PROGRESS = re.escape(
+    translated(
+        "The customer's account is closed or its erasure is in progress: no cart may be prepared "
+        "or sent for it."
+    )
+)
 
 
 def sent_draft(user: User | None) -> tuple[StaffDraft, str]:
@@ -153,7 +163,7 @@ def test_no_draft_is_made_while_the_erasure_is_pending() -> None:
     other_order = order_of(user, [(make_product(make_vendor()), 1)])
     gdpr.anonymise_customer(user, ctx=CTX)
 
-    with pytest.raises(staff_drafts.DraftRefused, match="erasure is in progress"):
+    with pytest.raises(staff_drafts.DraftRefused, match=IN_PROGRESS):
         staff_drafts.draft_from_order(other_order, actor=staff(), note=NOTE, ctx=CTX)
     assert not StaffDraft.objects.filter(source_order=other_order).exists()
 
@@ -164,7 +174,7 @@ def test_no_link_is_sent_while_the_erasure_is_pending() -> None:
     gdpr.anonymise_customer(user, ctx=CTX)
     mails = OutboxEmail.objects.filter(template_key=staff_drafts.LINK_EMAIL).count()
 
-    with pytest.raises(staff_drafts.DraftRefused, match="erasure is in progress"):
+    with pytest.raises(staff_drafts.DraftRefused, match=IN_PROGRESS):
         staff_drafts.send_link(draft, actor=staff(), note=NOTE, ctx=CTX)
     assert OutboxEmail.objects.filter(template_key=staff_drafts.LINK_EMAIL).count() == mails
     assert not StaffDraft.objects.get(pk=draft.pk).link_digest

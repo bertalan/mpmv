@@ -313,6 +313,17 @@ msgstr "%(title)s: quantità cambiata in %(quantity)s"
 msgid "%(unit_price)s each"
 msgstr "%(unit_price)s l'uno"
 
+#: apps/manager/templates/manager/_unpriced_notice.html
+msgid "%(vendor)s: %(counter)s product cannot be priced for consumers and cannot be bought online."
+msgid_plural ""
+"%(vendor)s: %(counter)s products cannot be priced for consumers and cannot be bought online."
+msgstr[0] ""
+"Per %(vendor)s: %(counter)s prodotto non ha un prezzo al consumatore e non può essere acquistato "
+"online."
+msgstr[1] ""
+"Per %(vendor)s: %(counter)s prodotti non hanno un prezzo al consumatore e non possono essere "
+"acquistati online."
+
 #: apps/vendors/templates/email/vendors/profile_changed/subject.txt
 msgid "%(vendor_name)s changed its storefront profile"
 msgstr "%(vendor_name)s ha modificato il proprio profilo vetrina"
@@ -546,7 +557,7 @@ msgid ""
 "A few sentences about the author, shown on the author's page. If you leave it empty, the page "
 "shows only the name."
 msgstr ""
-"Poche frasi sull'autore, mostrate nella sua pagina. Se lo lasci vuoto, la pagina mostra solo il "
+"Poche frasi sull'autore, mostrate nella sua pagina. Se lo lascia vuoto, la pagina mostra solo il "
 "nome."
 
 #: apps/catalog/models.py
@@ -561,8 +572,8 @@ msgid ""
 "A few words shown at the top of the blog, above the list of articles. If you leave it empty, the "
 "list starts right under the title."
 msgstr ""
-"Poche parole mostrate in cima al blog, sopra l'elenco degli articoli. Se lo lasci vuoto, l'elenco "
-"parte subito sotto il titolo."
+"Poche parole mostrate in cima al blog, sopra l'elenco degli articoli. Se lo lascia vuoto, l'elenco"
+" parte subito sotto il titolo."
 
 #: apps/events/models.py
 msgid ""
@@ -578,7 +589,7 @@ msgid ""
 "leave it empty, nothing is shown above."
 msgstr ""
 "Poche parole in piccolo sopra il titolo, per esempio 'La nostra gamma'. Al massimo 80 caratteri. "
-"Se lo lasci vuoto, sopra non appare nulla."
+"Se lo lascia vuoto, sopra non appare nulla."
 
 #: apps/vendors/models.py
 msgid ""
@@ -605,7 +616,7 @@ msgstr "Uno sconto fisso deve essere inferiore al prezzo di listino."
 
 #: apps/manager/event_forms.py
 msgid "A free event has no price: leave it empty."
-msgstr "Un evento gratuito non ha prezzo: lascia il campo vuoto."
+msgstr "Un evento gratuito non ha prezzo: lasci il campo vuoto."
 
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.html
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.txt
@@ -724,7 +735,7 @@ msgid ""
 "A PDF document, for example your return policy. It is stored in your own shop collection and no "
 "other shop can see it."
 msgstr ""
-"Un documento PDF, per esempio la tua politica di reso. Viene salvato nella raccolta del tuo "
+"Un documento PDF, per esempio la Sua politica di reso. Viene salvato nella raccolta del Suo "
 "negozio e nessun altro negozio può vederlo."
 
 #: apps/catalog/bundles.py
@@ -734,14 +745,14 @@ msgstr "Uno sconto percentuale non può superare 100."
 #: apps/vendors/models.py
 msgid ""
 "A phone number where we can reach you, with the country prefix, for example +39 06 1234 5678. "
-"Optional, up to 32 characters."
+"Required for every seller, up to 32 characters."
 msgstr ""
-"Un numero di telefono a cui possiamo chiamarti, con il prefisso internazionale, per esempio +39 06"
-" 1234 5678. Facoltativo, al massimo 32 caratteri."
+"Un numero di telefono a cui possiamo contattarla, con il prefisso internazionale, per esempio +39 "
+"06 1234 5678. Obbligatorio per ogni venditore, al massimo 32 caratteri."
 
 #: apps/cms/blocks.py
 msgid "A picture for the banner. If you leave it empty, the banner has no picture."
-msgstr "Un'immagine per il banner. Se la lasci vuota, il banner non ha immagine."
+msgstr "Un'immagine per il banner. Se la lascia vuota, il banner non ha immagine."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -750,20 +761,20 @@ msgid ""
 "the theme's own artwork."
 msgstr ""
 "Un'immagine per la scheda: la home la mostra dietro il titolo e la striscia del blog sopra. Se la "
-"lasci vuota, una scheda verso un articolo del blog usa l'immagine principale dell'articolo, e ogni"
-" altra scheda mostra la grafica del tema."
+"lascia vuota, una scheda verso un articolo del blog usa l'immagine principale dell'articolo, e "
+"ogni altra scheda mostra la grafica del tema."
 
 #: apps/cms/blocks.py
 msgid "A picture for the slide. If you leave it empty, the slide has no picture."
-msgstr "Un'immagine per la slide. Se la lasci vuota, la slide non ha immagine."
+msgstr "Un'immagine per la slide. Se la lascia vuota, la slide non ha immagine."
 
 #: apps/cms/blocks.py
 msgid ""
 "A picture shown before anyone plays the video. If you leave it empty, only the play button is "
 "shown."
 msgstr ""
-"Un'immagine mostrata prima che qualcuno avvii il video. Se la lasci vuota, appare solo il pulsante"
-" di avvio."
+"Un'immagine mostrata prima che qualcuno avvii il video. Se la lascia vuota, appare solo il "
+"pulsante di avvio."
 
 #: apps/manager/amendment_forms.py
 msgid "A platform error: no refund fee for the shop"
@@ -777,7 +788,7 @@ msgstr "Un proprietario della piattaforma si è assegnato un ruolo"
 msgid ""
 "A portrait of the author, shown on the author's page. If you leave it empty, no photo is shown."
 msgstr ""
-"Un ritratto dell'autore, mostrato nella sua pagina. Se lo lasci vuoto, non viene mostrata alcuna "
+"Un ritratto dell'autore, mostrato nella sua pagina. Se lo lascia vuoto, non viene mostrata alcuna "
 "foto."
 
 #: apps/orders/ui/views.py
@@ -888,20 +899,20 @@ msgid ""
 "A sentence or two about the launch, up to 400 characters. If you leave it empty, only the title "
 "and the clock are shown."
 msgstr ""
-"Una o due frasi sul lancio, fino a 400 caratteri. Se lo lasci vuoto, si vedono solo il titolo e il"
-" conto alla rovescia."
+"Una o due frasi sul lancio, fino a 400 caratteri. Se lo lascia vuoto, si vedono solo il titolo e "
+"il conto alla rovescia."
 
 #: apps/cms/blocks.py
 msgid ""
 "A sentence or two that says why to click, up to 400 characters. If you leave it empty, only the "
 "title and the button are shown."
 msgstr ""
-"Una o due frasi che spiegano perché cliccare, fino a 400 caratteri. Se lo lasci vuoto, si vedono "
+"Una o due frasi che spiegano perché cliccare, fino a 400 caratteri. Se lo lascia vuoto, si vedono "
 "solo il titolo e il pulsante."
 
 #: apps/manager/event_block_forms.py
 msgid "A sentence or two that says why to click. Leave it empty for none."
-msgstr "Una o due frasi che spiegano perché cliccare. Lascialo vuoto se non serve."
+msgstr "Una o due frasi che spiegano perché cliccare. Lo lasci vuoto se non serve."
 
 #: apps/orders/amendments.py
 msgid ""
@@ -976,27 +987,27 @@ msgid ""
 "A short line shown under the main picture, up to 250 characters. If you leave it empty, no caption"
 " is shown."
 msgstr ""
-"Una breve riga mostrata sotto l'immagine principale, fino a 250 caratteri. Se la lasci vuota, non "
-"viene mostrata alcuna didascalia."
+"Una breve riga mostrata sotto l'immagine principale, fino a 250 caratteri. Se la lascia vuota, non"
+" viene mostrata alcuna didascalia."
 
 #: apps/cms/blocks.py
 msgid ""
 "A short line shown under the picture, up to 250 characters. If you leave it empty, no caption is "
 "shown."
 msgstr ""
-"Una breve riga mostrata sotto l'immagine, fino a 250 caratteri. Se la lasci vuota, non viene "
+"Una breve riga mostrata sotto l'immagine, fino a 250 caratteri. Se la lascia vuota, non viene "
 "mostrata alcuna didascalia."
 
 #: apps/manager/event_block_forms.py
 msgid "A short line under the picture. Leave it empty for none."
-msgstr "Una riga breve sotto l'immagine. Lasciala vuota se non serve."
+msgstr "Una riga breve sotto l'immagine. La lasci vuota se non serve."
 
 #: apps/cms/blocks.py
 msgid ""
 "A short line under the title, up to 250 characters. If you leave it empty, the card uses the short"
 " text of what it points to, if any."
 msgstr ""
-"Una breve riga sotto il titolo, fino a 250 caratteri. Se la lasci vuota, la scheda usa il testo "
+"Una breve riga sotto il titolo, fino a 250 caratteri. Se la lascia vuota, la scheda usa il testo "
 "breve di ciò a cui rimanda, se c'è."
 
 #: apps/vendors/models.py
@@ -1064,7 +1075,8 @@ msgid ""
 "A short sign after the number, for example '+' or '%'. If you leave it empty, the number stands "
 "alone."
 msgstr ""
-"Un breve segno dopo il numero, per esempio '+' o '%'. Se lo lasci vuoto, il numero appare da solo."
+"Un breve segno dopo il numero, per esempio '+' o '%'. Se lo lascia vuoto, il numero appare da "
+"solo."
 
 #: apps/catalog/models.py
 msgid ""
@@ -1079,7 +1091,7 @@ msgid ""
 "A short teaser shown in the blog list, up to 300 characters. If you leave it empty, the list shows"
 " no teaser."
 msgstr ""
-"Un breve riassunto mostrato nell'elenco del blog, fino a 300 caratteri. Se lo lasci vuoto, "
+"Un breve riassunto mostrato nell'elenco del blog, fino a 300 caratteri. Se lo lascia vuoto, "
 "l'elenco non mostra alcun riassunto."
 
 #: apps/cms/forms_pages.py
@@ -1095,7 +1107,7 @@ msgid ""
 "A short text shown above the products of this category or tag. If you add none, the page starts "
 "with its products."
 msgstr ""
-"Un breve testo mostrato sopra i prodotti di questa categoria o etichetta. Se non ne aggiungi, la "
+"Un breve testo mostrato sopra i prodotti di questa categoria o etichetta. Se non ne aggiunge, la "
 "pagina parte direttamente dai prodotti."
 
 #: apps/manager/templates/manager/platform/ingest_sources.html
@@ -1127,43 +1139,43 @@ msgid ""
 "A title above the cards, for example 'You may also like'. If you leave it empty, the cards have no"
 " title."
 msgstr ""
-"Un titolo sopra le schede, per esempio 'Potrebbe piacerti anche'. Se lo lasci vuoto, le schede non"
-" hanno titolo."
+"Un titolo sopra le schede, per esempio 'Potrebbe piacerLe anche'. Se lo lascia vuoto, le schede "
+"non hanno titolo."
 
 #: apps/cms/blocks.py
 msgid ""
 "A title above the products, up to 120 characters. If you leave it empty, the title is the name of "
 "the chosen category, tag, brand or shop."
 msgstr ""
-"Un titolo sopra i prodotti, fino a 120 caratteri. Se lo lasci vuoto, il titolo è il nome della "
+"Un titolo sopra i prodotti, fino a 120 caratteri. Se lo lascia vuoto, il titolo è il nome della "
 "categoria, dell'etichetta, della marca o del negozio scelti."
 
 #: apps/manager/event_block_forms.py
 msgid "A title above the products. Leave it empty for none."
-msgstr "Un titolo sopra i prodotti. Lascialo vuoto se non serve."
+msgstr "Un titolo sopra i prodotti. Lo lasci vuoto se non serve."
 
 #: apps/manager/event_block_forms.py
 msgid "A title above the products. Leave it empty to use the name of your shop."
-msgstr "Un titolo sopra i prodotti. Lascialo vuoto per usare il nome del tuo negozio."
+msgstr "Un titolo sopra i prodotti. Lo lasci vuoto per usare il nome del Suo negozio."
 
 #: apps/cms/blocks.py
 msgid ""
 "A title above the questions, for example 'Questions and answers'. If you leave it empty, the "
 "questions have no title."
 msgstr ""
-"Un titolo sopra le domande, per esempio 'Domande e risposte'. Se lo lasci vuoto, le domande non "
+"Un titolo sopra le domande, per esempio 'Domande e risposte'. Se lo lascia vuoto, le domande non "
 "hanno titolo."
 
 #: apps/manager/event_block_forms.py
 msgid "A title above the questions. Leave it empty for none."
-msgstr "Un titolo sopra le domande. Lascialo vuoto se non serve."
+msgstr "Un titolo sopra le domande. Lo lasci vuoto se non serve."
 
 #: apps/cms/blocks.py
 msgid ""
 "A title above the strip, for example 'From the blog'. Up to 120 characters. If you leave it empty,"
 " the strip has no title."
 msgstr ""
-"Un titolo sopra la striscia, per esempio 'Dal blog'. Fino a 120 caratteri. Se lo lasci vuoto, la "
+"Un titolo sopra la striscia, per esempio 'Dal blog'. Fino a 120 caratteri. Se lo lascia vuoto, la "
 "striscia non ha titolo."
 
 #: apps/cms/blocks.py
@@ -1172,7 +1184,7 @@ msgid ""
 " it empty, no title is shown."
 msgstr ""
 "Un titolo mostrato sopra i prodotti, per esempio 'I nostri preferiti'. Fino a 120 caratteri. Se lo"
-" lasci vuoto, non viene mostrato nessun titolo."
+" lascia vuoto, non viene mostrato nessun titolo."
 
 #: apps/manager/config_views.py
 msgid "A vendor may be based in one of these countries"
@@ -1358,7 +1370,7 @@ msgstr "Aggiungi un livello"
 
 #: apps/cms/blocks.py
 msgid "Add a link, or choose a product or a category."
-msgstr "Aggiungi un link, oppure scegli un prodotto o una categoria."
+msgstr "Aggiunga un link, oppure scelga un prodotto o una categoria."
 
 #: apps/accounts/templates/accounts/levels/_banner.html
 msgid "Add a passkey"
@@ -1379,7 +1391,7 @@ msgstr "Aggiungi un link esterno"
 
 #: apps/accounts/mfa_views.py
 msgid "Add another factor before removing your last one."
-msgstr "Aggiungi un altro fattore prima di rimuovere l’ultimo."
+msgstr "Aggiunga un altro fattore prima di rimuovere l’ultimo."
 
 #: apps/accounts/templates/accounts/mfa/_passkey_register_form.html
 #: themes/ride/templates/accounts/mfa/_passkey_register_form.html
@@ -1392,20 +1404,20 @@ msgstr "Aggiungi almeno una riga."
 
 #: apps/manager/event_block_forms.py
 msgid "Add at least one question with its answer."
-msgstr "Aggiungi almeno una domanda con la sua risposta."
+msgstr "Aggiunga almeno una domanda con la sua risposta."
 
 #: apps/cms/blocks.py
 msgid "Add at least one question. They show as a list that opens one answer at a time."
-msgstr "Aggiungi almeno una domanda. Si vedono come un elenco che apre una risposta alla volta."
+msgstr "Aggiunga almeno una domanda. Si vedono come un elenco che apre una risposta alla volta."
 
 #: apps/cms/blocks.py
 msgid "Add at least one section. Each has a title and a text that opens on click."
-msgstr "Aggiungi almeno una sezione. Ognuna ha un titolo e un testo che si apre con un clic."
+msgstr "Aggiunga almeno una sezione. Ognuna ha un titolo e un testo che si apre con un clic."
 
 #: apps/cms/blocks.py
 msgid "Add cards of the same kind: blog posts or pages, vendors, products or testimonials."
 msgstr ""
-"Aggiungi schede dello stesso tipo: articoli del blog o pagine, venditori, prodotti o "
+"Aggiunga schede dello stesso tipo: articoli del blog o pagine, venditori, prodotti o "
 "testimonianze."
 
 #: apps/manager/fitment_shop_views.py
@@ -1665,7 +1677,7 @@ msgstr ""
 
 #: apps/manager/event_block_forms.py
 msgid "An address starting with https://. Fill in this or one of your events."
-msgstr "Un indirizzo che inizia con https://. Compila questo oppure scegli uno dei tuoi eventi."
+msgstr "Un indirizzo che inizia con https://. Compili questo oppure scelga uno dei Suoi eventi."
 
 #: apps/orders/amendment_engine.py
 msgid ""
@@ -1724,14 +1736,14 @@ msgid ""
 "allowed. Optional."
 msgstr ""
 "Un'introduzione mostrata nella pagina della categoria, per esempio cosa si trova al suo interno. "
-"Puoi usare una formattazione semplice. Facoltativo."
+"Può usare una formattazione semplice. Facoltativo."
 
 #: apps/catalog/taxonomy.py
 msgid ""
 "An introduction shown on the page of this category or tag. Basic formatting is allowed. Optional."
 msgstr ""
-"Un'introduzione mostrata nella pagina di questa categoria o etichetta. Puoi usare una "
-"formattazione semplice. Facoltativo."
+"Un'introduzione mostrata nella pagina di questa categoria o etichetta. Può usare una formattazione"
+" semplice. Facoltativo."
 
 #: apps/orders/amendment_notices.py
 msgid "an item"
@@ -1918,7 +1930,7 @@ msgstr "Articoli"
 #: apps/cms/models.py
 msgid "Articles or pages to suggest under the products. If you add none, nothing is suggested."
 msgstr ""
-"Articoli o pagine da suggerire sotto i prodotti. Se non ne aggiungi, non viene suggerito nulla."
+"Articoli o pagine da suggerire sotto i prodotti. Se non ne aggiunge, non viene suggerito nulla."
 
 #: apps/orders/templates/email/orders/rest_cancelled/body.html
 #: apps/orders/templates/email/orders/rest_cancelled/body.txt
@@ -1987,6 +1999,11 @@ msgstr "Tentativi"
 #: apps/events/templates/events/event_page.html apps/manager/event_forms.py
 msgid "Attendance"
 msgstr "Partecipazione"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Attention: no import ran on this day."
+msgstr "Attenzione: in questo giorno non è stata eseguita alcuna importazione."
 
 #: apps/manager/country_names.py
 msgid "Austria"
@@ -2645,7 +2662,7 @@ msgid ""
 "changed again."
 msgstr ""
 "Modifiche fatte dai titolari ai testi, alle condizioni e al logo del loro negozio. Sono visibili "
-"subito; annullane una indicando un motivo e i titolari ne saranno informati. Una modifica si può "
+"subito; ne annulli una indicando un motivo e i titolari ne saranno informati. Una modifica si può "
 "annullare solo finché il testo non è cambiato di nuovo."
 
 #: apps/events/templates/email/events/event_changes_requested/subject.txt
@@ -2684,12 +2701,13 @@ msgstr ""
 "e paghi."
 
 #: apps/catalog/templates/catalog/includes/product_card.html
+#: themes/base/templates/components/badge.html
 msgid "Check the fit"
 msgstr "Controlla la compatibilità"
 
 #: apps/manager/event_forms.py
 msgid "Check the rule."
-msgstr "Controlla la regola."
+msgstr "Controlli la regola."
 
 #: apps/manager/templates/manager/platform/ingest_source_new.html
 msgid "Check the sample"
@@ -2742,15 +2760,15 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "Choose a day from 1 to 31, or the last day."
-msgstr "Scegli un giorno da 1 a 31, oppure l'ultimo giorno."
+msgstr "Scelga un giorno da 1 a 31, oppure l'ultimo giorno."
 
 #: apps/cms/blocks.py
 msgid ""
 "Choose a file from the media library, or upload a new one. Its type and size are shown next to the"
 " link by themselves."
 msgstr ""
-"Scegli un file dalla libreria multimediale oppure caricane uno nuovo. Tipo e dimensione compaiono "
-"da soli accanto al link."
+"Scelga un file dalla libreria multimediale oppure ne carichi uno nuovo. Tipo e dimensione "
+"compaiono da soli accanto al link."
 
 #: apps/manager/event_image_form.py
 msgid "Choose a licence"
@@ -2769,7 +2787,7 @@ msgstr "Scegli una nuova password"
 #: apps/cms/blocks.py
 msgid "Choose a page of this site to link to. Fill in this or the web address below, not both."
 msgstr ""
-"Scegli una pagina di questo sito a cui rimandare. Compila questo campo oppure l'indirizzo web qui "
+"Scelga una pagina di questo sito a cui rimandare. Compili questo campo oppure l'indirizzo web qui "
 "sotto, non entrambi."
 
 #: apps/vendors/forms.py
@@ -2786,7 +2804,7 @@ msgstr ""
 
 #: apps/cms/blocks.py
 msgid "Choose a product or a category, not both."
-msgstr "Scegli un prodotto o una categoria, non entrambi."
+msgstr "Scelga un prodotto o una categoria, non entrambi."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -2810,7 +2828,7 @@ msgstr "Scelga un sito da passare a questa palette quando salva."
 
 #: apps/manager/event_forms.py
 msgid "Choose a time zone such as Europe/Rome."
-msgstr "Scegli un fuso orario, per esempio Europe/Rome."
+msgstr "Scelga un fuso orario, per esempio Europe/Rome."
 
 #: apps/fitment/templates/fitment/garage_choose.html
 #: themes/base/templates/components/garage_menu.html
@@ -2831,7 +2849,7 @@ msgstr "Scegli un venditore"
 
 #: apps/manager/termination_views.py
 msgid "Choose a vendor that is active or suspended."
-msgstr "Scegli un venditore attivo o sospeso."
+msgstr "Scelga un venditore attivo o sospeso."
 
 #: apps/catalog/templates/catalog/product.html themes/ride/templates/catalog/product.html
 msgid "Choose a version"
@@ -2839,11 +2857,11 @@ msgstr "Scegli una versione"
 
 #: apps/manager/event_block_forms.py
 msgid "Choose an event or give a web address, not both."
-msgstr "Scegli un evento oppure indica un indirizzo web, non entrambi."
+msgstr "Scelga un evento oppure indichi un indirizzo web, non entrambi."
 
 #: apps/manager/event_block_forms.py
 msgid "Choose an event or give a web address."
-msgstr "Scegli un evento oppure indica un indirizzo web."
+msgstr "Scelga un evento oppure indichi un indirizzo web."
 
 #: apps/manager/event_block_forms.py
 msgid "Choose an image"
@@ -2855,11 +2873,11 @@ msgstr "Scelga un altro negozio"
 
 #: apps/manager/amendment_forms.py
 msgid "Choose at least one change."
-msgstr "Scegli almeno una modifica."
+msgstr "Scelga almeno una modifica."
 
 #: apps/manager/event_block_forms.py
 msgid "Choose at least one image."
-msgstr "Scegli almeno un'immagine."
+msgstr "Scelga almeno un'immagine."
 
 #: apps/compliance/views.py
 msgid "Choose at least one part of the order to withdraw from."
@@ -2867,11 +2885,11 @@ msgstr "Scegli almeno una parte dell'ordine da cui recedere."
 
 #: apps/manager/event_forms.py
 msgid "Choose at least one weekday."
-msgstr "Scegli almeno un giorno della settimana."
+msgstr "Scelga almeno un giorno della settimana."
 
 #: apps/manager/event_block_forms.py
 msgid "Choose at most 12 products."
-msgstr "Scegli al massimo 12 prodotti."
+msgstr "Scelga al massimo 12 prodotti."
 
 #: apps/seo/templates/seo/consent/banner.html themes/ride/templates/seo/consent/banner.html
 msgid "Choose categories"
@@ -2887,11 +2905,11 @@ msgstr "Scelga prodotti esistenti."
 
 #: apps/manager/event_forms.py
 msgid "Choose how the event repeats."
-msgstr "Scegli come si ripete l'evento."
+msgstr "Scelga come si ripete l'evento."
 
 #: apps/manager/event_forms.py
 msgid "Choose how the event repeats. The fields below belong to the choice."
-msgstr "Scegli come si ripete l'evento. I campi qui sotto dipendono dalla scelta."
+msgstr "Scelga come si ripete l'evento. I campi qui sotto dipendono dalla scelta."
 
 #: apps/accounts/templates/accounts/mfa/setup.html themes/ride/templates/accounts/mfa/setup.html
 msgid "Choose how you will confirm it is you after your password."
@@ -2948,7 +2966,7 @@ msgstr "Scelga solo i Suoi prodotti."
 #: apps/cms/blocks.py
 msgid "Choose the category or tag the card leads to. A card to a hidden one is left out."
 msgstr ""
-"Scegli la categoria o l'etichetta a cui porta la scheda. Una scheda verso una non visibile viene "
+"Scelga la categoria o l'etichetta a cui porta la scheda. Una scheda verso una non visibile viene "
 "omessa."
 
 #: apps/manager/fitment_shop_forms.py
@@ -2957,16 +2975,16 @@ msgstr "Scelga l'articolo a cui si riferisce questa riga."
 
 #: apps/manager/fitment_views.py
 msgid "Choose the node to merge into."
-msgstr "Scegli il nodo in cui unire."
+msgstr "Scelga il nodo in cui unire."
 
 #: apps/cms/models.py
 msgid "Choose the page of this site the menu entry leads to. Required."
-msgstr "Scegli la pagina di questo sito a cui porta la voce del menu. Obbligatorio."
+msgstr "Scelga la pagina di questo sito a cui porta la voce del menu. Obbligatorio."
 
 #: apps/cms/blocks.py
 msgid "Choose the page the card leads to. If the page is not live, the card is left out."
 msgstr ""
-"Scegli la pagina a cui porta la scheda. Se la pagina non è pubblicata, la scheda viene omessa."
+"Scelga la pagina a cui porta la scheda. Se la pagina non è pubblicata, la scheda viene omessa."
 
 #: apps/events/templates/events/admin/map_picker_panel.html
 msgid "Choose the place that matches the address, then adjust the point on the map if needed."
@@ -2976,7 +2994,7 @@ msgstr ""
 #: apps/cms/blocks.py
 msgid "Choose the product the card leads to. A card to a product that is not on sale is left out."
 msgstr ""
-"Scegli il prodotto a cui porta la scheda. Una scheda verso un prodotto non in vendita viene "
+"Scelga il prodotto a cui porta la scheda. Una scheda verso un prodotto non in vendita viene "
 "omessa."
 
 #: apps/manager/forms.py
@@ -2999,7 +3017,7 @@ msgstr ""
 #: apps/cms/blocks.py
 msgid "Choose the shop the card leads to. A card to a shop that is not open is left out."
 msgstr ""
-"Scegli il negozio a cui porta la scheda. Una scheda verso un negozio non aperto viene omessa."
+"Scelga il negozio a cui porta la scheda. Una scheda verso un negozio non aperto viene omessa."
 
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid ""
@@ -3028,7 +3046,7 @@ msgstr ""
 
 #: apps/cms/blocks.py
 msgid "Choose where the products come from: one category, tag, brand or shop."
-msgstr "Scegli da dove vengono i prodotti: una categoria, un'etichetta, una marca o un negozio."
+msgstr "Scelga da dove vengono i prodotti: una categoria, un'etichetta, una marca o un negozio."
 
 #: apps/orders/amendments.py
 msgid ""
@@ -3277,7 +3295,7 @@ msgstr "Conferma con la mia passkey"
 
 #: apps/manager/amendment_views.py apps/manager/templates/manager/amendment_passkey.html
 msgid "Confirm with your passkey"
-msgstr "Conferma con la tua passkey"
+msgstr "Conferma con la Sua passkey"
 
 #: apps/accounts/templates/accounts/levels/prompt.html
 #: themes/ride/templates/accounts/levels/prompt.html
@@ -3687,7 +3705,7 @@ msgstr "immagine di condivisione predefinita"
 
 #: apps/cms/models.py
 msgid "Defaults to 'Apply now'."
-msgstr "Se lo lasci vuoto, il pulsante dice 'Candidati ora'."
+msgstr "Se lo lascia vuoto, il pulsante dice 'Candidati ora'."
 
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
@@ -3764,55 +3782,55 @@ msgid ""
 "Describe the cover picture in a few words, for people who cannot see it. Required when you pick a "
 "cover picture."
 msgstr ""
-"Descrivi l'immagine di copertina in poche parole, per chi non può vederla. Obbligatorio se scegli "
-"un'immagine di copertina."
+"Descriva l'immagine di copertina in poche parole, per chi non può vederla. Obbligatorio se sceglie"
+" un'immagine di copertina."
 
 #: apps/manager/termination_views.py
 msgid "Describe the facts relied on."
-msgstr "Descrivi i fatti su cui si basa la decisione."
+msgstr "Descriva i fatti su cui si basa la decisione."
 
 #: apps/manager/event_block_forms.py
 msgid "Describe the image."
-msgstr "Descrivi l'immagine."
+msgstr "Descriva l'immagine."
 
 #: apps/cms/models.py
 msgid ""
 "Describe the main picture in a few words, for people who cannot see it. Example: 'Fresh bread on a"
 " cloth'. Required when you choose a picture."
 msgstr ""
-"Descrivi l'immagine principale in poche parole, per chi non può vederla. Esempio: 'Pane fresco su "
-"un canovaccio'. Obbligatorio quando scegli un'immagine."
+"Descriva l'immagine principale in poche parole, per chi non può vederla. Esempio: 'Pane fresco su "
+"un canovaccio'. Obbligatorio quando sceglie un'immagine."
 
 #: apps/cms/models.py
 msgid ""
 "Describe the main picture in a few words, for people who cannot see it. Example: 'Our workshop in "
 "spring'. Required when you choose a picture."
 msgstr ""
-"Descrivi l'immagine principale in poche parole, per chi non può vederla. Esempio: 'Il nostro "
-"laboratorio in primavera'. Obbligatorio quando scegli un'immagine."
+"Descriva l'immagine principale in poche parole, per chi non può vederla. Esempio: 'Il nostro "
+"laboratorio in primavera'. Obbligatorio quando sceglie un'immagine."
 
 #: apps/cms/models.py
 msgid ""
 "Describe the photo in a few words, for people who cannot see it. Example: 'Maria Rossi smiling in "
 "her workshop'. Required when you choose a photo."
 msgstr ""
-"Descrivi la foto in poche parole, per chi non può vederla. Esempio: 'Maria Rossi sorride nel suo "
-"laboratorio'. Obbligatorio quando scegli una foto."
+"Descriva la foto in poche parole, per chi non può vederla. Esempio: 'Maria Rossi sorride nel suo "
+"laboratorio'. Obbligatorio quando sceglie una foto."
 
 #: apps/cms/blocks.py
 msgid ""
 "Describe the picture in a few words, for people who cannot see it. Example: 'Potter shaping a "
 "bowl'. Required when you choose a picture."
 msgstr ""
-"Descrivi l'immagine in poche parole, per chi non può vederla. Esempio: 'Ceramista che modella una "
-"ciotola'. Obbligatorio quando scegli un'immagine."
+"Descriva l'immagine in poche parole, per chi non può vederla. Esempio: 'Ceramista che modella una "
+"ciotola'. Obbligatorio quando sceglie un'immagine."
 
 #: apps/cms/blocks.py
 msgid ""
 "Describe the picture in a few words, for people who cannot see it. Example: 'Red ceramic mug on a "
 "wooden table'. Required: the picture cannot be saved without it."
 msgstr ""
-"Descrivi l'immagine in poche parole, per chi non può vederla. Esempio: 'Tazza di ceramica rossa su"
+"Descriva l'immagine in poche parole, per chi non può vederla. Esempio: 'Tazza di ceramica rossa su"
 " un tavolo di legno'. Obbligatorio: senza non si può salvare l'immagine."
 
 #: apps/cms/blocks.py
@@ -3820,13 +3838,13 @@ msgid ""
 "Describe the picture in a few words, for people who cannot see it. Required when you choose a "
 "picture."
 msgstr ""
-"Descrivi l'immagine in poche parole, per chi non può vederla. Obbligatorio quando scegli "
+"Descriva l'immagine in poche parole, per chi non può vederla. Obbligatorio quando sceglie "
 "un'immagine."
 
 #: apps/manager/event_block_forms.py
 msgid "Describe the picture in a few words, for people who cannot see it. Required with a picture."
 msgstr ""
-"Descrivi l'immagine in poche parole, per chi non può vederla. Obbligatorio se scegli un'immagine."
+"Descriva l'immagine in poche parole, per chi non può vederla. Obbligatorio se sceglie un'immagine."
 
 #: apps/catalog/models.py
 msgid ""
@@ -3854,7 +3872,7 @@ msgstr "Dati"
 
 #: apps/manager/ingest_views.py
 msgid "Detect it"
-msgstr "Rilevalo"
+msgstr "Lo rilevi"
 
 #: apps/seo/site_links.py
 msgid "Developer and system"
@@ -4142,7 +4160,7 @@ msgstr "Effetti del recesso"
 
 #: apps/manager/amendment_forms.py
 msgid "Either remove the line or change its quantity, not both."
-msgstr "Rimuovi la riga oppure cambia la quantità, non entrambe."
+msgstr "Rimuova la riga oppure cambi la quantità, non entrambe."
 
 #: apps/accounts/password_reset_forms.py apps/manager/amendment_forms.py
 #: apps/manager/templates/manager/login.html
@@ -4230,11 +4248,11 @@ msgstr "Inserisca il nome di un fuso orario, per esempio Europe/Rome."
 
 #: apps/manager/forms.py
 msgid "Enter a valid carrier name."
-msgstr "Inserisci un nome di corriere valido."
+msgstr "Inserisca un nome di corriere valido."
 
 #: apps/manager/media.py
 msgid "Enter a valid web address starting with https://"
-msgstr "Inserisci un indirizzo web valido che inizi con https://"
+msgstr "Inserisca un indirizzo web valido che inizi con https://"
 
 #: apps/orders/ui/views.py
 msgid "Enter a whole number as the quantity."
@@ -4242,7 +4260,7 @@ msgstr "Inserisci un numero intero come quantità."
 
 #: apps/manager/amendment_forms.py
 msgid "Enter the corrected address."
-msgstr "Inserisci l'indirizzo corretto."
+msgstr "Inserisca l'indirizzo corretto."
 
 #: apps/orders/ui/present.py
 msgid "Enter the delivery address to see shipping and VAT."
@@ -4258,7 +4276,7 @@ msgstr ""
 
 #: apps/manager/forms.py
 msgid "Enter the tracking number: letters, digits, spaces and . / _ - only."
-msgstr "Inserisci il numero di tracciamento: solo lettere, cifre, spazi e . / _ -"
+msgstr "Inserisca il numero di tracciamento: solo lettere, cifre, spazi e . / _ -"
 
 #: apps/orders/ui/forms.py
 msgid "Enter this when you buy for a business, or untick the box."
@@ -4425,7 +4443,7 @@ msgid ""
 "keys and links sent by email are not affected: revoke them separately."
 msgstr ""
 "Ogni utente, staff e venditori compresi, viene disconnesso ovunque. Resta solo questa sessione. Le"
-" chiavi API e i link inviati per email non cambiano: revocali a parte."
+" chiavi API e i link inviati per email non cambiano: li revochi a parte."
 
 #: apps/events/templates/events/admin/policies.html
 msgid "Every vendor follows the default threshold."
@@ -4515,7 +4533,7 @@ msgid ""
 msgstr ""
 "Dettagli in più da registrare per ogni categoria o etichetta, scritti come elenco, per esempio "
 "[{\"code\": \"model_year\", \"kind\": \"number\", \"required\": false, \"label\": \"Anno del "
-"modello\"}]. Lascialo vuoto se non servono. Il tipo è uno tra: text, number, boolean."
+"modello\"}]. Lo lasci vuoto se non servono. Il tipo è uno tra: text, number, boolean."
 
 #: apps/manager/templates/manager/platform/termination_detail.html
 #: apps/manager/templates/manager/shop/statements.html
@@ -4699,6 +4717,10 @@ msgstr "Adatto a tutto."
 msgid "Fix"
 msgstr "Correzione"
 
+#: apps/manager/templates/manager/_unpriced_notice.html
+msgid "Fix this"
+msgstr "Risolva"
+
 #: apps/catalog/bundles.py
 msgid "Fixed amount"
 msgstr "Importo fisso"
@@ -4764,7 +4786,7 @@ msgstr "Hai dimenticato la password?"
 
 #: apps/accounts/templates/accounts/admin/login.html
 msgid "Forgotten your login credentials?"
-msgstr "Hai dimenticato le credenziali di accesso?"
+msgstr "Ha dimenticato le credenziali di accesso?"
 
 #: themes/base/templates/403_csrf.html
 msgid "Form expired"
@@ -4895,7 +4917,7 @@ msgstr "Acquista i biglietti"
 
 #: apps/manager/event_fields.py
 msgid "Give a number from -%(limit)d to %(limit)d, for example 45.464200."
-msgstr "Indica un numero da -%(limit)d a %(limit)d, per esempio 45.464200."
+msgstr "Indichi un numero da -%(limit)d a %(limit)d, per esempio 45.464200."
 
 #: apps/manager/templates/manager/platform/staff_roles.html
 msgid "Give a role"
@@ -4903,19 +4925,19 @@ msgstr "Assegna un ruolo"
 
 #: apps/manager/event_forms.py
 msgid "Give both coordinates, or neither."
-msgstr "Indica entrambe le coordinate, oppure nessuna."
+msgstr "Indichi entrambe le coordinate, oppure nessuna."
 
 #: apps/manager/fitment_forms.py
 msgid "Give both the label and the plural label."
-msgstr "Indica sia l'etichetta sia l'etichetta al plurale."
+msgstr "Indichi sia l'etichetta sia l'etichetta al plurale."
 
 #: apps/manager/templates/manager/platform/fitment_scheme.html
 msgid "Give each level a position number. A level that has nodes cannot move."
-msgstr "Dai a ogni livello un numero di posizione. Un livello che ha nodi non può spostarsi."
+msgstr "Dia a ogni livello un numero di posizione. Un livello che ha nodi non può spostarsi."
 
 #: apps/manager/event_forms.py
 msgid "Give how many times the event takes place."
-msgstr "Indica quante volte si svolge l'evento."
+msgstr "Indichi quante volte si svolge l'evento."
 
 #: apps/manager/templates/manager/platform/terminations.html
 msgid "Give notice and tell the vendor"
@@ -4927,11 +4949,11 @@ msgstr "Dai il preavviso di cessazione"
 
 #: apps/manager/event_forms.py
 msgid "Give the last day."
-msgstr "Indica l'ultimo giorno."
+msgstr "Indichi l'ultimo giorno."
 
 #: apps/manager/termination_views.py
 msgid "Give the legal ground or the term of the terms."
-msgstr "Indica la base giuridica o la clausola dei termini."
+msgstr "Indichi la base giuridica o la clausola dei termini."
 
 #: apps/events/services.py
 msgid "Give the reason for hiding the event."
@@ -4951,7 +4973,7 @@ msgstr "Assegna il ruolo"
 
 #: apps/cms/models.py
 msgid "Give the screen or page type: letters, digits and . : _ - only."
-msgstr "Indica la schermata o il tipo di pagina: solo lettere, cifre e . : _ -"
+msgstr "Indichi la schermata o il tipo di pagina: solo lettere, cifre e . : _ -"
 
 #: themes/ride/templates/components/hero_slider.html themes/ride/templates/components/strip.html
 msgid "Go to slide %(count)s of %(total)s"
@@ -5214,8 +5236,8 @@ msgid ""
 "How and when you ship. Customers see it in the 'Shipping' section of your shop page. Leave it "
 "empty and the section is not shown. Up to about 5,000 characters including formatting."
 msgstr ""
-"Come e quando spedisci. I clienti la vedono nella sezione ‘Spedizione’ della pagina del tuo "
-"negozio. Se la lasci vuota, la sezione non viene mostrata. Fino a circa 5.000 caratteri, "
+"Come e quando spedisce. I clienti la vedono nella sezione ‘Spedizione’ della pagina del Suo "
+"negozio. Se la lascia vuota, la sezione non viene mostrata. Fino a circa 5.000 caratteri, "
 "formattazione compresa."
 
 #: apps/manager/templates/manager/shop/return_policy.html
@@ -5362,14 +5384,14 @@ msgstr "Quanti articoli erano nuovi."
 
 #: apps/manager/event_block_forms.py
 msgid "How many of your newest products to show."
-msgstr "Quanti dei tuoi prodotti più recenti mostrare."
+msgstr "Quanti dei Suoi prodotti più recenti mostrare."
 
 #: apps/cms/blocks.py
 msgid ""
 "How many products to show, from 1 up to the maximum allowed. If you leave it empty, the default "
 "number is used."
 msgstr ""
-"Quanti prodotti mostrare, da 1 fino al massimo consentito. Se lo lasci vuoto, si usa il numero "
+"Quanti prodotti mostrare, da 1 fino al massimo consentito. Se lo lascia vuoto, si usa il numero "
 "predefinito."
 
 #: apps/ingest/models.py
@@ -5449,7 +5471,7 @@ msgid ""
 "How the price reads to visitors, for example 'No monthly fee'. If you leave it empty, no price is "
 "shown."
 msgstr ""
-"Come viene scritto il prezzo per i visitatori, per esempio 'Nessun canone mensile'. Se lo lasci "
+"Come viene scritto il prezzo per i visitatori, per esempio 'Nessun canone mensile'. Se lo lascia "
 "vuoto, non viene mostrato alcun prezzo."
 
 #: apps/shipping/models.py
@@ -5475,7 +5497,7 @@ msgid ""
 "because you trust the shop. Required."
 msgstr ""
 "Come vengono controllati gli eventi di questo negozio prima di andare online: con la regola "
-"abituale, sempre, oppure mai perché ti fidi del negozio. Obbligatorio."
+"abituale, sempre, oppure mai perché si fida del negozio. Obbligatorio."
 
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
@@ -5773,7 +5795,7 @@ msgid ""
 "this switch cannot be turned on here."
 msgstr ""
 "Il server impone la non indicizzazione (MPMV_FORCE_NOINDEX o modalità demo). Ogni pagina è noindex"
-" e qui non puoi attivare questo interruttore."
+" e qui non può attivare questo interruttore."
 
 #: apps/orders/templates/orders/_cart_body.html apps/tax/prices.py
 #: themes/ride/templates/orders/_cart_body.html
@@ -5830,7 +5852,7 @@ msgstr "Codice non valido. Controlla l’ora del tuo dispositivo e riprova."
 
 #: apps/accounts/mfa_views.py
 msgid "Invalid code. Try again."
-msgstr "Codice non valido. Riprova."
+msgstr "Codice non valido. Riprovi."
 
 #: apps/manager/templates/manager/shop/order.html
 msgid "Invoice"
@@ -5979,7 +6001,7 @@ msgstr "Tieni il resto"
 
 #: apps/manager/event_forms.py
 msgid "Keep the rule already saved: %(rule)s"
-msgstr "Mantieni la regola già salvata: %(rule)s"
+msgstr "Mantenga la regola già salvata: %(rule)s"
 
 #: apps/compliance/templates/compliance/withdrawal_done.html
 msgid "Keep this page's reference as proof; the confirmation email could not be queued."
@@ -6006,7 +6028,7 @@ msgstr "Etichetta"
 #: apps/events/templates/events/admin/review.html apps/manager/event_forms.py
 #: apps/manager/fitment_forms.py apps/manager/templates/manager/platform/fitment_node.html
 #: apps/manager/templates/manager/platform/product.html
-#: apps/manager/templates/manager/shop/events.html
+#: apps/manager/templates/manager/shop/events.html apps/manager/translation_queue_views.py
 #: themes/base/templates/components/language_switcher.html
 #: themes/ride/templates/components/language_switcher.html
 msgid "Language"
@@ -6121,11 +6143,11 @@ msgstr "Lasci vuoto per il livello più alto."
 
 #: apps/cms/models.py
 msgid "Leave empty to show the profile in every language."
-msgstr "Lascia vuoto per mostrare il profilo in ogni lingua."
+msgstr "Lasci vuoto per mostrare il profilo in ogni lingua."
 
 #: apps/manager/amendment_forms.py
 msgid "Leave it as it is to keep the current method."
-msgstr "Lascialo com'è per mantenere il metodo attuale."
+msgstr "Lo lasci com'è per mantenere il metodo attuale."
 
 #: apps/shipping/models.py
 msgid ""
@@ -6153,7 +6175,7 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "Leave it empty if you do not want to show a price."
-msgstr "Lascia vuoto se non vuoi mostrare un prezzo."
+msgstr "Lasci vuoto se non vuole mostrare un prezzo."
 
 #: apps/compliance/forms.py
 msgid "Leave on the first choice unless one of these applies: it allows a shorter notice."
@@ -6161,7 +6183,7 @@ msgstr "Lascia la prima scelta, salvo che valga una di queste: consente un preav
 
 #: apps/manager/event_block_forms.py
 msgid "Leave the slot empty to skip it."
-msgstr "Lascia vuota la casella per saltarla."
+msgstr "Lasci vuota la casella per saltarla."
 
 #: apps/manager/templates/manager/platform/order_draft.html
 msgid "Left out of the cart"
@@ -6275,7 +6297,7 @@ msgstr "collega la guida per i venditori"
 
 #: apps/manager/event_block_forms.py
 msgid "Link to one of your own events instead of a web address."
-msgstr "Collega uno dei tuoi eventi al posto di un indirizzo web."
+msgstr "Colleghi uno dei Suoi eventi al posto di un indirizzo web."
 
 #: apps/manager/event_block_forms.py
 msgid "Link to the full listing"
@@ -7009,6 +7031,10 @@ msgstr "nessuna registrazione di passkey in corso"
 msgid "No place found for this address. Place the point on the map or type it."
 msgstr "Nessun luogo trovato per questo indirizzo. Collochi il punto sulla mappa o lo digiti."
 
+#: apps/manager/views.py
+msgid "No platform operator is in force."
+msgstr "Non c'è un gestore della piattaforma in vigore."
+
 #: apps/manager/templates/manager/platform/order_drafts.html
 msgid "No prepared cart is waiting."
 msgstr "Nessun carrello preparato è in attesa."
@@ -7080,6 +7106,10 @@ msgstr "Nessuna soglia differisce dalla versione in vigore."
 #: apps/manager/config_views.py
 msgid "No VAT on commissions and fees"
 msgstr "Nessuna IVA su commissioni e competenze"
+
+#: apps/manager/views.py
+msgid "No VAT rate is set for this category."
+msgstr "Per questa categoria non è impostata alcuna aliquota IVA."
 
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
@@ -7278,7 +7308,7 @@ msgstr "Nessuna modifica: non è stata salvata nessuna nuova versione."
 
 #: apps/manager/views.py
 msgid "Nothing changed: this text is still a draft. Edit it to publish it."
-msgstr "Nessuna modifica: questo testo è ancora una bozza. Modificalo per pubblicarlo."
+msgstr "Nessuna modifica: questo testo è ancora una bozza. Lo modifichi per pubblicarlo."
 
 #: apps/catalog/templates/catalog/search.html themes/ride/templates/catalog/search.html
 msgid "Nothing found"
@@ -7421,13 +7451,13 @@ msgid ""
 "the server floor is lifted: re-check it when moving from STAGE to LIVE."
 msgstr ""
 "Disattivato mantiene ogni pagina noindex (meta tag, intestazione X-Robots-Tag e robots.txt). Un "
-"sito nuovo parte disattivato. Attivalo solo quando il negozio è aperto al pubblico. Un valore "
+"sito nuovo parte disattivato. Lo attivi solo quando il negozio è aperto al pubblico. Un valore "
 "salvato ha effetto non appena il server toglie il blocco: ricontrollalo quando passi da STAGE a "
 "LIVE."
 
 #: apps/manager/templates/manager/platform/fitment_node.html
 msgid "Offer it again"
-msgstr "Offrilo di nuovo"
+msgstr "Lo offra di nuovo"
 
 #: apps/core/models.py
 msgid ""
@@ -7492,7 +7522,7 @@ msgstr ""
 
 #: apps/manager/event_block_forms.py
 msgid "One of your events"
-msgstr "Uno dei tuoi eventi"
+msgstr "Uno dei Suoi eventi"
 
 #: apps/manager/event_forms.py
 msgid "One or two sentences that tell what the event is, up to 300 characters. Required."
@@ -7520,7 +7550,7 @@ msgid ""
 "One or two sentences under the title, up to 250 characters. If you leave it empty, nothing is "
 "shown below."
 msgstr ""
-"Una o due frasi sotto il titolo, al massimo 250 caratteri. Se lo lasci vuoto, sotto non appare "
+"Una o due frasi sotto il titolo, al massimo 250 caratteri. Se lo lascia vuoto, sotto non appare "
 "nulla."
 
 #: apps/cms/blocks.py
@@ -7528,11 +7558,11 @@ msgid ""
 "One or two sentences under the title, up to 400 characters. If you leave it empty, only the title "
 "is shown."
 msgstr ""
-"Una o due frasi sotto il titolo, fino a 400 caratteri. Se le lasci vuote, si vede solo il titolo."
+"Una o due frasi sotto il titolo, fino a 400 caratteri. Se le lascia vuote, si vede solo il titolo."
 
 #: apps/cms/blocks.py
 msgid "One or two sentences under the title. If you leave it empty, only the title."
-msgstr "Una o due frasi sotto il titolo. Se la lasci vuota, c'è solo il titolo."
+msgstr "Una o due frasi sotto il titolo. Se la lascia vuota, c'è solo il titolo."
 
 #: apps/orders/simulator_views.py
 msgid ""
@@ -7606,7 +7636,7 @@ msgid ""
 " and merge actions to review a proposal. Example: Approved."
 msgstr ""
 "Solo i marchi approvati hanno una pagina pubblica e possono essere scelti da ogni venditore. Per "
-"rivedere una proposta usa le azioni di approvazione, rifiuto e unione. Esempio: Approvata."
+"rivedere una proposta usi le azioni di approvazione, rifiuto e unione. Esempio: Approvata."
 
 #: apps/events/templates/events/_filters.html
 msgid "Only events for my garage"
@@ -7736,7 +7766,7 @@ msgid ""
 "Only on the customer's request, inside the same country and tax territory. Record how and when the"
 " customer asked, and their words."
 msgstr ""
-"Solo su richiesta del cliente, nello stesso paese e nello stesso territorio fiscale. Registra come"
+"Solo su richiesta del cliente, nello stesso paese e nello stesso territorio fiscale. Registri come"
 " e quando lo ha chiesto il cliente e le sue parole."
 
 #: apps/seo/feed_exclusions.py
@@ -8240,7 +8270,7 @@ msgstr "Risoluzione extragiudiziale delle controversie (articolo 21 DSA)"
 msgid "outdated"
 msgstr "non aggiornata"
 
-#: apps/manager/product_views.py
+#: apps/manager/product_views.py apps/manager/translation_queue_views.py
 msgid "Outdated"
 msgstr "Non aggiornata"
 
@@ -8314,6 +8344,11 @@ msgstr "Tipo di pagina"
 #: apps/catalog/templates/catalog/admin/rendition_monitor.html
 msgid "Pages"
 msgstr "Pagine"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Pages newly missing from the feed"
+msgstr "Pagine scomparse di recente dal feed"
 
 #: apps/catalog/templates/catalog/listing.html apps/catalog/templates/catalog/search.html
 #: themes/base/templates/components/pagination.html themes/ride/templates/catalog/listing.html
@@ -8552,8 +8587,8 @@ msgid ""
 "Pick a language to show this picture only to visitors reading in it. Leave it on 'All languages' "
 "to show it to everyone."
 msgstr ""
-"Scegli una lingua per mostrare questa immagine solo ai visitatori che leggono in quella lingua. "
-"Lascia 'Tutte le lingue' per mostrarla a tutti."
+"Scelga una lingua per mostrare questa immagine solo ai visitatori che leggono in quella lingua. "
+"Lasci 'Tutte le lingue' per mostrarla a tutti."
 
 #: apps/vendors/forms.py
 msgid ""
@@ -8581,7 +8616,8 @@ msgstr ""
 
 #: apps/manager/event_block_forms.py
 msgid "Pick one of your own images. Upload new ones in the image library first. Required."
-msgstr "Scegli una delle tue immagini. Carica prima le nuove nella libreria immagini. Obbligatorio."
+msgstr ""
+"Scelga una delle Sue immagini. Carichi prima le nuove nella libreria immagini. Obbligatorio."
 
 #: apps/accounts/password_reset_forms.py
 msgid "Pick one you do not use anywhere else. A longer phrase is better."
@@ -8589,7 +8625,7 @@ msgstr "Scegline una che non usi altrove. Una frase più lunga è meglio."
 
 #: apps/cms/blocks.py
 msgid "Pick the picture from the library or upload a new one. Required."
-msgstr "Scegli l'immagine dalla libreria o caricane una nuova. Obbligatoria."
+msgstr "Scelga l'immagine dalla libreria o ne carichi una nuova. Obbligatoria."
 
 #: apps/manager/fitment_forms.py
 msgid "Picker hint"
@@ -8641,8 +8677,8 @@ msgid ""
 "Plain text. The owners and the audit trail keep it: do not write personal data, such as names, "
 "emails or phone numbers."
 msgstr ""
-"Testo semplice. I titolari e il registro delle modifiche lo conservano: non scrivere dati "
-"personali, come nomi, email o numeri di telefono."
+"Testo semplice. I titolari e il registro delle modifiche lo conservano: non scriva dati personali,"
+" come nomi, email o numeri di telefono."
 
 #: apps/manager/money_views.py
 msgid "Plan fee"
@@ -8778,8 +8814,8 @@ msgstr "Conferma la tua password."
 #: apps/accounts/templates/accounts/admin/login.html
 msgid "Please correct the error below."
 msgid_plural "Please correct the errors below."
-msgstr[0] "Correggi l’errore qui sotto."
-msgstr[1] "Correggi gli errori qui sotto."
+msgstr[0] "Corregga l’errore qui sotto."
+msgstr[1] "Corregga gli errori qui sotto."
 
 #: apps/fitment/services.py
 msgid ""
@@ -8807,7 +8843,7 @@ msgstr "Etichetta al plurale"
 
 #: apps/manager/forms.py
 msgid "PNG, JPEG or WebP. Leave empty to keep the current image."
-msgstr "PNG, JPEG o WebP. Lascia vuoto per mantenere l’immagine attuale."
+msgstr "PNG, JPEG o WebP. Lasci vuoto per mantenere l’immagine attuale."
 
 #: apps/manager/media.py
 msgid ""
@@ -8815,7 +8851,7 @@ msgid ""
 "hidden data. It goes into your own images only."
 msgstr ""
 "PNG, JPEG, WebP o GIF (gli SVG non sono accettati). L’immagine viene controllata e salvata di "
-"nuovo senza i suoi dati nascosti. Finisce solo tra le tue immagini."
+"nuovo senza i suoi dati nascosti. Finisce solo tra le Sue immagini."
 
 #: apps/manager/event_image_form.py
 msgid ""
@@ -9077,7 +9113,7 @@ msgid "Producer: we make the products"
 msgstr "Produttore: realizziamo i prodotti"
 
 #: apps/manager/templates/manager/amendment.html apps/manager/templates/manager/shop/order.html
-#: apps/orders/templates/orders/staff/simulator.html
+#: apps/manager/translation_queue_views.py apps/orders/templates/orders/staff/simulator.html
 msgid "Product"
 msgstr "Prodotto"
 
@@ -9122,7 +9158,8 @@ msgstr "SKU del prodotto"
 #: apps/catalog/templates/catalog/listing.html apps/catalog/templates/catalog/search.html
 #: apps/cms/templates/cms/term_landing_page.html apps/manager/event_block_forms.py
 #: apps/manager/event_forms.py apps/manager/product_views.py apps/manager/sections.py
-#: apps/manager/site_map.py apps/manager/templates/manager/shop/dashboard.html
+#: apps/manager/site_map.py apps/manager/templates/manager/_unpriced_notice.html
+#: apps/manager/templates/manager/shop/dashboard.html apps/seo/feed.py
 #: themes/ride/templates/catalog/listing.html themes/ride/templates/catalog/search.html
 #: themes/ride/templates/cms/term_landing_page.html
 msgid "Products"
@@ -9236,8 +9273,7 @@ msgid ""
 "were placed under."
 msgstr ""
 "La pubblicazione aggiunge una nuova versione e la mette in vigore. Gli ordini già effettuati "
-"restano con la versione con cui sono stati fatti.La pubblicazione aggiunge una nuova versione e la"
-" mette in vigore. Gli ordini già effettuati restano con la versione con cui sono stati fatti."
+"restano con la versione con cui sono stati fatti."
 
 #: apps/compliance/templates/compliance/subprocessors.html
 msgid "Purpose"
@@ -9450,7 +9486,7 @@ msgstr ""
 
 #: apps/manager/amendment_forms.py
 msgid "Record how, when and in which words the customer asked."
-msgstr "Registra come, quando e con quali parole lo ha chiesto il cliente."
+msgstr "Registri come, quando e con quali parole lo ha chiesto il cliente."
 
 #: apps/manager/templates/manager/platform/notice_detail.html
 msgid "Record the decision"
@@ -9748,7 +9784,7 @@ msgstr "Obbligatoria per lo staff della piattaforma. Il cliente non la vede."
 
 #: apps/manager/forms.py
 msgid "Required when you give a role to yourself; kept in the audit log."
-msgstr "Obbligatorio quando assegni un ruolo a te stesso; resta nel registro di audit."
+msgstr "Obbligatorio quando assegna un ruolo a se stesso; resta nel registro di audit."
 
 #: apps/manager/staff_draft_views.py
 msgid "Required. Why you do this, for example who asked and how. The customer does not see it."
@@ -9809,7 +9845,7 @@ msgstr "Ritira"
 
 #: apps/manager/templates/manager/platform/fitment_node.html
 msgid "Retire (hide it and its children from pickers)"
-msgstr "Ritira (nascondilo con i suoi figli dai selettori)"
+msgstr "Ritira (lo nasconda con i suoi figli dai selettori)"
 
 #: apps/manager/product_views.py
 msgid "Retire (page live, not purchasable)"
@@ -10206,7 +10242,7 @@ msgstr "Cerca per nome"
 
 #: apps/cms/blocks.py
 msgid "Search by name, SKU, brand or vendor, then click the product."
-msgstr "Cerca per nome, SKU, marchio o venditore, poi clicca sul prodotto."
+msgstr "Cerchi per nome, SKU, marchio o venditore, poi clicchi sul prodotto."
 
 #: apps/manager/templates/manager/platform/shop_closures.html
 msgid "Search by shop name"
@@ -10264,7 +10300,7 @@ msgstr "Seleziona"
 
 #: apps/manager/fitment_shop_views.py apps/manager/lists.py
 msgid "Select at least one row."
-msgstr "Seleziona almeno una riga."
+msgstr "Selezioni almeno una riga."
 
 #: apps/manager/forms.py
 msgid "Select it if the shop closes on the same days every year."
@@ -10568,7 +10604,7 @@ msgstr "Spedizione: %(shipping)s EUR"
 
 #: apps/manager/product_views.py apps/manager/templates/manager/amendment.html
 #: apps/manager/templates/manager/layout.html apps/manager/templates/manager/platform/orders.html
-#: apps/manager/templates/manager/platform/product.html
+#: apps/manager/templates/manager/platform/product.html apps/manager/translation_queue_views.py
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Shop"
 msgstr "Negozio"
@@ -10833,7 +10869,8 @@ msgstr "saltati"
 
 #: apps/catalog/templates/catalog/product.html apps/manager/fitment_shop_views.py
 #: apps/manager/product_views.py apps/manager/templates/manager/platform/product.html
-#: apps/manager/templates/manager/shop/order.html themes/ride/templates/catalog/product.html
+#: apps/manager/templates/manager/shop/order.html apps/manager/translation_queue_views.py
+#: themes/ride/templates/catalog/product.html
 msgid "SKU"
 msgstr "SKU"
 
@@ -10996,6 +11033,11 @@ msgstr "Indirizzo della fonte"
 msgid "Sources that could not be read"
 msgstr "Fonti che non è stato possibile leggere"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Sources with writes on that did not run"
+msgstr "Fonti con scrittura attiva che non sono state eseguite"
+
 #: apps/manager/country_names.py
 msgid "Spain"
 msgstr "Spagna"
@@ -11120,7 +11162,7 @@ msgstr "Statistiche"
 #: apps/manager/templates/manager/shop/events.html
 #: apps/manager/templates/manager/shop/fitment_proposals.html
 #: apps/manager/templates/manager/shop/order.html apps/manager/templates/manager/shop/orders.html
-#: apps/orders/templates/orders/customer_order.html
+#: apps/manager/translation_queue_views.py apps/orders/templates/orders/customer_order.html
 #: apps/orders/templates/orders/customer_orders.html
 #: themes/base/templates/components/product_tile.html
 #: themes/ride/templates/components/product_tile.html
@@ -11576,14 +11618,14 @@ msgid ""
 " proposal 'Acmee' into the existing brand 'Acme'."
 msgstr ""
 "Il marchio approvato che tiene i prodotti e prende l'indirizzo della vecchia pagina. Esempio: "
-"unisci la proposta 'Acmee' nel marchio esistente 'Acme'."
+"unisca la proposta 'Acmee' nel marchio esistente 'Acme'."
 
 #: apps/cms/models.py
 msgid ""
 "The article, built from blocks: text, pictures, galleries, questions and links. Drag blocks to "
 "reorder them."
 msgstr ""
-"L'articolo, costruito a blocchi: testo, immagini, gallerie, domande e link. Trascina i blocchi per"
+"L'articolo, costruito a blocchi: testo, immagini, gallerie, domande e link. Trascini i blocchi per"
 " cambiarne l'ordine."
 
 #: apps/catalog/attributes.py
@@ -11596,7 +11638,7 @@ msgstr ""
 
 #: apps/cms/models.py
 msgid "The author page's address; made from the name when left empty."
-msgstr "L'indirizzo della pagina dell'autore. Se lo lasci vuoto, viene ricavato dal nome."
+msgstr "L'indirizzo della pagina dell'autore. Se lo lascia vuoto, viene ricavato dal nome."
 
 #: apps/cms/models.py
 msgid "The author's profiles elsewhere (a social network, a personal site)."
@@ -11670,8 +11712,8 @@ msgid ""
 "from the library that already has its licence and author. Example: the official logo as PNG or "
 "SVG."
 msgstr ""
-"Il logo del marchio mostrato sulla sua pagina. Caricane uno nuovo con i campi file qui sotto, "
-"oppure scegli un'immagine della libreria che ha già licenza e autore. Esempio: il logo ufficiale "
+"Il logo del marchio mostrato sulla sua pagina. Ne carichi uno nuovo con i campi file qui sotto, "
+"oppure scelga un'immagine della libreria che ha già licenza e autore. Esempio: il logo ufficiale "
 "in PNG o SVG."
 
 #: apps/catalog/models.py
@@ -11687,9 +11729,9 @@ msgid ""
 "The brand's item on Wikidata. It links the brand to one world-wide identity and is how duplicates "
 "are found. Only the format is checked, nothing is fetched. Example: Q42."
 msgstr ""
-"La voce del marchio su Wikidata. Collega il marchio a un'unica identità mondiale ed è il modo in "
-"cui si trovano i duplicati. Viene controllato solo il formato, non viene scaricato nulla. Esempio:"
-" Q42."
+"La voce del marchio su Wikidata. Lega il marchio a un'unica identità mondiale ed è il modo in cui "
+"si trovano i duplicati. Viene controllato solo il formato, non viene scaricato nulla. Esempio: "
+"Q42."
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -11761,7 +11803,7 @@ msgstr "Il prodotto del catalogo a cui si riferisce il caso, se riguarda un prod
 msgid ""
 "The categories of your products that the event is about, so visitors find it from them. Optional."
 msgstr ""
-"Le categorie dei tuoi prodotti di cui parla l'evento, così i visitatori lo trovano da lì. "
+"Le categorie dei Suoi prodotti di cui parla l'evento, così i visitatori lo trovano da lì. "
 "Facoltativo."
 
 #: apps/catalog/models.py
@@ -11776,7 +11818,7 @@ msgstr ""
 msgid ""
 "The category being launched. The buttons lead to it. Choose a product or a category, not both."
 msgstr ""
-"La categoria che viene lanciata. I pulsanti portano a lei. Scegli un prodotto oppure una "
+"La categoria che viene lanciata. I pulsanti portano a lei. Scelga un prodotto oppure una "
 "categoria, non entrambi."
 
 #: apps/catalog/taxonomy_admin.py
@@ -11784,7 +11826,7 @@ msgid ""
 "The category or tag to place this one next to. Leave it empty to put this one at the top level of "
 "its set."
 msgstr ""
-"La categoria o etichetta accanto a cui mettere questa. Lascia vuoto il campo per metterla al "
+"La categoria o etichetta accanto a cui mettere questa. Lasci vuoto il campo per metterla al "
 "livello più alto del suo gruppo."
 
 #: apps/catalog/models.py
@@ -11811,7 +11853,7 @@ msgstr "La modifica è applicata. Nessun movimento di denaro."
 
 #: apps/manager/amendment_views.py
 msgid "The change is computed. Check the preview, then apply it or discard it."
-msgstr "La modifica è calcolata. Controlla l'anteprima, poi applicala o scartala."
+msgstr "La modifica è calcolata. Controlli l'anteprima, poi la applichi o la scarti."
 
 #: apps/manager/views.py
 msgid "The change is confirmed and the old logo is deleted."
@@ -11848,11 +11890,9 @@ msgid ""
 "of your registered office. It never applies to consumers: their court is always the one of their "
 "own residence."
 msgstr ""
-"La città del tribunale che decide le controversie con gli acquirenti professionali. Lasciala vuota"
-" per usare il tribunale della tua sede legale. Non si applica mai ai consumatori: il loro foro è "
-"sempre quello della loro residenza.La città del tribunale che decide le controversie con gli "
-"acquirenti professionali. Lasciala vuota per usare il tribunale della tua sede legale. Non si "
-"applica mai ai consumatori: il loro foro è sempre quello della loro residenza."
+"La città del tribunale che decide le controversie con gli acquirenti professionali. La lasci vuota"
+" per usare il tribunale della Sua sede legale. Non si applica mai ai consumatori: il loro foro è "
+"sempre quello della loro residenza."
 
 #: apps/vendors/models.py
 msgid "The city of your permanent establishment."
@@ -11868,12 +11908,9 @@ msgid ""
 "paragraph, of the Civil Code), one per line as: article number | title. For example: 7 | "
 "Limitation of liability. Required."
 msgstr ""
-"Le clausole delle tue condizioni che richiedono l'approvazione specifica degli acquirenti "
+"Le clausole delle Sue condizioni che richiedono l'approvazione specifica degli acquirenti "
 "professionali (art. 1341, secondo comma, del Codice civile), una per riga nella forma: numero "
-"dell'articolo | titolo. Per esempio: 7 | Limitazione di responsabilità. Obbligatorio.Le clausole "
-"delle tue condizioni che richiedono l'approvazione specifica degli acquirenti professionali (art. "
-"1341, secondo comma, del Codice civile), una per riga nella forma: numero dell'articolo | titolo. "
-"Per esempio: 7 | Limitazione di responsabilità. Obbligatorio."
+"dell'articolo | titolo. Per esempio: 7 | Limitazione di responsabilità. Obbligatorio."
 
 #: apps/manager/closure_views.py
 msgid "The closure is removed."
@@ -11925,7 +11962,7 @@ msgstr "Il consumatore"
 #: apps/manager/notice_views.py
 msgid "The content could not be restricted: check the notice status and target."
 msgstr ""
-"Non è stato possibile limitare il contenuto: controlla lo stato e il bersaglio della segnalazione."
+"Non è stato possibile limitare il contenuto: controlli lo stato e il bersaglio della segnalazione."
 
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
@@ -11951,8 +11988,8 @@ msgid ""
 "The content of the page, built from blocks: add a block, fill it in, and drag blocks to reorder "
 "them. If you add none, the page shows only its title."
 msgstr ""
-"Il contenuto della pagina, costruito a blocchi: aggiungi un blocco, compilalo e trascina i blocchi"
-" per cambiarne l'ordine. Se non ne aggiungi, la pagina mostra solo il titolo."
+"Il contenuto della pagina, costruito a blocchi: aggiunga un blocco, lo compili e trascini i "
+"blocchi per cambiarne l'ordine. Se non ne aggiunge, la pagina mostra solo il titolo."
 
 #: apps/vendors/models.py
 msgid "The contract version that was accepted."
@@ -12084,9 +12121,8 @@ msgstr "Il paese la cui legge regola queste condizioni. Obbligatorio."
 #: apps/manager/forms.py
 msgid "The country whose law governs your terms, as a two-letter code, for example IT. Required."
 msgstr ""
-"Il paese la cui legge regola le tue condizioni, con il codice di due lettere, per esempio IT. "
-"Obbligatorio.Il paese la cui legge regola le tue condizioni, con il codice di due lettere, per "
-"esempio IT. Obbligatorio."
+"Il paese la cui legge regola le Sue condizioni, con il codice di due lettere, per esempio IT. "
+"Obbligatorio."
 
 #: apps/orders/templates/orders/_legal_recap.html themes/ride/templates/orders/_legal_recap.html
 msgid "The court for any dispute is the one of your own place of residence."
@@ -12111,7 +12147,7 @@ msgstr "Il cliente ha chiesto di annullare: nessuna commissione di rimborso per 
 #: apps/manager/amendment_forms.py
 msgid "The customer asked to cancel: no refund fee; record the request below"
 msgstr ""
-"Il cliente ha chiesto di annullare: nessuna commissione di rimborso; registra la richiesta qui "
+"Il cliente ha chiesto di annullare: nessuna commissione di rimborso; registri la richiesta qui "
 "sotto"
 
 #: apps/manager/templates/manager/amendment.html
@@ -12151,7 +12187,7 @@ msgstr ""
 
 #: apps/manager/amendment_forms.py
 msgid "The customer reads it. Write it in plain words."
-msgstr "Il cliente lo legge. Scrivilo in parole semplici."
+msgstr "Il cliente lo legge. Lo scriva in parole semplici."
 
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.html
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.txt
@@ -12285,7 +12321,7 @@ msgid ""
 "The east-west position, from -180 to 180, for example 9.190000. The map fills it in. Give both "
 "latitude and longitude, or neither."
 msgstr ""
-"La posizione est-ovest, da -180 a 180, per esempio 9.190000. La mappa la compila. Indica sia la "
+"La posizione est-ovest, da -180 a 180, per esempio 9.190000. La mappa la compila. Indichi sia la "
 "latitudine sia la longitudine, oppure nessuna."
 
 #: apps/vendors/models.py
@@ -12347,7 +12383,7 @@ msgstr "L'evento non è nascosto."
 
 #: apps/manager/event_views.py
 msgid "The event is saved as a draft. Submit it when it is ready."
-msgstr "L'evento è salvato come bozza. Invialo quando è pronto."
+msgstr "L'evento è salvato come bozza. Lo invii quando è pronto."
 
 #: apps/manager/event_views.py
 msgid "The event is submitted."
@@ -12487,7 +12523,7 @@ msgid ""
 "The full address of another website, for example 'https://example.com'. Fill in this or the page "
 "above, not both."
 msgstr ""
-"L'indirizzo completo di un altro sito, per esempio 'https://example.com'. Compila questo campo "
+"L'indirizzo completo di un altro sito, per esempio 'https://example.com'. Compili questo campo "
 "oppure la pagina qui sopra, non entrambi."
 
 #: apps/cms/models.py
@@ -12558,10 +12594,8 @@ msgid ""
 "The full text of your sales terms. Buyers read it before they pay. Required: a version without a "
 "text cannot be published."
 msgstr ""
-"Il testo completo delle tue condizioni di vendita. Gli acquirenti lo leggono prima di pagare. "
-"Obbligatorio: una versione senza testo non si può pubblicare.Il testo completo delle tue "
-"condizioni di vendita. Gli acquirenti lo leggono prima di pagare. Obbligatorio: una versione senza"
-" testo non si può pubblicare."
+"Il testo completo delle Sue condizioni di vendita. Gli acquirenti lo leggono prima di pagare. "
+"Obbligatorio: una versione senza testo non si può pubblicare."
 
 #: apps/compliance/forms.py
 msgid ""
@@ -12618,7 +12652,7 @@ msgstr ""
 
 #: apps/manager/event_block_views.py
 msgid "The image is saved in your library."
-msgstr "L'immagine è salvata nella tua libreria."
+msgstr "L'immagine è salvata nella Sua libreria."
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -12684,7 +12718,7 @@ msgstr "L'articolo a cui si riferisce questo record."
 msgid ""
 "The item to place this one next to. Leave it empty to put this one at the top level of the list."
 msgstr ""
-"L'elemento accanto a cui mettere questo. Lascialo vuoto per metterlo al livello più alto "
+"L'elemento accanto a cui mettere questo. Lo lasci vuoto per metterlo al livello più alto "
 "dell'elenco."
 
 #: apps/orders/templates/email/orders/payment_incomplete/body.html
@@ -12774,16 +12808,16 @@ msgid ""
 "The language this text is written in. Required: choose one language for each text; a language can "
 "be used only once for the same item."
 msgstr ""
-"La lingua in cui è scritto questo testo. Obbligatorio: scegli una lingua per ogni testo; per lo "
-"stesso elemento puoi usare una lingua una volta sola."
+"La lingua in cui è scritto questo testo. Obbligatorio: scelga una lingua per ogni testo; per lo "
+"stesso elemento può usare una lingua una volta sola."
 
 #: apps/manager/event_forms.py
 msgid ""
 "The language you write the event in. It cannot be changed later. You can add translations "
 "afterwards. If you leave it empty, the language of the page is used."
 msgstr ""
-"La lingua in cui scrivi l’evento. Non si può cambiare dopo. Potrai aggiungere traduzioni in "
-"seguito. Se lasci vuoto, si usa la lingua della pagina."
+"La lingua in cui scrive l’evento. Non si può cambiare dopo. Potrà aggiungere traduzioni in "
+"seguito. Se lascia vuoto, si usa la lingua della pagina."
 
 #: apps/core/models.py
 msgid ""
@@ -12853,7 +12887,7 @@ msgid ""
 "The last part of the web address in this language, for example 'summer-bags'. Required: use lower "
 "case letters, digits and single hyphens. It must differ from the others at the same level."
 msgstr ""
-"L'ultima parte dell'indirizzo web in questa lingua, per esempio 'borse-estate'. Obbligatorio: usa "
+"L'ultima parte dell'indirizzo web in questa lingua, per esempio 'borse-estate'. Obbligatorio: usi "
 "lettere minuscole, cifre e trattini singoli. Deve essere diversa dalle altre dello stesso livello."
 
 #: apps/manager/forms.py
@@ -12914,8 +12948,8 @@ msgid ""
 "The legal text, built from blocks. Add the sections the law asks for and write the text your legal"
 " adviser approved. Each change you publish is kept as a new version."
 msgstr ""
-"Il testo legale, costruito a blocchi. Aggiungi le sezioni richieste dalla legge e scrivi il testo "
-"approvato dal tuo consulente legale. Ogni modifica che pubblichi viene conservata come nuova "
+"Il testo legale, costruito a blocchi. Aggiunga le sezioni richieste dalla legge e scriva il testo "
+"approvato dal Suo consulente legale. Ogni modifica che pubblica viene conservata come nuova "
 "versione."
 
 #: apps/catalog/taxonomy_admin.py
@@ -13021,8 +13055,8 @@ msgid ""
 "The links of the menu, in the order shown. Add a page of this site or a link to another website. "
 "If you add none, the menu stays empty."
 msgstr ""
-"I link del menu, nell'ordine in cui compaiono. Aggiungi una pagina di questo sito o un link a un "
-"altro sito. Se non ne aggiungi, il menu resta vuoto."
+"I link del menu, nell'ordine in cui compaiono. Aggiunga una pagina di questo sito o un link a un "
+"altro sito. Se non ne aggiunge, il menu resta vuoto."
 
 #: apps/manager/templates/manager/platform/config.html
 msgid ""
@@ -13241,7 +13275,7 @@ msgid ""
 "cms.StandardPage). Leave it empty for the general text."
 msgstr ""
 "Il nome della schermata (per esempio catalog:brand) o del tipo di pagina (per esempio "
-"cms.StandardPage). Lascialo vuoto per il testo generale."
+"cms.StandardPage). Lo lasci vuoto per il testo generale."
 
 #: apps/tax/models.py
 msgid "The name of the territory, for example 'Canary Islands'."
@@ -13368,7 +13402,7 @@ msgid ""
 "The north-south position, from -90 to 90, for example 45.464200. The map fills it in. Give both "
 "latitude and longitude, or neither."
 msgstr ""
-"La posizione nord-sud, da -90 a 90, per esempio 45.464200. La mappa la compila. Indica sia la "
+"La posizione nord-sud, da -90 a 90, per esempio 45.464200. La mappa la compila. Indichi sia la "
 "latitudine sia la longitudine, oppure nessuna."
 
 #: apps/manager/templates/manager/shop/closures.html
@@ -13476,8 +13510,8 @@ msgid ""
 "The opening of the page, built from blocks: say why a seller should join you. If you add none, the"
 " page starts with the plans."
 msgstr ""
-"L'apertura della pagina, costruita a blocchi: spiega perché un venditore dovrebbe unirsi a voi. Se"
-" non ne aggiungi, la pagina parte dai piani."
+"L'apertura della pagina, costruita a blocchi: spieghi perché un venditore dovrebbe unirsi a noi. "
+"Se non ne aggiunge, la pagina parte dai piani."
 
 #: apps/cms/templates/cms/blocks/commission_terms.html
 msgid ""
@@ -13546,8 +13580,8 @@ msgstr ""
 #: apps/manager/amendment_views.py
 msgid "The package changed since this draft was made, so the draft was closed. Start a new one."
 msgstr ""
-"Il pacco è cambiato da quando è stata creata questa bozza, quindi la bozza è stata chiusa. "
-"Iniziane una nuova."
+"Il pacco è cambiato da quando è stata creata questa bozza, quindi la bozza è stata chiusa. Ne "
+"inizi una nuova."
 
 #: apps/orders/amendments.py
 msgid "The package could not be cancelled (it is %(state)s); nothing changed."
@@ -13693,12 +13727,12 @@ msgid ""
 "The picture at the top of the article and in the blog list. If you leave it empty, the article has"
 " no top picture."
 msgstr ""
-"L'immagine in cima all'articolo e nell'elenco del blog. Se la lasci vuota, l'articolo non ha "
+"L'immagine in cima all'articolo e nell'elenco del blog. Se la lascia vuota, l'articolo non ha "
 "un'immagine in cima."
 
 #: apps/cms/models.py
 msgid "The picture at the top of the page. If you leave it empty, the page has no top picture."
-msgstr "L'immagine in cima alla pagina. Se la lasci vuota, la pagina non ha un'immagine in cima."
+msgstr "L'immagine in cima alla pagina. Se la lascia vuota, la pagina non ha un'immagine in cima."
 
 #: apps/events/models.py
 msgid ""
@@ -13721,7 +13755,7 @@ msgid ""
 "The picture shown when this page is shared on social networks. If you leave it empty, the main "
 "image of the page, the site default or the logo is used."
 msgstr ""
-"L'immagine mostrata quando questa pagina viene condivisa sui social network. Se lasci vuoto, "
+"L'immagine mostrata quando questa pagina viene condivisa sui social network. Se lascia vuoto, "
 "vengono usati l'immagine principale della pagina, quella predefinita del sito o il logo."
 
 #: apps/ingest/models.py
@@ -13746,7 +13780,7 @@ msgstr ""
 msgid ""
 "The plans a new seller can choose from, side by side. If you add none, the page shows no plans."
 msgstr ""
-"I piani tra cui può scegliere un nuovo venditore, affiancati. Se non ne aggiungi, la pagina non "
+"I piani tra cui può scegliere un nuovo venditore, affiancati. Se non ne aggiunge, la pagina non "
 "mostra piani."
 
 #: apps/manager/templates/manager/shop/order.html
@@ -13889,7 +13923,7 @@ msgstr ""
 msgid ""
 "The product being launched. The buttons lead to it. Choose a product or a category, not both."
 msgstr ""
-"Il prodotto che viene lanciato. I pulsanti portano a lui. Scegli un prodotto oppure una categoria,"
+"Il prodotto che viene lanciato. I pulsanti portano a lui. Scelga un prodotto oppure una categoria,"
 " non entrambi."
 
 #: apps/events/models.py
@@ -13938,7 +13972,7 @@ msgid ""
 "The products to show, in this order. Add at least one and at most 12. A product that is no longer "
 "for sale, or has no text in the page language, is left out by itself."
 msgstr ""
-"I prodotti da mostrare, in questo ordine. Aggiungine almeno uno e al massimo 12. Un prodotto che "
+"I prodotti da mostrare, in questo ordine. Ne aggiunga almeno uno e al massimo 12. Un prodotto che "
 "non è più in vendita, o che non ha testo nella lingua della pagina, viene escluso da solo."
 
 #: apps/events/models.py
@@ -13951,7 +13985,7 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "The products you bring or put on offer. Only your own products. Optional."
-msgstr "I prodotti che porti o metti in offerta. Solo i tuoi prodotti. Facoltativo."
+msgstr "I prodotti che porta o mette in offerta. Solo i Suoi prodotti. Facoltativo."
 
 #: apps/fitment/garage_views.py
 msgid "The profile could not be duplicated."
@@ -14011,7 +14045,7 @@ msgid ""
 "The questions new sellers ask most, with your answers. If you add none, the page shows no "
 "questions."
 msgstr ""
-"Le domande che i nuovi venditori fanno più spesso, con le tue risposte. Se non ne aggiungi, la "
+"Le domande che i nuovi venditori fanno più spesso, con le Sue risposte. Se non ne aggiunge, la "
 "pagina non mostra domande."
 
 #: apps/orders/amendment_engine.py
@@ -14269,6 +14303,10 @@ msgstr ""
 "Il venditore ti dirà come restituire la merce. Conserva questo messaggio come prova del tuo "
 "recesso."
 
+#: apps/manager/views.py
+msgid "The seller's registered country or territory cannot be taxed yet."
+msgstr "Il paese o il territorio di registrazione del venditore non può ancora essere tassato."
+
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
 msgid "The seller's shop is closed: your package will be dispatched from %(dispatch_on)s."
@@ -14386,7 +14424,7 @@ msgstr ""
 
 #: apps/events/admin_views.py
 msgid "The shop whose events rule you want to change."
-msgstr "Il negozio di cui vuoi cambiare la regola sugli eventi."
+msgstr "Il negozio di cui vuole cambiare la regola sugli eventi."
 
 #: apps/manager/amendment_forms.py
 msgid ""
@@ -14432,8 +14470,8 @@ msgid ""
 "The short text you want search engines to show under the title, ideally under 160 characters. "
 "Optional: you can leave it empty."
 msgstr ""
-"Il testo breve che vuoi far mostrare ai motori di ricerca sotto il titolo, meglio sotto i 160 "
-"caratteri. Facoltativo: puoi lasciarlo vuoto."
+"Il testo breve che vuole far mostrare ai motori di ricerca sotto il titolo, meglio sotto i 160 "
+"caratteri. Facoltativo: può lasciarlo vuoto."
 
 #: apps/core/models.py
 msgid ""
@@ -14489,7 +14527,7 @@ msgid ""
 "under the home page. Choose another slug."
 msgstr ""
 "Lo slug '%(slug)s' è riservato alle pagine di aiuto del sito e non può essere usato per una pagina"
-" direttamente sotto la home page. Scegli un altro slug."
+" direttamente sotto la home page. Scelga un altro slug."
 
 #: apps/ingest/onboarding.py
 msgid "The source is active"
@@ -14530,7 +14568,7 @@ msgid ""
 "none, the page shows only the title."
 msgstr ""
 "La storia del negozio, costruita a blocchi: la sua storia, il suo laboratorio, le sue immagini. Se"
-" non ne aggiungi, la pagina mostra solo il titolo."
+" non ne aggiunge, la pagina mostra solo il titolo."
 
 #: apps/events/models.py
 msgid ""
@@ -14649,13 +14687,13 @@ msgid ""
 "The text in this language is a machine draft and is not public yet. Edit and save it to publish "
 "it."
 msgstr ""
-"Il testo in questa lingua è una bozza automatica e non è ancora pubblico. Modificalo e salvalo per"
-" pubblicarlo."
+"Il testo in questa lingua è una bozza automatica e non è ancora pubblico. Lo modifichi e lo salvi "
+"per pubblicarlo."
 
 #: apps/cms/blocks.py
 msgid "The text of the section. Write it as your legal adviser approved it. Required."
 msgstr ""
-"Il testo della sezione. Scrivilo come lo ha approvato il tuo consulente legale. Obbligatorio."
+"Il testo della sezione. Lo scriva come lo ha approvato il Suo consulente legale. Obbligatorio."
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -14747,7 +14785,7 @@ msgid ""
 "The title on the card, up to 100 characters. If you leave it empty, the card uses the name of what"
 " it points to."
 msgstr ""
-"Il titolo sulla scheda, fino a 100 caratteri. Se lo lasci vuoto, la scheda usa il nome di ciò a "
+"Il titolo sulla scheda, fino a 100 caratteri. Se lo lascia vuoto, la scheda usa il nome di ciò a "
 "cui rimanda."
 
 #: apps/catalog/taxonomy.py
@@ -14763,8 +14801,8 @@ msgid ""
 "The title you want search engines to show for this page, ideally under 60 characters. Optional: "
 "you can leave it empty."
 msgstr ""
-"Il titolo che vuoi far mostrare ai motori di ricerca per questa pagina, meglio sotto i 60 "
-"caratteri. Facoltativo: puoi lasciarlo vuoto."
+"Il titolo che vuole far mostrare ai motori di ricerca per questa pagina, meglio sotto i 60 "
+"caratteri. Facoltativo: può lasciarlo vuoto."
 
 #: apps/orders/ui/forms.py
 msgid "The town or city of the delivery address. Required."
@@ -14780,7 +14818,7 @@ msgstr "La traduzione"
 
 #: apps/manager/event_views.py
 msgid "The translation is saved as a draft. Submit it when it is ready."
-msgstr "La traduzione è salvata come bozza. Inviala quando è pronta."
+msgstr "La traduzione è salvata come bozza. La invii quando è pronta."
 
 #: apps/accounts/password_reset_forms.py
 msgid "The two passwords are not the same."
@@ -14823,7 +14861,7 @@ msgid ""
 "The value that means 'done'. Leave 100 to show the value as a percentage; any other number shows "
 "'value / maximum'."
 msgstr ""
-"Il valore che significa 'completato'. Lascia 100 per mostrare il valore in percentuale; con un "
+"Il valore che significa 'completato'. Lasci 100 per mostrare il valore in percentuale; con un "
 "altro numero appare 'valore / massimo'."
 
 #: apps/catalog/taxonomy.py
@@ -14832,7 +14870,7 @@ msgid ""
 "{\"model_year\": 2020}. Leave it empty if the set asks for none."
 msgstr ""
 "I valori dei dettagli in più che chiede il suo gruppo, scritti come codice e valore, per esempio "
-"{\"model_year\": 2020}. Lascialo vuoto se il gruppo non ne chiede."
+"{\"model_year\": 2020}. Lo lasci vuoto se il gruppo non ne chiede."
 
 #: apps/ingest/models.py
 msgid "The values of the fields."
@@ -14873,6 +14911,10 @@ msgstr ""
 "Il trattamento IVA del prodotto: Aliquota standard per la maggior parte dei beni, Aliquota ridotta"
 " per i beni che ne hanno diritto, Libri per i libri con il regime speciale. Se non sei sicuro di "
 "quale si applichi, chiedi al tuo commercialista."
+
+#: apps/manager/views.py
+msgid "The vendor has no valid tax profile."
+msgstr "Il venditore non ha un profilo fiscale valido."
 
 #: apps/ingest/onboarding.py
 msgid "The vendor is active"
@@ -15043,7 +15085,7 @@ msgstr ""
 
 #: apps/events/admin_views.py
 msgid "The website whose events settings you are changing."
-msgstr "Il sito di cui stai cambiando le impostazioni degli eventi."
+msgstr "Il sito di cui sta cambiando le impostazioni degli eventi."
 
 #: apps/catalog/models.py
 msgid ""
@@ -15112,15 +15154,15 @@ msgid ""
 "The words buyers click on. If you leave it empty, the words you selected are used, or the address "
 "itself when nothing is selected."
 msgstr ""
-"Le parole su cui cliccano i clienti. Se lo lasci vuoto, vengono usate le parole che hai "
-"selezionato, oppure l’indirizzo stesso se non hai selezionato nulla."
+"Le parole su cui cliccano i clienti. Se lo lascia vuoto, vengono usate le parole che ha "
+"selezionato, oppure l’indirizzo stesso se non ha selezionato nulla."
 
 #: apps/cms/blocks.py
 msgid ""
 "The words of the link, for example 'Terms of sale'. Up to 120 characters. If you leave it empty, "
 "the title of the file is used."
 msgstr ""
-"Le parole del link, per esempio 'Condizioni di vendita'. Al massimo 120 caratteri. Se lo lasci "
+"Le parole del link, per esempio 'Condizioni di vendita'. Al massimo 120 caratteri. Se lo lascia "
 "vuoto, viene usato il titolo del file."
 
 #: apps/cms/blocks.py
@@ -15128,16 +15170,16 @@ msgid ""
 "The words on the button before the launch, for example 'Get notified'. If you leave it empty, "
 "there is no button."
 msgstr ""
-"Le parole sul pulsante prima del lancio, per esempio 'Avvisami'. Se le lasci vuote, non c'è alcun "
-"pulsante."
+"Le parole sul pulsante prima del lancio, per esempio 'Avvisami'. Se le lascia vuote, non c'è alcun"
+" pulsante."
 
 #: apps/cms/models.py
 msgid ""
 "The words shown in the menu, for example 'About us'. If you leave it empty, the menu shows the "
 "title of the page."
 msgstr ""
-"Le parole mostrate nel menu, per esempio 'Chi siamo'. Se le lasci vuote, il menu mostra il titolo "
-"della pagina."
+"Le parole mostrate nel menu, per esempio 'Chi siamo'. Se le lascia vuote, il menu mostra il titolo"
+" della pagina."
 
 #: apps/cms/models.py
 msgid ""
@@ -15152,7 +15194,7 @@ msgid ""
 "The words shown once the launch has passed, up to 120 characters. If you leave it empty, visitors "
 "read 'Available now'."
 msgstr ""
-"Le parole mostrate dopo il lancio, fino a 120 caratteri. Se le lasci vuote, i visitatori leggono "
+"Le parole mostrate dopo il lancio, fino a 120 caratteri. Se le lascia vuote, i visitatori leggono "
 "'Disponibile ora'."
 
 #: apps/catalog/models.py
@@ -15304,9 +15346,7 @@ msgid ""
 msgstr ""
 "Le presenti condizioni sono regolate dalla legge di [paese]. Le controversie con gli acquirenti "
 "professionali sono decise dal tribunale di [città]. Per i consumatori è sempre competente il "
-"giudice del luogo di residenza.Le presenti condizioni sono regolate dalla legge di [paese]. Le "
-"controversie con gli acquirenti professionali sono decise dal tribunale di [città]. Per i "
-"consumatori è sempre competente il giudice del luogo di residenza."
+"giudice del luogo di residenza."
 
 #: apps/compliance/privacy_views.py
 msgid "This account belongs to a vendor."
@@ -15634,7 +15674,7 @@ msgstr ""
 msgid ""
 "This package has a change in progress: apply or discard it before marking the package shipped."
 msgstr ""
-"Questo pacco ha una modifica in corso: applicala o scartala prima di segnare il pacco come "
+"Questo pacco ha una modifica in corso: la applichi o la scarti prima di segnare il pacco come "
 "spedito."
 
 #: apps/orders/amendments.py
@@ -15788,7 +15828,7 @@ msgid ""
 "to have it reopened."
 msgstr ""
 "Questo venditore è sospeso o chiuso, quindi il profilo del negozio non può essere modificato. "
-"Contatta l’assistenza per farlo riaprire."
+"Contatti l’assistenza per farlo riaprire."
 
 #: apps/vendors/templates/vendors/claim/identity.html
 msgid ""
@@ -15864,7 +15904,7 @@ msgid ""
 "Tick it and save to delete the current logo. A new image and the description above are then "
 "ignored."
 msgstr ""
-"Spunta e salva per eliminare il logo attuale. Un’eventuale nuova immagine e la descrizione qui "
+"Spunti e salvi per eliminare il logo attuale. Un’eventuale nuova immagine e la descrizione qui "
 "sopra vengono ignorate."
 
 #: apps/events/models.py
@@ -15877,7 +15917,7 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "Tick it for an event with no set hours. Then give the first and last day."
-msgstr "Spuntalo per un evento senza orari fissi. Poi indica il primo e l'ultimo giorno."
+msgstr "Lo spunti per un evento senza orari fissi. Poi indichi il primo e l'ultimo giorno."
 
 #: apps/shipping/models.py
 msgid ""
@@ -15893,8 +15933,8 @@ msgid ""
 "Tick it if categories or tags in this set can sit inside others, for example maker and then model."
 " Leave it unticked for a flat list."
 msgstr ""
-"Spuntala se le categorie o etichette di questo gruppo possono stare dentro altre, per esempio "
-"prima il produttore e poi il modello. Lasciala senza spunta per un elenco semplice."
+"La spunti se le categorie o etichette di questo gruppo possono stare dentro altre, per esempio "
+"prima il produttore e poi il modello. La lasci senza spunta per un elenco semplice."
 
 #: apps/compliance/forms.py
 msgid "Tick it if software helped to find the content."
@@ -15921,12 +15961,12 @@ msgid ""
 "Tick it on screens for vendors, so the dialog also links the vendor guide. It has no effect until "
 "the platform has a vendor guide address."
 msgstr ""
-"Selezionalo sulle schermate per i venditori, così la finestra rimanda anche alla guida per i "
+"Lo selezioni sulle schermate per i venditori, così la finestra rimanda anche alla guida per i "
 "venditori. Non ha effetto finché la piattaforma non ha un indirizzo della guida per i venditori."
 
 #: apps/manager/event_block_forms.py
 msgid "Tick it to add a See all link under the products."
-msgstr "Spunta per aggiungere sotto i prodotti un link Vedi tutto."
+msgstr "Spunti per aggiungere sotto i prodotti un link Vedi tutto."
 
 #: apps/ingest/models.py
 msgid ""
@@ -15948,13 +15988,13 @@ msgstr ""
 msgid ""
 "Tick it to give each category or tag of this set its own page that buyers can open and share."
 msgstr ""
-"Spuntala per dare a ogni categoria o etichetta di questo gruppo una pagina sua, che chi compra può"
-" aprire e condividere."
+"La spunti per dare a ogni categoria o etichetta di questo gruppo una pagina sua, che chi compra "
+"può aprire e condividere."
 
 #: apps/catalog/taxonomy.py
 msgid "Tick it to let buyers narrow a product list by these categories or tags."
 msgstr ""
-"Spuntala per far restringere a chi compra un elenco di prodotti con queste categorie o etichette."
+"La spunti per far restringere a chi compra un elenco di prodotti con queste categorie o etichette."
 
 #: apps/vendors/models.py
 msgid ""
@@ -16007,14 +16047,14 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "Tick it when the event is moved: change the date above to the new one."
-msgstr "Spuntalo quando l'evento viene spostato: cambia qui sopra la data con quella nuova."
+msgstr "Lo spunti quando l'evento viene spostato: cambi qui sopra la data con quella nuova."
 
 #: apps/manager/amendment_forms.py
 msgid ""
 "Tick it when the goods are missing: no stock comes back. Leave it empty when you take them out for"
 " another reason: the units go back to stock."
 msgstr ""
-"Spunta quando la merce manca: nessuna unità torna in magazzino. Lascia vuoto quando la togli per "
+"Spunti quando la merce manca: nessuna unità torna in magazzino. Lasci vuoto quando la toglie per "
 "un altro motivo: le unità tornano in magazzino."
 
 #: apps/orders/legal.py
@@ -16047,8 +16087,8 @@ msgid ""
 "Tick this to ask search engines to skip this page. The page is also left out of the sitemaps and "
 "of llms.txt. Leave it unticked for a normal public page."
 msgstr ""
-"Spunta questa casella per chiedere ai motori di ricerca di ignorare questa pagina. La pagina resta"
-" fuori anche dalle sitemap e da llms.txt. Lasciala senza spunta per una normale pagina pubblica."
+"Spunti questa casella per chiedere ai motori di ricerca di ignorare questa pagina. La pagina resta"
+" fuori anche dalle sitemap e da llms.txt. La lasci senza spunta per una normale pagina pubblica."
 
 #: apps/manager/forms.py
 msgid "Tick this to delete the key you saved. Without a key, no AI writes your texts."
@@ -16066,15 +16106,15 @@ msgstr ""
 
 #: apps/cms/blocks.py
 msgid "Tick this to show the first section already open. Otherwise all are closed."
-msgstr "Spunta per mostrare la prima sezione già aperta. Altrimenti sono tutte chiuse."
+msgstr "Spunti per mostrare la prima sezione già aperta. Altrimenti sono tutte chiuse."
 
 #: apps/cms/blocks.py
 msgid "Tick to add a 'See all' link under the products, to the full list."
-msgstr "Spunta per aggiungere sotto i prodotti un link 'Vedi tutti', verso l'elenco completo."
+msgstr "Spunti per aggiungere sotto i prodotti un link 'Vedi tutti', verso l'elenco completo."
 
 #: apps/cms/models.py
 msgid "Tick to mark this plan as the one we suggest. It is shown with a highlight."
-msgstr "Spunta per segnare questo piano come quello consigliato. Viene mostrato in evidenza."
+msgstr "Spunti per segnare questo piano come quello consigliato. Viene mostrato in evidenza."
 
 #: apps/vendors/models.py
 msgid ""
@@ -16147,7 +16187,7 @@ msgid ""
 "To ask to reopen it, write to the platform staff. Staff reopen a closed vendor after a review; it "
 "then goes through onboarding again, including the acceptance of the contract in force."
 msgstr ""
-"Per chiederne la riapertura, scrivi allo staff della piattaforma. Lo staff riapre un venditore "
+"Per chiederne la riapertura, scriva allo staff della piattaforma. Lo staff riapre un venditore "
 "chiuso dopo una verifica; il venditore ripete poi l’onboarding, compresa l’accettazione del "
 "contratto in vigore."
 
@@ -16166,7 +16206,7 @@ msgstr ""
 
 #: apps/manager/templates/manager/platform/sessions_panic.html
 msgid "To confirm, type <strong>%(word)s</strong>."
-msgstr "Per confermare, scrivi <strong>%(word)s</strong>."
+msgstr "Per confermare, scriva <strong>%(word)s</strong>."
 
 #: apps/compliance/templates/compliance/includes/model_withdrawal_information.html
 msgid ""
@@ -16261,7 +16301,7 @@ msgstr "Troppe colonne."
 
 #: apps/manager/termination_views.py
 msgid "Too many downloads. Try again later."
-msgstr "Troppi download. Riprova più tardi."
+msgstr "Troppi download. Riprovi più tardi."
 
 #: apps/compliance/views.py
 msgid "Too many reports from this address. Try again later."
@@ -16385,6 +16425,10 @@ msgstr ""
 msgid "Translation of the %(original)s original"
 msgstr "Traduzione dell’originale in %(original)s"
 
+#: apps/manager/sections.py apps/manager/site_map.py apps/manager/translation_queue_views.py
+msgid "Translation queue"
+msgstr "Coda di traduzione"
+
 #: apps/manager/product_views.py apps/manager/templates/manager/platform/product.html
 msgid "Translations"
 msgstr "Traduzioni"
@@ -16410,12 +16454,12 @@ msgid ""
 "Turn on only when what a customer saves could reveal sensitive personal data. The garage is then "
 "kept for the visit only and not saved to the account."
 msgstr ""
-"Attivalo solo quando ciò che il cliente salva potrebbe rivelare dati personali sensibili. Il "
+"Lo attivi solo quando ciò che il cliente salva potrebbe rivelare dati personali sensibili. Il "
 "garage viene allora tenuto solo per la visita e non salvato nell'account."
 
 #: apps/manager/fitment_forms.py
 msgid "Turn on when a year or year range means something in this sector."
-msgstr "Attivalo quando un anno o un intervallo di anni ha un significato in questo settore."
+msgstr "Lo attivi quando un anno o un intervallo di anni ha un significato in questo settore."
 
 #: apps/manager/amendment_forms.py
 msgid "Two letters, for example IT."
@@ -16449,7 +16493,7 @@ msgstr "Tipo di file"
 
 #: apps/cms/choosers.py
 msgid "Type part of a product name, SKU, brand or vendor name."
-msgstr "Scrivi una parte del nome del prodotto, dello SKU, del marchio o del nome del venditore."
+msgstr "Scriva una parte del nome del prodotto, dello SKU, del marchio o del nome del venditore."
 
 #: apps/accounts/password_reset_forms.py
 msgid "Type the same password once more."
@@ -16457,11 +16501,11 @@ msgstr "Scrivi di nuovo la stessa password."
 
 #: apps/manager/session_views.py
 msgid "Type the words exactly as shown."
-msgstr "Scrivi le parole esattamente come indicato."
+msgstr "Scriva le parole esattamente come indicato."
 
 #: apps/manager/forms.py
 msgid "Type the words shown above, in capitals, to end every session."
-msgstr "Scrivi in maiuscolo le parole indicate sopra per terminare ogni sessione."
+msgstr "Scriva in maiuscolo le parole indicate sopra per terminare ogni sessione."
 
 #: apps/manager/regime_forms.py
 msgid "Unchanged"
@@ -16482,7 +16526,7 @@ msgstr "Sotto %(name)s. Il livello dipende dalla posizione nell'albero."
 
 #: apps/manager/event_image_form.py
 msgid "Under which licence you may use the image. Your own photo is Own work. Required."
-msgstr "Con quale licenza puoi usare l'immagine. Una tua foto è Opera propria. Obbligatorio."
+msgstr "Con quale licenza può usare l'immagine. Una Sua foto è Opera propria. Obbligatorio."
 
 #: apps/manager/templates/manager/amendment.html apps/orders/templates/orders/staff/simulator.html
 msgid "Unit price net"
@@ -16562,11 +16606,11 @@ msgstr "Fino a %(currency)s %(amount)s"
 
 #: apps/cms/blocks.py
 msgid "Up to two buttons on the slide. If you add none, the slide has no buttons."
-msgstr "Fino a due pulsanti sulla slide. Se non ne aggiungi, la slide non ha pulsanti."
+msgstr "Fino a due pulsanti sulla slide. Se non ne aggiunge, la slide non ha pulsanti."
 
 #: apps/cms/blocks.py
 msgid "Up to two buttons under the text. If you add none, the banner has no buttons."
-msgstr "Fino a due pulsanti sotto il testo. Se non ne aggiungi, il banner non ha pulsanti."
+msgstr "Fino a due pulsanti sotto il testo. Se non ne aggiunge, il banner non ha pulsanti."
 
 #: apps/events/templates/events/_links.html apps/events/templates/events/_storefront.html
 msgid "Upcoming events"
@@ -16595,7 +16639,7 @@ msgid ""
 "metadata. It is shown on the brand page and in its structured data. Example: the brand's official "
 "logo."
 msgstr ""
-"Carica un logo per sostituire quello attuale: PNG, JPEG, WebP o SVG, controllato e ricodificato "
+"Carichi un logo per sostituire quello attuale: PNG, JPEG, WebP o SVG, controllato e ricodificato "
 "senza metadati. Viene mostrato sulla pagina del marchio e nei suoi dati strutturati. Esempio: il "
 "logo ufficiale del marchio."
 
@@ -17275,7 +17319,7 @@ msgid ""
 "What the author does, for example 'Master potter'. Up to 120 characters. If you leave it empty, no"
 " title is shown."
 msgstr ""
-"Che cosa fa l'autore, per esempio 'Maestro ceramista'. Fino a 120 caratteri. Se lo lasci vuoto, "
+"Che cosa fa l'autore, per esempio 'Maestro ceramista'. Fino a 120 caratteri. Se lo lascia vuoto, "
 "non viene mostrata alcuna qualifica."
 
 #: apps/compliance/models.py
@@ -17292,9 +17336,7 @@ msgid ""
 "calculated. Without this text the consumer cannot be asked to pay and you pay."
 msgstr ""
 "Cosa viene detto all'acquirente prima dell'ordine sul costo di restituzione dei beni, per esempio "
-"come si calcola. Senza questo testo non si può chiedere al consumatore di pagare e paghi tu.Cosa "
-"viene detto all'acquirente prima dell'ordine sul costo di restituzione dei beni, per esempio come "
-"si calcola. Senza questo testo non si può chiedere al consumatore di pagare e paghi tu."
+"come si calcola. Senza questo testo non si può chiedere al consumatore di pagare e paga Lei."
 
 #: apps/vendors/admin.py
 msgid ""
@@ -17320,8 +17362,8 @@ msgid ""
 "What the plan includes, one short line each, for example 'Your own shop page'. If you add none, no"
 " list is shown."
 msgstr ""
-"Che cosa include il piano, una breve riga per voce, per esempio 'La tua pagina negozio'. Se non ne"
-" aggiungi, non viene mostrato alcun elenco."
+"Che cosa include il piano, una breve riga per voce, per esempio 'La Sua pagina negozio'. Se non ne"
+" aggiunge, non viene mostrato alcun elenco."
 
 #: apps/catalog/models.py
 msgid "What the product is made of, in this language, for example 'Glazed ceramic'. Optional."
@@ -17370,7 +17412,7 @@ msgid ""
 " its own. Example: choose Screen for the brand listing."
 msgstr ""
 "A che cosa serve il testo: una schermata, ogni pagina di un tipo di pagina, o ogni schermata che "
-"non ha un testo proprio. Esempio: scegli Schermata per l’elenco dei marchi."
+"non ha un testo proprio. Esempio: scelga Schermata per l’elenco dei marchi."
 
 #: apps/catalog/models.py
 msgid ""
@@ -17410,8 +17452,8 @@ msgid ""
 "including formatting. If you are unsure what the law requires, ask a legal adviser."
 msgstr ""
 "Quando e come un cliente può annullare un ordine. I clienti la vedono nella sezione ‘Annullamento’"
-" della pagina del tuo negozio. Se la lasci vuota, la sezione non viene mostrata. Fino a circa "
-"5.000 caratteri, formattazione compresa. Se non sei sicuro di cosa preveda la legge, chiedi a un "
+" della pagina del Suo negozio. Se la lascia vuota, la sezione non viene mostrata. Fino a circa "
+"5.000 caratteri, formattazione compresa. Se non è sicuro/a di cosa preveda la legge, chieda a un "
 "consulente legale."
 
 #: apps/ingest/models.py
@@ -17528,7 +17570,7 @@ msgstr "Quando è stata trovata la posizione dall'indirizzo. Compilato per te."
 
 #: apps/manager/event_forms.py
 msgid "When the repetition stops. Fill in the field that belongs to your choice."
-msgstr "Quando finisce la ripetizione. Compila il campo che corrisponde alla tua scelta."
+msgstr "Quando finisce la ripetizione. Compili il campo che corrisponde alla Sua scelta."
 
 #: apps/vendors/models.py
 msgid "When the review happened."
@@ -17638,7 +17680,7 @@ msgid ""
 "Where the button leads, for example 'https://example.com/launch'. If you leave it empty, it leads "
 "to the chosen product or category."
 msgstr ""
-"Dove porta il pulsante, per esempio 'https://example.com/lancio'. Se lo lasci vuoto, porta al "
+"Dove porta il pulsante, per esempio 'https://example.com/lancio'. Se lo lascia vuoto, porta al "
 "prodotto o alla categoria scelti."
 
 #: apps/ingest/models.py
@@ -17659,7 +17701,7 @@ msgid ""
 "Where the link leads once the launch has passed. If you leave it empty, it leads to the chosen "
 "product or category."
 msgstr ""
-"Dove porta il link dopo il lancio. Se lo lasci vuoto, porta al prodotto o alla categoria scelti."
+"Dove porta il link dopo il lancio. Se lo lascia vuoto, porta al prodotto o alla categoria scelti."
 
 #: apps/catalog/taxonomy_admin.py
 msgid "Where the logo comes from; some licences require it. Example: the brand's press page."
@@ -17724,7 +17766,7 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "Where to find you at a fair, for example Hall 3, stand B12. Optional."
-msgstr "Dove trovarti in una fiera, per esempio Padiglione 3, stand B12. Facoltativo."
+msgstr "Dove trovarLa in una fiera, per esempio Padiglione 3, stand B12. Facoltativo."
 
 #: apps/events/models.py
 msgid ""
@@ -17857,8 +17899,8 @@ msgid ""
 "Who owns the text. A text that comes from a repository file is read-only here: change the file and"
 " the next deploy updates it."
 msgstr ""
-"Chi gestisce il testo. Un testo che arriva da un file del repository qui è in sola lettura: cambia"
-" il file e il prossimo rilascio lo aggiorna."
+"Chi gestisce il testo. Un testo che arriva da un file del repository qui è in sola lettura: cambi "
+"il file e il prossimo rilascio lo aggiorna."
 
 #: apps/vendors/models.py
 msgid "Who pays the cost of sending goods back."
@@ -17880,11 +17922,9 @@ msgid ""
 " The consumer pays only if you choose it here and explain it below. There is never a fee for "
 "handling a refund."
 msgstr ""
-"Chi paga il costo diretto di rispedizione dei beni dopo un recesso. Se lo lasci vuoto, paghi tu. "
-"Il consumatore paga solo se lo scegli qui e lo spieghi sotto. Non c'è mai una commissione per la "
-"gestione del rimborso.Chi paga il costo diretto di rispedizione dei beni dopo un recesso. Se lo "
-"lasci vuoto, paghi tu. Il consumatore paga solo se lo scegli qui e lo spieghi sotto. Non c'è mai "
-"una commissione per la gestione del rimborso."
+"Chi paga il costo diretto di rispedizione dei beni dopo un recesso. Se lo lascia vuoto, paga Lei. "
+"Il consumatore paga solo se lo sceglie qui e lo spiega sotto. Non c'è mai una commissione per la "
+"gestione del rimborso."
 
 #: apps/manager/forms.py
 msgid "Who pays the return"
@@ -17921,7 +17961,7 @@ msgid ""
 "Who the plan is for, in a sentence or two, up to 300 characters. If you leave it empty, only the "
 "name and the price are shown."
 msgstr ""
-"A chi è rivolto il piano, in una o due frasi, fino a 300 caratteri. Se lo lasci vuoto, si vedono "
+"A chi è rivolto il piano, in una o due frasi, fino a 300 caratteri. Se lo lascia vuoto, si vedono "
 "solo il nome e il prezzo."
 
 #: apps/catalog/taxonomy_admin.py
@@ -17934,7 +17974,7 @@ msgid ""
 "leave it empty, no author is shown."
 msgstr ""
 "Chi ha scritto l'articolo. Il nome compare sotto il titolo e rimanda alla pagina dell'autore. Se "
-"lo lasci vuoto, non viene mostrato alcun autore."
+"lo lascia vuoto, non viene mostrato alcun autore."
 
 #: apps/catalog/models.py
 msgid ""
@@ -17995,7 +18035,7 @@ msgid ""
 "personal data in it."
 msgstr ""
 "Perché le sessioni terminano, ad esempio un sospetto furto dell'account. Resta nel registro di "
-"audit; non scrivere dati personali."
+"audit; non scriva dati personali."
 
 #: apps/manager/config_forms.py
 msgid ""
@@ -18071,8 +18111,8 @@ msgid ""
 "Withdraw your request for %(regime)s from %(date)s? Nothing changes in your tax settings, and you "
 "can ask again."
 msgstr ""
-"Ritira la richiesta di %(regime)s dal %(date)s? Nelle Sue impostazioni fiscali non cambia nulla e "
-"può chiedere di nuovo."
+"Vuole ritirare la richiesta di %(regime)s dal %(date)s? Nelle Sue impostazioni fiscali non cambia "
+"nulla e può chiedere di nuovo."
 
 #: apps/manager/site_map.py apps/orders/templates/orders/_legal_recap.html
 #: themes/ride/templates/orders/_legal_recap.html
@@ -18133,16 +18173,16 @@ msgid ""
 "Write plain text: a blank line starts a new paragraph. You can also use simple HTML (headings h2 "
 "and h3, bold, italic, lists and links). Required."
 msgstr ""
-"Scrivi testo semplice: una riga vuota inizia un nuovo paragrafo. Puoi usare anche HTML semplice "
+"Scriva testo semplice: una riga vuota inizia un nuovo paragrafo. Può usare anche HTML semplice "
 "(titoli h2 e h3, grassetto, corsivo, elenchi e link). Obbligatorio."
 
 #: apps/manager/event_block_forms.py
 msgid "Write the answer."
-msgstr "Scrivi la risposta."
+msgstr "Scriva la risposta."
 
 #: apps/manager/event_block_forms.py
 msgid "Write the question."
-msgstr "Scrivi la domanda."
+msgstr "Scriva la domanda."
 
 #: apps/manager/trust_forms.py
 msgid "Write whole numbers separated by commas."
@@ -18153,7 +18193,7 @@ msgid ""
 "Write your text here. Use the toolbar for headings, bold, lists and links. A heading makes the "
 "page easier to scan."
 msgstr ""
-"Scrivi qui il tuo testo. Usa la barra degli strumenti per titoli, grassetto, elenchi e link. Un "
+"Scriva qui il Suo testo. Usi la barra degli strumenti per titoli, grassetto, elenchi e link. Un "
 "titolo rende la pagina più facile da leggere."
 
 #: apps/catalog/models.py
@@ -18211,8 +18251,8 @@ msgid ""
 "You are authenticated as %(username)s, but are not authorised to access this page. Would you like "
 "to login to a different account?"
 msgstr ""
-"Hai effettuato l’accesso come %(username)s, ma non sei autorizzato ad accedere a questa pagina. "
-"Vuoi accedere con un altro account?"
+"Ha effettuato l’accesso come %(username)s, ma non è autorizzato/a ad accedere a questa pagina. "
+"Vuole accedere con un altro account?"
 
 #: apps/compliance/templates/compliance/includes/model_withdrawal_information.html
 msgid ""
@@ -18233,7 +18273,7 @@ msgstr "Sei uscito da tutte le altre sessioni."
 
 #: apps/manager/templates/manager/shop/dashboard.html
 msgid "You are working on %(vendor)s."
-msgstr "Stai lavorando su %(vendor)s."
+msgstr "Sta lavorando su %(vendor)s."
 
 #: apps/manager/templates/manager/shop/tax_regime.html
 msgid "You asked for %(regime)s from %(date)s."
@@ -18280,11 +18320,11 @@ msgstr "Puoi recedere fino al %(until)s."
 
 #: apps/manager/event_block_views.py
 msgid "You cannot add images for this shop."
-msgstr "Non puoi aggiungere immagini per questo negozio."
+msgstr "Non può aggiungere immagini per questo negozio."
 
 #: apps/manager/event_block_views.py
 msgid "You cannot change this event."
-msgstr "Non puoi modificare questo evento."
+msgstr "Non può modificare questo evento."
 
 #: themes/base/templates/403.html
 msgid "You do not have permission to open this page."
@@ -18690,7 +18730,7 @@ msgstr ""
 
 #: apps/manager/event_block_forms.py
 msgid "Your own products, up to 12. Required."
-msgstr "I tuoi prodotti, fino a 12. Obbligatorio."
+msgstr "I Suoi prodotti, fino a 12. Obbligatorio."
 
 #: apps/accounts/templates/accounts/password/change.html
 #: themes/ride/templates/accounts/password/change.html
@@ -18766,7 +18806,7 @@ msgstr "Il Suo ruolo richiede un secondo fattore prima di poter continuare."
 
 #: apps/manager/sales_terms_views.py
 msgid "Your sales terms are published and in force."
-msgstr "Le tue condizioni di vendita sono pubblicate e in vigore."
+msgstr "Le Sue condizioni di vendita sono pubblicate e in vigore."
 
 #: apps/fitment/templates/email/fitment/garage_inactivity_notice/subject.txt
 msgid "Your saved garage items will be deleted soon"
@@ -18825,7 +18865,7 @@ msgstr ""
 
 #: apps/manager/event_views.py
 msgid "Your shop is not active yet, so events cannot be changed."
-msgstr "Il tuo negozio non è ancora attivo, quindi gli eventi non si possono modificare."
+msgstr "Il Suo negozio non è ancora attivo, quindi gli eventi non si possono modificare."
 
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.html
 #: apps/compliance/templates/email/compliance/statement_of_reasons/body.txt
@@ -18837,7 +18877,7 @@ msgid ""
 "Your story, shown on your shop page in the language selected above. Up to about 10,000 characters "
 "including formatting. Only the formatting the editor offers is kept."
 msgstr ""
-"La tua storia, mostrata nella pagina del tuo negozio nella lingua scelta qui sopra. Fino a circa "
+"La Sua storia, mostrata nella pagina del Suo negozio nella lingua scelta qui sopra. Fino a circa "
 "10.000 caratteri, formattazione compresa. Viene mantenuta solo la formattazione che offre "
 "l’editor."
 

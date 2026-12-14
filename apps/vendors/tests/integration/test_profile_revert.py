@@ -241,7 +241,7 @@ def test_a_revert_of_the_source_text_sends_translations_back_to_review(
     assert it.status == "machine"
     stale = AuditLog.objects.filter(action="vendor.profile_translation_stale").latest("id")
     assert AuditLog.objects.filter(action="vendor.profile_translation_stale").count() > before_count
-    assert stale.target_key == f"{vendor.public_id}/it"
+    assert stale.target_key == f"{vendor.public_id}/{other_language()}"
 
 
 def test_crafted_before_values_with_markup_are_refused(
