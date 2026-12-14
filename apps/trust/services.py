@@ -14,25 +14,31 @@ from apps.core.audit import AuditContext
 from apps.core.changeset import ChangeSet
 from apps.core.services import run_mutation
 from apps.core.validity import NoValidRow, next_start_error, pick_valid
+from apps.orders.models import CustomerTaxStatus, OrderLine
 from apps.vendors.models import Vendor
 
 from . import engine
-from .models import TrustRules, VendorTrustSnapshot
+from .models import ProductReview, ReviewOrigin, ReviewState, TrustRules, VendorTrustSnapshot
 
 TRUST_RULES_MODEL = "trust.trustrules"
 SNAPSHOT_MODEL = "trust.vendortrustsnapshot"
+PRODUCT_REVIEW_MODEL = "trust.productreview"
+REVIEW_SUBMITTED = "trust.review_submitted"
 RULES_CHANGED = "trust.rules_changed"
 BACKDATE_TOLERANCE = dt.timedelta(minutes=1)  # a caller's "now" computed a moment earlier
 
 __all__ = [
+    "REVIEW_SUBMITTED",
     "RULES_CHANGED",
     "NoValidRow",
+    "ReviewNotAllowed",
     "add_trust_rules",
     "ensure_default_rules",
     "latest_snapshot",
     "record_snapshot",
     "rules_data",
     "rules_in_force",
+    "submit_review",
 ]
 
 
@@ -204,3 +210,93 @@ def record_snapshot(
 def latest_snapshot(vendor: Vendor) -> VendorTrustSnapshot | None:
     """The newest snapshot of `vendor`: the only one the public pages read."""
     return VendorTrustSnapshot.objects.filter(vendor=vendor).order_by("-as_of", "-id").first()
+
+
+class ReviewNotAllowed(ValidationError):
+    """The author may not review this line (`reason` is an `engine` code, never free text)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__({"order_line": reason}, code=reason)
+        self.reason = reason
+
+
+def submit_review(
+    order_line: OrderLine,
+    *,
+    reviewer: Any | None,
+    rating: int,
+    body: str = "",
+    language: str,
+    ctx: AuditContext,
+    guest_link_verified: bool = False,
+    now: dt.datetime | None = None,
+    dry_run: bool = False,
+) -> ChangeSet:
+    """Store a verified-purchase review of `order_line`, waiting for the automatic checks.
+
+    The only way to create a `mpmv_verified` review (spec 16 §16.3): the line's vendor order
+    must be delivered, `reviewer` must be the buyer of the order, the line must have no review
+    and the 90 day window must be open. A guest order has no account, so it takes
+    `reviewer=None` only with `guest_link_verified=True`, which the caller (TRU.3, the signed
+    single-use link) sets after checking the token: never from a form field. The review starts
+    `pending_check`: publishing is TRU.4, and there is no way to publish selectively here.
+
+    The audit entry holds ids, rating and text length, never the text or the account: the log
+    is append-only while the author may erase the text and the account (§16.3, CMP.4).
+    Raises `ReviewNotAllowed` or `ValidationError` for bad rating, text or language.
+    """
+    when = now or timezone.now()
+    vendor_order = order_line.vendor_order
+    order = vendor_order.order
+    if reviewer is None:
+        buyer_is_author = order.customer_id is None and guest_link_verified
+    else:
+        buyer_is_author = order.customer_id is not None and order.customer_id == reviewer.pk
+    with transaction.atomic():
+        OrderLine.objects.select_for_update().get(pk=order_line.pk)  # serialises two submissions
+        eligibility = engine.may_review(
+            vendor_order_state=vendor_order.state,
+            delivered_at=vendor_order.delivered_at,
+            now=when,
+            buyer_is_author=buyer_is_author,
+            already_reviewed=ProductReview.objects.filter(order_line=order_line).exists(),
+        )
+        if not eligibility.allowed:
+            raise ReviewNotAllowed(eligibility.reason)
+        review = ProductReview(
+            vendor=vendor_order.vendor,
+            order_line=order_line,
+            product=order_line.product,
+            reviewer=reviewer,
+            rating=rating,
+            body=body.strip(),
+            language=language,
+            state=ReviewState.PENDING_CHECK,
+            origin=ReviewOrigin.MPMV_VERIFIED,
+            business_purchase=order.customer_tax_status == CustomerTaxStatus.B2B,
+        )
+        review.full_clean(exclude=["order_line", "vendor", "product", "reviewer"])
+        changeset = ChangeSet()
+        changeset.create(
+            PRODUCT_REVIEW_MODEL,
+            str(review.public_id),
+            {
+                "vendor": str(review.vendor.public_id),
+                "order_line": str(order_line.public_id),
+                "rating": review.rating,
+                "body_length": len(review.body),
+                "language": review.language,
+                "state": review.state,
+                "origin": review.origin,
+                "business_purchase": review.business_purchase,
+            },
+        )
+
+        def apply() -> None:
+            try:
+                with transaction.atomic():
+                    review.save()
+            except IntegrityError:
+                raise ReviewNotAllowed(engine.ALREADY_REVIEWED) from None
+
+        return run_mutation(changeset, apply, ctx=ctx, action=REVIEW_SUBMITTED, dry_run=dry_run)

@@ -518,3 +518,48 @@ def _since_badge(inputs: VendorTrustInputs) -> BadgeResult:
         return BadgeResult(BADGE_SINCE, BADGE_CODES[BADGE_SINCE], False, missing=NO_DATA)
     figures = {"since": first.year}
     return BadgeResult(BADGE_SINCE, BADGE_CODES[BADGE_SINCE], True, None, figures, dict(figures))
+
+
+# Reviews (CMS.6, spec 16 §16.3 "Verified purchase only"). The states are the values of
+# `orders.VendorOrderState`: the engine takes plain strings so it imports no model.
+REVIEWABLE_STATES: Final = frozenset({"delivered", "completed"})
+REVIEW_WINDOW_DAYS: Final = 90  # TRU.3 moves it to `TrustRules.review_window_days`
+NOT_THE_BUYER: Final = "not_the_buyer"
+NOT_DELIVERED: Final = "not_delivered"
+ALREADY_REVIEWED: Final = "already_reviewed"
+WINDOW_CLOSED: Final = "window_closed"
+
+
+@dataclass(frozen=True)
+class ReviewEligibility:
+    """The answer of `may_review`: `reason` is empty when allowed, else one code above."""
+
+    allowed: bool
+    reason: str = ""
+
+
+def may_review(
+    *,
+    vendor_order_state: str,
+    delivered_at: dt.datetime | None,
+    now: dt.datetime,
+    buyer_is_author: bool,
+    already_reviewed: bool,
+    window_days: int = REVIEW_WINDOW_DAYS,
+) -> ReviewEligibility:
+    """May this author review this order line now? Verified purchases only, no exception.
+
+    The vendor order must be delivered (the vendor order's `delivered_at` is set and the state
+    is `delivered` or the later `completed`), the author must be the buyer of the order, the line
+    must have no review yet, and `now` must be within `window_days` after delivery. The buyer
+    check comes first so a stranger learns nothing about the order.
+    """
+    if not buyer_is_author:
+        return ReviewEligibility(False, NOT_THE_BUYER)
+    if vendor_order_state not in REVIEWABLE_STATES or delivered_at is None:
+        return ReviewEligibility(False, NOT_DELIVERED)
+    if already_reviewed:
+        return ReviewEligibility(False, ALREADY_REVIEWED)
+    if now > delivered_at + dt.timedelta(days=window_days):
+        return ReviewEligibility(False, WINDOW_CLOSED)
+    return ReviewEligibility(True)
