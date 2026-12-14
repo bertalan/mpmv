@@ -333,3 +333,37 @@ def test_a_failed_local_write_with_several_pairs_never_reaches_google(
     assert fake.called("delete_product") == []
     assert MerchantDataSource.objects.count() == 2
     assert FeedPair.objects.filter(enabled=True, valid_to__isnull=True).count() == 2
+
+
+def test_a_dry_run_makes_no_call_and_writes_nothing(
+    fake: merchant_fake.FakeMerchantClient,
+) -> None:
+    created = merchant_sources.ensure_data_source("IT", "it", fake, ctx=CTX, dry_run=True)
+    assert [(c.op, c.model, c.key) for c in created.changes] == [
+        ("create", merchant_sources.MODEL, "IT/it")
+    ]
+    assert fake.calls == []
+    assert not MerchantDataSource.objects.exists()
+    MerchantDataSourceFactory.create(country="DE", language="de")
+    assert merchant_sources.ensure_data_source("DE", "de", fake, ctx=CTX, dry_run=True).is_empty
+    deleted = merchant_sources.delete_data_source("DE", "de", fake, ctx=CTX, dry_run=True)
+    assert [(c.op, c.key) for c in deleted.changes] == [("delete", "DE/de")]
+    assert merchant_sources.delete_data_source("IT", "it", fake, ctx=CTX, dry_run=True).is_empty
+    purged = merchant_sources.purge_disabled(fake, ctx=CTX, dry_run=True)
+    assert [(c.op, c.key) for c in purged.changes] == [("delete", "DE/de")]
+    assert fake.calls == []
+    assert MerchantDataSource.objects.count() == 1
+    assert not AuditLog.objects.exists()
+
+
+def test_a_malformed_name_from_google_is_refused_and_nothing_is_stored(
+    fake: merchant_fake.FakeMerchantClient,
+) -> None:
+    class Malformed(merchant_fake.FakeMerchantClient):
+        def create_data_source(self, *, display_name: str, country: str, language: str) -> str:
+            return "accounts/1/dataSources/1/../../x"
+
+    with pytest.raises(MerchantError, match="name"):
+        merchant_sources.ensure_data_source("IT", "it", Malformed(), ctx=CTX)
+    assert not MerchantDataSource.objects.exists()
+    assert not AuditLog.objects.exists()

@@ -2,18 +2,23 @@
 enabled pair, created when the pair is enabled, its items and the data source deleted when it
 is disabled. Talks to Google only through `MerchantClient`.
 
-`feed_pairs.set_feed_pairs` calls these after (create) or before (delete) it writes the pair.
-A failed creation leaves the pair enabled without a data source; `ensure_data_source` makes it
-again, and the first run (`merchant_sync.sync_pair`) calls it.
+`feed_pairs.set_feed_pairs` calls these after it has committed the pair: `purge_disabled`
+deletes the data sources of the pairs now disabled, `ensure_data_source` creates those of the
+enabled ones. A failed deletion keeps its row and is retried by the next call; a failed creation
+leaves the pair enabled without a data source, and the first run (`merchant_sync.sync_pair`)
+makes it. Each takes `dry_run=True`: it then returns a `ChangeSet` of what it would do, makes no
+call to Google and writes nothing.
 """
 
 import logging
+from typing import Literal, overload
 
 from django.db import DatabaseError, IntegrityError, transaction
 
 from apps.core.audit import AuditContext, record
+from apps.core.changeset import ChangeSet
 
-from .merchant_client import MerchantClient, MerchantError
+from .merchant_client import DATA_SOURCE_NAME, MerchantClient, MerchantError
 from .models import FeedPair, MerchantDataSource
 
 logger = logging.getLogger(__name__)
@@ -49,16 +54,52 @@ def _drop_orphan(client: MerchantClient, remote_id: str) -> None:
         logger.error("Orphan Merchant data source left at Google: %s", remote_id)
 
 
+@overload
 def ensure_data_source(
-    country: str, language: str, client: MerchantClient, *, ctx: AuditContext
-) -> MerchantDataSource:
-    """The pair's data source, created at Google when there is none. Raises `MerchantError`."""
+    country: str,
+    language: str,
+    client: MerchantClient,
+    *,
+    ctx: AuditContext,
+    dry_run: Literal[True],
+) -> ChangeSet: ...
+
+
+@overload
+def ensure_data_source(
+    country: str,
+    language: str,
+    client: MerchantClient,
+    *,
+    ctx: AuditContext,
+    dry_run: Literal[False] = False,
+) -> MerchantDataSource: ...
+
+
+def ensure_data_source(
+    country: str,
+    language: str,
+    client: MerchantClient,
+    *,
+    ctx: AuditContext,
+    dry_run: bool = False,
+) -> MerchantDataSource | ChangeSet:
+    """The pair's data source, created at Google when there is none. Raises `MerchantError`,
+    also for a name Google answers that is not a data source name. A dry run returns the
+    `ChangeSet` (empty when the data source exists) and calls nothing."""
     source = data_source(country, language)
+    if dry_run:
+        changes = ChangeSet()
+        if source is None:
+            changes.create(MODEL, f"{country}/{language}", {"data_source": "to be created"})
+        return changes
     if source is not None:
         return source
     remote_id = client.create_data_source(
         display_name=f"MPMV {country}/{language}", country=country, language=language
     )
+    if not DATA_SOURCE_NAME.fullmatch(remote_id):
+        raise MerchantError("Merchant API answered with a malformed data source name")
     try:
         with transaction.atomic():
             source = MerchantDataSource.objects.create(
@@ -85,12 +126,47 @@ def ensure_data_source(
     return source
 
 
+@overload
 def delete_data_source(
-    country: str, language: str, client: MerchantClient, *, ctx: AuditContext
-) -> int:
+    country: str,
+    language: str,
+    client: MerchantClient,
+    *,
+    ctx: AuditContext,
+    dry_run: Literal[True],
+) -> ChangeSet: ...
+
+
+@overload
+def delete_data_source(
+    country: str,
+    language: str,
+    client: MerchantClient,
+    *,
+    ctx: AuditContext,
+    dry_run: Literal[False] = False,
+) -> int: ...
+
+
+def delete_data_source(
+    country: str,
+    language: str,
+    client: MerchantClient,
+    *,
+    ctx: AuditContext,
+    dry_run: bool = False,
+) -> int | ChangeSet:
     """Delete the pair's items, then its data source; returns the number of items deleted.
-    Raises `MerchantError` before anything local changes, so a retry finishes the job."""
+    Raises `MerchantError` before anything local changes, so a retry finishes the job. A dry run
+    returns the `ChangeSet` and calls nothing, so it cannot count the items."""
     source = data_source(country, language)
+    if dry_run:
+        changes = ChangeSet()
+        if source is not None:
+            changes.delete(
+                MODEL, f"{country}/{language}", {"country": country, "language": language}
+            )
+        return changes
     if source is None:
         return 0
     item_ids = client.list_item_ids(source.remote_id)
@@ -109,18 +185,40 @@ def delete_data_source(
     return len(item_ids)
 
 
-def purge_disabled(client: MerchantClient, *, ctx: AuditContext) -> int:
+@overload
+def purge_disabled(
+    client: MerchantClient, *, ctx: AuditContext, dry_run: Literal[True]
+) -> ChangeSet: ...
+
+
+@overload
+def purge_disabled(
+    client: MerchantClient, *, ctx: AuditContext, dry_run: Literal[False] = False
+) -> int: ...
+
+
+def purge_disabled(
+    client: MerchantClient, *, ctx: AuditContext, dry_run: bool = False
+) -> int | ChangeSet:
     """Delete the data source of every pair that is no longer enabled; returns how many went.
     One pair's failure is logged (the pair name only) and does not stop the others; its row
-    stays, so the next call retries it."""
+    stays, so the next call retries it. A dry run returns the `ChangeSet` and calls nothing."""
     enabled = set(
         FeedPair.objects.filter(valid_to__isnull=True, enabled=True).values_list(
             "country", "language"
         )
     )
     purged = 0
+    changes = ChangeSet()
     for source in MerchantDataSource.objects.order_by("country", "language"):
         if (source.country, source.language) in enabled:
+            continue
+        if dry_run:
+            changes.delete(
+                MODEL,
+                f"{source.country}/{source.language}",
+                {"country": source.country, "language": source.language},
+            )
             continue
         try:
             delete_data_source(source.country, source.language, client, ctx=ctx)
@@ -129,4 +227,4 @@ def purge_disabled(client: MerchantClient, *, ctx: AuditContext) -> int:
             logger.warning(
                 "Merchant data source not deleted for %s-%s", source.country, source.language
             )
-    return purged
+    return changes if dry_run else purged
