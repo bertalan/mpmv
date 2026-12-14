@@ -1,0 +1,8 @@
+{% load i18n %}<!doctype html>
+<html lang="{{ email_language }}">
+<body>
+<p>{% blocktranslate %}Someone asked to reset the password of your account. If it was you, open the link below within {{ expires_minutes }} minutes and choose a new one.{% endblocktranslate %}</p>
+<p><a href="{{ action_url }}">{% translate "Choose a new password" %}</a></p>
+<p>{% blocktranslate %}If it was not you, ignore this email: your password stays as it is.{% endblocktranslate %}</p>
+</body>
+</html>

@@ -11,12 +11,14 @@ import pytest
 from django.conf import settings
 
 from apps.core import services as core_services
+from apps.core.i18n import configured_languages
 from apps.core.mail import html_violations
 from apps.core.models import OutboxEmail
 from apps.orders import notifications, services
 from apps.orders.tests.integration.test_notifications import render, two_vendor_order
 from apps.orders.tests.integration.test_services import CTX, pay
 from apps.vendors.models import Vendor
+from tests.i18n import require_language
 
 pytestmark = pytest.mark.django_db
 
@@ -72,6 +74,7 @@ def test_the_test_covers_every_order_email_kind() -> None:
 @pytest.mark.parametrize("kind", sorted(CONTEXTS))
 @pytest.mark.parametrize("lang", LANGS)
 def test_every_kind_renders_in_every_language(kind: str, lang: str) -> None:
+    require_language(lang)
     rendered = core_services.render_email(kind, lang, CONTEXTS[kind])
     english = core_services.render_email(kind, "en", CONTEXTS[kind])
     assert html_violations(rendered.html_body) == []
@@ -79,8 +82,9 @@ def test_every_kind_renders_in_every_language(kind: str, lang: str) -> None:
     assert f'lang="{lang}"' in rendered.html_body
     if lang == "en":
         return
-    assert rendered.subject != english.subject
-    assert rendered.text_body != english.text_body
+    if "en" in configured_languages():
+        assert rendered.subject != english.subject
+        assert rendered.text_body != english.text_body
     if lang in FOREIGN:
         everything = rendered.subject + "\n" + rendered.text_body + "\n" + rendered.html_body
         assert ENGLISH.findall(everything) == []
@@ -93,6 +97,8 @@ def test_german_french_and_spanish_bodies_use_their_own_words() -> None:
         "es": "pedido",
     }
     for lang, word in expected.items():
+        if lang not in configured_languages():
+            continue
         context = CONTEXTS["orders.order_received"]
         rendered = core_services.render_email("orders.order_received", lang, context)
         assert word in rendered.subject.lower()
@@ -136,6 +142,8 @@ def test_a_vendor_language_that_is_not_configured_falls_back_to_the_platform_lan
 
 
 def test_the_customer_language_never_changes_the_vendor_language() -> None:
+    require_language("fr")
+    require_language("es")
     order = two_vendor_order(language="fr")
     sub = order.vendor_orders.order_by("id").first()
     assert sub is not None

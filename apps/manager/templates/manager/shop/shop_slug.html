@@ -1,0 +1,34 @@
+{% extends "manager/layout.html" %}
+{% load i18n %}
+{% comment %}
+Shop address (VEN.37, owner only): preview with GET, change with a gated POST. The page shows
+only the validated slug and paths built from it: never the current URL, next or the Referer.
+No inline script or style.
+{% endcomment %}
+{% block manager_content %}
+  <h1>{% translate "Shop address" %}</h1>
+  <p class="manager-lead">{% translate "The address of your shop page. Change it with care: links and bookmarks to the old address are forwarded to the new one, but the old address can never be used again." %}</p>
+  <p><strong>{{ manager.vendor.display_name }}</strong></p>
+  <p>{% translate "Current address" %}: <code>{{ old_url }}</code></p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if preview_url %}
+    <h2>{% translate "What will change" %}</h2>
+    <p>{% blocktranslate %}The shop page and its products move to the new address. The old address forwards to it permanently.{% endblocktranslate %}</p>
+    <ul>
+      <li>{% translate "Old address" %}: <code>{{ old_url }}</code></li>
+      <li>{% translate "New address" %}: <code>{{ preview_url }}</code></li>
+    </ul>
+  {% endif %}
+  {% include "components/error_summary.html" with form=form autofocus=True only %}
+  <form method="get" action="{% url 'manager:shop:shop_slug' %}" class="manager-form" novalidate>
+    {% for field in form.visible_fields %}{% include "components/field.html" with field=field only %}{% endfor %}
+    {% include "components/button.html" with label=_("Preview") type="submit" only %}
+  </form>
+  {% if preview_url %}
+    <form method="post" action="{% url 'manager:shop:shop_slug' %}" class="manager-form">
+      {% csrf_token %}
+      <input type="hidden" name="slug" value="{{ form.slug.value }}">
+      {% include "components/button.html" with label=_("Change the address") type="submit" only %}
+    </form>
+  {% endif %}
+{% endblock %}

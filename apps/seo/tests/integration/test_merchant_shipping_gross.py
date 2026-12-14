@@ -164,13 +164,14 @@ def test_a_mixed_rate_vendor_is_never_below_checkout_for_any_basket() -> None:
     assert max(totals) == entry.price  # and the all-standard basket is exactly equal
 
 
-def test_the_free_shipping_threshold_is_the_amount_compared_with_the_gross_goods() -> None:
+def test_the_free_shipping_threshold_is_the_gross_amount_checkout_compares() -> None:
+    """SHP.17: the threshold is compared with the consumer gross, so it is published as stored."""
     vendor = _vendor("standard")
     _method(vendor, "9.90", free_shipping_threshold=D("120.00"))
     entry = _entry(merchant_shipping_gross([vendor]), "IT")
-    assert entry.entry.free_above_net == D("120.00")
-    assert entry.free_above == D("120.00")  # SHP.17: compared with gross, never converted
-    assert (entry.entry.goods_threshold_net, entry.price_free) == (D("120.00"), D("0.00"))
+    assert entry.entry.free_above == D("120.00")
+    assert entry.free_above == D("120.00")  # compared with gross, never converted
+    assert (entry.entry.goods_threshold, entry.price_free) == (D("120.00"), D("0.00"))
 
 
 def test_the_free_price_of_a_surcharged_area_is_the_gross_surcharge_alone() -> None:
@@ -184,7 +185,7 @@ def test_the_free_price_of_a_surcharged_area_is_the_gross_surcharge_alone() -> N
         surcharge=D("7.00"),
     )
     island = next(e for e in merchant_shipping_gross([vendor]).entries if e.entry.area_code)
-    assert island.entry.free_above_net is None  # Merchant's own threshold would show 0.00 there
+    assert island.entry.free_above is None  # Merchant's own threshold would show 0.00 there
     assert (island.price, island.price_free) == (D("20.62"), D("8.54"))  # 16.90 and 7.00 + 22%
 
 
@@ -329,6 +330,24 @@ def test_the_real_checkout_agrees_with_the_feed_for_a_standard_vendor() -> None:
     _default_method(vendor, "9.90", ("IT",))
     entry = _entry(merchant_shipping_gross([vendor]), "IT")
     assert entry.price == _real_checkout(vendor, "IT", "00100") == D("12.08")
+
+
+def test_the_feed_threshold_and_price_match_checkout_around_the_threshold() -> None:
+    """One 50.00 net product at 22% is 61.00 gross: free at a threshold of 61.00, paid at 61.01."""
+    gross = D("61.00")
+    for threshold, free in ((D("61.00"), True), (D("61.01"), False), (D("60.99"), True)):
+        vendor = _vendor("standard")
+        method = _default_method(vendor, "9.90", ("IT",))
+        method.free_shipping_threshold = threshold
+        method.save()
+        entry = _entry(merchant_shipping_gross([vendor]), "IT")
+        charged = _real_checkout(vendor, "IT", "00100")
+        assert entry.free_above == threshold
+        assert shipping_engine.free_shipping_applies(entry.free_above, gross) is free
+        if free:
+            assert charged == D("0.00")  # checkout waives it, so the feed threshold is reached
+        else:
+            assert charged == entry.price == D("12.08")
 
 
 def test_northern_ireland_has_its_own_entry_priced_like_checkout() -> None:
@@ -884,18 +903,19 @@ def test_a_variant_price_over_the_threshold_ships_free_like_checkout() -> None:
     assert _feed_price(result, "0.500", price_net=D("50.00")) == paid == D("12.81")
 
 
-def test_interim_the_feed_compares_gross_while_checkout_still_compares_net_shp_17() -> None:
-    """SHP.17 (owner decision 2026-12-08): the threshold is compared with the gross goods value.
-    The feed already does; checkout (lane-a's SHP.17 slice) still compares the net, so for a
-    net 50.00 item (gross 61.00) under a 60.00 threshold the feed shows 0.00 and checkout charges
-    12.81. This test FAILS once checkout follows: then assert equality (`== free == 0.00`) and
-    delete this interim marker."""
+def test_the_feed_free_shipping_threshold_equals_checkouts_around_a_gross_threshold() -> None:
+    """SHP.17: both compare the GROSS goods value with the stored threshold. At 22% VAT, net
+    49.99, 50.00 and 50.01 are gross 60.99, 61.00 and 61.01: against 61.00 the first pays the
+    band (12.81) and the other two ship free, in the feed and at checkout alike."""
     vendor, method, (product,) = _banded_vendor("0.500")
-    method.free_shipping_threshold = D("60.00")
+    method.free_shipping_threshold = D("61.00")
     method.save()
     result = merchant_shipping_gross([vendor])
-    assert _feed_price(result, "0.500", price_net=D("50.00")) == D("0.00")
-    assert _real_checkout(vendor, "IT", "00100", product=product) == D("12.81")
+    for net, expected in (("49.99", "12.81"), ("50.00", "0.00"), ("50.01", "0.00")):
+        product.price_net = D(net)
+        product.save()
+        charged = _real_checkout(vendor, "IT", "00100", product=product)
+        assert _feed_price(result, "0.500", price_net=D(net)) == charged == D(expected)
 
 
 def test_a_product_without_weight_is_reported_and_gets_no_shipping() -> None:

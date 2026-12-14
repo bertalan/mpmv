@@ -1,0 +1,11 @@
+{% extends "wagtailadmin/panels/inline_panel.html" %}{% comment %}
+The inline panel of an event's vehicle tags (FIT.11). Wagtail's own template starts the panel with
+an inline script that carries no nonce, which the CSP blocks: the same script, with the nonce.
+{% endcomment %}
+{% block js_init %}
+    <script nonce="{{ csp_nonce }}">
+        (function() {
+            var panel = new InlinePanel(JSON.parse("{{options_json|escapejs}}"));
+        })();
+    </script>
+{% endblock %}

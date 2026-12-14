@@ -13,7 +13,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import translation
 
-from apps.core.i18n import primary_language
+from apps.core.i18n import configured_languages, primary_language
 from apps.vendors.tests.integration.test_application import (
     IP,
     applied,
@@ -26,8 +26,10 @@ from tests.i18n import language_prefix, other_language, third_language
 pytestmark = pytest.mark.django_db
 
 
-@pytest.mark.parametrize("code", [other_language(), "de", "fr", "es"])
+@pytest.mark.parametrize("code", ["it", "de", "fr", "es"])
 def test_the_pages_exist_in_every_language(client: Client, code: str) -> None:
+    if code not in configured_languages() or code == primary_language():
+        pytest.skip(f"{code} is not a configured non-primary language")
     for name in ("vendors:apply", "vendors:apply_sent"):
         with translation.override(code):
             url = reverse(name)
@@ -97,6 +99,8 @@ def test_the_prefixed_confirm_page_works_in_the_same_session(client: Client) -> 
     ],
 )
 def test_the_apply_form_button_is_translated(client: Client, code: str, button: str) -> None:
+    if code not in configured_languages():
+        pytest.skip(f"{code} is not a configured language")
     with translation.override(code):
         url = reverse("vendors:apply")
     html = client.get(url).content.decode()

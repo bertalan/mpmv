@@ -6,7 +6,13 @@ class LedgerConfig(AppConfig):
     label = "ledger"
 
     # Audit policy (SEC.4, docs/dev/audit-trail.md).
-    audited_models = ("ledgerentry", "refund")
+    audited_models = (
+        "ledgerentry",
+        "entryexternalref",
+        "refund",
+        "reconciliationrun",
+        "reconciliationanomaly",
+    )
 
     def ready(self) -> None:
         from apps.payments.models import Payment

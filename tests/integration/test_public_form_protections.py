@@ -115,6 +115,7 @@ def test_every_captcha_declaration_is_tested() -> None:
         "wagtailcore_authenticate_with_password",  # tested in apps/cms (SEC.14)
         "orders:checkout",  # tested in apps/orders (ORD.5)
         "orders:review",  # tested in apps/orders (ORD.5)
+        "account_recovery:reset",  # tested in apps/accounts (CORE.33)
     }
 
 
@@ -174,6 +175,7 @@ def test_every_signed_token_declaration_is_tested() -> None:
     }
     assert declared == {
         "action_link:continue",
+        "account_recovery:reset_set",  # CORE.33, tested in test_password_reset_views.py
         "vendors:apply_confirm",
         "vendors:apply_cancel",
         "vendor_claim:claim",

@@ -15,6 +15,7 @@ from ninja import NinjaAPI
 from ninja.openapi.docs import Swagger
 
 from .catalog import router as catalog_router
+from .catalog_search import router as catalog_search_router
 from .closures import router as closures_router
 from .docs_gate import restrict_docs
 from .endpoints import router as v1_router
@@ -23,6 +24,7 @@ from .events import router as events_router
 from .imports import router as import_router
 from .mutations import track_calls
 from .openapi import ApiV1Schema
+from .tax import router as tax_router
 
 TITLE = "MPMV API"
 VERSION = "1"
@@ -70,6 +72,8 @@ def create_api(*, urls_namespace: str = "api-v1") -> ApiV1:
 api = create_api()
 api.add_router("", v1_router)
 api.add_router("/catalog", catalog_router)
+api.add_router("/catalog", catalog_search_router)
 api.add_router("/events", events_router)
 api.add_router("/vendors", closures_router)
 api.add_router("/import", import_router)
+api.add_router("/tax", tax_router)

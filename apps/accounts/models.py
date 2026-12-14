@@ -267,3 +267,89 @@ class UserSession(BaseModel):
 
     def __str__(self) -> str:
         return f"session of {self.user_id} seen {self.last_seen:%Y-%m-%d %H:%M}"
+
+
+# --- Account activation and service messages (CORE.19)
+
+
+class ActivationBatch(BaseModel):
+    """A set of accounts without a usable password that get one service message each.
+
+    Prepared by `apps.accounts.activation.prepare_batch`. A batch of at most
+    `ACTIVATION_SUPPORT_LIMIT` recipients is approved when it is prepared; a bigger one waits
+    for the platform owner (`pending_approval`). Nothing is sent from a batch that is not
+    `approved`. The recipient's email is never stored here: it is read from the account when the
+    message is queued.
+    """
+
+    class Status(models.TextChoices):
+        PENDING_APPROVAL = "pending_approval", "Waiting for the platform owner"
+        APPROVED = "approved", "Approved"
+        CANCELLED = "cancelled", "Cancelled"
+
+    label = models.CharField(max_length=120, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices)
+    reminder_after_days = models.PositiveSmallIntegerField(default=7)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "activation batch"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=["pending_approval", "approved", "cancelled"]),
+                name="accounts_activationbatch_status_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.label or str(self.public_id)
+
+
+class ActivationRecipient(BaseModel):
+    """One account of an `ActivationBatch` and what was sent to it.
+
+    `kind` is fixed when the batch is prepared: `link` (a CORE.15 password-set link, for
+    vendor members and other accounts that reach a management area) or `notice` (an informative
+    service email with no link, for migrated customers: D-16 amended, L-11). Whether the holder
+    completed the activation is read from the account (a usable password), never stored.
+    """
+
+    class Kind(models.TextChoices):
+        LINK = "link", "Activation link"
+        NOTICE = "notice", "Informative notice, no link"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Not sent yet"
+        SENT = "sent", "Sent"
+        SKIPPED = "skipped", "Skipped: no longer eligible or no valid address"
+        CANCELLED = "cancelled", "Cancelled with its batch"
+
+    batch = models.ForeignKey(ActivationBatch, on_delete=models.CASCADE, related_name="recipients")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="activation_recipients"
+    )
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    reminder_sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "activation recipient"
+        constraints = [
+            models.UniqueConstraint(fields=["batch", "user"], name="accounts_activation_once"),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["link", "notice"])
+                & models.Q(status__in=["pending", "sent", "skipped", "cancelled"]),
+                name="accounts_activationrecipient_values_valid",
+            ),
+        ]
+        indexes = [models.Index(fields=["sent_at"]), models.Index(fields=["reminder_sent_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.batch_id}:{self.user_id} ({self.status})"

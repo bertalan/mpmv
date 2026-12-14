@@ -31,6 +31,7 @@ from .engine import (
     ProviderError,
     RefundRequest,
     RefundResult,
+    ReversalRecord,
     TransferConflict,
     TransferRequest,
     TransferResult,
@@ -256,13 +257,16 @@ class StripePaymentProvider:
             minor = stripe_engine.to_minor(reversal.amount, request.currency)
             if minor <= 0:
                 raise ProviderError("a transfer reversal must be positive")
+            key = f"{request.idempotency_key}:reverse:{reversal.transfer_ref}"
+            # Amount-free like `_reverse_transfers`: a changed amount on a retry must fail closed
+            # (idempotency_error), never become a second reversal (review of #477). PAY.9: the
+            # refund rides along as metadata, so a read-back knows whose reversal it is.
             refs.append(
                 self._client.create_transfer_reversal(
                     transfer_id=reversal.transfer_ref,
                     amount_minor=minor,
-                    # Amount-free like `_reverse_transfers`: a changed amount on a retry must fail
-                    # closed (idempotency_error), never become a second reversal (review of #477).
-                    idempotency_key=f"{request.idempotency_key}:reverse:{reversal.transfer_ref}",
+                    idempotency_key=key,
+                    metadata={"refund": reversal.refund_ref} if reversal.refund_ref else None,
                 )
             )
         return refs
@@ -289,6 +293,24 @@ class StripePaymentProvider:
                     # closed (idempotency_error), never become a second reversal (review of #477).
                     idempotency_key=f"{request.idempotency_key}:reverse:{transfer.id}",
                 )
+
+    def list_transfer_reversals(self, *, transfer_ref: str) -> Sequence[ReversalRecord]:
+        """PAY.9 read-back: the reversals Stripe holds on one transfer (a read, no key)."""
+        try:
+            found = self._client.list_transfer_reversals(transfer_ref)
+        except StripeError as error:
+            raise ProviderError(str(error)) from error
+        return [
+            ReversalRecord(
+                ref=r.id,
+                transfer_ref=transfer_ref,
+                amount=stripe_engine.from_minor(r.amount_minor, r.currency),
+                currency=r.currency,
+                created_at=r.created,
+                refund_ref=r.refund_ref,
+            )
+            for r in found
+        ]
 
     # -- Capability 3: payout reconciliation
 

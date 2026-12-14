@@ -96,6 +96,16 @@ gains 69 h: CMP.16 (3 h, Swiss threshold response), the opening to non-EU vendor
 CMP.22 (58 h) and CMP.23 (8 h, EN 16931 order-data export).
 D-48 (2026-11-16) later moved CMP.23 to P1 at 12 h and added CMP.35 to CMP.39 (see the accounting connector in spec 11).
 
+The owner decisions on coherence check 56 (2026-12-07: the platform is not the seller, the fee
+statement of D-46, the checkout block codes, the return-policy country; D-60 for the EU-only
+vendor countries) changed P1 by +6 h and P2 by -23 h: TAX.10 becomes the vendor's OSS data export
+(8 → 5 h), CMP.18 moves from P2 to P1 as the guard that keeps the deemed-supplier rule from arising
+(20 → 3 h) and its checkout block for imports of €150 or less, the Canary Islands and other
+territories outside the VAT area included, is split into the deferred P2 row CMP.43 (3 h), CMP.19
+drops the IOSS and low-value import parts (12 → 8 h), SHP.16 takes the `on_request` lines into the quote split (6 → 7 h), ORD.43
+classifies every checkout code and gains the Saved for later merge rules (8 → 10 h) and the new
+row SEO.36 (1 h, P2) makes the return-policy country the vendor's.
+
 The owner's answers on vendors, access and the catalogue (Q-16 to Q-18, Q-29 to Q-34, Q-55,
 Q-56, 2026-11-07) changed P1 by +48 h: CORE.8 grows (10 → 13 h: platform staff permission,
 account unlock), CORE.9 grows (12 → 16 h: owner-only storefront profile with post-moderation),
@@ -122,7 +132,7 @@ because the commerce lists and the shell move to CORE.17. P2 gains 24 h net: ARC
 imports), the WooCommerce connector MIG.13 (12 h) and the WCFM connector MIG.14 (8 h), less the
 4 h of CORE.10.
 
-After go-live: P2 = 380 h and P3 = 18 h (MCP, advanced zone editor, OSS report, visitor content
+After go-live: P2 = 380 h and P3 = 18 h (MCP, advanced zone editor, vendor OSS data export, visitor content
 translation, reviews, advanced payouts, vendor branding, customer preferences and event
 notifications, Google geocoder and map layer, cross-vendor bundles…), about **440–500 h**
 including contingency.

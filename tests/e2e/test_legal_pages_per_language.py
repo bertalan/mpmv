@@ -62,7 +62,7 @@ def test_every_language_has_the_five_pages_each_with_its_own_date(
     shot("primary-terms-placeholder")
 
     terms = legal_placeholder(other, "terms")
-    page.locator(f'button[value="{other}"]').click()
+    page.locator(f'nav.language-switcher [lang="{other}"]').click()
     expect(page).to_have_url(re.compile(rf"{language_prefix(other)}/{terms.slug}/$"))
     expect(page.get_by_role("heading", level=1)).to_have_text(terms.title)
     expect(page.locator(f'time[datetime="{italian_date.isoformat()}"]').first).to_be_visible()

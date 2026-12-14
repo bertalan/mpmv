@@ -552,9 +552,9 @@ def test_the_default_variant_keeps_the_legacy_id_before_the_position(vendor: Ven
 def test_the_legacy_id_passes_to_the_next_variant_when_the_first_is_not_listed(
     vendor: Vendor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _ships(vendor)
     from apps.catalog import engine as catalog_engine
 
-    _ships(vendor)
     item = _variable(vendor)
     Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
     real = catalog_engine.public_variant_price

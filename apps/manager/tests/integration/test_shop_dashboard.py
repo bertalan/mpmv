@@ -15,6 +15,7 @@ from apps.catalog.tests.factories import ProductFactory
 from apps.core.tests.factories import PlatformOperatorFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorMemberFactory
+from tests.i18n import translated
 
 from .conftest import SHOP
 
@@ -125,7 +126,15 @@ def test_a_seller_without_a_phone_sees_a_notice_on_the_dashboard(
     verified_login(client, owner)
     page = client.get(SHOP).text
     assert 'id="consumer-phone-notice"' in page
-    assert "phone number" in page
+    assert (
+        translated(
+            "Your shop has no phone number. Sellers who sell to consumers must give one: buyers "
+            "see it in the withdrawal information and the order confirmation. Please send it to "
+            "%(support_email)s; until then you cannot publish products."
+        )
+        % {"support_email": "help@example.com"}
+        in page
+    )
     assert "help@example.com" in page  # the operator's support address, never a literal
 
 

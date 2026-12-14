@@ -1,5 +1,7 @@
 """I18N.7 slice 2: German, French and Spanish cover the same scope as Italian, fully translated."""
 
+import ast
+import fnmatch
 import importlib.util
 import re
 import sys
@@ -608,6 +610,7 @@ def test_german_withdrawal_wording_uses_the_widerruf_family_only() -> None:
 MODEL_WITHDRAWAL_FILES = (
     "compliance/includes/model_withdrawal_information.html",
     "compliance/includes/model_withdrawal_form.html",
+    "compliance/documents.py",  # the PDF title reuses "Model withdrawal form"
 )
 # Entries that appear only in the model files and must be formal in German.
 MODEL_FORMAL_DE = {
@@ -739,3 +742,48 @@ def test_the_palette_builder_template_is_in_the_catalog_scope() -> None:
     path = "apps/themes/templates/themes/admin/palette_builder.html"
     assert ROOT / path in set(catalog._files())
     assert not any(path.startswith(prefix) for prefix in EXCLUDED)
+
+
+# I18N.5: the Python scope guard. Every non-test module that calls gettext is in the catalog scope
+# or matches STAFF_ONLY_EXCLUDED, so a new module fails here until somebody classifies it.
+_GETTEXT_NAMES = catalog.SIMPLE | catalog.CONTEXT | catalog.PLURAL | catalog.CONTEXT_PLURAL
+
+
+def _python_files_calling_gettext() -> list[str]:
+    found = []
+    for pattern in ("apps/*", "themes/*"):
+        for base in sorted(ROOT.glob(pattern)):
+            for path in sorted(base.rglob("*.py")):
+                rel = path.relative_to(ROOT)
+                if catalog.SKIP_PARTS & set(rel.parts) or path.name.startswith("test_"):
+                    continue
+                if path.name == "conftest.py":
+                    continue
+                for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                    if not isinstance(node, ast.Call):
+                        continue
+                    fn = node.func
+                    name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
+                    if name in _GETTEXT_NAMES:
+                        found.append(str(rel))
+                        break
+    return found
+
+
+def _staff_only(rel: str) -> bool:
+    return any(fnmatch.fnmatch(rel, pattern) for pattern in catalog.STAFF_ONLY_EXCLUDED)
+
+
+def test_every_python_module_with_gettext_is_in_scope_or_staff_only() -> None:
+    covered = {str(p.relative_to(ROOT)) for p in catalog._files()}
+    offenders = [
+        f for f in _python_files_calling_gettext() if f not in covered and not _staff_only(f)
+    ]
+    assert offenders == [], f"add to SCOPES or to STAFF_ONLY_EXCLUDED with a reason: {offenders}"
+
+
+def test_the_staff_only_exclusions_have_reasons_and_are_not_stale() -> None:
+    assert all(catalog.STAFF_ONLY_EXCLUDED.values())
+    files = _python_files_calling_gettext()
+    for pattern in catalog.STAFF_ONLY_EXCLUDED:
+        assert any(fnmatch.fnmatch(f, pattern) for f in files), pattern

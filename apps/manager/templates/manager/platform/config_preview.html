@@ -1,0 +1,35 @@
+{% extends "manager/layout.html" %}
+{% load i18n %}
+{% comment %}Dry-run preview of a new operator version (ARC.24): nothing is written until Confirm.{% endcomment %}
+{% block manager_content %}
+  <h1>{{ title }}</h1>
+  <p class="manager-lead">{% translate "Nothing has changed yet. Check the change below, then confirm." %}</p>
+  <dl class="manager-facts" data-config-start>
+    <dt>{% translate "Valid from" %}</dt><dd>{{ valid_from|date:"SHORT_DATETIME_FORMAT" }} ({{ zone }})</dd>
+    {% if reason %}<dt>{% translate "Reason" %}</dt><dd>{{ reason }}</dd>{% endif %}
+  </dl>
+  {% if in_past %}{% include "components/alert.html" with level="warning" message=_("This version starts in the past. Orders, ledger lines and DAC7 figures already computed keep their snapshot and are not recomputed.") only %}{% endif %}
+  {% if diff %}
+    <div class="table-scroll" role="region" aria-labelledby="config-diff-caption" tabindex="0">
+      <table class="table" data-config-diff>
+        <caption id="config-diff-caption">{% translate "Settings that differ from the latest version" %}</caption>
+        <thead><tr>
+          <th scope="col">{% translate "Setting" %}</th>
+          <th scope="col">{% translate "Current value" %}</th>
+          <th scope="col">{% translate "New value" %}</th>
+        </tr></thead>
+        <tbody>
+          {% for row in diff %}<tr><th scope="row">{{ row.label }}</th><td>{{ row.before }}</td><td>{{ row.after }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {% include "components/alert.html" with level="info" message=_("No setting differs from the latest version: confirming saves nothing.") only %}
+  {% endif %}
+  <form method="post" class="manager-confirm">
+    {% csrf_token %}
+    {% for name, value in echo %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    {% include "components/button.html" with label=_("Confirm") type="submit" name="confirm" value="1" only %}
+    {% include "components/button.html" with label=_("Edit") url=cancel_url variant="ghost" only %}
+  </form>
+{% endblock %}

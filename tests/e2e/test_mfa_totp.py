@@ -87,7 +87,7 @@ def test_a_wrong_code_keeps_the_admin_closed(
     device = TOTPDeviceFactory.create(user=user)
 
     admin_login(page, live_server.url, "staff@example.com", password)
-    verify_with_totp(page, totp_token(device, offset_steps=10))
+    verify_with_totp(page, totp_token(device, offset_steps=10), expect_error=True)
     expect(page.get_by_text(translated("Invalid code. Try again."))).to_be_visible()
     shot("invalid-code")
 

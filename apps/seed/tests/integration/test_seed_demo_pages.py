@@ -42,6 +42,15 @@ def contact() -> StandardPage:
     return page
 
 
+def test_the_contact_languages_follow_the_configured_languages(settings: Any) -> None:
+    settings.LANGUAGES = [("it", "Italian"), ("de", "German")]
+    settings.LANGUAGE_CODE = "it"
+    assert demo_pages.contact_languages() == ["it", "de"]
+    settings.LANGUAGES = [("fr", "French"), ("es", "Spanish")]
+    settings.LANGUAGE_CODE = "fr"
+    assert demo_pages.contact_languages() == ["fr"]  # no text of its own: the primary one only
+
+
 def test_the_seeded_pages_menu_and_images(demo_seed: ChangeSet, client: Client) -> None:
     """One seed, several read-only checks (a seed takes a while)."""
     page = about()
@@ -104,15 +113,6 @@ def test_the_operator_contact_languages_are_configured_languages(demo_seed: Chan
     for codes in (operator.authority_contact_languages, operator.user_contact_languages):
         assert codes
         assert set(codes) <= set(configured_languages())
-
-
-def test_the_contact_languages_follow_the_configured_languages(settings: Any) -> None:
-    settings.LANGUAGES = [("it", "Italian"), ("de", "German")]
-    settings.LANGUAGE_CODE = "it"
-    assert demo_pages.contact_languages() == ["it", "de"]
-    settings.LANGUAGES = [("fr", "French"), ("es", "Spanish")]
-    settings.LANGUAGE_CODE = "fr"
-    assert demo_pages.contact_languages() == ["fr"]  # no text of its own: the primary one only
 
 
 def test_a_product_whose_image_an_editor_removed_gets_no_new_one(demo_seed: ChangeSet) -> None:

@@ -7,9 +7,9 @@ weight, no band for its weight, no method: `shipping_gap`). An item is never lis
 `g:shipping`, which Merchant would price from the account settings, not from checkout. The price
 in a snapshot is the gross consumer price; the engine never computes tax. The MPN is the
 product's own `mpn` field, never the vendor SKU. A product without an image is left out (Merchant
-rejects it). A variant is its own snapshot with `item_group_id` (the parent's public id) and
-Google attributes. `feed_xml` writes an RSS 2.0 feed with the `g:` namespace; every value goes
-through `escape` and characters XML cannot hold are removed.
+rejects it). A variant is its own snapshot with `item_group_id` (the parent's public id) and Google
+attributes. `feed_xml` writes an RSS 2.0 feed with the `g:` namespace; every value goes through
+`escape` and characters XML cannot hold are removed.
 """
 
 import re
@@ -83,8 +83,9 @@ class FeedProduct:
     google_category_id: int | None = None
     weight_kg: Decimal | None = None
     shipping: tuple[FeedShipping, ...] = ()
-    price_net: Decimal | None = None  # the net unit price (kept for reference)
-    vendor_id: int | None = None  # whose shipping skips explain a missing entry (`shipping_gap`)
+    vendor_id: int = 0  # whose shipping skips explain a missing entry (`shipping_gap`)
+    vendor_public_id: str = ""  # SEO.21: the Merchant `external_seller_id`
+    country_prices: tuple[tuple[str, Decimal | None], ...] = ()  # gross per target country
 
 
 @dataclass(frozen=True)
@@ -105,6 +106,9 @@ class FeedItem:
     google_category_id: int | None
     identifier_exists: bool
     shipping: tuple[FeedShipping, ...]
+    external_seller_id: str = ""  # SEO.21: the vendor's public id, the same in every pair
+    feed_label: str = ""  # SEO.21: the pair's country
+    content_language: str = ""  # SEO.21: the pair's language
 
 
 def item_id(product: FeedProduct) -> str:
@@ -131,7 +135,11 @@ def applicable_shipping(
 
 
 def _at_price(entry: FeedShipping, price_gross: Decimal | None) -> FeedShipping:
-    if entry.free_price is None or not free_shipping_applies(entry.free_from, price_gross):
+    if (
+        entry.free_price is None
+        or price_gross is None
+        or not free_shipping_applies(entry.free_from, price_gross)
+    ):
         return entry
     return replace(entry, price=entry.free_price)
 
@@ -237,6 +245,8 @@ def _item_xml(item: FeedItem) -> str:
         parts.append(_tag("identifier_exists", "no"))
     if item.google_category_id is not None:
         parts.append(_tag("google_product_category", item.google_category_id))
+    if item.external_seller_id:
+        parts.append(_tag("external_seller_id", item.external_seller_id))
     parts += [_shipping(entry) for entry in item.shipping]
     return "<item>" + "".join(parts) + "</item>"
 

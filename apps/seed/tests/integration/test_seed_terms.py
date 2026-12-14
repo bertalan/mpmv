@@ -37,6 +37,13 @@ def shown(article: str, titles: dict[str, str]) -> str:
     return template % {"article": article, "title": title}
 
 
+def test_a_dry_run_reports_the_terms_and_writes_nothing(db: None) -> None:
+    out = io.StringIO()
+    call_command("seed", "--dry-run", stdout=out)
+    assert SalesTermsVersion.objects.count() == 0
+    assert "salestermsversion" in out.getvalue().lower()
+
+
 def test_every_demo_vendor_has_terms_in_force_with_the_expected_clauses(
     demo_seed: ChangeSet,
 ) -> None:
@@ -89,13 +96,6 @@ def test_a_second_seed_is_a_no_op_and_reset_keeps_the_terms(demo_seed: ChangeSet
     seed(ctx=TEST_CONTEXT)
     assert SalesTermsVersion.objects.count() == versions
     assert set(SalesTermsVersion.objects.values_list("number", flat=True)) == {1}
-
-
-def test_a_dry_run_reports_the_terms_and_writes_nothing(db: None) -> None:
-    out = io.StringIO()
-    call_command("seed", "--dry-run", stdout=out)
-    assert SalesTermsVersion.objects.count() == 0
-    assert "salestermsversion" in out.getvalue().lower()
 
 
 def test_a_business_buyer_sees_box_2_with_the_clauses_of_the_italian_parties(

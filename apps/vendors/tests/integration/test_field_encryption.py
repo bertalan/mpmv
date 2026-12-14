@@ -1,8 +1,10 @@
-"""SEC.3: field-level encryption against the real database.
+"""SEC.3 and SEC.16: field-level encryption against the real database.
 
 Done when: a DB dump holds no cleartext data. The dump below reads every table of the schema
 with raw SQL (what `pg_dump` or a stolen backup would see), audit log included. Also covered:
-key rotation with dry-run and audit, and the loud failure of a wrong or missing key.
+key rotation with dry-run and audit, and the loud failure of a wrong or missing key. SEC.16: a
+value is bound to its row, so a ciphertext swapped between two rows fails to decrypt; values
+written before SEC.16 (column-bound) still decrypt and rotation rewrites them row-bound.
 """
 
 import io
@@ -11,13 +13,15 @@ from typing import Any
 import pytest
 from django.conf import settings
 from django.core import checks
+from django.core.exceptions import FieldError
 from django.core.management import CommandError, call_command
-from django.db import connection
+from django.db import connection, transaction
 from django.test import override_settings
 
 from apps.core.audit import AuditContext
 from apps.core.checks import check_encrypted_data
-from apps.core.crypto import DecryptionError, generate_key, key_id_of
+from apps.core.crypto import BOUND_PREFIX, PREFIX, DecryptionError, generate_key, key_id_of
+from apps.core.encryption import configured_keyring
 from apps.core.models import AuditLog
 from apps.core.services import FIELD_KEYS_ROTATED, rotate_field_keys
 from apps.vendors.models import Vendor
@@ -123,8 +127,9 @@ def test_a_wrong_key_fails_the_database_check_and_every_read() -> None:
     vendor = VendorFactory.create(italian_sole_proprietor=True)
     with override_settings(FIELD_ENCRYPTION_KEYS=[generate_key("test")]):
         assert database_check() == ["core.E304"] * 3  # IBAN, tax code, date of birth
+        stored = Vendor.objects.get(pk=vendor.pk)  # decrypted when read, with the row known
         with pytest.raises(DecryptionError, match=r"vendors\.vendor"):
-            Vendor.objects.get(pk=vendor.pk)
+            stored.iban  # noqa: B018 (the read is the test)
 
 
 def test_a_retired_key_still_in_use_fails_the_database_check() -> None:
@@ -143,6 +148,55 @@ def test_rows_on_an_old_key_or_in_clear_are_reported() -> None:
 
 def test_the_database_check_needs_a_database() -> None:
     assert check_encrypted_data(None) == []
+
+
+# --- SEC.16: every value is bound to its row
+
+
+def test_a_ciphertext_swapped_between_two_rows_fails_to_decrypt() -> None:
+    first, second = VendorFactory.create_batch(2, italian_sole_proprietor=True)
+    assert raw_values(first)["iban"].startswith(f"{BOUND_PREFIX}:")
+    first_iban, second_iban = raw_values(first)["iban"], raw_values(second)["iban"]
+    set_raw(first, "iban", second_iban)
+    set_raw(second, "iban", first_iban)
+    for vendor in (first, second):
+        stored = Vendor.objects.get(pk=vendor.pk)
+        assert stored.tax_code == vendor.tax_code  # the row's own values still read
+        with pytest.raises(DecryptionError, match="another column or row"):
+            stored.iban  # noqa: B018 (the read is the test)
+    with pytest.raises(CommandError) as exc_info:
+        run("verify_encrypted_data")
+    assert "vendors.vendor.iban: 2 value(s) do not decrypt" in str(exc_info.value)
+
+
+def test_a_column_bound_value_written_before_row_binding_still_reads() -> None:
+    vendor = VendorFactory.create(italian_sole_proprietor=True)
+    legacy = configured_keyring().encrypt(vendor.iban, context="vendors.vendor.iban")
+    assert legacy.startswith(f"{PREFIX}:")
+    set_raw(vendor, "iban", legacy)
+    assert Vendor.objects.get(pk=vendor.pk).iban == vendor.iban
+    assert database_check() == []
+    assert "vendors.vendor.iban: 1 value(s) decrypt" in run("verify_encrypted_data")
+
+
+def test_rotation_binds_a_column_bound_value_to_its_row() -> None:
+    vendor = VendorFactory.create(italian_sole_proprietor=True)
+    set_raw(
+        vendor, "iban", configured_keyring().encrypt(vendor.iban, context="vendors.vendor.iban")
+    )
+    changes = rotate_field_keys(ctx=CTX)
+    assert changes.changes[0].fields == {"iban": ("key test, column-bound", "key test")}
+    assert raw_values(vendor)["iban"].startswith(f"{BOUND_PREFIX}:test:")
+    assert Vendor.objects.get(pk=vendor.pk).iban == vendor.iban
+    assert rotate_field_keys(ctx=CTX).is_empty
+
+
+def test_a_queryset_update_cannot_write_an_unbound_value() -> None:
+    vendor = VendorFactory.create(italian_sole_proprietor=True)
+    with pytest.raises(FieldError, match="bound to its row"), transaction.atomic():
+        Vendor.objects.filter(pk=vendor.pk).update(iban=vendor.iban)
+    Vendor.objects.filter(pk=vendor.pk).update(iban="")  # blanking needs no row
+    assert raw_values(vendor)["iban"] == ""
 
 
 # --- Key rotation

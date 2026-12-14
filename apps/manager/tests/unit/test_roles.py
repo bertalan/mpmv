@@ -8,7 +8,7 @@ from apps.manager import roles
 
 # Spelled out on purpose: a change to roles.py must change this table too.
 EXPECTED = {
-    "config": {"manager.platform_config"},
+    "config": {"manager.platform_config", "core.elevate"},
     "catalog": {
         "manager.platform_catalog",
         "vendors.view_all_vendors",
@@ -18,6 +18,7 @@ EXPECTED = {
     },
     "finance": {"manager.platform_finance", "vendors.view_all_vendors", "core.elevate"},
     "support": {"manager.platform_support", "vendors.view_all_vendors", "core.elevate"},
+    "site_editor": {"wagtailadmin.access_admin"},
     "owner": {
         "core.platform_owner",
         "vendors.view_all_vendors",
@@ -40,10 +41,10 @@ def test_only_the_owner_role_holds_platform_owner() -> None:
     assert holders == ["owner"]
 
 
-def test_only_owner_support_and_finance_can_open_a_passkey_window() -> None:
-    """Owner decision 2026-11-12 (D-32): these three roles hold core.elevate, no other."""
+def test_only_owner_support_finance_and_config_can_open_a_passkey_window() -> None:
+    """Owner decisions 2026-11-12 and 2026-12-01 (D-32): these four roles hold core.elevate."""
     holders = {r.key for r in roles.ROLES if roles.ELEVATE_PERMISSION in r.permissions}
-    assert holders == {"owner", "support", "finance"}
+    assert holders == {"owner", "support", "finance", "config"}
 
 
 def test_the_configuration_role_has_no_platform_wide_vendor_read() -> None:
@@ -121,3 +122,17 @@ def test_the_catalog_services_know_every_platform_role_permission() -> None:
         "manager.platform_catalog",
         roles.PLATFORM_OWNER_PERMISSION,
     }
+
+
+def test_the_site_editor_has_one_matrix_row_and_no_other_cell_core21() -> None:
+    rows = {s for s, cells in roles.MATRIX.items() if roles.SITE_EDITOR in cells}
+    assert rows == {"platform.site_pages"}
+    assert roles.MATRIX["platform.site_pages"] == {roles.SITE_EDITOR: roles.Access.EDIT}
+    assert roles.allows("platform.site_pages", [roles.SITE_EDITOR], write=True)
+    for key in (*roles.ROLE_KEYS, roles.SUPERUSER):
+        assert roles.allows("platform.site_pages", [key]) is (key == roles.SITE_EDITOR)
+
+
+def test_the_site_editor_is_compatible_with_every_role_core21() -> None:
+    for key in roles.ROLE_KEYS:
+        assert roles.incompatible([roles.SITE_EDITOR, key]) == []

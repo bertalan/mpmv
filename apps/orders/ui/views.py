@@ -67,7 +67,7 @@ from apps.vendors import services as vendor_services
 from apps.vendors.models import Vendor
 
 from . import present, state
-from .forms import MAX_BODY_BYTES, CheckoutDetailsForm, vat_country
+from .forms import MAX_BODY_BYTES, CheckoutDetailsForm, address_digest, vat_country
 
 RATE_WINDOW = dt.timedelta(hours=1)
 CART_LIMIT = 600  # cart and shipping updates per address and hour
@@ -150,7 +150,17 @@ def _preview(request: HttpRequest, cart: Cart, data: dict[str, Any]) -> Checkout
         shipping_choices=state.shipping_choices(data),
         commission_snapshots=snapshots,
         prices=cart_services.price_check(request),  # before the address: the shop's estimate
+        province_confirmed=_province_confirmed(data),
     )
+
+
+def _province_confirmed(data: dict[str, Any]) -> bool:
+    """ORD.42: the customer confirmed this very address (its digest), not an earlier one."""
+    address = data.get("address")
+    if not isinstance(address, dict) or not data.get("province_confirmed"):
+        return False
+    where = (str(address.get(name) or "") for name in ("country", "postcode", "state"))
+    return bool(data["province_confirmed"] == address_digest(*where))
 
 
 def _ordering_open(preview: CheckoutPreview) -> bool:
@@ -167,12 +177,15 @@ def _cart_context(request: HttpRequest, cart: Cart | None, status: str = "") -> 
         return context
     preview = _preview(request, cart, state.load(request))
     packages = present.package_views(preview, cart, _vendors(cart), request=request)
-    cart_messages = present.cart_blocks(preview, hide=(engine.ADDRESS_MISSING,))
+    # The address is fixed on the details step (ORD.42: a contradicting province too), so the
+    # cart page neither shows nor stops on it.
+    address_codes = (engine.ADDRESS_MISSING, engine.ADDRESS_MISMATCH)
+    cart_messages = present.cart_blocks(preview, hide=address_codes)
     context.update(
         empty=False,
         packages=packages,
         cart_messages=cart_messages,
-        address_known=not any(b.code == engine.ADDRESS_MISSING for b in preview.blocks),
+        address_known=not any(b.code in address_codes for b in preview.blocks),
         order=present.order_totals(preview, request=request),
         can_continue=not cart_messages
         and not any(
@@ -464,6 +477,7 @@ def checkout_page(request: HttpRequest) -> HttpResponse:
         request,
         email=cleaned["email"],
         address=form.address(),
+        province_confirmed=form.mismatch_digest if cleaned["address_confirmed"] else "",
         business=bool(cleaned["is_business"]),
         vat_id=cleaned["vat_id"],
         vat_validation=validation.pk if validation is not None else None,

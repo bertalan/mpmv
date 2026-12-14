@@ -23,6 +23,7 @@ docs/
                90-backlog.md and backlog.csv are GENERATED
   adr/         Architecture Decision Records, one file per decision
   dev/         Developer guides (background jobs, audit trail, email, themes, the Manager, parallel lanes...)
+  ops/         Operations runbooks (incidents, personal data breach; OPS.3), index in docs/ops/README.md
 tools/
   build_docs.py  Builds the backlog and the HTML spec, validates task IDs/deps/cycles
 build/         Generated output, not versioned (HTML spec)

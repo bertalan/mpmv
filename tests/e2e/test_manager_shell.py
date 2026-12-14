@@ -242,13 +242,15 @@ def test_the_manager_language_switcher_changes_the_language(
     expect(page.locator("html")).to_have_attribute("lang", primary)
     shot("manager-primary")
 
-    page.locator(f'button[value="{other}"]').click()
+    page.locator(f'nav.language-switcher [lang="{other}"]').click()
     expect(page).to_have_url(re.compile(r"/manager/shop/"))
     expect(page.locator("html")).to_have_attribute("lang", other)
-    expect(page.locator(f'button[value="{other}"]')).to_have_attribute("aria-current", "true")
+    expect(page.locator(f'nav.language-switcher [lang="{other}"]')).to_have_attribute(
+        "aria-current", "true"
+    )
     shot("manager-other")
 
-    page.locator(f'button[value="{primary}"]').click()
+    page.locator(f'nav.language-switcher [lang="{primary}"]').click()
     expect(page.locator("html")).to_have_attribute("lang", primary)
 
 
@@ -267,7 +269,7 @@ def test_the_storefront_profile_shows_its_help_text_in_a_second_language(
     verify_with_totp(page, totp_token(device))
     expect(page).to_have_url(re.compile(r"/manager/shop/"))
     other = other_language()
-    page.locator(f'button[value="{other}"]').click()
+    page.locator(f'nav.language-switcher [lang="{other}"]').click()
     expect(page.locator("html")).to_have_attribute("lang", other)
 
     page.goto(f"{live_server.url}/manager/shop/profile/")

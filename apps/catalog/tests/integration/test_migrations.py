@@ -231,3 +231,45 @@ def test_d25_migration_reclaims_an_own_old_slug_without_a_loop() -> None:
     translation.refresh_from_db()
     assert translation.slug == "leather-bag"
     assert list(SlugHistory.objects.values_list("slug", flat=True)) == ["travel-bag"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_bundle_migration_reverses_its_triggers_and_functions() -> None:
+    """CAT.16: going back to 0021 drops the bundle tables, triggers and functions; forward again
+    restores them."""
+    names = "catalog_bundlecomponent_insert_rules", "catalog_product_component_not_bundle"
+
+    def functions() -> set[str]:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT proname FROM pg_proc WHERE proname LIKE 'catalog_%bundle%'")
+            return {row[0] for row in cursor.fetchall()}
+
+    assert set(names) <= functions()
+    executor = MigrationExecutor(connection)
+    executor.migrate([("catalog", "0021_ai_transparency")])
+    assert not functions()
+    assert "catalog_bundle" not in connection.introspection.table_names()
+    executor.loader.build_graph()
+    executor.migrate(executor.loader.graph.leaf_nodes())
+    assert set(names) <= functions()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_bundle_migration_reverses_and_reapplies_its_triggers() -> None:
+    """CAT.16: going back to 0021 drops the bundle tables, triggers and functions; going forward
+    restores them."""
+
+    def functions() -> set[str]:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT proname FROM pg_proc WHERE proname LIKE 'catalog\\_%bundle%'")
+            return {row[0] for row in cursor.fetchall()}
+
+    assert "catalog_bundlecomponent_insert_rules" in functions()
+    executor = MigrationExecutor(connection)
+    executor.migrate([("catalog", "0021_ai_transparency")])
+    assert not functions()
+    assert "catalog_bundle" not in connection.introspection.table_names()
+    executor.loader.build_graph()
+    executor.migrate(executor.loader.graph.leaf_nodes())
+    assert "catalog_bundlecomponent_insert_rules" in functions()
+    assert "catalog_product_component_not_bundle" in functions()

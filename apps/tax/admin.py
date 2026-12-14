@@ -360,7 +360,14 @@ class TaxRegimeChangeRequestAdmin(HistoryAdmin[TaxRegimeChangeRequest]):
         "requested_by",
         "requested_at",
     )
-    review_fields = ("reviewed_by", "reviewed_at", "review_reason", "profile")
+    review_fields = (
+        "reviewed_by",
+        "reviewed_at",
+        "review_reason",
+        "profile",
+        "withdrawn_by",
+        "withdrawn_at",
+    )
     history_fields = ("current_regime", "profile_history", "request_history")
     fieldsets = (
         (None, {"fields": ("vendor", "status", "review")}),

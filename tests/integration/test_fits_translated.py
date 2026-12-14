@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LANGUAGES = ["it", "de", "fr", "es"]
 REGISTER_LANGUAGES = ["de", "fr", "es"]  # Italian has no formal/informal pronoun check here
 DEFAULT = "en"
+ALL_LANGUAGES = [DEFAULT, *LANGUAGES]
 
 STOREFRONT_SOURCES = [
     "apps/catalog/templates/catalog/includes/product_fitment.html",
@@ -143,6 +144,13 @@ def _indexing() -> None:
     apps.get_model("seo", "SeoSettings").objects.create(
         site=Site.objects.get(is_default_site=True), allow_indexing=True
     )
+
+
+@pytest.fixture(autouse=True)
+def _every_language_is_served(settings: Any) -> None:
+    """These tests compare the English page with each translation, so they serve all five
+    languages whatever `MPMV_LANGUAGES` the run has (I18N.26: `it,de` has no `en`, `fr`, `es`)."""
+    settings.LANGUAGES = [(code, code) for code in ALL_LANGUAGES]  # Django resets its caches
 
 
 @pytest.fixture(params=["base", "ride"])

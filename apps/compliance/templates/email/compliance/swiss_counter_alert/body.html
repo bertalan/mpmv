@@ -1,0 +1,7 @@
+{% load i18n %}<!doctype html>
+<html lang="{{ email_language }}">
+<body>
+<p>{% blocktranslate %}In {{ year }} the platform has sold CHF {{ total_chf }} of small consignments to consumers in Switzerland ({{ share_percent }}% of CHF {{ threshold_chf }}, {{ small_consignments }} consignments).{% endblocktranslate %}</p>
+<p>{% blocktranslate %}From the limit the platform becomes the Swiss VAT supplier of these sales (article 20a of the Swiss VAT act). Decide the response with the tax advisor before it is reached.{% endblocktranslate %}</p>
+</body>
+</html>

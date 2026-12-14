@@ -68,7 +68,13 @@ def _session_user(request: HttpRequest) -> User | None:
 def open_link(request: HttpRequest, token: str) -> HttpResponse:
     user = _session_user(request)
     check = services.check_action_token(token)
-    if user is not None and check.refusal is None and check.user == user and check.action_url:
+    if (
+        user is not None
+        and check.refusal is None
+        and check.user == user
+        and check.action_url
+        and not check.session_free
+    ):
         return _private(HttpResponseRedirect(services.action_page_url(check)))
     context = {"token": token, "email_bound": check.email_bound}
     return _private(render(request, "accounts/action_link/continue.html", context))
