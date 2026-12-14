@@ -252,6 +252,15 @@ def test_the_job_passes_dry_run_through() -> None:
     assert not OutboxEmail.objects.exists()
 
 
+def test_the_job_logs_dry_run_and_does_not_claim_a_send(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    SupplierSourceFactory.create()
+    with caplog.at_level("INFO", logger="apps.ingest.tasks"):
+        tasks.daily_report.func(timestamp=int(NOW.timestamp()), dry_run=True)
+    assert "dry_run=True sent=False" in caplog.text
+
+
 def test_the_email_shows_the_new_attention_items() -> None:
     source = SupplierSourceFactory.create(write_enabled=True)
     item = SourceItemFactory.create(source=source, sku="GONE-7")

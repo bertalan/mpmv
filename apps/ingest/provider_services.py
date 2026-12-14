@@ -1,5 +1,8 @@
 """ING.14: a vendor's AI provider choice and its encrypted key.
 
+Only listed providers (see `LISTED_PROVIDERS`: each publishes a GDPR data processing agreement
+and, outside the EEA, has a valid transfer mechanism) can be chosen.
+
 The key is write-only: it is stored through `EncryptedCharField` (SEC.3), never returned by a
 form, never in an audit snapshot or a ChangeSet (they carry `has_key` and `key_version` only),
 and never in an error. `key_for(vendor)` is the one read path, for that vendor's own jobs.
@@ -18,12 +21,17 @@ from django_stubs_ext import StrOrPromise
 from apps.accounts.models import User
 from apps.core.audit import AuditContext
 from apps.core.changeset import ChangeSet
+from apps.core.crypto import DecryptionError
 from apps.core.services import run_mutation
 from apps.vendors.models import Vendor
 from apps.vendors.services import has_vendor_permission
 
-from .gemini import MODEL_NAME
-from .models import AIProvider, VendorAIProvider
+from . import gemini
+from .enrichment import ProviderError, TextEnricher
+from .gemini import MODEL_NAME, GeminiEnricher
+from .models import AIProvider, EnrichmentVersion, VendorAIProvider
+from .provider_http import Transport
+from .providers import ClaudeEnricher, OpenAIEnricher
 
 MIN_KEY_LENGTH = 8
 MAX_KEY_LENGTH = 300
@@ -33,6 +41,23 @@ SAVED = "ingest.provider.saved"
 KEY_SET = "ingest.provider.key_set"
 KEY_ROTATED = "ingest.provider.key_rotated"
 KEY_REMOVED = "ingest.provider.key_removed"
+
+
+# The provider registry. Admission rule (counsel 2026-11-30, spec 08): a provider is listed only
+# if it publishes a GDPR data processing agreement and, when it processes outside the EEA, has a
+# valid transfer mechanism (an adequacy decision or standard contractual clauses). Adding a client
+# here is a reviewed change that confirms both; the vendor picks only from this list.
+_ENRICHERS: dict[str, Any] = {
+    AIProvider.CLAUDE: ClaudeEnricher,
+    AIProvider.GEMINI: GeminiEnricher,
+    AIProvider.OPENAI: OpenAIEnricher,
+}
+LISTED_PROVIDERS: tuple[str, ...] = tuple(_ENRICHERS)
+
+
+def listed_choices() -> list[tuple[str, str]]:
+    """The provider choice a vendor is offered: listed providers only."""
+    return [(value, str(label)) for value, label in AIProvider.choices if value in LISTED_PROVIDERS]
 
 
 def _snapshot(vendor: Vendor, row: VendorAIProvider | None) -> dict[str, Any]:
@@ -80,7 +105,7 @@ def save_provider(
     if not has_vendor_permission(actor, vendor, "profile"):
         raise PermissionDenied("Only the vendor owner chooses the AI provider.")
     errors: dict[str, StrOrPromise] = {}
-    if provider not in AIProvider.values:
+    if provider not in LISTED_PROVIDERS:
         errors["provider"] = _("Choose one of the listed providers.")
     if not MODEL_NAME.match(model):
         errors["model"] = _("Use the model name as the provider writes it.")
@@ -120,3 +145,51 @@ def save_provider(
             changes.update("ingest.vendoraiprovider", key, before, after)
         run_mutation(changes, target.save, ctx=ctx, action=action, dry_run=dry_run)
     return changes
+
+
+class NoVendorKey(ProviderError):
+    """The vendor chose its own provider but has no key: no enrichment, and a notice for it."""
+
+    notice = _(
+        "Your own AI provider has no key, so no AI texts were written. "
+        "Enter a key on the AI provider page."
+    )
+
+
+def resolve_enricher(vendor: Vendor, *, transport: Transport | None = None) -> TextEnricher:
+    """The enricher for one vendor's drafts: its own provider and key; the platform default
+    (`settings.INGEST_ENRICHER`, `fake` in tests and local runs) only for a vendor that never
+    chose a provider.
+
+    The vendor's choice never reaches another vendor's drafts. A vendor that chose its own
+    provider but has no key (never set, removed, or cleared by a provider change) gets
+    `NoVendorKey`, never the platform's real provider: its data does not go to another provider
+    without its choice (spec 08). A key that cannot be read raises `ProviderError` too. Callers
+    treat both as "no enrichment" (the text stays as it is); `NoVendorKey.notice` is for the
+    vendor.
+    """
+    extra: dict[str, Any] = {} if transport is None else {"transport": transport}
+    try:  # the field decrypts while the row loads
+        row = VendorAIProvider.objects.filter(vendor=vendor).first()
+        api_key = row.api_key if row is not None else ""
+    except DecryptionError:
+        raise ProviderError("the vendor key cannot be read") from None
+    if row is None:
+        return gemini.get_enricher(**extra)
+    if not api_key:
+        raise NoVendorKey("the vendor chose its own provider and has no key")
+    return _ENRICHERS[row.provider](api_key, row.model, **extra)  # type: ignore[no-any-return]
+
+
+def usage_count(vendor: Vendor) -> int:
+    """How many answers of the vendor's own provider (its own key) were archived for its drafts.
+
+    The platform's provider is not counted: only archives written by the provider the vendor
+    chose, and nothing for a vendor with no key of its own.
+    """
+    row = VendorAIProvider.objects.filter(vendor=vendor).first()
+    if row is None or not row.has_key:
+        return 0
+    return EnrichmentVersion.objects.filter(
+        draft__item__vendor=vendor, provider=row.provider
+    ).count()
