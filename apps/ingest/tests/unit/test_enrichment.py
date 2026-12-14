@@ -1,6 +1,8 @@
 """ING.5: schema validation, policy and the fake enricher (pure, no database)."""
 
 import time
+from collections.abc import Callable
+from functools import partial
 
 import pytest
 
@@ -278,18 +280,25 @@ def test_url_detection_survives_the_label_bounds() -> None:
     assert time.perf_counter() - start < 0.25
 
 
+def _best_of(fn: Callable[[], object], rounds: int = 5) -> float:
+    """The fastest of several runs, so a slow spell on a shared CI runner cannot fail the test.
+    A quadratic blow-up is slow in every run and still fails."""
+    best = float("inf")
+    for _ in range(rounds):
+        start = time.perf_counter()
+        fn()
+        best = min(best, time.perf_counter() - start)
+    return best
+
+
 def test_markdown_scan_and_policy_stay_fast_on_huge_input() -> None:
     inputs = ["[" * 100_000, "[]" * 50_000, "\n[" * 50_000, "]" + " " * 100_000,
               "[a]:" + " " * 100_000]  # fmt: skip
     for text in inputs:
-        start = time.perf_counter()
-        eng._has_md_link(text)
-        assert time.perf_counter() - start < 0.25, text[:6]
+        assert _best_of(partial(eng._has_md_link, text)) < 0.25, text[:6]
     full = EnrichedText(
         lang="en", title="Mug", short_description="",
         description="\ufdfa" * HARD_MAX_LENGTHS["description"],
         seo_title="", seo_description="",
     )  # fmt: skip
-    start = time.perf_counter()
-    eng.check_policy(full, POLICY)
-    assert time.perf_counter() - start < 0.5
+    assert _best_of(lambda: eng.check_policy(full, POLICY)) < 0.5

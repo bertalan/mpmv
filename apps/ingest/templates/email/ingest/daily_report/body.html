@@ -11,6 +11,10 @@
 <p>{% translate "Review items still open" %}: {{ open_total }} ({% translate "blocking" %}: {{ open_blocking }})<br>
 {% translate "Stale review items" %}: {{ stale_open }}<br>
 {% translate "Items missing from the feed" %}: {{ missing_items }}</p>
+{% if no_runs %}<p><strong>{% translate "Attention: no import ran on this day." %}</strong></p>{% endif %}
+{% if silent_sources %}<p>{% translate "Sources with writes on that did not run" %}: {{ silent_sources|join:", " }}</p>{% endif %}
+{% if newly_missing_count %}<h2>{% translate "Pages newly missing from the feed" %}: {{ newly_missing_count }}</h2>
+<ul>{% for page in newly_missing %}<li>{{ page.vendor }} ({{ page.source }}): {{ page.sku }}</li>{% endfor %}</ul>{% endif %}
 <h2>{% translate "Identity anomalies" %}: {{ anomaly_count }}</h2>
 <ul>{% for anomaly in anomalies %}<li>{{ anomaly.kind }}: {{ anomaly.vendor }}, {{ anomaly.sku }} {{ anomaly.detail }}</li>{% endfor %}</ul>
 {% if unavailable %}<p>{% translate "Sources that could not be read" %}: {{ unavailable|join:", " }}</p>{% endif %}

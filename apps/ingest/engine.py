@@ -5,6 +5,7 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from dataclasses import field as dc_field
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Final, Literal, TypeIs
@@ -612,6 +613,7 @@ def plan_price_actions(
 REVIEW_KINDS: Final = ("price_jump", "sale", "identity_change", "stale", "duplicate_sku")
 IDENTITY_KINDS: Final = ("duplicate_sku", "identity_change")
 REPORT_ERROR_CHARS: Final = 200
+REPORT_MISSING_LINES: Final = 20
 _COUNTERS: Final = ("seen", "created", "updated", "unchanged", "skipped", "errors")
 
 
@@ -656,6 +658,24 @@ class ReportCollision:
 
 
 @dataclass(frozen=True)
+class ReportSource:
+    """An active source, so the report can tell a quiet day from a day nothing ran."""
+
+    source: str
+    vendor: str
+    write_enabled: bool
+
+
+@dataclass(frozen=True)
+class ReportMissing:
+    """A supplier page that went missing from the feed on the report day."""
+
+    source: str
+    vendor: str
+    sku: str
+
+
+@dataclass(frozen=True)
 class Anomaly:
     """An identity anomaly: an ambiguous SKU, an identity change or a SKU used by several rows."""
 
@@ -680,6 +700,10 @@ class DailyReport:
     missing_items: int
     anomalies: list[Anomaly]
     unavailable: list[str]
+    no_runs: bool = False
+    silent_sources: list[str] = dc_field(default_factory=list)
+    newly_missing_count: int = 0
+    newly_missing: list[ReportMissing] = dc_field(default_factory=list)
     needs_attention: bool = False
 
 
@@ -691,10 +715,16 @@ def build_daily_report(
     collisions: Sequence[ReportCollision],
     missing_items: int,
     unavailable: Sequence[str],
+    active_sources: Sequence[ReportSource] = (),
+    newly_missing: Sequence[ReportMissing] = (),
 ) -> DailyReport:
     """The day's report from plain rows: run counters, errors, review items opened and still open,
     stale items and identity anomalies. Vendors are never merged: the same SKU at two vendors is
-    two lines, and only rows of one vendor can collide."""
+    two lines, and only rows of one vendor can collide.
+
+    Three things need attention besides failures: a day on which no import ran although there are
+    active sources, an active source with writes on that did not run, and supplier pages that went
+    missing from the feed that day (the first `REPORT_MISSING_LINES` are listed)."""
     totals = {name: sum(getattr(r, name) for r in runs) for name in _COUNTERS}
     error_runs = [
         ReportRun(**{**r.__dict__, "error_text": r.error_text[:REPORT_ERROR_CHARS]})
@@ -732,7 +762,27 @@ def build_daily_report(
         anomalies=anomalies,
         unavailable=list(unavailable),
     )
-    report.needs_attention = bool(failed or totals["errors"] or anomalies or unavailable)
+    report.no_runs = bool(active_sources) and not runs
+    ran = {r.source for r in runs}
+    unread = set(unavailable)
+    report.silent_sources = sorted(
+        s.source
+        for s in active_sources
+        if s.write_enabled and s.source not in ran and s.source not in unread
+    )
+    report.newly_missing_count = len(newly_missing)
+    report.newly_missing = sorted(newly_missing, key=lambda m: (m.vendor, m.source, m.sku))[
+        :REPORT_MISSING_LINES
+    ]
+    report.needs_attention = bool(
+        failed
+        or totals["errors"]
+        or anomalies
+        or unavailable
+        or report.no_runs
+        or report.silent_sources
+        or newly_missing
+    )
     return report
 
 
@@ -753,5 +803,9 @@ def report_context(report: DailyReport) -> dict[str, Any]:
         "anomalies": [a.__dict__ for a in report.anomalies],
         "anomaly_count": len(report.anomalies),
         "unavailable": report.unavailable,
+        "no_runs": report.no_runs,
+        "silent_sources": report.silent_sources,
+        "newly_missing_count": report.newly_missing_count,
+        "newly_missing": [m.__dict__ for m in report.newly_missing],
         "needs_attention": report.needs_attention,
     }

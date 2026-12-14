@@ -1814,6 +1814,8 @@ class ListingPage:
     products: list[Product]
     window: listings.PageWindow
     unknown: tuple[str, ...]
+    counts: listing_predicates.ListingCounts | None = None  # "N of M", with a garage (FIT.8)
+    checks: frozenset[int] = frozenset()  # pks of the page's products that carry the check badge
 
 
 def listed_products() -> "VendorScopedQuerySet[Product]":
@@ -2029,7 +2031,16 @@ def listing_page(
     if not window.out_of_range:
         selected = products.select_related("vendor", "brand", "category")
         rows = list(selected[window.offset : window.offset + window.limit])
-    return ListingPage(params=params, products=rows, window=window, unknown=resolved.unknown)
+    counts = listing_predicates.listing_counts(listing_products(scope, resolved.filters), request)
+    checks = frozenset(listing_predicates.card_badge_pks([p.pk for p in rows], request))
+    return ListingPage(
+        params=params,
+        products=rows,
+        window=window,
+        unknown=resolved.unknown,
+        counts=counts,
+        checks=checks,
+    )
 
 
 # --- Listing pages (CAT.8): what a category, term, brand or vendor page is about, the page path
@@ -2594,9 +2605,17 @@ class ProductCard:
     # The seller: the price shown is what checkout charges for this vendor (its VAT regime).
     vendor: Vendor | None = None
     public_id: uuid.UUID | None = None  # the product's API identifier (CAT.15)
+    needs_check: bool = False  # the garage says "check the fit" (FIT.8, spec 17 §17.5.1)
+
+    @property
+    def badges(self) -> tuple[str, ...]:
+        """The tile badge kinds (components/badge.html) of this card."""
+        return ("check",) if self.needs_check else ()
 
 
-def product_cards(products: Sequence[Product], language: str) -> list[ProductCard]:
+def product_cards(
+    products: Sequence[Product], language: str, *, checks: Collection[int] = ()
+) -> list[ProductCard]:
     """The cards of `products`, in order; their texts in one query. A card whose product has
     no published text in `language` links to its URL in the language of the text it shows."""
     rows = list(products)
@@ -2635,6 +2654,7 @@ def product_cards(products: Sequence[Product], language: str) -> list[ProductCar
                 fiscal_category=product.fiscal_category,
                 vendor=product.vendor,
                 public_id=product.public_id,
+                needs_check=product.pk in checks,
             )
         )
     return cards
@@ -2651,13 +2671,22 @@ class ProductGrid:
 
 
 def product_grid(
-    scope: ListingScope, language: str, *, limit: int, with_anchor: bool = True
+    scope: ListingScope,
+    language: str,
+    *,
+    limit: int,
+    with_anchor: bool = True,
+    request: HttpRequest | None = None,
 ) -> ProductGrid:
     """The newest `limit` products of the `scope` listing as cards (the CAT.8 listing query, so
     the grid and the listing page agree) and, `with_anchor`, that listing's name and page path in
     `language`. A constant number of queries: the products and their texts, plus the listing
-    page's slugs `with_anchor`."""
-    cards = product_cards(list(listing_products(scope)[:limit]), language)
+    page's slugs `with_anchor`. With a `request`, the predicates other apps registered (the
+    garage, FIT.8) narrow the grid before the limit, never reorder it, and the cards they flag
+    carry their badge; without one the grid is generic (the page graph, caches)."""
+    rows = list(listing_products(scope, request=request)[:limit])
+    checks = listing_predicates.card_badge_pks([p.pk for p in rows], request)
+    cards = product_cards(rows, language, checks=checks)
     if not cards or not with_anchor:
         return ProductGrid(cards=cards)
     anchor = scope_anchor(scope, language)

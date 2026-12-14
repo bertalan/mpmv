@@ -8,6 +8,7 @@ import re
 
 import pytest
 from django.test import Client
+from django.utils.html import escape
 
 from apps.accounts.models import User
 from apps.accounts.tests.mfa import verified_login
@@ -15,12 +16,21 @@ from apps.core.i18n import primary_language
 from apps.core.models import AuditLog
 from apps.vendors.models import Vendor, VendorTranslation
 from apps.vendors.tests.factories import VendorMemberFactory, VendorTranslationFactory
-from tests.i18n import other_language
+from tests.i18n import other_language, translated
 
 from .conftest import SHOP
 
 pytestmark = pytest.mark.django_db
 
+SUSPENDED_NOTICE = (
+    "This vendor is suspended or closed, so the storefront profile cannot be changed. "
+    "Contact support to have it reopened."
+)
+MACHINE_DRAFT = (
+    "The text in this language is a machine draft and is not public yet. Edit and save it to "
+    "publish it."
+)
+STILL_A_DRAFT = "Nothing changed: this text is still a draft. Edit it to publish it."
 PROFILE = f"{SHOP}profile/"
 FIELDS = ("tagline", "description", "shipping_policy", "refund_policy", "cancellation_policy")
 
@@ -90,7 +100,7 @@ def test_the_form_shows_the_chosen_language_and_refuses_an_unknown_one(
         vendor=vendor, language=other_language(), tagline="Ciao negozio"
     )
     verified_login(client, owner)
-    assert "Ciao negozio" in client.get(f"{PROFILE}?language=it").text
+    assert "Ciao negozio" in client.get(f"{PROFILE}?language={other_language()}").text
     assert client.get(f"{PROFILE}?language=xx").status_code == 404
 
 
@@ -127,11 +137,11 @@ def test_a_suspended_vendor_sees_the_reason_and_no_form(
     verified_login(client, owner)
     page = client.get(PROFILE)
     assert page.status_code == 200
-    assert "suspended" in page.text.lower()
+    assert escape(translated(SUSPENDED_NOTICE)) in page.text
     assert 'name="tagline"' not in page.text
     refused = client.post(PROFILE, {"language": primary_language(), "tagline": "Sneaky"})
     assert refused.status_code == 403
-    assert "suspended" in refused.text.lower()
+    assert escape(translated(SUSPENDED_NOTICE)) in refused.text
     assert 'name="tagline"' not in refused.text
     assert not VendorTranslation.objects.filter(vendor=vendor).exists()
 
@@ -141,7 +151,10 @@ def test_a_machine_draft_is_marked_on_the_form(client: Client, owner: User, vend
         vendor=vendor, language=other_language(), tagline="Bozza", status="machine"
     )
     verified_login(client, owner)
-    assert "not public" in client.get(f"{PROFILE}?language=it").text.lower()
+    assert (
+        escape(translated(MACHINE_DRAFT))
+        in client.get(f"{PROFILE}?language={other_language()}").text
+    )
 
 
 def test_html_in_a_field_shows_an_error_and_is_not_stored(client: Client, owner: User) -> None:
@@ -199,9 +212,8 @@ def test_saving_a_machine_draft_unchanged_says_it_is_still_a_draft(
     )
     verified_login(client, owner)
     response = client.post(PROFILE, {"language": other_language(), "tagline": "Bozza"}, follow=True)
-    text = response.text.lower()
-    assert "still a draft" in text
-    assert "edit it to publish it" in text
+    text = response.text
+    assert escape(translated(STILL_A_DRAFT)) in text
 
 
 def test_a_nul_byte_posted_to_the_page_is_a_form_error(client: Client, owner: User) -> None:
