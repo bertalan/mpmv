@@ -1,20 +1,26 @@
-"""Read-only catalog search of API v1 (AI.3, slice 1): products by taxonomy term.
+"""Read-only catalog search of API v1 (AI.3, slices 1 and 2): free text, category, taxonomy term.
 
-A thin adapter over the CAT.8 listing query (`services.listing_page`), so an agent sees exactly
-what a visitor sees in a term listing: published products of active vendors only, newest first,
-with the term's subtree included. The answer is an allow-listed set of public fields: no vendor
-identifier, stock, cost or staff data. Input is validated before any query runs.
+A thin adapter over the CAT.8 listing query and the CAT.9 search (`services.search`), so an agent
+sees what a visitor sees: published products of active vendors only, with a category's or term's
+subtree included; newest first, or best match first with a free-text query. A product with no
+published text (in the language or the source language) is not listed: its SKU is never a title.
+The answer is an allow-listed set of public fields: no vendor identifier, SKU, stock, cost or
+staff data. Input is validated before any query runs.
 """
 
 from decimal import Decimal
 from typing import Annotated, Any
 
+from django.db.models import Case, Exists, OuterRef, Value, When
 from django.http import HttpRequest
 from ninja import Query, Router, Schema
 from pydantic import Field
 
 from apps.api.v1.errors import ApiProblem
 from apps.catalog import listings, services
+from apps.catalog.models import Product, ProductTranslation
+from apps.catalog.search_page import QUERY_MAX_LENGTH, clean_query
+from apps.core import translations
 from apps.seo import seller
 from apps.tax.prices import PriceUnavailable, consumer_price
 
@@ -32,16 +38,30 @@ _SEGMENT = r"[a-z0-9]+(?:[-_][a-z0-9]+)*"
 
 
 class SearchQuery(LanguageQuery):
-    taxonomy: str = Field(
+    q: str | None = Field(
+        None,
+        max_length=QUERY_MAX_LENGTH,
+        description="Free text, as in the shop search: a SKU, or words of a title; best match "
+        "first. Without it the order is newest first.",
+    )
+    category: str | None = Field(
+        None,
+        pattern=rf"^{_SEGMENT}(?:/{_SEGMENT})*$",
+        max_length=255,
+        description="Slug path of a category from the top of its tree. Its subtree is included.",
+    )
+    taxonomy: str | None = Field(
+        None,
         pattern=rf"^{_SEGMENT}$",
         max_length=100,
-        description="Slug of a filterable taxonomy in `language`, e.g. occasion.",
+        description="Slug of a filterable taxonomy in `language`, e.g. occasion. Needs `term`.",
     )
-    term: str = Field(
+    term: str | None = Field(
+        None,
         pattern=rf"^{_SEGMENT}(?:/{_SEGMENT})*$",
         max_length=255,
         description="Slug path of the term from the top of its tree, e.g. party or party/karaoke. "
-        "The products of its child terms are included.",
+        "The products of its child terms are included. Needs `taxonomy`.",
     )
     page: int = Field(1, ge=1, le=PAGE_MAX)
     per_page: int = Field(PER_PAGE_DEFAULT, ge=1, le=PER_PAGE_MAX)
@@ -88,25 +108,63 @@ def _hit(card: services.ProductCard, request: HttpRequest) -> dict[str, Any]:
     }
 
 
+def _with_text(products: Any, language: str) -> Any:
+    """Only the products with a published text a card can show: in `language`, else the source
+    language (`translations.resolve`). Without one a card would fall back to the SKU."""
+    published = ProductTranslation.objects.filter(
+        product=OuterRef("pk"),
+        status=translations.PUBLISHED,
+        language__in={language, translations.source_language()},
+    )
+    return products.filter(Exists(published))
+
+
+def _by_rank(products: Any, text: str, language: str) -> Any:
+    """`products` that match the free text, best match first (CAT.9)."""
+    ranked = list(services.search(text, language).values_list("pk", flat=True))
+    if not ranked:
+        return products.none()
+    position = Case(*(When(pk=pk, then=Value(i)) for i, pk in enumerate(ranked)))
+    return products.filter(pk__in=ranked).order_by(position)
+
+
 @router.get(
     "/search",
     response=SearchOut,
     auth=ApiKey(READ),
-    summary="Search products by taxonomy term",
+    summary="Search products by text, category or taxonomy term",
 )
 def search_products(request: HttpRequest, query: Annotated[SearchQuery, Query()]) -> dict[str, Any]:
-    """The public products tagged with a taxonomy term or any term below it, newest first and
-    paginated. Only published products of active vendors are listed; an unknown taxonomy or
-    term is a 404. A page past the last one is an empty list."""
+    """The public products matching free text (`q`), a category and a taxonomy term (`taxonomy`
+    with `term`), all combined, at least one given. Only published products of active vendors
+    with a published text are listed. An unknown category, taxonomy or term is a 404. A page past
+    the last one is an empty list."""
     language = query.language
-    if query.taxonomy not in services.listing_term_keys(language):
-        raise _not_found()
-    params = listings.ListingParams(terms=((query.taxonomy, (query.term,)),), page=query.page)
-    found = services.listing_page(services.NO_SCOPE, params, language, per_page=query.per_page)
-    if found.unknown:
-        raise _not_found()
-    cards = services.product_cards(found.products, language)
-    window = found.window
+    text = clean_query(query.q or "")
+    if (query.taxonomy is None) != (query.term is None):
+        raise _invalid("`taxonomy` and `term` go together.")
+    if not (text or query.category or query.taxonomy):
+        raise _invalid("Give `q`, `category` or `taxonomy` with `term`.")
+    terms: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    if query.taxonomy is not None and query.term is not None:
+        if query.taxonomy not in services.listing_term_keys(language):
+            raise _not_found("term_not_found", "No such taxonomy or term.")
+        terms = ((query.taxonomy, (query.term,)),)
+    params = listings.ListingParams(category=query.category, terms=terms, page=query.page)
+    resolved = services.resolve_listing_filter(params, language)
+    if listings.CATEGORY in resolved.unknown:
+        raise _not_found("category_not_found", "No such category.")
+    if resolved.unknown:
+        raise _not_found("term_not_found", "No such taxonomy or term.")
+    products = _with_text(services.listing_products(services.NO_SCOPE, resolved.filters), language)
+    if text:
+        products = _by_rank(products, text, language)
+    window = listings.page_window(total=products.count(), page=query.page, per_page=query.per_page)
+    rows: list[Product] = []
+    if not window.out_of_range:
+        selected = products.select_related("vendor", "brand", "category")
+        rows = list(selected[window.offset : window.offset + window.limit])
+    cards = services.product_cards(rows, language)
     return {
         "total": window.total,
         "page": window.page,
@@ -116,5 +174,9 @@ def search_products(request: HttpRequest, query: Annotated[SearchQuery, Query()]
     }
 
 
-def _not_found() -> ApiProblem:
-    return ApiProblem(404, code="term_not_found", detail="No such taxonomy or term.")
+def _not_found(code: str, detail: str) -> ApiProblem:
+    return ApiProblem(404, code=code, detail=detail)
+
+
+def _invalid(detail: str) -> ApiProblem:
+    return ApiProblem(422, code="invalid_query", detail=detail)
