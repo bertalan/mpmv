@@ -10,9 +10,9 @@ operations notes. Roles stand in for names.
 |---|---|---|
 | [Incident response](runbooks/incident-response.md) | slice 1 | Something is broken, attacked or leaking, and you need a first hour plan |
 | [Personal data breach](runbooks/personal-data-breach.md) | slice 1, draft for counsel | Personal data may have been lost, altered, disclosed or reached by someone who should not have it (GDPR articles 33 and 34, 72 hour clock) |
-| Payouts | slice 2, not written yet | A vendor payout or transfer fails or must be checked |
-| Rate updates | slice 2, not written yet | Tax, shipping or commission rates change |
-| Vendor onboarding | slice 2, not written yet | A new vendor joins or a claim must be handled |
+| [Payouts](runbooks/payouts.md) | slice 2, draft | A vendor payout or transfer fails or must be checked |
+| [Rate updates](runbooks/rate-updates.md) | slice 2, draft | Tax, shipping or commission rates change |
+| [Vendor onboarding](runbooks/vendor-onboarding.md) | slice 2, draft | A new vendor joins or a claim must be handled |
 
 Rules for these pages:
 
