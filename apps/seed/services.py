@@ -317,7 +317,11 @@ def _publish_fields(
     """`_publish_texts` for rows whose fields are `texts` (field name -> text by language)."""
 
     def make(language: str) -> TranslationModel:
-        values = {name: _text(by_language, language) for name, by_language in texts.items()}
+        values = {
+            # a slug is a key, never marked
+            name: (_slug_text if name == "slug" else _text)(by_language, language)
+            for name, by_language in texts.items()
+        }
         return model(**parent, language=language, **values)
 
     return _publish_texts(rows, make, languages)
@@ -330,8 +334,25 @@ def _pick[V](texts: dict[str, V], language: str) -> V:
     return texts[_source()] if _source() in texts else texts[TEXT_FALLBACK]
 
 
-def _text(texts: data.Texts, language: str) -> str:
+def _slug_text(texts: data.Texts, language: str) -> str:
+    """The unmarked text for `language`: a slug is a key and never carries the marker."""
     return _pick(texts, language) or texts[TEXT_FALLBACK]
+
+
+def placeholder_marker(language: str) -> str:
+    """The visible prefix of a demo text copied from another language (ARC.38)."""
+    return f"[{language.upper()}] "
+
+
+def _text(texts: data.Texts, language: str) -> str:
+    """The text for `language`; a copy of the source or English text carries a visible marker.
+
+    A configured language with no demo text of its own is a marked placeholder (ARC.38), so it is
+    never mistaken for a translation. The seed never runs on LIVE.
+    """
+    if texts.get(language):
+        return texts[language]
+    return placeholder_marker(language) + _slug_text(texts, language)
 
 
 def _others(texts: data.Texts) -> list[str]:
@@ -341,7 +362,7 @@ def _others(texts: data.Texts) -> list[str]:
 
 def _slug_key(node: data.Node) -> str:
     """The slug the seed stores `node` under in the source language."""
-    return _text(node.slugs, _source())
+    return _slug_text(node.slugs, _source())
 
 
 # --- Platform: operator, contract, VAT rates
@@ -1390,7 +1411,7 @@ def _standard_page(
     body: Callable[[str], list[Any]] | None = None,
 ) -> StandardPage:
     source = _source()
-    page = StandardPage.objects.child_of(home).filter(slug=_text(spec.slug, source)).first()
+    page = StandardPage.objects.child_of(home).filter(slug=_slug_text(spec.slug, source)).first()
 
     def default_body(language: str) -> list[Any]:
         faq = _pick(data.HOW_IT_WORKS_FAQ, language)
@@ -1404,7 +1425,7 @@ def _standard_page(
         page = StandardPage(
             locale=home.locale,
             title=_text(spec.title, source),
-            slug=_text(spec.slug, source),
+            slug=_slug_text(spec.slug, source),
             image=image,
             image_alt_text=_text(data.HOME_HERO_ALT, source),
             noindex=spec.noindex,
@@ -1419,7 +1440,7 @@ def _standard_page(
             continue
         copy = page.copy_for_translation(locale).specific
         copy.title = copy.draft_title = spec.title[language]
-        copy.slug = _text(spec.slug, language)
+        copy.slug = _slug_text(spec.slug, language)
         copy.image_alt_text = _text(data.HOME_HERO_ALT, language)
         copy.noindex = spec.noindex
         copy.body = make_body(language)
@@ -1506,12 +1527,12 @@ def _legal_page(
     run: _Run, home: HomePage, locales: dict[str, Locale], kind: str, spec: data.PageSeed
 ) -> None:
     source = _source()
-    page = LegalPage.objects.child_of(home).filter(slug=_text(spec.slug, source)).first()
+    page = LegalPage.objects.child_of(home).filter(slug=_slug_text(spec.slug, source)).first()
     if page is None:
         page = LegalPage(
             locale=home.locale,
             title=_text(spec.title, source),
-            slug=_text(spec.slug, source),
+            slug=_slug_text(spec.slug, source),
             kind=kind,
             effective_date=data.LEGAL_EFFECTIVE,
             body=[("paragraph", _text(spec.body, source))],
@@ -1546,7 +1567,7 @@ def _legal_page(
             continue
         copy = page.copy_for_translation(locale).specific
         copy.title = copy.draft_title = spec.title[language]
-        copy.slug = _text(spec.slug, language)
+        copy.slug = _slug_text(spec.slug, language)
         copy.body = [("paragraph", _text(spec.body, language))]
         _set_clauses(copy, kind, language)
         copy = _publish(copy)
@@ -1583,19 +1604,19 @@ def _seed_pages(model: Any, slugs: Iterable[str]) -> list[Any]:
 def _reset_cms(run: _Run) -> None:
     for page in _seed_pages(
         StandardPage,
-        [_text(s.slug, _source()) for s in (data.HOW_IT_WORKS, data.SHOWCASE, data.SHOP)],
+        [_slug_text(s.slug, _source()) for s in (data.HOW_IT_WORKS, data.SHOWCASE, data.SHOP)],
     ):
         run.changes.delete("cms.standardpage", page.url_path, {})
         page.delete()
     # The Contact page is removed only while it still has the seed's text: an editor's page that
     # happens to use the slug stays.
-    for page in _seed_pages(StandardPage, [_text(demo_pages.CONTACT.slug, _source())]):
+    for page in _seed_pages(StandardPage, [_slug_text(demo_pages.CONTACT.slug, _source())]):
         if demo_pages.is_seed_contact(page):
             demo_home.remove_contact_entries({page.pk})
             run.changes.delete("cms.standardpage", page.url_path, {})
             page.delete()
     for page in _seed_pages(
-        LegalPage, [_text(spec.slug, _source()) for spec in data.LEGAL_PAGES.values()]
+        LegalPage, [_slug_text(spec.slug, _source()) for spec in data.LEGAL_PAGES.values()]
     ):
         # Every publish recorded an append-only LegalPageVersion: the page is unpublished.
         if page.live:
@@ -1631,13 +1652,13 @@ def _events(run: _Run, images: dict[str, MediaImage], vendors: list[Vendor]) -> 
     by_letter = {spec.letter: vendor for spec, vendor in zip(data.VENDORS, vendors, strict=True)}
     image_keys = ("event-fair", "event-sale", "event-workshop")
     for spec, image_key in zip(data.EVENTS, image_keys, strict=True):
-        page = EventPage.objects.child_of(index).filter(slug=_text(spec.slug, source)).first()
+        page = EventPage.objects.child_of(index).filter(slug=_slug_text(spec.slug, source)).first()
         if page is None:
             page = EventPage(
                 locale=index.locale,
                 original_locale=index.locale,
                 title=_text(spec.title, source),
-                slug=_text(spec.slug, source),
+                slug=_slug_text(spec.slug, source),
                 summary=_text(spec.summary, source),
                 vendor=by_letter.get(spec.vendor) if spec.vendor else None,
                 event_type=spec.event_type,
@@ -1654,7 +1675,7 @@ def _events(run: _Run, images: dict[str, MediaImage], vendors: list[Vendor]) -> 
                 continue
             copy = page.copy_for_translation(locale).specific
             copy.title = copy.draft_title = spec.title[language]
-            copy.slug = _text(spec.slug, language)
+            copy.slug = _slug_text(spec.slug, language)
             copy.summary = _text(spec.summary, language)
             copy.body = [("paragraph", f"<p>{copy.summary}</p>")]
             copy = _publish(copy)
@@ -1677,7 +1698,7 @@ def _event_when_where(spec: data.EventSeed) -> dict[str, Any]:
 
 
 def _reset_events(run: _Run, vendors: list[Vendor]) -> None:
-    slugs = [_text(spec.slug, _source()) for spec in data.EVENTS]
+    slugs = [_slug_text(spec.slug, _source()) for spec in data.EVENTS]
     for page in _seed_pages(EventPage, slugs):
         run.changes.delete("events.eventpage", page.url_path, {})
         page.delete()

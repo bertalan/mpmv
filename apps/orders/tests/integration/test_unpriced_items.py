@@ -27,6 +27,7 @@ from apps.catalog.tests.factories import (
     ProductTranslationFactory,
     VariantFactory,
 )
+from apps.core.i18n import primary_language
 from apps.core.models import AuditLog
 from apps.core.tests.factories import utc
 from apps.orders import checkout, reorder, staff_drafts
@@ -34,6 +35,7 @@ from apps.orders import engine as orders_engine
 from apps.orders.tests.integration.test_checkout_views import (  # noqa: F401 (autouse fixture)
     DETAILS,
     D,
+    T,
     add,
     tax_setup,
     vendor,
@@ -46,10 +48,17 @@ from apps.tax.models import VendorTaxProfile
 from apps.tax.tests.factories import VendorTaxProfileFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory
+from tests.i18n import product_url, translated
 
 pytestmark = pytest.mark.django_db
 
 HX = {"HX-Request": "true"}
+
+
+def sconce_url() -> str:
+    return product_url(primary_language(), "oak-sconce")
+
+
 NO_PRICE = "This item has no price yet, so you can't buy it online."
 
 
@@ -80,8 +89,8 @@ def post_add(client: Client, product: Product, **extra: Any) -> Any:
 def test_an_unpriced_product_is_refused_by_the_form_and_no_line_is_made(client: Client) -> None:
     response = post_add(client, listed(unpriced_vendor()))
     html = unescape(response.content.decode())
-    assert NO_PRICE in html
-    assert "Added to your cart." not in html
+    assert translated(NO_PRICE) in unescape(html)
+    assert translated("Added to your cart.") not in html
     assert not CartLine.objects.exists()
 
 
@@ -114,8 +123,8 @@ def test_a_line_that_lost_its_price_is_flagged_in_the_cart(client: Client) -> No
     add(cart, owner, "20.00", "Oak sconce")
     drop_tax_profile(owner)
     html = client.get(reverse("orders:cart")).content.decode()
-    assert "This item has no price yet." in html
-    assert "Continue to checkout" not in html
+    assert translated("This item has no price yet.") in html
+    assert T("Continue to checkout") not in html
 
 
 def test_a_line_that_lost_its_price_blocks_the_checkout(client: Client) -> None:
@@ -134,25 +143,25 @@ def test_a_line_that_lost_its_price_blocks_the_checkout(client: Client) -> None:
 
 def test_an_unpriced_product_has_no_buy_button(client: Client) -> None:
     listed(unpriced_vendor())
-    html = unescape(client.get("/product/oak-sconce/").content.decode())
+    html = unescape(client.get(sconce_url()).content.decode())
     assert reverse("orders:cart_add") not in html
     assert "Add to cart" not in html
-    assert NO_PRICE in html
+    assert translated(NO_PRICE) in unescape(html)
 
 
 def test_an_unpriced_variant_product_has_no_buy_button(client: Client) -> None:
     product = listed(unpriced_vendor(), kind=Product.Kind.VARIABLE)
     VariantFactory.create(product=product, stock_qty=5)
-    html = unescape(client.get("/product/oak-sconce/").content.decode())
+    html = unescape(client.get(sconce_url()).content.decode())
     assert reverse("orders:cart_add") not in html
     assert "Add to cart" not in html
 
 
 def test_a_priced_product_keeps_its_buy_button(client: Client) -> None:
     listed(vendor())
-    html = unescape(client.get("/product/oak-sconce/").content.decode())
+    html = unescape(client.get(sconce_url()).content.decode())
     assert reverse("orders:cart_add") in html
-    assert NO_PRICE not in html
+    assert translated(NO_PRICE) not in unescape(html)
 
 
 # --- The services and the other add paths (review of #915)
@@ -173,7 +182,7 @@ def test_a_purchase_error_wins_over_the_missing_price(client: Client) -> None:
     owner = VendorFactory.create(status=Vendor.Status.ACTIVE, country="IT", sells_online=False)
     html = unescape(post_add(client, listed(owner)).content.decode())
     assert "available on request only" in html
-    assert NO_PRICE not in html
+    assert translated(NO_PRICE) not in unescape(html)
 
 
 def test_order_again_skips_an_item_that_lost_its_price() -> None:
@@ -223,10 +232,10 @@ def test_the_page_and_the_cart_agree_for_a_remembered_country(
     session = client.session
     session[tax_prices.DELIVERY_COUNTRY_KEY] = country
     session.save()
-    page = unescape(client.get("/product/oak-sconce/").content.decode())
+    page = unescape(client.get(sconce_url()).content.decode())
     assert (reverse("orders:cart_add") in page) is priced
     cart_page = client.get(reverse("orders:cart")).content.decode()
-    assert ("This item has no price yet." in cart_page) is not priced
+    assert (translated("This item has no price yet.") in cart_page) is not priced
 
 
 class AlwaysPriced(tax_prices.PriceCheck):

@@ -125,6 +125,18 @@ msgid_plural "%(counter)s items"
 msgstr[0] "%(counter)s artículo"
 msgstr[1] "%(counter)s artículos"
 
+#: themes/base/templates/components/garage_banner.html
+msgid "%(counter)s more has no fitment information."
+msgid_plural "%(counter)s more have no fitment information."
+msgstr[0] "%(counter)s artículo más no tiene datos de compatibilidad."
+msgstr[1] "%(counter)s artículos más no tienen datos de compatibilidad."
+
+#: themes/base/templates/components/garage_banner.html
+msgid "%(counter)s of %(total)s item fits."
+msgid_plural "%(counter)s of %(total)s items fit."
+msgstr[0] "%(counter)s de %(total)s artículo encaja."
+msgstr[1] "%(counter)s de %(total)s artículos encajan."
+
 #: apps/themes/admin_views.py apps/themes/templates/themes/admin/palette_builder.html
 msgid "%(counter)s pair fails."
 msgid_plural "%(counter)s pairs fail."
@@ -301,6 +313,16 @@ msgstr "%(title)s: cantidad cambiada a %(quantity)s"
 #: themes/base/templates/components/cart_line.html themes/ride/templates/components/cart_line.html
 msgid "%(unit_price)s each"
 msgstr "%(unit_price)s cada uno"
+
+#: apps/manager/templates/manager/_unpriced_notice.html
+msgid "%(vendor)s: %(counter)s product cannot be priced for consumers and cannot be bought online."
+msgid_plural ""
+"%(vendor)s: %(counter)s products cannot be priced for consumers and cannot be bought online."
+msgstr[0] ""
+"%(vendor)s: %(counter)s producto no tiene precio para consumidores y no puede comprarse en línea."
+msgstr[1] ""
+"%(vendor)s: %(counter)s productos no tienen precio para consumidores y no pueden comprarse en "
+"línea."
 
 #: apps/vendors/templates/email/vendors/profile_changed/subject.txt
 msgid "%(vendor_name)s changed its storefront profile"
@@ -720,10 +742,10 @@ msgstr "Un descuento porcentual no puede superar 100."
 #: apps/vendors/models.py
 msgid ""
 "A phone number where we can reach you, with the country prefix, for example +39 06 1234 5678. "
-"Optional, up to 32 characters."
+"Required for every seller, up to 32 characters."
 msgstr ""
 "Un número de teléfono en el que podamos contactarle, con el prefijo internacional, por ejemplo +39"
-" 06 1234 5678. Opcional, máximo 32 caracteres."
+" 06 1234 5678. Obligatorio para cada vendedor, máximo 32 caracteres."
 
 #: apps/cms/blocks.py
 msgid "A picture for the banner. If you leave it empty, the banner has no picture."
@@ -1952,6 +1974,11 @@ msgstr "Intentos"
 msgid "Attendance"
 msgstr "Asistencia"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Attention: no import ran on this day."
+msgstr "Atención: no se ejecutó ninguna importación ese día."
+
 #: apps/manager/country_names.py
 msgid "Austria"
 msgstr "Austria"
@@ -2645,6 +2672,11 @@ msgid ""
 msgstr ""
 "Revisa el carrito y luego ve a la caja: no se pide ni se paga nada hasta que hagas el pedido y "
 "pagues."
+
+#: apps/catalog/templates/catalog/includes/product_card.html
+#: themes/base/templates/components/badge.html
+msgid "Check the fit"
+msgstr "Comprueba la compatibilidad"
 
 #: apps/manager/event_forms.py
 msgid "Check the rule."
@@ -4641,6 +4673,10 @@ msgstr "Compatible con todo."
 msgid "Fix"
 msgstr "Corrección"
 
+#: apps/manager/templates/manager/_unpriced_notice.html
+msgid "Fix this"
+msgstr "Corregir"
+
 #: apps/catalog/bundles.py
 msgid "Fixed amount"
 msgstr "Importe fijo"
@@ -5947,7 +5983,7 @@ msgstr "Etiqueta"
 #: apps/events/templates/events/admin/review.html apps/manager/event_forms.py
 #: apps/manager/fitment_forms.py apps/manager/templates/manager/platform/fitment_node.html
 #: apps/manager/templates/manager/platform/product.html
-#: apps/manager/templates/manager/shop/events.html
+#: apps/manager/templates/manager/shop/events.html apps/manager/translation_queue_views.py
 #: themes/base/templates/components/language_switcher.html
 #: themes/ride/templates/components/language_switcher.html
 msgid "Language"
@@ -6950,6 +6986,10 @@ msgstr "ningún registro de clave de acceso (passkey) en curso"
 msgid "No place found for this address. Place the point on the map or type it."
 msgstr "No se encontró ningún lugar para esta dirección. Coloque el punto en el mapa o escríbalo."
 
+#: apps/manager/views.py
+msgid "No platform operator is in force."
+msgstr "No hay ningún operador de la plataforma en vigor."
+
 #: apps/manager/templates/manager/platform/order_drafts.html
 msgid "No prepared cart is waiting."
 msgstr "Ningún carrito preparado está a la espera."
@@ -7021,6 +7061,10 @@ msgstr "Ningún umbral difiere de la versión en vigor."
 #: apps/manager/config_views.py
 msgid "No VAT on commissions and fees"
 msgstr "Sin IVA sobre comisiones y tarifas"
+
+#: apps/manager/views.py
+msgid "No VAT rate is set for this category."
+msgstr "No se ha definido ningún tipo de IVA para esta categoría."
 
 #: apps/fitment/templates/fitment/garage_account.html
 #: themes/ride/templates/fitment/garage_account.html
@@ -8181,7 +8225,7 @@ msgstr "Resolución extrajudicial de litigios (artículo 21 de la DSA)"
 msgid "outdated"
 msgstr "desactualizada"
 
-#: apps/manager/product_views.py
+#: apps/manager/product_views.py apps/manager/translation_queue_views.py
 msgid "Outdated"
 msgstr "Desactualizada"
 
@@ -8255,6 +8299,11 @@ msgstr "Tipo de página"
 #: apps/catalog/templates/catalog/admin/rendition_monitor.html
 msgid "Pages"
 msgstr "Páginas"
+
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Pages newly missing from the feed"
+msgstr "Páginas que han desaparecido recientemente del feed"
 
 #: apps/catalog/templates/catalog/listing.html apps/catalog/templates/catalog/search.html
 #: themes/base/templates/components/pagination.html themes/ride/templates/catalog/listing.html
@@ -9021,7 +9070,7 @@ msgid "Producer: we make the products"
 msgstr "Productor: fabricamos los productos"
 
 #: apps/manager/templates/manager/amendment.html apps/manager/templates/manager/shop/order.html
-#: apps/orders/templates/orders/staff/simulator.html
+#: apps/manager/translation_queue_views.py apps/orders/templates/orders/staff/simulator.html
 msgid "Product"
 msgstr "Producto"
 
@@ -9062,7 +9111,8 @@ msgstr "SKU del producto"
 #: apps/catalog/templates/catalog/listing.html apps/catalog/templates/catalog/search.html
 #: apps/cms/templates/cms/term_landing_page.html apps/manager/event_block_forms.py
 #: apps/manager/event_forms.py apps/manager/product_views.py apps/manager/sections.py
-#: apps/manager/site_map.py apps/manager/templates/manager/shop/dashboard.html
+#: apps/manager/site_map.py apps/manager/templates/manager/_unpriced_notice.html
+#: apps/manager/templates/manager/shop/dashboard.html apps/seo/feed.py
 #: themes/ride/templates/catalog/listing.html themes/ride/templates/catalog/search.html
 #: themes/ride/templates/cms/term_landing_page.html
 msgid "Products"
@@ -10507,7 +10557,7 @@ msgstr "Envío: %(shipping)s EUR"
 
 #: apps/manager/product_views.py apps/manager/templates/manager/amendment.html
 #: apps/manager/templates/manager/layout.html apps/manager/templates/manager/platform/orders.html
-#: apps/manager/templates/manager/platform/product.html
+#: apps/manager/templates/manager/platform/product.html apps/manager/translation_queue_views.py
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Shop"
 msgstr "Tienda"
@@ -10771,7 +10821,8 @@ msgstr "omitidos"
 
 #: apps/catalog/templates/catalog/product.html apps/manager/fitment_shop_views.py
 #: apps/manager/product_views.py apps/manager/templates/manager/platform/product.html
-#: apps/manager/templates/manager/shop/order.html themes/ride/templates/catalog/product.html
+#: apps/manager/templates/manager/shop/order.html apps/manager/translation_queue_views.py
+#: themes/ride/templates/catalog/product.html
 msgid "SKU"
 msgstr "SKU"
 
@@ -10935,6 +10986,11 @@ msgstr "Dirección de la fuente"
 msgid "Sources that could not be read"
 msgstr "Fuentes que no se pudieron leer"
 
+#: apps/ingest/templates/email/ingest/daily_report/body.html
+#: apps/ingest/templates/email/ingest/daily_report/body.txt
+msgid "Sources with writes on that did not run"
+msgstr "Fuentes con escritura activada que no se han ejecutado"
+
 #: apps/manager/country_names.py
 msgid "Spain"
 msgstr "España"
@@ -11060,7 +11116,7 @@ msgstr "Estadísticas"
 #: apps/manager/templates/manager/shop/events.html
 #: apps/manager/templates/manager/shop/fitment_proposals.html
 #: apps/manager/templates/manager/shop/order.html apps/manager/templates/manager/shop/orders.html
-#: apps/orders/templates/orders/customer_order.html
+#: apps/manager/translation_queue_views.py apps/orders/templates/orders/customer_order.html
 #: apps/orders/templates/orders/customer_orders.html
 #: themes/base/templates/components/product_tile.html
 #: themes/ride/templates/components/product_tile.html
@@ -14185,6 +14241,10 @@ msgstr ""
 "El vendedor te dirá cómo devolver la mercancía. Conserva este mensaje como prueba de tu "
 "desistimiento."
 
+#: apps/manager/views.py
+msgid "The seller's registered country or territory cannot be taxed yet."
+msgstr "El país o el territorio de registro del vendedor aún no puede tributar."
+
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
 msgid "The seller's shop is closed: your package will be dispatched from %(dispatch_on)s."
@@ -14790,6 +14850,10 @@ msgstr ""
 "El tratamiento de IVA del producto: Tipo general para la mayoría de los bienes, Tipo reducido para"
 " los bienes que cumplen los requisitos, Libros para los libros con el régimen especial. Si no está"
 " seguro de cuál se aplica, consulte a su asesor fiscal."
+
+#: apps/manager/views.py
+msgid "The vendor has no valid tax profile."
+msgstr "El vendedor no tiene un perfil fiscal válido."
 
 #: apps/ingest/onboarding.py
 msgid "The vendor is active"
@@ -16273,6 +16337,10 @@ msgstr ""
 #: apps/manager/templates/manager/shop/events.html
 msgid "Translation of the %(original)s original"
 msgstr "Traducción del original en %(original)s"
+
+#: apps/manager/sections.py apps/manager/site_map.py apps/manager/translation_queue_views.py
+msgid "Translation queue"
+msgstr "Cola de traducciones"
 
 #: apps/manager/product_views.py apps/manager/templates/manager/platform/product.html
 msgid "Translations"

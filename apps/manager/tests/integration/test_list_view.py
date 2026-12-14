@@ -20,6 +20,7 @@ from apps.accounts.tests.mfa import verified_login
 from apps.manager.navigation import registry
 from apps.vendors.models import Vendor, VendorMember
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
+from tests.i18n import translated
 
 from . import views
 from .conftest import PICKER
@@ -90,7 +91,7 @@ def test_the_list_paginates(client: Client, owner: User, members: list[VendorMem
     assert members[2].user.email not in first
     assert members[2].user.email in second
     assert members[0].user.email not in second
-    assert "Page 1 of 2" in first
+    assert translated("Page %(page)s of %(count)s") % {"page": 1, "count": 2} in first
     assert client.get(LIST, {"page": "99"}).status_code == 200  # out of range: the last page
 
 
@@ -194,7 +195,7 @@ def test_an_empty_selection_asks_for_rows_and_runs_nothing(
     verified_login(client, owner)
     response = client.post(LIST, {"action": "touch"})
     assert response.status_code == 200
-    assert "Select at least one row." in response.text
+    assert translated("Select at least one row.") in response.text
     assert views.CALLS == []
 
 

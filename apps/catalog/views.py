@@ -224,7 +224,8 @@ def _listing(
         "editorial_related": editorial.related if editorial else (),
         "anchor": anchor,
         "location": location,
-        "cards": services.product_cards(page.products, language),
+        "cards": services.product_cards(page.products, language, checks=page.checks),
+        "listing_counts": page.counts,
         "currency": CURRENCY,
         "filter_groups": groups,
         "carried_filters": listings.carried_filters(
