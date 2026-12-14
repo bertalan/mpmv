@@ -1,0 +1,49 @@
+{% extends "manager/layout.html" %}
+{% load i18n %}
+{% comment %}Upload a fitment CSV, read the dry-run report, apply it (FIT.4, spec 17 section 17.3.3).{% endcomment %}
+{% block manager_content %}
+  <h1>{{ title }}</h1>
+  <p><a href="{{ list_url }}">{% translate "Back to the products" %}</a></p>
+  {% if applied %}
+    <h2>{% translate "Result" %}</h2>
+    <p>{% blocktranslate with n=applied.applied %}Products written: {{ n }}.{% endblocktranslate %}</p>
+    {% if applied.skipped %}
+      <h3>{% translate "Skipped" %}</h3>
+      <ul>{% for line in applied.skipped %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% endif %}
+  {% endif %}
+  {% if staged %}
+    <h2>{% translate "Report of the file" %}</h2>
+    {% if staged.errors %}
+      <h3>{% translate "Rows the file refused" %}</h3>
+      <ul>{% for line in staged.errors %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if staged.unmatched %}
+      <h3>{% translate "Rows that need review" %}</h3>
+      <ul>{% for line in staged.unmatched %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if preview %}
+      <p>{% blocktranslate with ready=staged.ready n=preview.applied %}Rows ready: {{ ready }}. Products that applying would change: {{ n }}.{% endblocktranslate %}</p>
+      {% if preview.skipped %}
+        <h3>{% translate "Products that would be skipped" %}</h3>
+        <ul>{% for line in preview.skipped %}<li>{{ line }}</li>{% endfor %}</ul>
+      {% endif %}
+      <form method="post" class="manager-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="apply">
+        <input type="hidden" name="batch" value="{{ batch }}">
+        {% include "components/button.html" with label=_("Apply the file") type="submit" only %}
+      </form>
+    {% else %}
+      <p>{% translate "Nothing in the file can be applied." %}</p>
+    {% endif %}
+  {% endif %}
+  <h2>{% translate "Upload a file" %}</h2>
+  <p class="manager-lead">{% blocktranslate with columns=columns %}The file is a CSV with the separator ";" and the columns: {{ columns }}. Nothing is written to your products until you apply the report.{% endblocktranslate %}</p>
+  {% include "components/error_summary.html" with form=form autofocus=True only %}
+  <form method="post" enctype="multipart/form-data" class="manager-form" novalidate>
+    {% csrf_token %}
+    {% for field in form.visible_fields %}{% include "components/field.html" with field=field only %}{% endfor %}
+    {% include "components/button.html" with label=_("Check the file") type="submit" only %}
+  </form>
+{% endblock %}

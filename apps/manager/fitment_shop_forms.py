@@ -155,3 +155,16 @@ def other_products(product: Product, queryset: Any) -> Choices:
     return [
         (str(p.public_id), p.sku) for p in queryset.exclude(pk=product.pk).order_by("sku")[:500]
     ]
+
+
+class ImportForm(NFCForm):
+    """The upload of a fitment CSV: the file and how it loads. The rules stay in `csv_import`."""
+
+    file = forms.FileField(label=_("CSV file"))
+    load_mode = forms.ChoiceField(
+        label=_("How to load it"),
+        choices=(
+            ("replace", _("Replace the fitment of the products in the file")),
+            ("add", _("Add to the fitment of the products in the file")),
+        ),
+    )

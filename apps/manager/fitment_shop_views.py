@@ -7,6 +7,7 @@ shop's data-quality report. Thin adapters over `apps.fitment.services`, which ho
 on confirmation. Every product is found through `scoped()`: another shop's product is a 404.
 """
 
+import uuid
 from dataclasses import replace
 from typing import Any, ClassVar
 
@@ -28,7 +29,9 @@ from apps.core import translations
 from apps.core.audit import audit_context
 from apps.core.changeset import ChangeSet
 from apps.core.models import AuditLog
-from apps.fitment import services
+from apps.core.tasks import enqueue
+from apps.fitment import csv_engine, csv_import, services, tasks
+from apps.fitment.csv_export import level_codes
 from apps.fitment.models import (
     DeclarationMode,
     FitmentNodeProposal,
@@ -41,6 +44,7 @@ from .fitment_shop_forms import (
     MODE_CHOICES,
     MODE_LABELS,
     CopyForm,
+    ImportForm,
     ModeForm,
     ProposalForm,
     RowForm,
@@ -57,6 +61,7 @@ from .views import ManagerView
 SECTION = "shop.fitment"
 ADD_ACTION = "add_fitment"
 EXTRA_ROWS = 3
+BACKGROUND_ROWS = 2000  # a batch with more rows is applied by a background job
 
 
 def _shop(view: Any, request: HttpRequest) -> object | None:
@@ -392,3 +397,89 @@ class FitmentReportView(ManagerView):
             title=_("Fitment report"),
         )
         return context
+
+
+class FitmentImportView(ManagerView):
+    """Upload a fitment CSV, read the dry-run report, then apply it (FIT.4, spec 17 §17.3.3).
+
+    Thin adapter over `csv_import`. Uploading stages the rows (nothing reaches the products) and
+    shows what applying would do; applying is a second, explicit step. A large batch goes to a
+    background job. Every batch is found through the shop's own staged rows.
+    """
+
+    section = SECTION
+    template_name = "manager/shop/fitment_import.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context.setdefault("form", ImportForm())
+        context.update(
+            title=_("Import fitment from a file"),
+            list_url=reverse("manager:shop:fitment"),
+            columns=", ".join(csv_engine.header_for(level_codes())),
+        )
+        return context
+
+    @requires_level_method("catalogue_edit", shop=_shop)
+    def post(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        vendor = self.manager.vendor
+        if vendor is None:
+            raise Http404("No vendor selected.")
+        if request.POST.get("action") == "apply":
+            return self._apply(request, vendor)
+        return self._upload(request, vendor)
+
+    def _upload(self, request: HttpRequest, vendor: Any) -> HttpResponse:
+        form = ImportForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return self.render_to_response(self.get_context_data(form=form))
+        try:
+            staged = csv_import.stage_csv(
+                vendor,
+                form.cleaned_data["file"].read(),
+                form.cleaned_data["load_mode"],
+                ctx=_ctx(request),
+                dry_run=False,
+            )
+            preview = (
+                csv_import.apply_staged(vendor, staged.batch, ctx=_ctx(request), dry_run=True)
+                if staged.batch
+                else None
+            )
+        except FitmentError as error:
+            form.add_error(None, str(error))
+            return self.render_to_response(self.get_context_data(form=form))
+        return self.render_to_response(
+            self.get_context_data(form=form, staged=staged, preview=preview, batch=staged.batch)
+        )
+
+    def _apply(self, request: HttpRequest, vendor: Any) -> HttpResponse:
+        try:
+            batch = uuid.UUID(request.POST.get("batch", ""))
+        except ValueError:
+            raise Http404("No such batch.") from None
+        summary = csv_import.batch_summary(vendor, batch)
+        if not sum(summary.values()):
+            raise Http404("No such batch.")
+        ctx = _ctx(request)
+        if sum(summary.values()) > BACKGROUND_ROWS:
+            enqueue(
+                tasks.apply_csv_batch,
+                vendor_public_id=str(vendor.public_id),
+                batch=str(batch),
+                actor_id=ctx.actor_id,
+                actor_label=ctx.actor_label,
+            )
+            messages.success(request, _("The file is being applied. This can take a few minutes."))
+            return HttpResponseRedirect(request.path)
+        try:
+            report = csv_import.apply_staged(vendor, batch, ctx=ctx, dry_run=False)
+        except FitmentError as error:
+            messages.error(request, str(error))
+            return HttpResponseRedirect(request.path)
+        messages.success(
+            request,
+            _("The fitment of %(applied)d products is saved; %(skipped)d were skipped.")
+            % {"applied": report.applied, "skipped": len(report.skipped)},
+        )
+        return self.render_to_response(self.get_context_data(applied=report, batch=None))

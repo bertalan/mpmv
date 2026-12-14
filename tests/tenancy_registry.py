@@ -941,6 +941,11 @@ ENDPOINTS: dict[str, Access] = {
         make=lambda vendor: FitmentNodeProposalFactory.create(vendor=vendor),
         identify=lambda proposal: str(proposal.node.name),  # type: ignore[attr-defined]
     ),
+    "manager:shop:fitment_import": NoVendorData(
+        "The GET page is the upload form and the file format, no vendor data; a batch is read and "
+        "applied through the shop's own staged rows only "
+        "(apps/manager/tests/integration/test_shop_fitment_import.py)."
+    ),
     "manager:shop:fitment_report": VendorScopedList(
         make=lambda vendor: ProductFactory.create(
             vendor=vendor, category=FitmentCategoryFactory.create().category

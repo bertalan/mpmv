@@ -185,6 +185,7 @@ def _manager_pages() -> dict[str, str]:
         "manager:shop:fitment_product": "shop",
         "manager:shop:fitment_proposals": "shop",
         "manager:shop:fitment_report": "shop",
+        "manager:shop:fitment_import": "shop",  # FIT.4
         "manager:platform:orders": "platform",
         "manager:platform:order": "platform",
         "manager:platform:order_drafts": "platform",  # ORD.32

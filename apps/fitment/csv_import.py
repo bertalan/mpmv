@@ -82,9 +82,14 @@ def stage_csv(
     file: str | bytes,
     load_mode: str,
     *,
+    ctx: AuditContext,
     dry_run: bool = True,
 ) -> StageReport:
-    """Stage a file for `vendor`; with `dry_run` the report lists what would be staged."""
+    """Stage a file for `vendor`; with `dry_run` the report lists what would be staged.
+
+    The actor is checked first, so a stranger cannot even probe which SKUs a shop has.
+    """
+    services.check_vendor_actor(vendor, ctx)
     if error := csv_engine.load_mode_error(load_mode):
         raise FitmentError(error)
     report = StageReport()
@@ -147,6 +152,16 @@ def stage_csv(
     return report
 
 
+def batch_summary(vendor: Vendor, batch: uuid.UUID) -> dict[str, int]:
+    """How many rows of the batch are in each status (read only)."""
+    counts = dict.fromkeys(StagedFitment.Status.values, 0)
+    for row in StagedFitment.objects.filter(vendor=vendor, batch=batch).values_list(
+        "status", flat=True
+    ):
+        counts[row] += 1
+    return counts
+
+
 def _inputs(rows: list[StagedFitment]) -> list[RowInput]:
     seen: dict[tuple[int, int | None, int | None, bool], RowInput] = {}
     for staged in rows:
@@ -197,9 +212,19 @@ def apply_staged(
     entry `set_product_fitment` writes.
     """
     services.check_vendor_actor(vendor, ctx)  # before any write: no partial apply
+    with transaction.atomic():
+        return _apply_locked(vendor, batch, ctx=ctx, dry_run=dry_run)
+
+
+def _apply_locked(
+    vendor: Vendor, batch: uuid.UUID, *, ctx: AuditContext, dry_run: bool
+) -> ApplyReport:
     report = ApplyReport()
+    # The rows are locked until the commit: a second apply of the batch waits, then finds them
+    # applied and writes nothing.
     staged = list(
-        StagedFitment.objects.filter(vendor=vendor, batch=batch)
+        StagedFitment.objects.select_for_update(of=("self",))
+        .filter(vendor=vendor, batch=batch)
         .exclude(status__in=[StagedFitment.Status.APPLIED, StagedFitment.Status.REFUSED])
         .select_related("product", "node")
         .order_by("line")

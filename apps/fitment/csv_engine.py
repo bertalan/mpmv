@@ -100,6 +100,7 @@ def file_size_error(size: int) -> str | None:
 def header_errors(cells: Sequence[str], level_codes: Sequence[str]) -> list[str]:
     """The reasons a header cannot be used; empty when it can. The column order is free."""
     names = [cell.strip().lstrip("﻿").casefold() for cell in cells]
+    level_codes = [code.casefold() for code in level_codes]  # the header cells are folded too
     errors: list[str] = []
     allowed = {*FIXED_COLUMNS, *level_codes}
     for name in dict.fromkeys(names):
@@ -187,6 +188,7 @@ def parse_csv(
     lines are skipped and not counted.
     """
     result = ParsedCsv()
+    level_codes = [code.casefold() for code in level_codes]
     reader = csv.reader(io.StringIO(text), delimiter=DELIMITER)
     try:
         header = next(reader)
