@@ -119,7 +119,7 @@ def test_hostile_headers_cost_nothing_the_access_line_does_not_read() -> None:
     hostile = "a% " * 2_700  # about 8 KB, gunicorn's default header field limit
     headers = [(f"X-JUNK-{n}", hostile) for n in range(100)]
     environ = _environ("/", referer=hostile, agent=hostile)
-    best = min(_timed(lambda: _access_line(environ, headers)) for _ in range(3))
+    best = _best_of(lambda: _access_line(environ, headers), limit=0.1)
     assert best < 0.1, f"{best * 1000:.1f} ms"
 
 
@@ -161,6 +161,25 @@ def test_the_access_record_args_hold_no_token() -> None:
     assert args["{referer}i"] == f"https://example.com/account/link/{REDACTED}/"
     assert "{raw_uri}e" in args
     assert args["{no-such-header}i"] == "-"
+
+
+def _best_of(action: Callable[[], object], limit: float, runs: int = 15) -> float:
+    """The fastest of up to `runs` runs, with the garbage collector off so that a collection does
+    not land on one run. It stops at the first run under `limit`: a cost that really reads the
+    hostile headers never gets a fast run, so it still fails, while a slow spell on a shared CI
+    runner gets more chances to pass."""
+    best = float("inf")
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        for _ in range(runs):
+            best = min(best, _timed(action))
+            if best < limit:
+                break
+    finally:
+        if was_enabled:
+            gc.enable()
+    return best
 
 
 def _timed(action: Callable[[], object]) -> float:
