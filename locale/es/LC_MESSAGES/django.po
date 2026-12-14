@@ -1509,7 +1509,7 @@ msgid ""
 "After you confirm your email you sign in and set up an authenticator app: it is required for every"
 " seller."
 msgstr ""
-"Después de confirmar su correo electrónico, inicia sesión y configura una app de autenticación: es"
+"Después de confirmar su correo electrónico, inicie sesión y configure una app de autenticación: es"
 " obligatoria para todos los vendedores."
 
 #: apps/manager/templates/manager/platform/stray_payments.html
@@ -16383,7 +16383,7 @@ msgid ""
 "its edit form."
 msgstr ""
 "Traducir «%(name)s». Las fechas, el lugar y los productos siguen siendo los del original: aquí "
-"escribe el título, el resumen y el nombre del lugar. Una vez guardada la traducción, añada los "
+"escriba el título, el resumen y el nombre del lugar. Una vez guardada la traducción, añada los "
 "bloques de texto en su formulario de edición."
 
 #: apps/manager/templates/manager/shop/events.html
