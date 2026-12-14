@@ -20,7 +20,9 @@ LOAD_MODES = (REPLACE, ADD)
 DEFAULT_LOAD_MODE = REPLACE
 
 MAX_ROWS = 500_000
-MAX_BYTES = 50 * 1024 * 1024
+# Under the 26 MiB request body cap of the proxy (deploy/caddy/Caddyfile, SEC.2), which leaves
+# room for the multipart form around the file. Spec 17 names 50 MB: see FIT.4 follow-ups.
+MAX_BYTES = 25 * 1024 * 1024
 
 SKU = "sku"
 MODE = "mode"

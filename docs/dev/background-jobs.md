@@ -119,6 +119,7 @@ Jobs on `main` today (cron in Europe/Rome; a new job adds its row here):
 | `accounts.send_password_reset` | on demand | none | Behind a password reset request (CORE.33): the lookup, the limit, the link and the email; the address travels sealed (encrypted), so no plain address sits in the queue |
 | `ledger.transfer_payment` | on demand | none | Queued in the transaction that marks an order paid (PAY.3): sends each vendor's transfer; a provider failure is audited and left to `ledger.settle_pending_payments` |
 | `payments.refund_duplicate_payment` | on demand | none | Queued in the webhook transaction that flagged a duplicate payment (PAY.4): refunds it in full; a provider failure is audited and left to `payments.refund_pending_duplicates` |
+| `fitment.apply_csv_batch` | on demand | none | Applies a staged fitment CSV batch of more than 2000 rows for a shop (FIT.4, spec 17 §17.3.3), queued by the Manager import page: checks the uploader's vendor rights again at run time (a member removed meanwhile writes nothing), claims the ready rows (`applying`) so a second apply writes nothing, then writes and commits one product at a time through `set_product_fitment`; the outcome is on the staged rows and in the audit trail |
 
 The two daylight saving time nights follow cron's rules:
 

@@ -20,6 +20,7 @@ from django.http.response import HttpResponseBase
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.html import format_html
+from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -37,6 +38,7 @@ from apps.fitment.models import (
     FitmentNodeProposal,
     NodeStatus,
     ProductFitment,
+    StagedFitment,
 )
 from apps.fitment.services import FitmentError, RowInput
 
@@ -62,6 +64,7 @@ SECTION = "shop.fitment"
 ADD_ACTION = "add_fitment"
 EXTRA_ROWS = 3
 BACKGROUND_ROWS = 2000  # a batch with more rows is applied by a background job
+REPORT_LIMIT = 200  # report lists show this many lines, then "and N more"
 
 
 def _shop(view: Any, request: HttpRequest) -> object | None:
@@ -403,8 +406,9 @@ class FitmentImportView(ManagerView):
     """Upload a fitment CSV, read the dry-run report, then apply it (FIT.4, spec 17 §17.3.3).
 
     Thin adapter over `csv_import`. Uploading stages the rows (nothing reaches the products) and
-    shows what applying would do; applying is a second, explicit step. A large batch goes to a
-    background job. Every batch is found through the shop's own staged rows.
+    shows what applying would do; applying is a second, explicit step, then a redirect to the
+    batch's result (`?batch=`). A large batch goes to a background job. Every batch is found
+    through the shop's own staged rows.
     """
 
     section = SECTION
@@ -417,8 +421,31 @@ class FitmentImportView(ManagerView):
             title=_("Import fitment from a file"),
             list_url=reverse("manager:shop:fitment"),
             columns=", ".join(csv_engine.header_for(level_codes())),
+            max_mb=csv_engine.MAX_BYTES // (1024 * 1024),
         )
+        if "result" not in context and self.manager.vendor is not None:
+            context["result"] = self._result(self.manager.vendor, self.request.GET.get("batch", ""))
         return context
+
+    def _result(self, vendor: Any, raw: str) -> dict[str, Any] | None:
+        """The outcome of one of the shop's batches, from its staged rows; None if unknown."""
+        try:
+            batch = uuid.UUID(raw)
+        except ValueError:
+            return None
+        summary = csv_import.batch_summary(vendor, batch)
+        if not sum(summary.values()):
+            return None
+        problems = csv_import.batch_problems(vendor, batch, limit=REPORT_LIMIT)
+        not_applied = (
+            summary[StagedFitment.Status.REFUSED] + summary[StagedFitment.Status.UNMATCHED]
+        )
+        return {
+            "applied": summary[StagedFitment.Status.APPLIED],
+            "pending": summary[StagedFitment.Status.READY] + summary[StagedFitment.Status.APPLYING],
+            "problems": problems,
+            "more": max(0, not_applied - len(problems)),
+        }
 
     @requires_level_method("catalogue_edit", shop=_shop)
     def post(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
@@ -433,10 +460,14 @@ class FitmentImportView(ManagerView):
         form = ImportForm(request.POST, request.FILES)
         if not form.is_valid():
             return self.render_to_response(self.get_context_data(form=form))
+        upload = form.cleaned_data["file"]
+        if error := csv_engine.file_size_error(upload.size or 0):  # before reading it
+            form.add_error("file", error)
+            return self.render_to_response(self.get_context_data(form=form))
         try:
             staged = csv_import.stage_csv(
                 vendor,
-                form.cleaned_data["file"].read(),
+                upload.read(),
                 form.cleaned_data["load_mode"],
                 ctx=_ctx(request),
                 dry_run=False,
@@ -450,7 +481,16 @@ class FitmentImportView(ManagerView):
             form.add_error(None, str(error))
             return self.render_to_response(self.get_context_data(form=form))
         return self.render_to_response(
-            self.get_context_data(form=form, staged=staged, preview=preview, batch=staged.batch)
+            self.get_context_data(
+                form=form,
+                staged=staged,
+                preview=preview,
+                batch=staged.batch,
+                result=None,
+                **_capped("errors", staged.errors),
+                **_capped("unmatched", staged.unmatched),
+                **_capped("skipped", preview.skipped if preview else []),
+            )
         )
 
     def _apply(self, request: HttpRequest, vendor: Any) -> HttpResponse:
@@ -461,6 +501,10 @@ class FitmentImportView(ManagerView):
         summary = csv_import.batch_summary(vendor, batch)
         if not sum(summary.values()):
             raise Http404("No such batch.")
+        done = f"{request.path}?{urlencode({'batch': str(batch)})}"
+        if not summary[StagedFitment.Status.READY]:  # claimed by another apply, or applied
+            messages.error(request, _("This file is already applied, or being applied."))
+            return HttpResponseRedirect(done)
         ctx = _ctx(request)
         if sum(summary.values()) > BACKGROUND_ROWS:
             enqueue(
@@ -471,15 +515,20 @@ class FitmentImportView(ManagerView):
                 actor_label=ctx.actor_label,
             )
             messages.success(request, _("The file is being applied. This can take a few minutes."))
-            return HttpResponseRedirect(request.path)
+            return HttpResponseRedirect(done)
         try:
             report = csv_import.apply_staged(vendor, batch, ctx=ctx, dry_run=False)
         except FitmentError as error:
             messages.error(request, str(error))
-            return HttpResponseRedirect(request.path)
+            return HttpResponseRedirect(done)
         messages.success(
             request,
             _("The fitment of %(applied)d products is saved; %(skipped)d were skipped.")
             % {"applied": report.applied, "skipped": len(report.skipped)},
         )
-        return self.render_to_response(self.get_context_data(applied=report, batch=None))
+        return HttpResponseRedirect(done)
+
+
+def _capped(name: str, lines: list[str]) -> dict[str, Any]:
+    """The first `REPORT_LIMIT` lines of a report list, and how many more there are."""
+    return {name: lines[:REPORT_LIMIT], f"{name}_more": max(0, len(lines) - REPORT_LIMIT)}

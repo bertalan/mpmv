@@ -136,3 +136,81 @@ def test_an_upload_without_the_verified_session_stages_nothing(
     client.force_login(owner)  # signed in, no second factor
     assert _upload(client, "P-1;specific;Make One;;;0\n").status_code in (302, 403, 404)  # type: ignore[attr-defined]
     assert not StagedFitment.objects.exists()
+
+
+def test_the_task_refuses_a_member_removed_in_the_meantime(
+    vendor: Vendor, owner: User, make: FitmentNode
+) -> None:
+    from django.core.exceptions import PermissionDenied
+
+    from apps.vendors.models import VendorMember
+
+    staged = StagedFitmentFactory.create(
+        vendor=vendor,
+        product=ProductFactory.create(vendor=vendor),
+        node=make,
+        declared_mode="specific",
+        load_mode="replace",
+    )
+    VendorMember.objects.filter(vendor=vendor, user=owner).delete()
+    with pytest.raises(PermissionDenied):
+        tasks.apply_csv_batch(
+            str(vendor.public_id), str(staged.batch), owner.pk, f"user:{owner.pk}"
+        )
+    staged.refresh_from_db()
+    assert staged.status == "ready"
+    assert not ProductFitment.objects.exists()
+
+
+def test_a_successful_apply_redirects(signed_in: Client, vendor: Vendor, make: FitmentNode) -> None:
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    batch = _upload(signed_in, "P-1;specific;Make One;;;0\n").context["batch"]  # type: ignore[attr-defined]
+    response = signed_in.post(reverse(URL), {"action": "apply", "batch": str(batch)})
+    assert response.status_code == 302
+    result = signed_in.get(response["Location"])
+    assert result.status_code == 200
+    assert result.context["result"]["applied"] == 1
+
+
+def test_a_claimed_batch_is_not_queued_again(
+    signed_in: Client, vendor: Vendor, make: FitmentNode, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    batch = _upload(signed_in, "P-1;specific;Make One;;;0\n").context["batch"]  # type: ignore[attr-defined]
+    StagedFitment.objects.filter(batch=batch).update(status=StagedFitment.Status.APPLYING)
+    queued: list[object] = []
+    monkeypatch.setattr(fitment_shop_views, "BACKGROUND_ROWS", 0)
+    monkeypatch.setattr(fitment_shop_views, "enqueue", lambda job, **kwargs: queued.append(job))
+    response = signed_in.post(reverse(URL), {"action": "apply", "batch": str(batch)})
+    assert response.status_code == 302
+    assert queued == []
+
+
+def test_an_oversized_file_is_refused_before_it_is_read(
+    signed_in: Client, vendor: Vendor, make: FitmentNode, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.fitment import csv_engine
+
+    monkeypatch.setattr(csv_engine, "MAX_BYTES", 10)
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    response = _upload(signed_in, "P-1;specific;Make One;;;0\n")
+    assert response.status_code == 200  # type: ignore[attr-defined]
+    assert response.context["form"].errors  # type: ignore[attr-defined]
+    assert not StagedFitment.objects.exists()
+
+
+def test_the_upload_cap_fits_under_the_proxy_body_limit() -> None:
+    from apps.fitment import csv_engine
+
+    assert csv_engine.MAX_BYTES < 26 * 1024 * 1024  # Caddy request_body max_size (SEC.2)
+
+
+def test_long_report_lists_are_capped(
+    signed_in: Client, vendor: Vendor, make: FitmentNode, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(fitment_shop_views, "REPORT_LIMIT", 2)
+    body = "".join(f"NOPE-{n};specific;Make One;;;0\n" for n in range(5))
+    response = _upload(signed_in, body)
+    assert response.status_code == 200  # type: ignore[attr-defined]
+    assert len(response.context["unmatched"]) == 2  # type: ignore[attr-defined]
+    assert response.context["unmatched_more"] == 3  # type: ignore[attr-defined]

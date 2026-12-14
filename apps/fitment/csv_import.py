@@ -12,6 +12,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from django.db import transaction
+from django.db.models import Q
 
 from apps.catalog.engine import sku_match_key
 from apps.catalog.models import Product
@@ -162,6 +163,17 @@ def batch_summary(vendor: Vendor, batch: uuid.UUID) -> dict[str, int]:
     return counts
 
 
+def batch_problems(vendor: Vendor, batch: uuid.UUID, *, limit: int) -> list[str]:
+    """The first `limit` rows of the batch that were not applied, with their reason (read only)."""
+    rows = (
+        StagedFitment.objects.filter(vendor=vendor, batch=batch)
+        .filter(status__in=[StagedFitment.Status.REFUSED, StagedFitment.Status.UNMATCHED])
+        .order_by("line")
+        .values_list("line", "sku", "reason")[:limit]
+    )
+    return [f"Line {line} ({sku}): {reason}" for line, sku, reason in rows]
+
+
 def _inputs(rows: list[StagedFitment]) -> list[RowInput]:
     seen: dict[tuple[int, int | None, int | None, bool], RowInput] = {}
     for staged in rows:
@@ -207,28 +219,57 @@ def apply_staged(
 ) -> ApplyReport:
     """Write the ready rows of `batch`, one product at a time, source `csv`.
 
-    A product the actor may not change, or whose declaration breaks a rule, is skipped with its
+    A real apply first claims the ready rows in a short transaction (status `applying`), so a
+    second apply of the batch, at the same time or later, finds nothing to claim and returns an
+    empty report without writing anything (no fitment, no audit entry). Then each product is
+    written and committed on its own:
+    `set_product_fitment` holds its node and product locks for one product, never for the batch,
+    so two shops' batches over the same nodes cannot deadlock. A product the actor may not
+    change, or whose declaration breaks a rule, is skipped: its rows end `refused` with the
     reason and the rest go on. One `AuditLog` entry records the batch; each product also has the
     entry `set_product_fitment` writes.
     """
     services.check_vendor_actor(vendor, ctx)  # before any write: no partial apply
+    rows = StagedFitment.objects.filter(vendor=vendor, batch=batch)
+    if dry_run:
+        staged = list(
+            rows.filter(status__in=[StagedFitment.Status.READY, StagedFitment.Status.UNMATCHED])
+            .select_related("product", "node")
+            .order_by("line")
+        )
+        return _apply_rows(vendor, staged, ctx=ctx, dry_run=True)
     with transaction.atomic():
-        return _apply_locked(vendor, batch, ctx=ctx, dry_run=dry_run)
-
-
-def _apply_locked(
-    vendor: Vendor, batch: uuid.UUID, *, ctx: AuditContext, dry_run: bool
-) -> ApplyReport:
-    report = ApplyReport()
-    # The rows are locked until the commit: a second apply of the batch waits, then finds them
-    # applied and writes nothing.
+        claimed = list(
+            rows.select_for_update(of=("self",))
+            .filter(status=StagedFitment.Status.READY)
+            .order_by("line")
+            .values_list("pk", flat=True)
+        )
+        if not claimed and rows.exclude(status=StagedFitment.Status.UNMATCHED).exists():
+            return ApplyReport()  # applied, or claimed by another apply: nothing to write
+        rows.filter(pk__in=claimed).update(status=StagedFitment.Status.APPLYING)
     staged = list(
-        StagedFitment.objects.select_for_update(of=("self",))
-        .filter(vendor=vendor, batch=batch)
-        .exclude(status__in=[StagedFitment.Status.APPLIED, StagedFitment.Status.REFUSED])
+        rows.filter(
+            Q(pk__in=claimed) | Q(status=StagedFitment.Status.UNMATCHED),
+        )
         .select_related("product", "node")
         .order_by("line")
     )
+    report = _apply_rows(vendor, staged, ctx=ctx, dry_run=False)
+    after = {
+        "vendor": str(vendor.public_id),
+        "products": report.applied,
+        "skipped": len(report.skipped),
+    }
+    record(ctx, CSV_APPLIED, _MODEL, str(batch), None, after)
+    return report
+
+
+def _apply_rows(
+    vendor: Vendor, staged: list[StagedFitment], *, ctx: AuditContext, dry_run: bool
+) -> ApplyReport:
+    """Apply the rows product by product; with `dry_run` nothing is written."""
+    report = ApplyReport()
     by_product: dict[int, list[StagedFitment]] = {}
     blocked: set[int] = set()
     for row in staged:
@@ -237,40 +278,38 @@ def _apply_locked(
         by_product.setdefault(row.product_id, []).append(row)
         if row.status == StagedFitment.Status.UNMATCHED:
             blocked.add(row.product_id)
+
+    def refuse(rows: list[StagedFitment], reason: str) -> None:
+        product = rows[0].product
+        report.skipped.append(f"{product.sku if product else rows[0].sku}: {reason}")
+        if not dry_run:
+            StagedFitment.objects.filter(
+                pk__in=[r.pk for r in rows if r.status != StagedFitment.Status.UNMATCHED]
+            ).update(status=StagedFitment.Status.REFUSED, reason=reason[:255])
+
     for product_id, rows in by_product.items():
         product = rows[0].product
         if product is None:
             continue
         if product_id in blocked:
-            report.skipped.append(f"{product.sku}: a row of the file needs review.")
+            refuse(rows, "a row of the file needs review.")
             continue
         plan = _plan(product, rows)
         if isinstance(plan, str):
-            report.skipped.append(f"{product.sku}: {plan}")
+            refuse(rows, plan)
             continue
         try:
-            with transaction.atomic():
+            with transaction.atomic():  # one product per transaction: its locks end here
                 changes = set_product_fitment(
                     product, plan[0], plan[1], ProductFitment.Source.CSV, ctx=ctx, dry_run=dry_run
                 )
+                if not dry_run:
+                    StagedFitment.objects.filter(pk__in=[r.pk for r in rows]).update(
+                        status=StagedFitment.Status.APPLIED
+                    )
         except FitmentError as exc:
-            report.skipped.append(f"{product.sku}: {exc}")
-            if not dry_run:
-                StagedFitment.objects.filter(pk__in=[r.pk for r in rows]).update(
-                    status=StagedFitment.Status.REFUSED, reason=str(exc)[:255]
-                )
+            refuse(rows, str(exc))
             continue
         report.changes.changes.extend(changes.changes)
         report.applied += 1
-        if not dry_run:
-            StagedFitment.objects.filter(pk__in=[r.pk for r in rows]).update(
-                status=StagedFitment.Status.APPLIED
-            )
-    if not dry_run:
-        after = {
-            "vendor": str(vendor.public_id),
-            "products": report.applied,
-            "skipped": len(report.skipped),
-        }
-        record(ctx, CSV_APPLIED, _MODEL, str(batch), None, after)
     return report

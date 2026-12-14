@@ -1,0 +1,1 @@
+{% load i18n %}{% comment %}The "and N more" line under a capped report list (FIT.4).{% endcomment %}{% if more %}<p>{% blocktranslate count n=more %}And {{ n }} more line.{% plural %}And {{ n }} more lines.{% endblocktranslate %}</p>{% endif %}

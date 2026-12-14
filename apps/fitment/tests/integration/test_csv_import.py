@@ -350,3 +350,74 @@ def test_header_level_codes_are_casefolded(vendor: Vendor) -> None:
     report = stage(vendor, "P-1;specific;Make One;;;;;0\n")
     assert report.errors == []
     assert report.ready == 1
+
+
+def _applied_audits() -> int:
+    return AuditLog.objects.filter(action=csv_import.CSV_APPLIED).count()
+
+
+def test_a_batch_claimed_by_another_apply_writes_nothing(vendor: Vendor) -> None:
+    """A second apply running at the same time finds the rows claimed and writes nothing."""
+    product = ProductFactory.create(vendor=vendor, sku="P-1")
+    report = stage(vendor, "P-1;specific;Make One;Model A;;;;0\n")
+    assert report.batch is not None
+    StagedFitment.objects.filter(batch=report.batch).update(status=StagedFitment.Status.APPLYING)
+    result = csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    assert result.applied == 0
+    assert result.changes.is_empty
+    assert not ProductFitment.objects.filter(product=product).exists()
+    assert _applied_audits() == 0
+    assert StagedFitment.objects.get(batch=report.batch).status == "applying"
+
+
+def test_a_second_apply_of_the_same_batch_writes_nothing(vendor: Vendor) -> None:
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    report = stage(vendor, "P-1;specific;Make One;Model A;;;;0\n")
+    assert report.batch is not None
+    csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    rows, audits = ProductFitment.objects.count(), AuditLog.objects.count()
+    result = csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    assert result.applied == 0
+    assert ProductFitment.objects.count() == rows
+    assert AuditLog.objects.count() == audits
+
+
+def test_apply_leaves_no_row_claimed(vendor: Vendor) -> None:
+    """Every claimed row ends applied or refused with its reason, a skipped product included."""
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    ProductFactory.create(vendor=vendor, sku="P-2")
+    report = stage(
+        vendor,
+        "P-1;specific;Make One;Model A;;;;0\nP-2;specific;Make One;Model A;;;;0\n"
+        "P-2;specific;Make One;Nope;;;;0\n",
+    )
+    assert report.batch is not None
+    csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    statuses = dict(StagedFitment.objects.filter(batch=report.batch).values_list("line", "status"))
+    assert statuses == {2: "applied", 3: "refused", 4: "unmatched"}
+    assert StagedFitment.objects.get(batch=report.batch, line=3).reason
+
+
+def test_set_product_fitment_locks_nodes_in_a_fixed_order(
+    vendor: Vendor, tree: dict[str, FitmentNode]
+) -> None:
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    product = ProductFactory.create(vendor=vendor)
+    with CaptureQueriesContext(connection) as queries:
+        services.set_product_fitment(
+            product,
+            "specific",
+            [RowInput(tree["b"]), RowInput(tree["a"])],
+            "csv",
+            ctx=CTX,
+            dry_run=False,
+        )
+    node_locks = [
+        q["sql"]
+        for q in queries
+        if "FOR UPDATE" in q["sql"] and 'FROM "fitment_fitmentnode"' in q["sql"]
+    ]
+    assert node_locks
+    assert all("ORDER BY" in sql for sql in node_locks)
