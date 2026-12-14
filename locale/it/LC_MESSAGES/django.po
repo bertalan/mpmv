@@ -9218,8 +9218,7 @@ msgid ""
 "were placed under."
 msgstr ""
 "La pubblicazione aggiunge una nuova versione e la mette in vigore. Gli ordini già effettuati "
-"restano con la versione con cui sono stati fatti.La pubblicazione aggiunge una nuova versione e la"
-" mette in vigore. Gli ordini già effettuati restano con la versione con cui sono stati fatti."
+"restano con la versione con cui sono stati fatti."
 
 #: apps/compliance/templates/compliance/subprocessors.html
 msgid "Purpose"
@@ -15260,9 +15259,7 @@ msgid ""
 msgstr ""
 "Le presenti condizioni sono regolate dalla legge di [paese]. Le controversie con gli acquirenti "
 "professionali sono decise dal tribunale di [città]. Per i consumatori è sempre competente il "
-"giudice del luogo di residenza.Le presenti condizioni sono regolate dalla legge di [paese]. Le "
-"controversie con gli acquirenti professionali sono decise dal tribunale di [città]. Per i "
-"consumatori è sempre competente il giudice del luogo di residenza."
+"giudice del luogo di residenza."
 
 #: apps/compliance/privacy_views.py
 msgid "This account belongs to a vendor."

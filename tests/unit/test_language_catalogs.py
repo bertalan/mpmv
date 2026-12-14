@@ -291,12 +291,12 @@ IMPERATIVES = {
     "fr": (
         "ajoute choisis clique saisis vérifie enregistre supprime confirme ouvre écris scanne "
         "utilise garde conserve contrôle télécharge regarde sélectionne remplis crée envoie "
-        "modifie retourne reviens annule traduis va lis appuie renseigne"
+        "modifie retourne reviens annule traduis va lis appuie renseigne indique"
     ),
     "es": (
         "elige escanea introduce guárdalos haz pulsa selecciona añade guarda elimina confirma "
         "abre escribe revisa usa comprueba descarga vuelve cancela traduce crea envía ve busca "
-        "rellena completa sube pide recuerda asegúrate configura conecta registra cambia "
+        "rellena completa sube pide recuerda asegúrate indica configura conecta registra cambia "
         "modifica"
     ),
 }
@@ -304,9 +304,24 @@ SENTENCE_START = r"(?:^|[.:;!?]\s+|\(\s*)"
 INFORMAL_PRONOUN = {
     lang: re.compile(rf"\b({words})\b", re.IGNORECASE) for lang, words in INFORMAL_VERBS.items()
 }
+
+
+def _imperative_alternative(word: str) -> str:
+    # "Modifica minore" / "Modifica sostanziale" are noun phrases (a minor / substantive change),
+    # not commands: the exemption belongs to this one word, not to every imperative.
+    if word == "modifica":
+        return r"modifica(?!\s+(?:minore|sostanziale)\b)"
+    # Help texts that say what a field does ("Indica a los buscadores de qué empresa se trata"):
+    # third person indicative, spelled like the informal command. Only these two subjects are
+    # exempt, so "Indica el motivo." (a command) is still flagged.
+    if word == "indica":
+        return r"indica(?!\s+a\s+los\s+(?:revisores|buscadores)\b)"
+    return word
+
+
 INFORMAL_IMPERATIVE = {
     lang: re.compile(
-        SENTENCE_START + "(" + "|".join(words.split()) + r")\b(?!\s+(?:minore|sostanziale)\b)",
+        SENTENCE_START + "(" + "|".join(_imperative_alternative(w) for w in words.split()) + r")\b",
         re.IGNORECASE,
     )
     for lang, words in IMPERATIVES.items()
@@ -358,6 +373,14 @@ def test_formal_pages_have_no_informal_pronoun_or_sentence_imperative(lang: str)
         ("fr", "Choisissez un fichier.", False),
         ("es", "Elige un archivo. Luego guarda.", True),
         ("es", "Elija un archivo.", False),
+        ("it", "Modifica minore", False),
+        ("it", "Modifica sostanziale: richiede il consenso. Modifica il testo.", True),
+        ("es", "Indica el motivo.", True),
+        ("es", "Indique el motivo.", False),
+        ("es", "Indica a los buscadores de qué empresa se trata.", False),
+        ("es", "Indica a tu cliente el motivo.", True),
+        ("fr", "Indique le motif de l'annulation.", True),
+        ("fr", "Indiquez le motif de l'annulation.", False),
     ],
 )
 def test_the_register_regexes_flag_what_they_should(lang: str, text: str, flagged: bool) -> None:

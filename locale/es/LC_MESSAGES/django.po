@@ -14471,7 +14471,6 @@ msgstr "La fuente está activa"
 msgid "The source is active. Runs stay dry until writing is enabled."
 msgstr ""
 "La fuente está activa. Las ejecuciones siguen siendo de prueba hasta que se habilite la "
-"escritura.La fuente está activa. Las ejecuciones siguen siendo de prueba hasta que se habilite la "
 "escritura."
 
 #: apps/manager/ingest_views.py
