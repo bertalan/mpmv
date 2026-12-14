@@ -25,6 +25,8 @@ from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 
+from tests.i18n import localized
+
 # --- Oversized bodies, JSON depth and uploads
 
 MAX_BODY = 10 * 1024 * 1024
@@ -239,7 +241,7 @@ def brand_listing(db: None) -> str:
     BrandTranslationFactory.create(brand=brand, slug="acme", status=TranslationStatus.PUBLISHED)
     vendor = VendorFactory.create(status=Vendor.Status.ACTIVE)
     ProductFactory.create(vendor=vendor, brand=brand, status=Product.Status.PUBLISHED)
-    return "/brand/acme/"
+    return localized("/brand/acme/")
 
 
 @pytest.mark.django_db
