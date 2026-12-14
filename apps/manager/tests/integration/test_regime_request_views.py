@@ -14,6 +14,7 @@ from apps.tax.models import TaxRegimeChangeRequest
 from apps.tax.tests.factories import TaxRegimeChangeRequestFactory
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
+from tests.i18n import translated
 
 from .conftest import PICKER, SHOP
 
@@ -104,7 +105,7 @@ def test_the_list_shows_the_history_with_its_status_and_the_review_reason(
     _login(client, owner, declared)
     page = client.get(URL).content.decode()
     assert "Missing document." in page
-    assert "Rejected" in page
+    assert translated("Rejected") in page
 
 
 def test_the_owner_withdraws_a_pending_request(

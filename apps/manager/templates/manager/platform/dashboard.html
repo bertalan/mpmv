@@ -6,5 +6,6 @@ Platform space dashboard (CORE.17). The sections of each staff role (CORE.18) ap
 {% block manager_content %}
   <h1>{% translate "Dashboard" %}</h1>
   <p class="manager-lead">{% translate "Marketplace work across vendors. The menu lists the sections you may open." %}</p>
+  {% include "manager/_unpriced_notice.html" %}
   <p><a href="{% url 'manager:platform:map' %}">{% translate "Platform map" %}</a></p>
 {% endblock %}

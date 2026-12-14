@@ -1631,7 +1631,9 @@ class ProductGridBlock(blocks.StructBlock):  # type: ignore[misc]
         label = _("Product grid")
         template = "cms/blocks/product_grid.html"
 
-    def _grid(self, value: Any, parent_context: Mapping[str, Any] | None) -> ProductGrid | None:
+    def _grid(
+        self, value: Any, parent_context: Mapping[str, Any] | None, *, personal: bool = False
+    ) -> ProductGrid | None:
         chosen = next(iter(value["source"]), None)
         if chosen is None or chosen.value is None:
             return None
@@ -1641,12 +1643,15 @@ class ProductGridBlock(blocks.StructBlock):  # type: ignore[misc]
             limit=grid_limit(value.get("limit")),
             # The listing's name and page: for "See all", and as the heading when it is empty.
             with_anchor=bool(value.get("see_all")) or not value.get("heading"),
+            # The registered listing predicates (the garage, FIT.8) read the request; only the
+            # rendered tiles are personal, never the page graph.
+            request=parent_context.get("request") if personal and parent_context else None,
         )
 
     def get_context(self, value: Any, parent_context: dict[str, Any] | None = None) -> Any:
         context = super().get_context(value, parent_context=parent_context)
         context["cards"], context["see_all_url"] = [], None
-        grid = self._grid(value, parent_context)
+        grid = self._grid(value, parent_context, personal=True)
         if grid is None:
             return context
         context["cards"] = grid.cards
