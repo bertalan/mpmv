@@ -41,6 +41,12 @@ _CONTEXT = {
     "product_sku": "SKU-1",
     "received_on": "2026-11-01",
     "due_on": "2026-11-15",
+    "year": 2027,
+    "level": 70,
+    "total_chf": "70000.00",
+    "threshold_chf": "100000.00",
+    "share_percent": "70.00",
+    "small_consignments": 900,
 }
 
 _CASES = {
@@ -94,6 +100,11 @@ _CASES = {
         "lack mandatory GPSR data",
         "And 3 more",
         "fail the GPSR check",
+    ),
+    "compliance.swiss_counter_alert": (
+        "small consignments to consumers in Switzerland",
+        "Decide the response with the tax advisor",
+        "of the yearly limit",
     ),
 }
 

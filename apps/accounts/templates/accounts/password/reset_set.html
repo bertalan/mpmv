@@ -1,0 +1,17 @@
+{% extends "layouts/account.html" %}
+{% load i18n static %}
+{% comment %}CORE.33: choose the new password. The link's token lives in the session, never in
+this page's URL. No `action`, no `next`.{% endcomment %}
+{% block title %}{% translate "Choose a new password" %} · {{ site_name }}{% endblock %}
+{% block description %}{% robots_meta "noindex, nofollow" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'accounts/password-toggle.css' %}">
+<script type="module" src="{% static 'accounts/password-toggle.js' %}"></script>{% endblock %}
+{% block account_content %}
+<h1>{% translate "Choose a new password" %}</h1>
+{% include "components/error_summary.html" with form=form autofocus=True only %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% for field in form %}{% include "components/field.html" with field=field only %}{% endfor %}
+  {% include "components/button.html" with label=_("Change my password") type="submit" only %}
+</form>
+{% endblock %}

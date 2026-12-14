@@ -173,12 +173,15 @@ def profile_review_notes(regime: str, exempt_reason: str, *, fiscal_regime: str)
     return {}
 
 
-# --- Regime change workflow (TAX.2): a vendor owner requests, staff approve or reject
+# --- Regime change workflow (TAX.2): a vendor owner requests, staff approve or reject; until
+# the review the vendor owner may withdraw the request (VEN.11)
 
 PENDING: Final = "pending"
 APPROVED: Final = "approved"
 REJECTED: Final = "rejected"
-REQUEST_STATUSES: Final = (PENDING, APPROVED, REJECTED)
+WITHDRAWN: Final = "withdrawn"
+REQUEST_STATUSES: Final = (PENDING, APPROVED, REJECTED, WITHDRAWN)
+REVIEWED_STATUSES: Final = (APPROVED, REJECTED)
 
 
 class RegimeChangeError(Exception):
@@ -194,7 +197,7 @@ class PendingRequestExists(RegimeChangeError):
 
 
 class RequestNotPending(RegimeChangeError):
-    """The request was already approved or rejected."""
+    """The request was already approved, rejected or withdrawn."""
 
 
 class FiscalRegimeChangeNotDue(RegimeChangeError):
@@ -205,6 +208,12 @@ def check_reviewable(status: str) -> None:
     """Only a pending request can be approved or rejected; reviews are final."""
     if status != PENDING:
         raise RequestNotPending(f"the request is {status}, not pending: reviews are final")
+
+
+def check_withdrawable(status: str) -> None:
+    """Only a pending request can be withdrawn (VEN.11): a review or a withdrawal is final."""
+    if status != PENDING:
+        raise RequestNotPending(f"the request is {status}, not pending: it cannot be withdrawn")
 
 
 def resulting_fiscal_regime(
@@ -554,11 +563,11 @@ VAT_RESULTS: Final = (VAT_VALID, VAT_INVALID, VAT_UNAVAILABLE)
 # state's service down, too slow, an answer about another number, a prefix that is not the
 # country's) leaves the number not verified and VAT is charged.
 
-# D-02: Northern Ireland (code XI) is not an ISO country. Its VAT numbers are not checked in VIES
-# yet: `VatValidation` cannot store an `XI` row (TAX.19), so the check is "not in VIES" and fails
-# closed.
+# D-02: Northern Ireland (code XI) is not an ISO country, but VIES checks its VAT numbers under
+# the prefix XI (TAX.19). XI names a VAT number's country only: an address in Northern Ireland
+# stays GB with a BT postcode, and `normalize_country` keeps refusing XI.
 NORTHERN_IRELAND_CODE: Final = "XI"
-VIES_COUNTRIES: Final = EU_MEMBER_STATES
+VIES_COUNTRIES: Final = EU_MEMBER_STATES | {NORTHERN_IRELAND_CODE}
 # Countries whose national number may itself start with two letters (the French key), so two
 # leading letters other than the prefix are not a sign of another country's number there.
 NUMBER_MAY_START_WITH_LETTERS: Final = frozenset({"FR"})
@@ -644,6 +653,13 @@ def _not_checkable(reason: str, country: str) -> NotCheckable:
     return NotCheckable(reason, vat_check_message(reason, country=country))
 
 
+def vies_country(country: str) -> str:
+    """The country of a VIES check: `XI` for Northern Ireland, else the ISO code (EL -> GR).
+    Raises `InvalidCountry` for anything else."""
+    code = country.strip().upper()
+    return NORTHERN_IRELAND_CODE if code == NORTHERN_IRELAND_CODE else normalize_country(code)
+
+
 def vies_query(country: str, vat_number: str) -> ViesQuery:
     """The VIES question for a VAT number given with its country (spec 05 T2).
 
@@ -652,7 +668,7 @@ def vies_query(country: str, vat_number: str) -> ViesQuery:
     number VIES would refuse as malformed.
     """
     try:
-        iso = normalize_country(country)
+        iso = vies_country(country)
     except InvalidCountry:
         raise _not_checkable(VAT_REASON_NOT_IN_VIES, country.strip().upper()) from None
     if iso not in VIES_COUNTRIES:
@@ -827,8 +843,9 @@ class IncompleteTaxProfile(BlockingTaxError, ValueError):
 
 class UnresolvedTerritory(BlockingTaxError):
     """The address (or the vendor) lies in a territory whose VAT treatment is not decided or
-    not supported: a `special` territory, a vendor established
-    in a territory with its own rates or outside the VAT area."""
+    not supported: a `special` territory, or a vendor established outside the VAT area, in a
+    `special` territory or in one the territory table does not hold (TAX.14 supports only
+    territories with rates of their own)."""
 
 
 @dataclass(frozen=True)
@@ -902,6 +919,9 @@ class TaxContext:
     rates: RateTable
     territories: tuple[TerritoryRule, ...] = ()
     vat_check: VatCheckSnapshot | None = None
+    # TAX.14: the code of the territory the vendor is established in (`vendor_territory`), or
+    # None on its country's mainland.
+    vendor_territory: str | None = None
 
 
 @dataclass(frozen=True)
@@ -930,6 +950,39 @@ def _taxed(rate: Decimal, reason: TaxReason, country: str) -> TaxDecision:
     )
 
 
+def vendor_territory(country: str, postcode: str, rules: Iterable[TerritoryRule]) -> str | None:
+    """The code of the territory a vendor's registered office lies in, from the territory table
+    (`rules`), or None on the mainland or without a postcode (TAX.14)."""
+    rule = find_territory(country, postcode, rules)
+    return rule.code if rule is not None else None
+
+
+def vendor_rate_code(ctx: TaxContext) -> str:
+    """The key of the vendor's own rates in the rate table: its territory when it has rates of
+    its own (Madeira, the Azores), else its country (TAX.14, D-26.3).
+
+    A vendor territory the context's table does not hold, of another country, outside the VAT
+    area or `special` raises `UnresolvedTerritory`: no rule taxes such a vendor yet (CMP.28 refuses
+    or reviews these vendors), so the sale is blocked, never taxed at the mainland rate.
+    """
+    vendor_country = normalize_country(ctx.vendor_country)
+    code = ctx.vendor_territory
+    if not code:
+        return vendor_country
+    rule = next((r for r in ctx.territories if r.code == code), None)
+    if rule is None:
+        raise UnresolvedTerritory(f"the vendor territory {code} is not in the territory table")
+    if rule.country != territory_country(vendor_country):
+        raise UnresolvedTerritory(
+            f"the vendor territory {code} is not a territory of {vendor_country}"
+        )
+    if rule.vat_status != OWN_RATES:
+        raise UnresolvedTerritory(
+            f"a vendor established in {code} ({rule.vat_status}) is not supported by the tax engine"
+        )
+    return rule.code
+
+
 def resolve_goods_tax(ctx: TaxContext, category: FiscalCategory) -> TaxDecision:
     """The VAT on one line of goods: the decision tree of spec 05 §5.2.
 
@@ -946,6 +999,14 @@ def resolve_goods_tax(ctx: TaxContext, category: FiscalCategory) -> TaxDecision:
        D-26.2: a foreign number delivered in the vendor's country is a domestic sale);
     7. otherwise the destination country's rate (OSS, T2, T5).
 
+    The vendor-country rate of 5, 6 and Northern Ireland is the rate of the vendor's territory
+    when it has rates of its own (`vendor_rate_code`, TAX.14): a Madeira vendor charges the
+    Madeira rate at home, in mainland Portugal and as a `domestic_only` vendor abroad. Where the
+    vendor's rate applies, the delivery territory's never does: a mainland Portuguese vendor
+    charges the mainland rate in Madeira and the Azores (owner decision 8 Dec 2026, art. 32), and
+    a `domestic_only` vendor its own rate in another country's own-rates territory (art. 59c).
+    Only under OSS does a destination territory's own rate apply.
+
     Rates come from the context's table; a missing rate raises `MissingTaxRate` (T6). A blank or
     invalid destination country raises `InvalidCountry`: there is no default country (T18).
     """
@@ -955,9 +1016,10 @@ def resolve_goods_tax(ctx: TaxContext, category: FiscalCategory) -> TaxDecision:
     profile = ctx.vendor_profile
     if profile.regime == EXEMPT:
         return _exempt(profile, vendor_country=ctx.vendor_country)
+    vendor_rates = vendor_rate_code(ctx)
 
     if is_northern_ireland(ctx.destination_country, ctx.destination_postcode):
-        return _resolve_northern_ireland(ctx, category)
+        return _resolve_northern_ireland(ctx, category, vendor_rates)
     destination = normalize_country(ctx.destination_country)
     vendor_country = normalize_country(ctx.vendor_country)
     territory = find_territory(destination, ctx.destination_postcode or "", ctx.territories)
@@ -979,9 +1041,6 @@ def resolve_goods_tax(ctx: TaxContext, category: FiscalCategory) -> TaxDecision:
     ):
         return _zero(REASON_REVERSE_CHARGE, NOTE_REVERSE_CHARGE)
 
-    # A territory with rates of its own is keyed by its code, in every branch below.
-    own_rates = territory is not None and territory.vat_status == OWN_RATES
-    rate_code = territory.code if territory is not None and own_rates else destination
     if (
         customer != "b2c"
         and destination != vendor_country
@@ -990,18 +1049,23 @@ def resolve_goods_tax(ctx: TaxContext, category: FiscalCategory) -> TaxDecision:
         # D-26: place of supply is departure (art. 32) and the intra-community exemption needs a
         # number of another member state (art. 138): vendor-country VAT (confirmed, D-28).
         return _taxed(
-            ctx.rates.rate(vendor_country, category),
+            ctx.rates.rate(vendor_rates, category),
             REASON_DOMESTIC_VENDOR_COUNTRY,
             vendor_country,
         )
     if destination == vendor_country or profile.regime == DOMESTIC_ONLY:
-        # Delivered at home, or a domestic_only vendor: the vendor country's rate; an own-rates
-        # territory inside the delivery country keeps its own rate.
-        code = rate_code if own_rates else vendor_country
+        # Delivered at home, or a domestic_only vendor: the rate of the place the goods leave,
+        # the vendor's own (its territory's, TAX.14), never the delivery territory's. A domestic
+        # supply is taxed where the goods are when transport starts (owner decision 8 Dec 2026),
+        # and a domestic_only distance sale abroad stays taxable in the Member State of
+        # departure (origin principle, art. 32 and 59c Directive 2006/112/EC).
         return _taxed(
-            ctx.rates.rate(code, category), REASON_DOMESTIC_VENDOR_COUNTRY, vendor_country
+            ctx.rates.rate(vendor_rates, category), REASON_DOMESTIC_VENDOR_COUNTRY, vendor_country
         )
 
+    # OSS: a destination territory with rates of its own is keyed by its code.
+    own_rates = territory is not None and territory.vat_status == OWN_RATES
+    rate_code = territory.code if territory is not None and own_rates else destination
     return _taxed(ctx.rates.rate(rate_code, category), REASON_STANDARD_DESTINATION, destination)
 
 
@@ -1018,7 +1082,9 @@ def is_northern_ireland(country: str, postcode: str | None) -> bool:
     )
 
 
-def _resolve_northern_ireland(ctx: TaxContext, category: FiscalCategory) -> TaxDecision:
+def _resolve_northern_ireland(
+    ctx: TaxContext, category: FiscalCategory, vendor_rates: str
+) -> TaxDecision:
     """Goods delivered to Northern Ireland follow the EU rules for goods (D-02, TAX.18).
 
     A business with a VIES-valid number with prefix `XI` buys an intra-EU exempt supply (N3.2,
@@ -1029,7 +1095,8 @@ def _resolve_northern_ireland(ctx: TaxContext, category: FiscalCategory) -> TaxD
     the EUR 10,000 EU threshold, and above it at the UK rate, reported through the vendor's EU OSS
     under code `XI` with no UK registration. A vendor outside the OSS regime (the DOMESTIC profile,
     below the threshold) charges its own country's rate. The UK rate is the `XI` rate, else the
-    `GB` rate; a missing one raises `MissingTaxRate`.
+    `GB` rate; a missing one raises `MissingTaxRate`. The vendor country's rate is the one of
+    `vendor_rates` (its own-rates territory, TAX.14).
     """
     vendor_country = normalize_country(ctx.vendor_country)
     customer = ctx.customer
@@ -1040,7 +1107,7 @@ def _resolve_northern_ireland(ctx: TaxContext, category: FiscalCategory) -> TaxD
         # D-26: a number of the vendor's own country cannot take the intra-community exemption
         # (art. 138): vendor-country VAT, as for any other delivery abroad.
         return _taxed(
-            ctx.rates.rate(vendor_country, category),
+            ctx.rates.rate(vendor_rates, category),
             REASON_DOMESTIC_VENDOR_COUNTRY,
             vendor_country,
         )
@@ -1051,7 +1118,7 @@ def _resolve_northern_ireland(ctx: TaxContext, category: FiscalCategory) -> TaxD
             ctx.rates.rate(code, category), REASON_STANDARD_DESTINATION, NORTHERN_IRELAND_CODE
         )
     return _taxed(
-        ctx.rates.rate(vendor_country, category), REASON_DOMESTIC_VENDOR_COUNTRY, vendor_country
+        ctx.rates.rate(vendor_rates, category), REASON_DOMESTIC_VENDOR_COUNTRY, vendor_country
     )
 
 
@@ -1230,6 +1297,7 @@ def consumer_context(
     on: dt.date,
     platform_country: str,
     territories: tuple[TerritoryRule, ...] = (),
+    vendor_territory: str | None = None,
 ) -> TaxContext:
     """The context of a consumer's purchase from this vendor: what `resolve_goods_tax` gets at
     checkout for a buyer without a VIES-valid number (owner decision 2026-11-16, "il prezzo
@@ -1244,6 +1312,7 @@ def consumer_context(
         customer="b2c",
         rates=rates,
         territories=territories,
+        vendor_territory=vendor_territory,
     )
 
 

@@ -23,6 +23,8 @@ from apps.catalog.models import (
     Brand,
     BrandBatch,
     BrandTranslation,
+    Bundle,
+    BundleComponent,
     Category,
     CategoryTranslation,
     Manufacturer,
@@ -424,3 +426,28 @@ class ProductImageTranslationFactory(DjangoModelFactory[ProductImageTranslation]
     language = factory.LazyFunction(primary_language)
     status = TranslationStatus.PUBLISHED
     alt_text = factory.Faker("sentence", nb_words=4)
+
+
+class BundleFactory(DjangoModelFactory[Bundle]):
+    """The terms of a new bundle product (CAT.16), without a discount."""
+
+    class Meta:
+        model = Bundle
+
+    product = factory.SubFactory(ProductFactory, kind=Product.Kind.BUNDLE)
+    list_price = Decimal("50.00")
+
+
+class BundleComponentFactory(DjangoModelFactory[BundleComponent]):
+    """A published product of the bundle's own vendor as a component."""
+
+    class Meta:
+        model = BundleComponent
+
+    bundle = factory.SubFactory(BundleFactory)
+    product = factory.SubFactory(
+        ProductFactory,
+        vendor=factory.SelfAttribute("..bundle.product.vendor"),
+        status=Product.Status.PUBLISHED,
+    )
+    quantity = 1

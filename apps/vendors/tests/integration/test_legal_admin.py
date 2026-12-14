@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.accounts.models import User
 from apps.core.models import AuditLog
@@ -16,6 +17,7 @@ from apps.vendors import engine
 from apps.vendors.models import LegalFieldRequirement, Vendor
 from apps.vendors.tests.factories import LegalFieldRequirementFactory, VendorFactory
 from apps.vendors.tests.fakes import seed_legal_requirements
+from tests.i18n import translated
 
 pytestmark = pytest.mark.django_db
 
@@ -178,7 +180,8 @@ def test_requirement_field_must_be_a_legal_field(staff_client: Client) -> None:
         {"country": "", "legal_form": "", "field_name": "contact_email", "purpose": "payout"},
     )
     assert response.status_code == 200
-    assert "Select a valid choice" in response.content.decode()
+    invalid = translated("Select a valid choice. %(value)s is not one of the available choices.")
+    assert escape(invalid.split("%(value)s")[0]) in response.content.decode()
 
 
 def test_requirement_changelist_lists_the_seeded_rules(staff_client: Client) -> None:

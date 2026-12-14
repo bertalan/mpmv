@@ -31,8 +31,8 @@ def _is_action(value: object) -> TypeGuard[str]:
 
 def _is_action_name(name: str) -> bool:
     # Skips model labels (`..._MODEL`, `PAGE`), permission codenames (`..._PERMISSION`),
-    # session keys and email template names.
-    skipped = ("MODEL", "PERMISSION", "SESSION_KEY", "TEMPLATE")
+    # session keys, email template names and signing purposes (`..._PURPOSE`).
+    skipped = ("MODEL", "PERMISSION", "SESSION_KEY", "TEMPLATE", "PURPOSE")
     return name.isupper() and "_" in name and not name.endswith(skipped)
 
 
@@ -68,8 +68,16 @@ def _actions() -> set[str]:
 def _listed(action: str) -> bool:
     if action in DOC:
         return True
+    # The shorthand counts only inside one table row: coherence check 60 found
+    # `core.platform_operator.settings_changed` passing on the prefix of one row and the
+    # `.settings_changed` of the events row.
     prefix, _, leaf = action.rpartition(".")
-    return f"{prefix}." in DOC and f".{leaf}" in DOC
+    return any(f"{prefix}." in row and f".{leaf}" in row for row in DOC.splitlines())
+
+
+def test_a_shorthand_counts_only_inside_one_row() -> None:
+    assert _listed("core.platform_operator.settings_changed")
+    assert not _listed("core.platform_operator.policy_changed")  # `.policy_changed`: events row
 
 
 def test_every_audit_action_is_in_the_audit_trail_page() -> None:

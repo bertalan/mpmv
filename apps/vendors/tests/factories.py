@@ -42,6 +42,8 @@ from apps.vendors.models import (
     VendorFeatureFlag,
     VendorMember,
     VendorPlan,
+    VendorSessionPolicy,
+    VendorSlugHistory,
     VendorTranslation,
 )
 
@@ -423,6 +425,30 @@ class VendorClosureFactory(DjangoModelFactory[VendorClosure]):
     end_date = dt.date(2099, 8, 15)
     repeats_yearly = False
     notice_days = 14
+
+
+class VendorSessionPolicyFactory(DjangoModelFactory[VendorSessionPolicy]):
+    """A vendor's session policy tightening (CORE.26): a 5-minute idle timer, exports critical.
+    Production code writes it with `services.set_vendor_session_policy`, which refuses a
+    loosening and audits the diff."""
+
+    class Meta:
+        model = VendorSessionPolicy
+
+    vendor = factory.SubFactory(VendorFactory)
+    policy = factory.LazyFunction(lambda: {"idle_minutes": 5, "actions": {"export": "critical"}})
+
+
+class VendorSlugHistoryFactory(DjangoModelFactory[VendorSlugHistory]):
+    """An old slug of `vendor` (VEN.37). Production code writes them with
+    `services.change_vendor_slug`."""
+
+    class Meta:
+        model = VendorSlugHistory
+
+    vendor = factory.SubFactory(VendorFactory)
+    vendor_key = factory.SelfAttribute("vendor.public_id")
+    slug = factory.Sequence(lambda n: f"old-shop-{n}")
 
 
 class VendorClaimFactory(DjangoModelFactory[VendorClaim]):

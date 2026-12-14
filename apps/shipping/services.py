@@ -482,14 +482,15 @@ def merchant_shipping_export(
     ship_from = current_operator().country
     configs = shipping_config_snaps(list(vendors))
     methods = [m for cfg in configs for m in cfg.methods]
-    policy = configs[0].default_over_max_weight if configs else QUOTE
     return engine_merchant_shipping(
         methods,
         currency=CURRENCY,
         ship_from=ship_from,
         areas=special_area_snaps(),
         weights=weights,
-        default_over_max_weight=policy,
+        # The policy checkout uses: `shipping_config_snap` leaves it at the QUOTE default (no
+        # platform setting yet), so the export passes the same constant.
+        default_over_max_weight=QUOTE,
     )
 
 

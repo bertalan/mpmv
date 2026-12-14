@@ -1,4 +1,5 @@
-"""The account's password change (CORE.28), mounted at /account/password/ without a prefix."""
+"""The account's password change (CORE.28), mounted at /account/password/ without a prefix.
+The customer reset (CORE.33) lives in `recovery_urls`."""
 
 from django.urls import path
 

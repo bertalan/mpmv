@@ -19,11 +19,16 @@
 - Site flags (ARC.29): `check --deploy` refuses `MPMV_DEMO_MODE` and `MPMV_FORCE_NOINDEX` where
   live data is held (core.E801).
 - Image formats (THM.12): a warning when Pillow cannot encode AVIF (core.W501).
-- Business time zone (ARC.27): `MPMV_BUSINESS_TIME_ZONE` is a known IANA name (core.E931).
+- Vendor establishment countries (CMP.18): a warning when the stored list holds a non-EU code
+  (core.W922); nothing is dropped silently.
+- Business time zone (ARC.27): `MPMV_BUSINESS_TIME_ZONE` is a known IANA name (core.E931), and
+  every operator zone is one PostgreSQL knows too, since the order triggers use it (ORD.41,
+  core.E932, a database check).
 """
 
 import ast
 import inspect
+import logging
 import math
 import textwrap
 from collections.abc import Iterable, Mapping
@@ -38,10 +43,13 @@ from django.db import DatabaseError, connections, models, transaction
 from django.http import HttpRequest
 
 from . import encryption, flags
+from .countries import non_eu_countries
 from .crypto import DecryptionError
 from .http import trusted_proxy_networks
 from .migration_safety import migrations_pending
-from .models import TranslationModel, known_time_zones
+from .models import PlatformOperator, TranslationModel, known_time_zones
+
+logger = logging.getLogger(__name__)
 
 # Workflow fields of the base model: never translated texts.
 BASE_FIELDS = frozenset(f.name for f in TranslationModel._meta.get_fields())
@@ -451,12 +459,46 @@ def check_encrypted_data(
                 continue  # CORE.27: `migrate` checks first; the column may not exist yet
             try:
                 with transaction.atomic(using=alias):
-                    usage = encryption.key_usage(
-                        connection, column.model._meta.db_table, column.column
-                    )
+                    usage = encryption.key_usage(connection, column)
             except DatabaseError:
                 continue  # not migrated yet
             messages += _column_messages(column, usage, keyring)
+    return messages
+
+
+def check_vendor_countries_are_eu(
+    app_configs: Iterable[AppConfig] | None,
+    databases: Iterable[str] | None = None,
+    **kwargs: Any,
+) -> list[checks.CheckMessage]:
+    """core.W922: the stored vendor establishment list holds a code that is not an EU member
+    state (legacy data, a raw database edit). Runs only when a database is checked; a table
+    not migrated yet is skipped."""
+    if not databases:
+        return []
+    messages: list[checks.CheckMessage] = []
+    for alias in databases:
+        if migrations_pending("core", database=alias):
+            continue
+        try:
+            with transaction.atomic(using=alias):
+                rows = list(
+                    PlatformOperator.objects.using(alias).values_list(
+                        "allowed_vendor_countries", flat=True
+                    )
+                )
+        except DatabaseError:
+            continue
+        outside = sorted({code for row in rows for code in non_eu_countries(row)})
+        if outside:
+            messages.append(
+                checks.Warning(
+                    "The allowed vendor countries hold non-EU codes: "
+                    f"{', '.join(outside)}. They are not accepted.",
+                    hint="A platform owner should remove them with the vendor countries setting.",
+                    id="core.W922",
+                )
+            )
     return messages
 
 
@@ -466,7 +508,7 @@ def _column_messages(
     label = column.context
     rotate = "Run `manage.py rotate_field_keys`."
     messages: list[checks.CheckMessage] = []
-    for key_id, (count, sample) in usage.items():
+    for key_id, (count, sample, row) in usage.items():
         if key_id == encryption.CLEARTEXT:
             messages.append(
                 checks.Warning(
@@ -483,7 +525,7 @@ def _column_messages(
             )
         else:
             try:
-                keyring.decrypt(sample, context=label)
+                keyring.decrypt(sample, context=label, row=row)
             except DecryptionError:
                 messages.append(
                     checks.Error(
@@ -575,6 +617,54 @@ def check_business_time_zone(
             id="core.E931",
         )
     ]
+
+
+#: ORD.41: the operator zones (past and current rows) PostgreSQL does not know.
+UNKNOWN_DATABASE_ZONES = """
+SELECT DISTINCT o.business_time_zone FROM core_platformoperator o
+ WHERE NOT EXISTS (SELECT 1 FROM pg_timezone_names t WHERE t.name = o.business_time_zone)
+ ORDER BY 1
+"""
+
+
+def check_operator_zones_in_database(
+    app_configs: Iterable[AppConfig] | None,
+    databases: Iterable[str] | None = None,
+    **kwargs: Any,
+) -> list[checks.CheckMessage]:
+    """ORD.41 (core.E932): every operator row's business time zone is in PostgreSQL's
+    `pg_timezone_names`. The order guard trigger computes `AT TIME ZONE` with it, so a name
+    Python's tzdata knows but the database's does not would make every order write fail."""
+    if not databases:
+        return []
+    from .migration_safety import migrations_pending
+
+    messages: list[checks.CheckMessage] = []
+    for alias in databases:
+        connection = connections[alias]
+        if connection.vendor != "postgresql" or migrations_pending("core", database=alias):
+            continue  # CORE.27: `migrate` checks first; the column may not exist yet
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(UNKNOWN_DATABASE_ZONES)
+                unknown = [str(row[0]) for row in cursor.fetchall()]
+        except DatabaseError:
+            # Deliberate: a database that cannot be read here (no privilege on
+            # `pg_timezone_names`, a dropped connection) must not block every management
+            # command. Log it so a permissions problem is not silent.
+            logger.warning("core.E932 skipped on %s: the zone query failed", alias, exc_info=True)
+            continue
+        if unknown:
+            messages.append(
+                checks.Error(
+                    f"The operator configuration uses time zones the database does not know: "
+                    f"{', '.join(unknown)}. Every order write would fail on them.",
+                    hint="Update the database server's time zone data, or configure the "
+                    "operator with a zone listed in pg_timezone_names.",
+                    id="core.E932",
+                )
+            )
+    return messages
 
 
 def check_privacy_pepper(

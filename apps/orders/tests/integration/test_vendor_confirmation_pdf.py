@@ -207,8 +207,9 @@ def test_the_attachment_marker_is_a_reference_not_the_document() -> None:
         marker = email.context_data["attachment"]
         assert marker["kind"] == documents.ATTACHMENT_KIND
         assert marker["ref"] == email.context_data["vendor_order_ref"]
-    # no PDF bytes are stored anywhere: only the reference is in the outbox row
-    assert "%PDF" not in "".join(OutboxEmail.objects.values_list("context", flat=True))
+    # no PDF bytes are stored anywhere: only the reference is in the outbox row. Read through
+    # the instances: values_list() of an encrypted field gives the sealed token (SEC.16).
+    assert "%PDF" not in "".join(row.context for row in OutboxEmail.objects.all())
 
 
 def omitted(email: OutboxEmail) -> str:

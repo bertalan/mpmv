@@ -9,6 +9,7 @@ import pytest
 from django.test import Client
 from wagtail.models import Locale
 
+from apps.accounts.tests.factories import UserFactory
 from apps.cms.services import seed_site, translate_page
 from apps.core.i18n import configured_languages, primary_language
 from apps.events.models import EventIndexPage, EventPage
@@ -16,6 +17,14 @@ from apps.events.tests.factories import EventPageFactory
 from tests.i18n import fallback_notice, other_language
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _signed_in(client: Client) -> None:
+    """The POST switcher (and its notice flow) is the signed-in one; an anonymous visitor's is
+    plain links (SEO.6 3/3, tests/integration/test_language_switcher_everywhere.py)."""
+    client.force_login(UserFactory.create())
+
 
 FORM = re.compile(
     r'<input type="hidden" name="exact" value="(?P<exact>[01])">\s*'

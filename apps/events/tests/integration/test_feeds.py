@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from defusedxml.ElementTree import fromstring
 from django.apps import apps
+from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
@@ -530,3 +531,89 @@ def test_the_rss_self_link_is_built_from_the_site_not_the_host_header(settings: 
     link = assert_valid_rss(response.content).find(f"{ATOM}link").get("href")
     assert "evil.example" not in link
     assert link.endswith(path)
+
+
+def test_a_vendor_feed_of_an_old_slug_answers_one_301_to_the_new_one() -> None:
+    """VEN.37: the feeds under `vendor/<slug>/` follow a slug change like the shop page."""
+    from apps.core.audit import AuditContext
+    from apps.vendors.services import change_vendor_slug
+
+    vendor = VendorFactory.create(status=Vendor.Status.ACTIVE, slug="feed-old")
+    old = vendor.slug
+    change_vendor_slug(
+        vendor,
+        "feed-new",
+        ctx=AuditContext(actor_id=1, actor_label="staff:owner", source="admin", ip="127.0.0.1"),
+    )
+    base = _index_path()
+    client = Client()
+    for name in ("feed.rss", "calendar.ics"):
+        response = client.get(f"{base}vendor/{old}/{name}")
+        assert response.status_code == 301, name
+        assert response["Location"].rstrip("/").endswith(f"vendor/feed-new/{name}"), name
+
+
+def _rename(vendor: Vendor, new: str) -> None:
+    from apps.core.audit import AuditContext
+    from apps.vendors.services import change_vendor_slug
+
+    change_vendor_slug(
+        vendor,
+        new,
+        ctx=AuditContext(actor_id=1, actor_label="staff:owner", source="admin", ip="127.0.0.1"),
+    )
+
+
+def test_the_301_of_an_old_vendor_feed_keeps_the_query_string() -> None:
+    vendor = VendorFactory.create(status=Vendor.Status.ACTIVE, slug="feed-q-old")
+    _rename(vendor, "feed-q-new")
+    base = _index_path()
+    client = Client()
+    moved = client.get(f"{base}vendor/feed-q-old/feed.rss?x=1&y=2")
+    assert moved.status_code == 301
+    assert moved["Location"].endswith("vendor/feed-q-new/feed.rss?x=1&y=2")
+    plain = client.get(f"{base}vendor/feed-q-old/calendar.ics")
+    assert "?" not in plain["Location"]
+
+
+def test_the_current_slug_serves_and_the_301_does_not_loop() -> None:
+    vendor = VendorFactory.create(status=Vendor.Status.ACTIVE, slug="feed-l-a")
+    _rename(vendor, "feed-l-b")
+    base = _index_path()
+    client = Client()
+    assert client.get(f"{base}vendor/feed-l-b/feed.rss").status_code == 200
+    target = client.get(f"{base}vendor/feed-l-a/feed.rss")["Location"]
+    assert client.get(target).status_code == 200
+    _rename(vendor, "feed-l-c")
+    assert client.get(f"{base}vendor/feed-l-c/feed.rss").status_code == 200
+    for old in ("feed-l-a", "feed-l-b"):
+        moved = client.get(f"{base}vendor/{old}/feed.rss")
+        assert moved.status_code == 301, old
+        assert moved["Location"].rstrip("/").endswith("vendor/feed-l-c/feed.rss"), old
+        assert client.get(moved["Location"]).status_code == 200, old
+    # Q-23: an old slug is never reusable, not even by the same vendor
+    with pytest.raises(ValidationError):
+        _rename(vendor, "feed-l-a")
+    assert client.get(f"{base}vendor/feed-l-c/feed.rss").status_code == 200
+
+
+def test_unknown_reserved_and_foreign_old_slugs_do_not_redirect_wrongly() -> None:
+    mine = VendorFactory.create(status=Vendor.Status.ACTIVE, slug="feed-m-old")
+    other = VendorFactory.create(status=Vendor.Status.ACTIVE, slug="feed-o-old")
+    _rename(mine, "feed-m-new")
+    _rename(other, "feed-o-new")
+    base = _index_path()
+    client = Client()
+    for slug in ("never-used", "admin", "api"):
+        assert client.get(f"{base}vendor/{slug}/feed.rss").status_code == 404, slug
+    location = client.get(f"{base}vendor/feed-o-old/feed.rss")["Location"]
+    assert "feed-o-new" in location
+    assert "feed-m-new" not in location
+
+
+def test_the_old_slug_of_a_vendor_that_is_not_active_is_a_404() -> None:
+    vendor = VendorFactory.create(status=Vendor.Status.ACTIVE, slug="feed-s-old")
+    _rename(vendor, "feed-s-new")
+    Vendor.objects.filter(pk=vendor.pk).update(status=Vendor.Status.SUSPENDED)
+    base = _index_path()
+    assert Client().get(f"{base}vendor/feed-s-old/feed.rss").status_code == 404

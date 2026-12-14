@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Final, Protocol
 
+from apps.core.text import nfc
 from apps.ingest import engine
 
 DEFAULT_MAX_BYTES: Final = 5 * 1024 * 1024
@@ -201,7 +202,8 @@ def build_row(
 
     def text(name: str) -> str:
         value = values.get(name)
-        return "" if value is None else str(value).strip()
+        # I18N.10: the one place where supplier text enters; stored and hashed in NFC.
+        return "" if value is None else str(nfc(str(value))).strip()
 
     for name, value in values.items():
         if value is not None and len(str(value)) > FIELD_MAX_CHARS:

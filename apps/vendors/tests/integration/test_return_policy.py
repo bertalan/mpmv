@@ -220,3 +220,35 @@ def test_a_stored_version_keeps_its_values_when_reviewed() -> None:
     assert (version.status, version.return_window_days) == ("approved", 45)
     assert version.reviewed_by is not None
     assert version.reviewed_at is not None
+
+
+# --- VEN.45: the onboarding checklist names a missing approved policy
+
+
+def _policy_item(vendor: Any) -> Any:
+    from apps.vendors import engine
+    from apps.vendors.services import onboarding_checklist
+
+    return next(i for i in onboarding_checklist(vendor).items if i.key == engine.RETURN_POLICY)
+
+
+def test_has_approved_return_policy_counts_only_approved_versions_of_the_vendor() -> None:
+    vendor, other = VendorFactory.create(), VendorFactory.create()
+    assert not rs.has_approved_return_policy(vendor)
+    ReturnPolicyVersionFactory.create(vendor=vendor, status="pending")
+    ReturnPolicyVersionFactory.create(vendor=other, status="approved")
+    assert not rs.has_approved_return_policy(vendor)
+    ReturnPolicyVersionFactory.create(vendor=vendor, status="approved")
+    assert rs.has_approved_return_policy(vendor)
+
+
+def test_the_checklist_lists_the_policy_without_blocking_activation() -> None:
+    from apps.vendors.services import onboarding_checklist
+
+    vendor = VendorFactory.create()
+    item = _policy_item(vendor)
+    assert not item.done
+    assert not item.blocking
+    assert "return_policy" not in onboarding_checklist(vendor).blocking_missing
+    ReturnPolicyVersionFactory.create(vendor=vendor, status="approved")
+    assert _policy_item(vendor).done

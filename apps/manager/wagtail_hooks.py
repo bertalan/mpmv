@@ -28,7 +28,7 @@ from apps.accounts.decorators import requires_level_method
 from apps.accounts.models import User
 from apps.cms.models import HelpEntry
 
-from . import roles
+from . import roles, site_editor  # noqa: F401  # registers the CORE.21 page hook
 from .role_groups import effective_roles
 
 HELP_SECTION = "platform.moderation"

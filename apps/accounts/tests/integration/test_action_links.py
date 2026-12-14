@@ -755,3 +755,26 @@ def test_two_concurrent_continue_posts_sign_in_exactly_once() -> None:
     assert ActionLinkUse.objects.count() == 1
     assert AuditLog.objects.filter(action=services.ACTION_LINK_SIGNED_IN).count() == 1
     assert [entry["reason"] for entry in refusals()] == ["used"]
+
+
+def test_a_session_free_link_never_redirects_a_signed_in_recipient(client: Client) -> None:
+    """CORE.33: the GET shows the Continue page (which refuses it), never the action page."""
+    user = UserFactory.create()
+    purpose = services.ActionPurpose(
+        name="tests.session_free",
+        version_of=lambda key: "1",
+        url_of=lambda key: "/account/password/reset/",
+        may_act=lambda key, recipient: True,
+        session_free=True,
+        link_path=lambda token: f"/account/password/reset/{token}/",
+    )
+    services.register_action_purpose(purpose)
+    try:
+        token = services.issue_action_token(
+            purpose=purpose.name, object_key=str(user.public_id), recipient=user, version="1"
+        )
+        client.force_login(user)
+        response = open_link(client, token)
+    finally:
+        services._ACTION_PURPOSES.pop(purpose.name, None)
+    assert response.status_code == 200

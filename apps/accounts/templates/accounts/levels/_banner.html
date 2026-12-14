@@ -2,7 +2,7 @@
 <div class="session-level session-level--open" role="status">
   <strong>{% blocktranslate %}Passkey window open: {{ minutes_left }} min left{% endblocktranslate %}</strong>
   <span>{% translate "It also closes when you sign out or after inactivity." %}</span>
-  <form action="{% url 'levels:close' %}" method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit">{% translate "Close now" %}</button></form>
+  <form action="{% url 'levels:close' %}" method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button type="submit">{% translate "Close now" %}</button></form>
 </div>
 {% elif mode == "no_window" %}
 {% comment %}D-32 (CORE.25): the way to open the passkey window sits here, not only in the refusal
@@ -12,7 +12,7 @@ action is always sensitive, the window only lets one fresh passkey cover several
 <div class="session-level session-level--closed" role="status">
   <span>{% translate "Sensitive actions ask for your passkey once, or open a passkey window to cover several in a row." %}</span>
   {% if may_elevate %}
-  <form data-passkey="elevate" data-csrf-token="{{ csrf_token }}" data-options-url="{% url 'levels:options' %}" data-finish-url="{% url 'levels:window' %}" data-next="{{ request.get_full_path }}">
+  <form data-passkey="elevate" data-csrf-token="{{ csrf_token }}" data-options-url="{% url 'levels:options' %}" data-finish-url="{% url 'levels:window' %}" data-next="{{ request.path }}">
     <button type="button" data-passkey-start>{% translate "Open passkey window" %}</button>
     <noscript><p>{% translate "Passkeys need JavaScript." %}</p></noscript>
     <p data-passkey-error role="alert" hidden></p>
