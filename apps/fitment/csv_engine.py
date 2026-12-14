@@ -35,7 +35,7 @@ _FALSE = ("", "0", "false", "no")
 # A spreadsheet runs a cell that starts with one of these as a formula. Export prefixes such a
 # text cell with `'`; a cell that really starts with `'` gets one more, so import strips exactly
 # one `'` and the round trip is exact.
-_ESCAPED_LEAD = ("=", "+", "-", "@", "'")
+_ESCAPED_LEAD = ("=", "+", "-", "@", "\t", "\r", "'")
 _ESCAPE = "'"
 
 
