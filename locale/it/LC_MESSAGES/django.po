@@ -572,8 +572,8 @@ msgid ""
 "A few words shown at the top of the blog, above the list of articles. If you leave it empty, the "
 "list starts right under the title."
 msgstr ""
-"Poche parole mostrate in cima al blog, sopra l'elenco degli articoli. Se lo lascia vuoto, l'elenco "
-"parte subito sotto il titolo."
+"Poche parole mostrate in cima al blog, sopra l'elenco degli articoli. Se lo lascia vuoto, l'elenco"
+" parte subito sotto il titolo."
 
 #: apps/events/models.py
 msgid ""
@@ -761,8 +761,8 @@ msgid ""
 "the theme's own artwork."
 msgstr ""
 "Un'immagine per la scheda: la home la mostra dietro il titolo e la striscia del blog sopra. Se la "
-"lascia vuota, una scheda verso un articolo del blog usa l'immagine principale dell'articolo, e ogni"
-" altra scheda mostra la grafica del tema."
+"lascia vuota, una scheda verso un articolo del blog usa l'immagine principale dell'articolo, e "
+"ogni altra scheda mostra la grafica del tema."
 
 #: apps/cms/blocks.py
 msgid "A picture for the slide. If you leave it empty, the slide has no picture."
@@ -773,8 +773,8 @@ msgid ""
 "A picture shown before anyone plays the video. If you leave it empty, only the play button is "
 "shown."
 msgstr ""
-"Un'immagine mostrata prima che qualcuno avvii il video. Se la lascia vuota, appare solo il pulsante"
-" di avvio."
+"Un'immagine mostrata prima che qualcuno avvii il video. Se la lascia vuota, appare solo il "
+"pulsante di avvio."
 
 #: apps/manager/amendment_forms.py
 msgid "A platform error: no refund fee for the shop"
@@ -899,8 +899,8 @@ msgid ""
 "A sentence or two about the launch, up to 400 characters. If you leave it empty, only the title "
 "and the clock are shown."
 msgstr ""
-"Una o due frasi sul lancio, fino a 400 caratteri. Se lo lascia vuoto, si vedono solo il titolo e il"
-" conto alla rovescia."
+"Una o due frasi sul lancio, fino a 400 caratteri. Se lo lascia vuoto, si vedono solo il titolo e "
+"il conto alla rovescia."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -987,8 +987,8 @@ msgid ""
 "A short line shown under the main picture, up to 250 characters. If you leave it empty, no caption"
 " is shown."
 msgstr ""
-"Una breve riga mostrata sotto l'immagine principale, fino a 250 caratteri. Se la lascia vuota, non "
-"viene mostrata alcuna didascalia."
+"Una breve riga mostrata sotto l'immagine principale, fino a 250 caratteri. Se la lascia vuota, non"
+" viene mostrata alcuna didascalia."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -1075,7 +1075,8 @@ msgid ""
 "A short sign after the number, for example '+' or '%'. If you leave it empty, the number stands "
 "alone."
 msgstr ""
-"Un breve segno dopo il numero, per esempio '+' o '%'. Se lo lascia vuoto, il numero appare da solo."
+"Un breve segno dopo il numero, per esempio '+' o '%'. Se lo lascia vuoto, il numero appare da "
+"solo."
 
 #: apps/catalog/models.py
 msgid ""
@@ -1138,8 +1139,8 @@ msgid ""
 "A title above the cards, for example 'You may also like'. If you leave it empty, the cards have no"
 " title."
 msgstr ""
-"Un titolo sopra le schede, per esempio 'Potrebbe piacerti anche'. Se lo lascia vuoto, le schede non"
-" hanno titolo."
+"Un titolo sopra le schede, per esempio 'Potrebbe piacerLe anche'. Se lo lascia vuoto, le schede "
+"non hanno titolo."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -1720,8 +1721,8 @@ msgstr ""
 msgid ""
 "An introduction shown on the page of this category or tag. Basic formatting is allowed. Optional."
 msgstr ""
-"Un'introduzione mostrata nella pagina di questa categoria o etichetta. Può usare una "
-"formattazione semplice. Facoltativo."
+"Un'introduzione mostrata nella pagina di questa categoria o etichetta. Può usare una formattazione"
+" semplice. Facoltativo."
 
 #: apps/orders/amendment_notices.py
 msgid "an item"
@@ -2640,7 +2641,7 @@ msgid ""
 "changed again."
 msgstr ""
 "Modifiche fatte dai titolari ai testi, alle condizioni e al logo del loro negozio. Sono visibili "
-"subito; annullane una indicando un motivo e i titolari ne saranno informati. Una modifica si può "
+"subito; ne annulli una indicando un motivo e i titolari ne saranno informati. Una modifica si può "
 "annullare solo finché il testo non è cambiato di nuovo."
 
 #: apps/events/templates/email/events/event_changes_requested/subject.txt
@@ -2745,8 +2746,8 @@ msgid ""
 "Choose a file from the media library, or upload a new one. Its type and size are shown next to the"
 " link by themselves."
 msgstr ""
-"Scelga un file dalla libreria multimediale oppure ne carichi uno nuovo. Tipo e dimensione compaiono "
-"da soli accanto al link."
+"Scelga un file dalla libreria multimediale oppure ne carichi uno nuovo. Tipo e dimensione "
+"compaiono da soli accanto al link."
 
 #: apps/manager/event_image_form.py
 msgid "Choose a licence"
@@ -3748,8 +3749,8 @@ msgid ""
 "Describe the cover picture in a few words, for people who cannot see it. Required when you pick a "
 "cover picture."
 msgstr ""
-"Descriva l'immagine di copertina in poche parole, per chi non può vederla. Obbligatorio se sceglie "
-"un'immagine di copertina."
+"Descriva l'immagine di copertina in poche parole, per chi non può vederla. Obbligatorio se sceglie"
+" un'immagine di copertina."
 
 #: apps/manager/termination_views.py
 msgid "Describe the facts relied on."
@@ -3838,7 +3839,7 @@ msgstr "Dati"
 
 #: apps/manager/ingest_views.py
 msgid "Detect it"
-msgstr "Rilevalo"
+msgstr "Lo rilevi"
 
 #: apps/seo/site_links.py
 msgid "Developer and system"
@@ -4398,7 +4399,7 @@ msgid ""
 "keys and links sent by email are not affected: revoke them separately."
 msgstr ""
 "Ogni utente, staff e venditori compresi, viene disconnesso ovunque. Resta solo questa sessione. Le"
-" chiavi API e i link inviati per email non cambiano: revocali a parte."
+" chiavi API e i link inviati per email non cambiano: li revochi a parte."
 
 #: apps/events/templates/events/admin/policies.html
 msgid "Every vendor follows the default threshold."
@@ -4888,7 +4889,7 @@ msgstr "Indichi sia l'etichetta sia l'etichetta al plurale."
 
 #: apps/manager/templates/manager/platform/fitment_scheme.html
 msgid "Give each level a position number. A level that has nodes cannot move."
-msgstr "Dai a ogni livello un numero di posizione. Un livello che ha nodi non può spostarsi."
+msgstr "Dia a ogni livello un numero di posizione. Un livello che ha nodi non può spostarsi."
 
 #: apps/manager/event_forms.py
 msgid "Give how many times the event takes place."
@@ -7263,7 +7264,7 @@ msgstr "Nessuna modifica: non è stata salvata nessuna nuova versione."
 
 #: apps/manager/views.py
 msgid "Nothing changed: this text is still a draft. Edit it to publish it."
-msgstr "Nessuna modifica: questo testo è ancora una bozza. Modificalo per pubblicarlo."
+msgstr "Nessuna modifica: questo testo è ancora una bozza. Lo modifichi per pubblicarlo."
 
 #: apps/catalog/templates/catalog/search.html themes/ride/templates/catalog/search.html
 msgid "Nothing found"
@@ -7406,13 +7407,13 @@ msgid ""
 "the server floor is lifted: re-check it when moving from STAGE to LIVE."
 msgstr ""
 "Disattivato mantiene ogni pagina noindex (meta tag, intestazione X-Robots-Tag e robots.txt). Un "
-"sito nuovo parte disattivato. Attivalo solo quando il negozio è aperto al pubblico. Un valore "
+"sito nuovo parte disattivato. Lo attivi solo quando il negozio è aperto al pubblico. Un valore "
 "salvato ha effetto non appena il server toglie il blocco: ricontrollalo quando passi da STAGE a "
 "LIVE."
 
 #: apps/manager/templates/manager/platform/fitment_node.html
 msgid "Offer it again"
-msgstr "Offrilo di nuovo"
+msgstr "Lo offra di nuovo"
 
 #: apps/core/models.py
 msgid ""
@@ -8567,7 +8568,8 @@ msgstr ""
 
 #: apps/manager/event_block_forms.py
 msgid "Pick one of your own images. Upload new ones in the image library first. Required."
-msgstr "Scelga una delle Sue immagini. Carichi prima le nuove nella libreria immagini. Obbligatorio."
+msgstr ""
+"Scelga una delle Sue immagini. Carichi prima le nuove nella libreria immagini. Obbligatorio."
 
 #: apps/accounts/password_reset_forms.py
 msgid "Pick one you do not use anywhere else. A longer phrase is better."
@@ -8627,8 +8629,8 @@ msgid ""
 "Plain text. The owners and the audit trail keep it: do not write personal data, such as names, "
 "emails or phone numbers."
 msgstr ""
-"Testo semplice. I titolari e il registro delle modifiche lo conservano: non scrivere dati "
-"personali, come nomi, email o numeri di telefono."
+"Testo semplice. I titolari e il registro delle modifiche lo conservano: non scriva dati personali,"
+" come nomi, email o numeri di telefono."
 
 #: apps/manager/money_views.py
 msgid "Plan fee"
@@ -9790,7 +9792,7 @@ msgstr "Ritira"
 
 #: apps/manager/templates/manager/platform/fitment_node.html
 msgid "Retire (hide it and its children from pickers)"
-msgstr "Ritira (nascondilo con i suoi figli dai selettori)"
+msgstr "Ritira (lo nasconda con i suoi figli dai selettori)"
 
 #: apps/manager/product_views.py
 msgid "Retire (page live, not purchasable)"
@@ -11563,7 +11565,7 @@ msgid ""
 " proposal 'Acmee' into the existing brand 'Acme'."
 msgstr ""
 "Il marchio approvato che tiene i prodotti e prende l'indirizzo della vecchia pagina. Esempio: "
-"unisci la proposta 'Acmee' nel marchio esistente 'Acme'."
+"unisca la proposta 'Acmee' nel marchio esistente 'Acme'."
 
 #: apps/cms/models.py
 msgid ""
@@ -11674,9 +11676,9 @@ msgid ""
 "The brand's item on Wikidata. It links the brand to one world-wide identity and is how duplicates "
 "are found. Only the format is checked, nothing is fetched. Example: Q42."
 msgstr ""
-"La voce del marchio su Wikidata. Lega il marchio a un'unica identità mondiale ed è il modo in "
-"cui si trovano i duplicati. Viene controllato solo il formato, non viene scaricato nulla. Esempio:"
-" Q42."
+"La voce del marchio su Wikidata. Lega il marchio a un'unica identità mondiale ed è il modo in cui "
+"si trovano i duplicati. Viene controllato solo il formato, non viene scaricato nulla. Esempio: "
+"Q42."
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -11835,9 +11837,9 @@ msgid ""
 "of your registered office. It never applies to consumers: their court is always the one of their "
 "own residence."
 msgstr ""
-"La città del tribunale che decide le controversie con gli acquirenti professionali. La lasci "
-"vuota per usare il tribunale della Sua sede legale. Non si applica mai ai consumatori: il loro "
-"foro è sempre quello della loro residenza."
+"La città del tribunale che decide le controversie con gli acquirenti professionali. La lasci vuota"
+" per usare il tribunale della Sua sede legale. Non si applica mai ai consumatori: il loro foro è "
+"sempre quello della loro residenza."
 
 #: apps/vendors/models.py
 msgid "The city of your permanent establishment."
@@ -11933,8 +11935,8 @@ msgid ""
 "The content of the page, built from blocks: add a block, fill it in, and drag blocks to reorder "
 "them. If you add none, the page shows only its title."
 msgstr ""
-"Il contenuto della pagina, costruito a blocchi: aggiunga un blocco, lo compili e trascini i blocchi"
-" per cambiarne l'ordine. Se non ne aggiunge, la pagina mostra solo il titolo."
+"Il contenuto della pagina, costruito a blocchi: aggiunga un blocco, lo compili e trascini i "
+"blocchi per cambiarne l'ordine. Se non ne aggiunge, la pagina mostra solo il titolo."
 
 #: apps/vendors/models.py
 msgid "The contract version that was accepted."
@@ -12132,7 +12134,7 @@ msgstr ""
 
 #: apps/manager/amendment_forms.py
 msgid "The customer reads it. Write it in plain words."
-msgstr "Il cliente lo legge. Scrivilo in parole semplici."
+msgstr "Il cliente lo legge. Lo scriva in parole semplici."
 
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.html
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.txt
@@ -12328,7 +12330,7 @@ msgstr "L'evento non è nascosto."
 
 #: apps/manager/event_views.py
 msgid "The event is saved as a draft. Submit it when it is ready."
-msgstr "L'evento è salvato come bozza. Invialo quando è pronto."
+msgstr "L'evento è salvato come bozza. Lo invii quando è pronto."
 
 #: apps/manager/event_views.py
 msgid "The event is submitted."
@@ -13517,8 +13519,8 @@ msgstr ""
 #: apps/manager/amendment_views.py
 msgid "The package changed since this draft was made, so the draft was closed. Start a new one."
 msgstr ""
-"Il pacco è cambiato da quando è stata creata questa bozza, quindi la bozza è stata chiusa. "
-"Iniziane una nuova."
+"Il pacco è cambiato da quando è stata creata questa bozza, quindi la bozza è stata chiusa. Ne "
+"inizi una nuova."
 
 #: apps/orders/amendments.py
 msgid "The package could not be cancelled (it is %(state)s); nothing changed."
@@ -13909,7 +13911,7 @@ msgid ""
 "The products to show, in this order. Add at least one and at most 12. A product that is no longer "
 "for sale, or has no text in the page language, is left out by itself."
 msgstr ""
-"I prodotti da mostrare, in questo ordine. Aggiungine almeno uno e al massimo 12. Un prodotto che "
+"I prodotti da mostrare, in questo ordine. Ne aggiunga almeno uno e al massimo 12. Un prodotto che "
 "non è più in vendita, o che non ha testo nella lingua della pagina, viene escluso da solo."
 
 #: apps/events/models.py
@@ -14620,8 +14622,8 @@ msgid ""
 "The text in this language is a machine draft and is not public yet. Edit and save it to publish "
 "it."
 msgstr ""
-"Il testo in questa lingua è una bozza automatica e non è ancora pubblico. Modificalo e salvalo per"
-" pubblicarlo."
+"Il testo in questa lingua è una bozza automatica e non è ancora pubblico. Lo modifichi e lo salvi "
+"per pubblicarlo."
 
 #: apps/cms/blocks.py
 msgid "The text of the section. Write it as your legal adviser approved it. Required."
@@ -14751,7 +14753,7 @@ msgstr "La traduzione"
 
 #: apps/manager/event_views.py
 msgid "The translation is saved as a draft. Submit it when it is ready."
-msgstr "La traduzione è salvata come bozza. Inviala quando è pronta."
+msgstr "La traduzione è salvata come bozza. La invii quando è pronta."
 
 #: apps/accounts/password_reset_forms.py
 msgid "The two passwords are not the same."
@@ -14997,7 +14999,7 @@ msgstr ""
 
 #: apps/events/admin_views.py
 msgid "The website whose events settings you are changing."
-msgstr "Il sito di cui stai cambiando le impostazioni degli eventi."
+msgstr "Il sito di cui sta cambiando le impostazioni degli eventi."
 
 #: apps/catalog/models.py
 msgid ""
@@ -15082,16 +15084,16 @@ msgid ""
 "The words on the button before the launch, for example 'Get notified'. If you leave it empty, "
 "there is no button."
 msgstr ""
-"Le parole sul pulsante prima del lancio, per esempio 'Avvisami'. Se le lascia vuote, non c'è alcun "
-"pulsante."
+"Le parole sul pulsante prima del lancio, per esempio 'Avvisami'. Se le lascia vuote, non c'è alcun"
+" pulsante."
 
 #: apps/cms/models.py
 msgid ""
 "The words shown in the menu, for example 'About us'. If you leave it empty, the menu shows the "
 "title of the page."
 msgstr ""
-"Le parole mostrate nel menu, per esempio 'Chi siamo'. Se le lascia vuote, il menu mostra il titolo "
-"della pagina."
+"Le parole mostrate nel menu, per esempio 'Chi siamo'. Se le lascia vuote, il menu mostra il titolo"
+" della pagina."
 
 #: apps/cms/models.py
 msgid ""
@@ -15587,7 +15589,7 @@ msgstr ""
 msgid ""
 "This package has a change in progress: apply or discard it before marking the package shipped."
 msgstr ""
-"Questo pacco ha una modifica in corso: applicala o scartala prima di segnare il pacco come "
+"Questo pacco ha una modifica in corso: la applichi o la scarti prima di segnare il pacco come "
 "spedito."
 
 #: apps/orders/amendments.py
@@ -15822,7 +15824,7 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "Tick it for an event with no set hours. Then give the first and last day."
-msgstr "Spuntalo per un evento senza orari fissi. Poi indica il primo e l'ultimo giorno."
+msgstr "Lo spunti per un evento senza orari fissi. Poi indichi il primo e l'ultimo giorno."
 
 #: apps/shipping/models.py
 msgid ""
@@ -15866,7 +15868,7 @@ msgid ""
 "Tick it on screens for vendors, so the dialog also links the vendor guide. It has no effect until "
 "the platform has a vendor guide address."
 msgstr ""
-"Selezionalo sulle schermate per i venditori, così la finestra rimanda anche alla guida per i "
+"Lo selezioni sulle schermate per i venditori, così la finestra rimanda anche alla guida per i "
 "venditori. Non ha effetto finché la piattaforma non ha un indirizzo della guida per i venditori."
 
 #: apps/manager/event_block_forms.py
@@ -15893,8 +15895,8 @@ msgstr ""
 msgid ""
 "Tick it to give each category or tag of this set its own page that buyers can open and share."
 msgstr ""
-"La spunti per dare a ogni categoria o etichetta di questo gruppo una pagina sua, che chi compra può"
-" aprire e condividere."
+"La spunti per dare a ogni categoria o etichetta di questo gruppo una pagina sua, che chi compra "
+"può aprire e condividere."
 
 #: apps/catalog/taxonomy.py
 msgid "Tick it to let buyers narrow a product list by these categories or tags."
@@ -15952,7 +15954,7 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "Tick it when the event is moved: change the date above to the new one."
-msgstr "Spuntalo quando l'evento viene spostato: cambia qui sopra la data con quella nuova."
+msgstr "Lo spunti quando l'evento viene spostato: cambi qui sopra la data con quella nuova."
 
 #: apps/manager/amendment_forms.py
 msgid ""
@@ -16092,7 +16094,7 @@ msgid ""
 "To ask to reopen it, write to the platform staff. Staff reopen a closed vendor after a review; it "
 "then goes through onboarding again, including the acceptance of the contract in force."
 msgstr ""
-"Per chiederne la riapertura, scrivi allo staff della piattaforma. Lo staff riapre un venditore "
+"Per chiederne la riapertura, scriva allo staff della piattaforma. Lo staff riapre un venditore "
 "chiuso dopo una verifica; il venditore ripete poi l’onboarding, compresa l’accettazione del "
 "contratto in vigore."
 
@@ -16111,7 +16113,7 @@ msgstr ""
 
 #: apps/manager/templates/manager/platform/sessions_panic.html
 msgid "To confirm, type <strong>%(word)s</strong>."
-msgstr "Per confermare, scrivi <strong>%(word)s</strong>."
+msgstr "Per confermare, scriva <strong>%(word)s</strong>."
 
 #: apps/compliance/templates/compliance/includes/model_withdrawal_information.html
 msgid ""
@@ -16359,12 +16361,12 @@ msgid ""
 "Turn on only when what a customer saves could reveal sensitive personal data. The garage is then "
 "kept for the visit only and not saved to the account."
 msgstr ""
-"Attivalo solo quando ciò che il cliente salva potrebbe rivelare dati personali sensibili. Il "
+"Lo attivi solo quando ciò che il cliente salva potrebbe rivelare dati personali sensibili. Il "
 "garage viene allora tenuto solo per la visita e non salvato nell'account."
 
 #: apps/manager/fitment_forms.py
 msgid "Turn on when a year or year range means something in this sector."
-msgstr "Attivalo quando un anno o un intervallo di anni ha un significato in questo settore."
+msgstr "Lo attivi quando un anno o un intervallo di anni ha un significato in questo settore."
 
 #: apps/manager/amendment_forms.py
 msgid "Two letters, for example IT."
@@ -17236,9 +17238,8 @@ msgid ""
 "What the buyer is told before the order about the cost of returning goods, for example how it is "
 "calculated. Without this text the consumer cannot be asked to pay and you pay."
 msgstr ""
-"Cosa viene detto all'acquirente prima dell'ordine sul costo di restituzione dei beni, per "
-"esempio come si calcola. Senza questo testo non si può chiedere al consumatore di pagare e "
-"paga Lei."
+"Cosa viene detto all'acquirente prima dell'ordine sul costo di restituzione dei beni, per esempio "
+"come si calcola. Senza questo testo non si può chiedere al consumatore di pagare e paga Lei."
 
 #: apps/vendors/admin.py
 msgid ""
@@ -17808,9 +17809,9 @@ msgid ""
 " The consumer pays only if you choose it here and explain it below. There is never a fee for "
 "handling a refund."
 msgstr ""
-"Chi paga il costo diretto di rispedizione dei beni dopo un recesso. Se lo lascia vuoto, paga "
-"Lei. Il consumatore paga solo se lo sceglie qui e lo spiega sotto. Non c'è mai una commissione "
-"per la gestione del rimborso."
+"Chi paga il costo diretto di rispedizione dei beni dopo un recesso. Se lo lascia vuoto, paga Lei. "
+"Il consumatore paga solo se lo sceglie qui e lo spiega sotto. Non c'è mai una commissione per la "
+"gestione del rimborso."
 
 #: apps/manager/forms.py
 msgid "Who pays the return"
@@ -17921,7 +17922,7 @@ msgid ""
 "personal data in it."
 msgstr ""
 "Perché le sessioni terminano, ad esempio un sospetto furto dell'account. Resta nel registro di "
-"audit; non scrivere dati personali."
+"audit; non scriva dati personali."
 
 #: apps/manager/config_forms.py
 msgid ""
@@ -18159,7 +18160,7 @@ msgstr "Sei uscito da tutte le altre sessioni."
 
 #: apps/manager/templates/manager/shop/dashboard.html
 msgid "You are working on %(vendor)s."
-msgstr "Stai lavorando su %(vendor)s."
+msgstr "Sta lavorando su %(vendor)s."
 
 #: apps/manager/templates/manager/shop/tax_regime.html
 msgid "You asked for %(regime)s from %(date)s."

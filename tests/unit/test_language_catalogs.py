@@ -272,7 +272,7 @@ INFORMAL_VERBS = {
         r"|puoi|potrai|vuoi|devi|riesci|ricordati|assicurati|te"
     ),
     "de": r"du|dein\w*|dir|dich|kannst|musst|willst|hast|bist|euch|euer\w*",
-    "fr": r"tu|ton|ta|tes|toi|te|peux|veux|dois|t['\u2019](?:as|es|a|en)",
+    "fr": r"tu|ton|ta|tes|toi|te|peux|veux|dois|[nlms]['\u2019](?:as|es)|t['\u2019](?:as|es|a|en)",
     "es": r"tú|tu|tus|ti|contigo|tienes|puedes|quieres|debes|eres",
 }
 IMPERATIVES = {
@@ -281,7 +281,7 @@ IMPERATIVES = {
         "controlla verifica aggiungi salva conferma rimuovi elimina modifica crea invia apri "
         "scrivi digita premi torna leggi ricorda attendi prova imposta indica descrivi cerca "
         "scarica collega configura registra chiedi usa trascina trova lascia lascialo lasciala "
-        "spunta spuntala tieni mantieni"
+        "spunta spuntala tieni mantieni dai"
     ),
     "de": (
         "gib wähle scanne sieh bewahre verwende klicke gehe füge speichere lösche bestätige prüfe "
@@ -315,7 +315,18 @@ MID_SENTENCE_TU = {
     "it": re.compile(
         r"(?<=\w[ ,])(?:aggiungi|assegni|scegli|inserisci|mantieni)\b"
         r"|\bse\s+(?:(?:lo|la|li|le|ne)\s+)?lasci\b"
-        r"|\bper\s+\w+re\b[^.;:]{0,40}\s(?:usa|clicca|controlla|imposta)\b",
+        r"|\bper\s+\w+re\b[^.;:]{0,40}\s(?:usa|clicca|controlla|imposta)\b"
+        # Enclitic tu imperatives ("Attivalo", "Iniziane"): the formal form is "Lo attivi".
+        r"|\b(?:attiva|inizia(?!le\b)|aggiungi|invia|modifica|salva|spunta|seleziona|scrivi|applica|scarta"
+        r"|annulla|nascondi|revoca|offri|rileva|unisci|indica|usa|controlla|imposta|carica|apri"
+        r"|chiudi|elimina|scegli)(?:lo|la|li|le|ne|ci|mi)\b"
+        # Mid-sentence tu forms that are not also the formal subjunctive or the third person.
+        r"|\b(?:stai|puoi|vuoi|devi|hai|fai)\b"
+        # "scrivi", "unisci" and "indica" count only after the first word: a sentence-initial
+        # one is handled by the imperative check (and a short label may be an imperative).
+        r"|(?:(?<=\w )|(?<=[,:;] ))(?:scrivi|unisci|indica)\b"
+        r"|\bpiacerti\b"
+        r"|\bnon\s+(?:scrivere|usare|inserire|caricare|cliccare|modificare)\b",
         re.IGNORECASE,
     ),
 }
@@ -419,6 +430,37 @@ def test_formal_pages_have_no_informal_pronoun_or_sentence_imperative(lang: str)
         ("es", "Indica a tu cliente el motivo.", True),
         ("fr", "Indique le motif de l'annulation.", True),
         ("fr", "Indiquez le motif de l'annulation.", False),
+        ("fr", "N'as pas le droit.", True),
+        ("fr", "N'es pas sûr de rien.", True),
+        ("fr", "Vous n'avez pas le droit.", False),
+        ("it", "Attivalo solo quando serve.", True),
+        ("it", "Lo attivi solo quando serve.", False),
+        ("it", "Iniziane una nuova.", True),
+        ("it", "Ne inizi una nuova.", False),
+        ("it", "Aggiungine almeno uno.", True),
+        ("it", "Ne aggiunga almeno uno.", False),
+        ("it", "Inviala quando è pronta.", True),
+        ("it", "La invii quando è pronta.", False),
+        ("it", "Modificalo e salvalo.", True),
+        ("it", "Lo modifichi e lo salvi.", False),
+        ("it", "Scrivilo in parole semplici.", True),
+        ("it", "Lo scriva in parole semplici.", False),
+        ("it", "Per confermare, scrivi il codice.", True),
+        ("it", "Per confermare, scriva il codice.", False),
+        ("it", "Il modulo di cui stai cambiando i dati.", True),
+        ("it", "Il modulo di cui sta cambiando i dati.", False),
+        ("it", "Poi indica il motivo.", True),
+        ("it", "Poi indichi il motivo.", False),
+        ("it", "Esempio: unisci i due campi.", True),
+        ("it", "Esempio: unisca i due campi.", False),
+        ("it", "Se vuoi, usa il campo.", True),
+        ("it", "Se fai clic, il campo cambia.", True),
+        ("it", "Per favore non scrivere dati personali.", True),
+        ("it", "Per favore non scriva dati personali.", False),
+        ("it", "Potrebbe piacerti anche.", True),
+        ("it", "Potrebbe piacerLe anche.", False),
+        ("it", "Dai a ogni livello un nome.", True),
+        ("it", "Dia a ogni livello un nome.", False),
     ],
 )
 def test_the_register_regexes_flag_what_they_should(lang: str, text: str, flagged: bool) -> None:
