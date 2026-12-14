@@ -10,7 +10,7 @@ run itself is a dry run (the per-source write flag, spec 08). Ingest never impor
 
 import datetime as dt
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -27,8 +27,14 @@ from apps.core.changeset import ChangeSet
 from apps.core.services import run_mutation
 from apps.core.validity import VatRateUnavailable
 
-from . import engine
-from .models import ImportRun, ReviewItem, SourceItem, SupplierSource
+from . import engine, identity_engine
+from .models import (
+    ImportRun,
+    ReviewItem,
+    SourceItem,
+    SourceStateVersion,
+    SupplierSource,
+)
 from .services import REVIEW_OPENED, queue_run, review_snapshot, transition_run
 
 logger = logging.getLogger(__name__)
@@ -148,6 +154,78 @@ def _open_review(
         return False
     changes.changes.extend(part.changes)
     return True
+
+
+def product_lines() -> tuple[str, ...]:
+    """The product-line words of the identity check: the `INGEST_PRODUCT_LINES` setting. The spec
+    leaves the vocabulary open, so it is empty by default and the title check finds nothing."""
+    return tuple(str(word) for word in getattr(settings, "INGEST_PRODUCT_LINES", ()))
+
+
+def sync_identity(
+    run: ImportRun,
+    *,
+    ctx: AuditContext,
+    lines: Collection[str] | None = None,
+    dry_run: bool = False,
+) -> SyncResult:
+    """Open one blocking `identity_change` review item per identity finding (ING.17): a product
+    line word that changed in the title since the previous state version, and a page address
+    shared by items of two products. Only the source's matched items are looked at.
+
+    Idempotent: the fingerprint of a finding is its observation (the two titles, the page and
+    its products), so a later run opens nothing for the same observation, whatever the decision.
+    Nothing is written on a dry run (the argument or the run's own flag); `reviews` then counts
+    what a real run would open.
+    """
+    dry = dry_run or run.dry_run
+    vocabulary = product_lines() if lines is None else tuple(lines)
+    result = SyncResult([], ChangeSet())
+    with transaction.atomic():
+        items = {
+            item.pk: item
+            for item in SourceItem.objects.filter(source=run.source, product__isnull=False)
+            .select_related("product", "state")
+            .order_by("pk")
+        }
+        findings: list[tuple[identity_engine.IdentityFinding, str]] = []
+        if vocabulary:
+            for item in items.values():
+                state = getattr(item, "state", None)
+                if state is None or state.version < 2:
+                    continue
+                versions = {
+                    v.version: str(v.state.get("title", ""))
+                    for v in SourceStateVersion.objects.filter(
+                        item=item, version__in=[state.version - 1, state.version]
+                    )
+                }
+                old, new = versions.get(state.version - 1), versions.get(state.version)
+                if old is None or new is None:
+                    continue
+                finding = identity_engine.product_line_change(item.pk, old, new, vocabulary)
+                if finding is not None:
+                    findings.append((finding, f"line|{old}|{new}"))
+        pages = [
+            identity_engine.PageRef(item.pk, item.product_id, item.source_url)
+            for item in items.values()
+        ]
+        for finding in identity_engine.shared_pages(pages):
+            key = f"page|{finding.payload['page']}|{finding.payload['product_ids']}"
+            findings.append((finding, key))
+        for finding, fingerprint in findings:
+            if _open_review(
+                run,
+                items[finding.ref],
+                finding.kind,
+                {"sync": "identity", "reason": finding.reason, **finding.payload},
+                fingerprint=fingerprint,
+                ctx=ctx,
+                changes=result.changes,
+                dry_run=dry,
+            ):
+                result.reviews += 1
+    return result
 
 
 def _summary(
@@ -432,6 +510,9 @@ def run_sync(
                 *result.errors,
             ]
         )
+        if kind == ImportRun.Kind.PRICE:
+            identity = sync_identity(run, ctx=ctx)
+            log += f"\nidentity reviews opened: {identity.reviews}"
         transition_run(run, engine.SUCCEEDED, ctx=ctx, counters=counters, log=log)
     except Exception as exc:
         logger.exception("ingest %s sync of source %s failed", kind, source.code)
