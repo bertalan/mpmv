@@ -21,7 +21,7 @@ DEFAULT_LOAD_MODE = REPLACE
 
 MAX_ROWS = 500_000
 # Under the 26 MiB request body cap of the proxy (deploy/caddy/Caddyfile, SEC.2), which leaves
-# room for the multipart form around the file. Spec 17 names 50 MB: see FIT.4 follow-ups.
+# room for the multipart form around the file. Spec 17 §17.3.3 matches (owner decision).
 MAX_BYTES = 25 * 1024 * 1024
 
 SKU = "sku"
@@ -95,7 +95,7 @@ def header_for(level_codes: Sequence[str]) -> list[str]:
 
 def file_size_error(size: int) -> str | None:
     if size > MAX_BYTES:
-        return f"The file is over {MAX_BYTES // (1024 * 1024)} MB."
+        return f"The file is over {MAX_BYTES // (1024 * 1024)} MiB."
     return None
 
 
