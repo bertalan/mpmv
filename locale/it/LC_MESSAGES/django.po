@@ -5808,7 +5808,7 @@ msgstr "Codice non valido. Controlla l’ora del tuo dispositivo e riprova."
 
 #: apps/accounts/mfa_views.py
 msgid "Invalid code. Try again."
-msgstr "Codice non valido. Riprova."
+msgstr "Codice non valido. Riprovi."
 
 #: apps/manager/templates/manager/shop/order.html
 msgid "Invoice"
@@ -8766,8 +8766,8 @@ msgstr "Conferma la tua password."
 #: apps/accounts/templates/accounts/admin/login.html
 msgid "Please correct the error below."
 msgid_plural "Please correct the errors below."
-msgstr[0] "Correggi l’errore qui sotto."
-msgstr[1] "Correggi gli errori qui sotto."
+msgstr[0] "Corregga l’errore qui sotto."
+msgstr[1] "Corregga gli errori qui sotto."
 
 #: apps/fitment/services.py
 msgid ""
@@ -13449,8 +13449,8 @@ msgid ""
 "The opening of the page, built from blocks: say why a seller should join you. If you add none, the"
 " page starts with the plans."
 msgstr ""
-"L'apertura della pagina, costruita a blocchi: spiega perché un venditore dovrebbe unirsi a voi. Se"
-" non ne aggiunge, la pagina parte dai piani."
+"L'apertura della pagina, costruita a blocchi: spieghi perché un venditore dovrebbe unirsi a noi. "
+"Se non ne aggiunge, la pagina parte dai piani."
 
 #: apps/cms/templates/cms/blocks/commission_terms.html
 msgid ""
@@ -15743,7 +15743,7 @@ msgid ""
 "to have it reopened."
 msgstr ""
 "Questo venditore è sospeso o chiuso, quindi il profilo del negozio non può essere modificato. "
-"Contatta l’assistenza per farlo riaprire."
+"Contatti l’assistenza per farlo riaprire."
 
 #: apps/vendors/templates/vendors/claim/identity.html
 msgid ""
@@ -16208,7 +16208,7 @@ msgstr "Troppe colonne."
 
 #: apps/manager/termination_views.py
 msgid "Too many downloads. Try again later."
-msgstr "Troppi download. Riprova più tardi."
+msgstr "Troppi download. Riprovi più tardi."
 
 #: apps/compliance/views.py
 msgid "Too many reports from this address. Try again later."
@@ -17665,7 +17665,7 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "Where to find you at a fair, for example Hall 3, stand B12. Optional."
-msgstr "Dove trovarti in una fiera, per esempio Padiglione 3, stand B12. Facoltativo."
+msgstr "Dove trovarLa in una fiera, per esempio Padiglione 3, stand B12. Facoltativo."
 
 #: apps/events/models.py
 msgid ""
@@ -17786,8 +17786,8 @@ msgid ""
 "Who owns the text. A text that comes from a repository file is read-only here: change the file and"
 " the next deploy updates it."
 msgstr ""
-"Chi gestisce il testo. Un testo che arriva da un file del repository qui è in sola lettura: cambia"
-" il file e il prossimo rilascio lo aggiorna."
+"Chi gestisce il testo. Un testo che arriva da un file del repository qui è in sola lettura: cambi "
+"il file e il prossimo rilascio lo aggiorna."
 
 #: apps/vendors/models.py
 msgid "Who pays the cost of sending goods back."
@@ -17998,8 +17998,8 @@ msgid ""
 "Withdraw your request for %(regime)s from %(date)s? Nothing changes in your tax settings, and you "
 "can ask again."
 msgstr ""
-"Ritira la richiesta di %(regime)s dal %(date)s? Nelle Sue impostazioni fiscali non cambia nulla e "
-"può chiedere di nuovo."
+"Vuole ritirare la richiesta di %(regime)s dal %(date)s? Nelle Sue impostazioni fiscali non cambia "
+"nulla e può chiedere di nuovo."
 
 #: apps/manager/site_map.py apps/orders/templates/orders/_legal_recap.html
 #: themes/ride/templates/orders/_legal_recap.html

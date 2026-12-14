@@ -281,12 +281,13 @@ IMPERATIVES = {
         "controlla verifica aggiungi salva conferma rimuovi elimina modifica crea invia apri "
         "scrivi digita premi torna leggi ricorda attendi prova imposta indica descrivi cerca "
         "scarica collega configura registra chiedi usa trascina trova lascia lascialo lasciala "
-        "spunta spuntala tieni mantieni dai"
+        "spunta spuntala tieni mantieni dai riprova correggi contatta ritira spiega cambia"
     ),
     "de": (
         "gib wähle scanne sieh bewahre verwende klicke gehe füge speichere lösche bestätige prüfe "
         "trage lade nutze öffne schreibe melde lege stelle achte beachte wechsle kopiere suche "
-        "setze bearbeite starte aktiviere übersetze fordere gebe lies halte drücke nimm"
+        "setze bearbeite starte aktiviere übersetze fordere gebe lies halte drücke nimm lass "
+        "hake ändere versuche"
     ),
     "fr": (
         "ajoute choisis clique saisis vérifie enregistre supprime confirme ouvre écris scanne "
@@ -297,7 +298,7 @@ IMPERATIVES = {
         "elige escanea introduce guárdalos haz pulsa selecciona añade guarda elimina confirma "
         "abre escribe revisa usa comprueba descarga vuelve cancela traduce crea envía ve busca "
         "rellena completa sube pide recuerda asegúrate indica configura conecta registra cambia "
-        "modifica"
+        "modifica deja dejalo déjalo corrige corrígelo inténtalo intenta"
     ),
 }
 SENTENCE_START = r"(?:^|[.:;!?]\s+|\(\s*)"
@@ -324,8 +325,10 @@ MID_SENTENCE_TU = {
         r"|\b(?:stai|puoi|vuoi|devi|hai|fai)\b"
         # "scrivi", "unisci" and "indica" count only after the first word: a sentence-initial
         # one is handled by the imperative check (and a short label may be an imperative).
-        r"|(?:(?<=\w )|(?<=[,:;] ))(?:scrivi|unisci|indica)\b"
+        r"|(?:(?<=\w )|(?<=[,:;] ))(?:scrivi|unisci|indica|contatta|riprova|correggi)\b"
         r"|\bpiacerti\b"
+        # Infinitive + "ti" ("Dove trovarti", "per contattarti"): the formal form ends in "-La".
+        r"|\b(?:trovarti|contattarti|scriverti|aiutarti|avvisarti|vederti|chiamarti)\b"
         r"|\bnon\s+(?:scrivere|usare|inserire|caricare|cliccare|modificare)\b",
         re.IGNORECASE,
     ),
@@ -461,6 +464,37 @@ def test_formal_pages_have_no_informal_pronoun_or_sentence_imperative(lang: str)
         ("it", "Potrebbe piacerLe anche.", False),
         ("it", "Dai a ogni livello un nome.", True),
         ("it", "Dia a ogni livello un nome.", False),
+        ("it", "Un file in sola lettura: cambia il file.", True),
+        ("it", "Un file in sola lettura: cambi il file.", False),
+        ("it", "Codice non valido. Riprova.", True),
+        ("it", "Codice non valido. Riprovi.", False),
+        ("it", "Correggi l'errore qui sotto.", True),
+        ("it", "Corregga l'errore qui sotto.", False),
+        ("it", "Se serve aiuto, contatta l'assistenza.", True),
+        ("it", "Se serve aiuto, contatti l'assistenza.", False),
+        ("it", "Vuoi ritirare la richiesta? Ritira la richiesta.", True),
+        ("it", "Vuole ritirare la richiesta? La ritiri.", False),
+        ("it", "Il testo: spiega perché unirsi.", True),
+        ("it", "Il testo: spieghi perché unirsi.", False),
+        ("it", "Dove trovarti in una fiera", True),
+        ("it", "Come contattarti o scriverti", True),
+        ("it", "Dove trovarLa in una fiera", False),
+        ("it", "Come contattarLa", False),
+        ("de", "Ein freier Termin hat keinen Preis: lass das Feld leer.", True),
+        ("de", "Ein freier Termin hat keinen Preis. Lassen Sie das Feld leer.", False),
+        ("de", "Setze es, wenn nötig: hake das Feld an.", True),
+        ("de", "Haken Sie das Feld an, wenn nötig: Ändern Sie oben das Datum.", False),
+        ("de", "Ungültiger Code. Versuche es erneut.", True),
+        ("de", "Ungültiger Code. Versuchen Sie es erneut.", False),
+        ("de", "Termin verschoben: ändere das Datum.", True),
+        ("es", "Un evento gratuito no tiene precio: deja el campo vacío.", True),
+        ("es", "Un evento gratuito no tiene precio: deje el campo vacío.", False),
+        ("es", "Déjalo vacío para mostrar el perfil.", True),
+        ("es", "Déjelo vacío para mostrar el perfil.", False),
+        ("es", "Código no válido. Inténtalo de nuevo.", True),
+        ("es", "Código no válido. Inténtelo de nuevo.", False),
+        ("es", "Corrige el error siguiente.", True),
+        ("es", "Corrija el error siguiente.", False),
     ],
 )
 def test_the_register_regexes_flag_what_they_should(lang: str, text: str, flagged: bool) -> None:

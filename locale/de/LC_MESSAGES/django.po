@@ -621,7 +621,7 @@ msgstr "Ein fester Rabatt muss unter dem Listenpreis liegen."
 
 #: apps/manager/event_forms.py
 msgid "A free event has no price: leave it empty."
-msgstr "Eine kostenlose Veranstaltung hat keinen Preis: Lass das Feld leer."
+msgstr "Eine kostenlose Veranstaltung hat keinen Preis: Lassen Sie das Feld leer."
 
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.html
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.txt
@@ -5858,7 +5858,7 @@ msgstr "Ungültiger Code. Prüfe die Uhrzeit deines Geräts und versuche es erne
 
 #: apps/accounts/mfa_views.py
 msgid "Invalid code. Try again."
-msgstr "Ungültiger Code. Versuche es erneut."
+msgstr "Ungültiger Code. Versuchen Sie es erneut."
 
 #: apps/manager/templates/manager/shop/order.html
 msgid "Invoice"
@@ -6184,7 +6184,7 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "Leave it empty if you do not want to show a price."
-msgstr "Lass das Feld leer, wenn kein Preis angezeigt werden soll."
+msgstr "Lassen Sie das Feld leer, wenn kein Preis angezeigt werden soll."
 
 #: apps/compliance/forms.py
 msgid "Leave on the first choice unless one of these applies: it allows a shorter notice."
@@ -16134,7 +16134,8 @@ msgstr ""
 #: apps/manager/event_forms.py
 msgid "Tick it when the event is moved: change the date above to the new one."
 msgstr ""
-"Hake das Feld an, wenn die Veranstaltung verschoben wird: Ändere oben das Datum auf das neue."
+"Haken Sie das Feld an, wenn die Veranstaltung verschoben wird: Ändern Sie oben das Datum auf das "
+"neue."
 
 #: apps/manager/amendment_forms.py
 msgid ""

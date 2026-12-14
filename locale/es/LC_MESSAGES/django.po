@@ -616,7 +616,7 @@ msgstr "Un descuento fijo debe ser inferior al precio de lista."
 
 #: apps/manager/event_forms.py
 msgid "A free event has no price: leave it empty."
-msgstr "Un evento gratuito no tiene precio: deja el campo vacío."
+msgstr "Un evento gratuito no tiene precio: deje el campo vacío."
 
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.html
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.txt
@@ -5805,7 +5805,7 @@ msgstr "Código no válido. Comprueba la hora de tu dispositivo e inténtalo de 
 
 #: apps/accounts/mfa_views.py
 msgid "Invalid code. Try again."
-msgstr "Código no válido. Inténtalo de nuevo."
+msgstr "Código no válido. Inténtelo de nuevo."
 
 #: apps/manager/templates/manager/shop/order.html
 msgid "Invoice"
@@ -6097,7 +6097,7 @@ msgstr "Déjelo vacío para el nivel superior."
 
 #: apps/cms/models.py
 msgid "Leave empty to show the profile in every language."
-msgstr "Deja vacío para mostrar el perfil en todos los idiomas."
+msgstr "Deje vacío para mostrar el perfil en todos los idiomas."
 
 #: apps/manager/amendment_forms.py
 msgid "Leave it as it is to keep the current method."
@@ -8771,8 +8771,8 @@ msgstr "Confirma tu contraseña."
 #: apps/accounts/templates/accounts/admin/login.html
 msgid "Please correct the error below."
 msgid_plural "Please correct the errors below."
-msgstr[0] "Corrige el error siguiente."
-msgstr[1] "Corrige los errores siguientes."
+msgstr[0] "Corrija el error siguiente."
+msgstr[1] "Corrija los errores siguientes."
 
 #: apps/fitment/services.py
 msgid ""
@@ -14470,8 +14470,7 @@ msgstr "La fuente está activa"
 #: apps/manager/ingest_views.py
 msgid "The source is active. Runs stay dry until writing is enabled."
 msgstr ""
-"La fuente está activa. Las ejecuciones siguen siendo de prueba hasta que se habilite la "
-"escritura."
+"La fuente está activa. Las ejecuciones siguen siendo de prueba hasta que se habilite la escritura."
 
 #: apps/manager/ingest_views.py
 msgid "The source is created. It stays inactive until the checklist is met."
