@@ -1,6 +1,7 @@
 """Production transport of the Store API adapter (ING.3): fake `safe_get`, no network."""
 
 import json
+import secrets
 from collections.abc import Mapping
 from typing import Any
 
@@ -19,7 +20,7 @@ from apps.ingest.adapters.store_api_transport import SafeStoreApiTransport
 ORIGIN = "https://shop.example.test"
 URL = f"{ORIGIN}/api/products"
 LIMITS = TransportLimits(1000, (ORIGIN,))
-SECRET = "key-" + "x9" * 8
+SECRET = secrets.token_urlsafe()  # random per run; compared only against itself
 
 
 class FakeGet:
