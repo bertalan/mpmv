@@ -38,7 +38,6 @@ pytestmark = [
 LOGIN_URL = "/django-admin/login/"
 LOGOUT_URL = "/django-admin/logout/"
 IP = "203.0.113.7"
-GENERIC_ERROR = "Please enter the correct email and password for a staff account."
 SENSITIVE = "/test/sensitive/"  # step_up_required(): the 300 s window of spec 02
 VERY_SENSITIVE = "/test/very-sensitive/"  # step_up_required(max_age=30)
 SYSTEM = AuditContext(actor_label="system:test", source=AuditLog.Source.SYSTEM)
@@ -107,11 +106,31 @@ def hash_calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return calls
 
 
+def _generic_error_text(form: Any) -> str:
+    invalid = form.get_invalid_login_error()
+    return str(invalid.message % invalid.params)
+
+
+def _generic_error_shown(response: Any) -> bool:
+    """The form shows Django's own "wrong credentials" error, in whatever language is active.
+
+    The expected text comes from the form (`get_invalid_login_error`), not from a literal, so the
+    check holds under any `MPMV_LANGUAGES`.
+    """
+    form = response.context["form"]
+    expected = _generic_error_text(form)
+    return expected in [str(error) for error in form.non_field_errors()]
+
+
+def _blank_login_form(client: Client) -> Any:
+    return client.get(LOGIN_URL).context["form"]
+
+
 def _attempt_cost(client: Client, email: str, calls: list[str]) -> tuple[int, int, bool]:
     """(hashes computed, status code, generic error shown) for one wrong-password login."""
     calls.clear()
     response = _login(client, email, _password())
-    shown = GENERIC_ERROR in response.content.decode() if response.status_code == 200 else False
+    shown = _generic_error_shown(response) if response.status_code == 200 else False
     return len(calls), response.status_code, shown
 
 
@@ -161,7 +180,7 @@ def test_a_locked_login_does_the_same_work_whether_or_not_the_account_exists(
     hashes, status, errors = locked["staff@example.com"]
     assert (hashes, status) == (0, 200)
     assert errors
-    assert GENERIC_ERROR not in errors
+    assert _generic_error_text(_blank_login_form(client)) not in errors
     assert AuditLog.objects.filter(action=services.LOCKED_OUT).count() == 2
 
 
