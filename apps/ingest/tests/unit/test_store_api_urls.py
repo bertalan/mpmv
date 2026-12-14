@@ -31,23 +31,26 @@ def _assert_safe(exc: BaseException) -> None:
     assert exc.__suppress_context__
 
 
+# Parametrize values are fixed templates: the random secret is filled in inside the test, so
+# every xdist worker collects the same test ids.
 @pytest.mark.parametrize(
-    "base_url",
-    [
-        f"{ORIGIN}/api?key={SECRET}",
-        f"{ORIGIN}/api?",
-        f"{ORIGIN}/api#{SECRET}",
-        f"{ORIGIN}/api#",
-    ],
+    "template",
+    ["{origin}/api?key={secret}", "{origin}/api?", "{origin}/api#{secret}", "{origin}/api#"],
+    ids=["query", "empty-query", "fragment", "empty-fragment"],
 )
-def test_a_base_url_with_a_query_or_fragment_is_refused(base_url: str) -> None:
+def test_a_base_url_with_a_query_or_fragment_is_refused(template: str) -> None:
     with pytest.raises(StoreApiSourceError) as caught:
-        StoreApiSource(base_url)
+        StoreApiSource(template.format(origin=ORIGIN, secret=SECRET))
     assert SECRET not in str(caught.value)
 
 
-@pytest.mark.parametrize("base_url", [f"https://[::1/{SECRET}", f"https://[{SECRET}]/api", 42])
-def test_an_unparsable_base_url_is_a_source_error_with_a_safe_message(base_url: Any) -> None:
+@pytest.mark.parametrize(
+    "template",
+    ["https://[::1/{secret}", "https://[{secret}]/api", None],
+    ids=["open-ipv6", "bad-ipv6", "not-text"],
+)
+def test_an_unparsable_base_url_is_a_source_error_with_a_safe_message(template: str | None) -> None:
+    base_url: Any = 42 if template is None else template.format(secret=SECRET)
     with pytest.raises(StoreApiSourceError) as caught:
         StoreApiSource(base_url)
     _assert_safe(caught.value)
@@ -90,19 +93,22 @@ def test_source_config_reads_the_store_api_settings() -> None:
     assert (cfg.base_url, cfg.page_size) == (f"{ORIGIN}/api", 5)
 
 
+def _bad_config(name: str) -> Any:
+    return {
+        "empty": {},
+        "not-a-mapping": {"store_api": "x"},
+        "unknown-key": {"store_api": {"base_url": f"{ORIGIN}/api", "headers": SECRET}},
+        "query": {"store_api": {"base_url": f"{ORIGIN}/api?key={SECRET}"}},
+        "bad-page-size": {"store_api": {"base_url": f"{ORIGIN}/api", "page_size": "many"}},
+    }[name]
+
+
 @pytest.mark.parametrize(
-    "config",
-    [
-        {},
-        {"store_api": "x"},
-        {"store_api": {"base_url": f"{ORIGIN}/api", "headers": SECRET}},
-        {"store_api": {"base_url": f"{ORIGIN}/api?key={SECRET}"}},
-        {"store_api": {"base_url": f"{ORIGIN}/api", "page_size": "many"}},
-    ],
+    "name", ["empty", "not-a-mapping", "unknown-key", "query", "bad-page-size"]
 )
-def test_bad_store_api_settings_are_a_source_error(config: Any) -> None:
+def test_bad_store_api_settings_are_a_source_error(name: str) -> None:
     with pytest.raises(StoreApiSourceError) as caught:
-        fetch.source_config(_source(config))
+        fetch.source_config(_source(_bad_config(name)))
     assert SECRET not in str(caught.value)
 
 
@@ -123,7 +129,7 @@ def test_a_simple_product_out_of_stock_is_exactly_zero() -> None:
     state = engine.validate_state(fetch.observation(_payload(in_stock=False)))
     assert state["kind"] == engine.SIMPLE
     assert (state["stock_status"], state["stock_quantity"]) == (engine.STOCK_OUT, 0)
-    assert state["price"] == "12.30"
+    assert "price" not in state  # Store API prices stay out of the state (ING.8 rule pending)
     assert state["native_id"] == 7
     assert state["source_urls"] == [f"{ORIGIN}/p/7"]
 
@@ -140,5 +146,17 @@ def test_a_product_with_variants_is_a_variable_item() -> None:
     state = engine.validate_state(fetch.observation(_payload(variants=variants, in_stock=False)))
     assert state["kind"] == engine.VARIABLE
     assert set(state["variations"]) == {"8", "9"}
-    assert state["variations"]["8"]["price"] == "10.00"
+    assert all("price" not in child for child in state["variations"].values())
     assert "stock_status" not in state
+
+
+@pytest.mark.parametrize(
+    ("in_stock", "variants", "expected"),
+    [(True, False, True), (None, False, False), (False, False, False), (True, True, False)],
+    ids=["in-stock", "unknown", "out-of-stock", "variable"],
+)
+def test_reports_in_stock_only_for_a_simple_product_flagged_in_stock(
+    in_stock: bool | None, variants: bool, expected: bool
+) -> None:
+    payload = _payload(in_stock=in_stock, variants=[{"id": 8, "sku": "S"}] if variants else [])
+    assert fetch.reports_in_stock(payload) is expected

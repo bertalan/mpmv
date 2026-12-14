@@ -481,10 +481,12 @@ def run_sync(
     after the sync committed are the writes real: the failed run then keeps the computed
     counters.
 
-    A network source (ING.3: the Store API) is fetched first, through the SSRF-guarded transport
-    and outside any transaction; the fetched states and the sync are then one transaction. A dry
-    run fetches and records the same way and rolls that transaction back, so its plan and report
-    equal the real run's and nothing it touched stays."""
+    A network source (ING.3: the Store API) is fetched first on a stock run, through the
+    SSRF-guarded transport and outside any transaction; the fetched states and the sync are then
+    one transaction. A dry run fetches and records the same way and rolls that transaction back,
+    so its plan and report equal the real run's and nothing it touched stays (no summary audit,
+    as for a file source). A price run on a network source fetches and writes no price yet; its
+    identity checks still run on the stored states."""
     run: ImportRun | None = None
     counters: dict[str, int] | None = None
     try:
@@ -492,20 +494,26 @@ def run_sync(
         transition_run(run, engine.RUNNING, ctx=ctx)
         fetched: fetch.FetchResult | None = None
         identity: SyncResult | None = None
-        if fetch.is_network(source):
+        notes: list[str] = []
+        if fetch.is_network(source) and kind == ImportRun.Kind.PRICE:
+            # Store API prices cannot feed the ING.8 sale rule yet (the current price is the
+            # sale price while a sale runs): no fetch, no price written. Follow-up in ING.3.
+            result = SyncResult([], ChangeSet())
+            counters = _counters(result)
+            notes.append("prices are not supported yet for Store API sources: nothing fetched")
+            identity = sync_identity(run, ctx=ctx)  # stored states only, as on a file source
+        elif fetch.is_network(source):
             raws = fetch.discover(source)  # network only, no transaction held open
             with transaction.atomic():
                 fetched = fetch.record(run, raws, ctx=ctx, now=now)
+                restocks = _back_in_stock_reviews(run, fetched, ctx=ctx, now=now)
                 result = _sync(run, kind, ctx=ctx, now=now)
-                if kind == ImportRun.Kind.PRICE:
-                    identity = sync_identity(run, ctx=ctx)
                 if run.dry_run:
                     # The dry run records the fetched states for real so that its plan is the
-                    # real run's plan, then rolls the savepoint back: nothing it wrote stays,
-                    # its summary audit included (written again just below).
+                    # real run's plan, then rolls the savepoint back: nothing it wrote stays.
+                    # Like a file source's dry run, it leaves no summary audit.
                     transaction.set_rollback(True)
-            if run.dry_run:
-                _summary(run, result, kind, True, ctx)
+            notes.append(f"back in stock reviews opened: {restocks}")
             counters = _counters(result)
         else:
             result = _sync(run, kind, ctx=ctx, now=now)
@@ -516,6 +524,7 @@ def run_sync(
             [
                 f"{kind} sync, dry run: {run.dry_run}",
                 *([fetched.summary(), *fetched.errors] if fetched else []),
+                *notes,
                 f"reviews opened: {result.reviews}",
                 *result.errors,
             ]
@@ -528,6 +537,29 @@ def run_sync(
         if run is not None:
             _fail(run, exc, ctx, counters)
     return run
+
+
+def _back_in_stock_reviews(
+    run: ImportRun, fetched: fetch.FetchResult, *, ctx: AuditContext, now: dt.datetime
+) -> int:
+    """Open a non-blocking review for each item recorded out of stock that reports "in stock"
+    again without a quantity: the product keeps 0 (no quantity is invented) until a person sets
+    it. Fires once per transition (the new state no longer says 0), so a repeat opens nothing."""
+    opened = 0
+    for item in fetched.back_in_stock:
+        payload = {"sync": "stock", "reason": fetch.BACK_IN_STOCK, "observed_at": now.isoformat()}
+        if _open_review(
+            run,
+            item,
+            ReviewItem.Kind.STALE,
+            payload,
+            fingerprint=f"{fetch.BACK_IN_STOCK}|{now.isoformat()}",
+            ctx=ctx,
+            changes=fetched.changes,
+            dry_run=run.dry_run,
+        ):
+            opened += 1
+    return opened
 
 
 def _sync(run: ImportRun, kind: str, *, ctx: AuditContext, now: dt.datetime) -> SyncResult:

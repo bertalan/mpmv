@@ -12,9 +12,10 @@ from apps.catalog.models import Product
 from apps.catalog.tests.factories import ProductFactory
 from apps.core import safe_http
 from apps.core.audit import AuditContext
+from apps.core.models import AuditLog
 from apps.ingest import fetch, sync
 from apps.ingest.adapters.store_api_transport import SafeStoreApiTransport
-from apps.ingest.models import ImportRun, SourceItem, SourceState, SupplierSource
+from apps.ingest.models import ImportRun, ReviewItem, SourceItem, SourceState, SupplierSource
 from apps.ingest.tests.factories import SourceItemFactory, SupplierSourceFactory
 
 pytestmark = pytest.mark.django_db
@@ -73,8 +74,8 @@ def _catalog() -> list[dict[str, Any]]:
     return [_item(7, "SUP-1", in_stock=False), _item(8, "NOT-HERE", in_stock=True)]
 
 
-def _run(source: SupplierSource) -> ImportRun:
-    run = sync.run_sync(source, ImportRun.Kind.STOCK, ctx=CTX, now=timezone.now())
+def _run(source: SupplierSource, kind: str = ImportRun.Kind.STOCK) -> ImportRun:
+    run = sync.run_sync(source, kind, ctx=CTX, now=timezone.now())
     assert run is not None
     return run
 
@@ -90,7 +91,7 @@ def test_a_real_run_fetches_records_the_state_and_applies_it(
     assert get.urls == [f"{ORIGIN}/wp-json/wc/store/v1/products?page=1&per_page=100"]
     state = SourceState.objects.get(item=item)
     assert (state.stock_status, state.stock_quantity, state.native_id) == (0, 0, 7)
-    assert state.state["price"] == "12.30"
+    assert "price" not in state.state  # Store API prices are not recorded in this slice
     prod.refresh_from_db()
     assert prod.stock_qty == 0
     assert "fetched: 2, state changes: 1, unmatched: 1, errors: 0" in run.log
@@ -120,6 +121,8 @@ def test_the_dry_run_makes_the_same_requests_and_report_and_writes_nothing(
     assert real.log.splitlines()[1:] == dry.log.splitlines()[1:]  # line 0 names the mode
     assert dry.updated == 0
     assert not SourceState.objects.filter(item=dry_item).exists()
+    # Like a file source, a dry run leaves no sync summary audit behind.
+    assert not AuditLog.objects.filter(action=sync.SYNC_RUN, target_key=str(dry.public_id)).exists()
     dry_prod.refresh_from_db()
     assert dry_prod.stock_qty == 5
 
@@ -158,3 +161,74 @@ def test_a_file_source_never_builds_a_transport(monkeypatch: pytest.MonkeyPatch)
     run = _run(source)
     assert run.status == ImportRun.Status.SUCCEEDED
     assert "fetched:" not in run.log
+
+
+def test_a_price_run_on_a_store_api_source_fetches_and_writes_no_price(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    get = FakeGet()  # any request would fail the run
+    source, item, prod = _setup(monkeypatch, get, write=True)
+    price_before = prod.price_net
+    run = _run(source, ImportRun.Kind.PRICE)
+    assert run.status == ImportRun.Status.SUCCEEDED
+    assert get.urls == []
+    assert "prices are not supported yet" in run.log
+    assert (run.seen, run.updated) == (0, 0)
+    assert not SourceState.objects.filter(item=item).exists()
+    prod.refresh_from_db()
+    assert prod.price_net == price_before
+
+
+def test_back_in_stock_keeps_zero_and_opens_one_non_blocking_review(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    get = FakeGet(
+        _answer([_item(7, "SUP-1", in_stock=False)]),
+        _answer([_item(7, "SUP-1", in_stock=True)]),
+        _answer([_item(7, "SUP-1", in_stock=True)]),
+    )
+    source, item, prod = _setup(monkeypatch, get, write=True)
+    assert _run(source).status == ImportRun.Status.SUCCEEDED
+    prod.refresh_from_db()
+    assert prod.stock_qty == 0
+
+    second = _run(source)
+    assert second.status == ImportRun.Status.SUCCEEDED
+    prod.refresh_from_db()
+    assert prod.stock_qty == 0  # no quantity is invented
+    reviews = ReviewItem.objects.filter(item=item)
+    assert reviews.count() == 1
+    review = reviews.get()
+    assert review.blocking is False
+    assert review.decision in {ReviewItem.Decision.PENDING, ReviewItem.Decision.DEFERRED}
+    assert review.payload["reason"] == fetch.BACK_IN_STOCK
+
+    assert _run(source).status == ImportRun.Status.SUCCEEDED  # still in stock: nothing new
+    assert ReviewItem.objects.filter(item=item).count() == 1
+
+
+def test_two_products_with_one_sku_are_an_error_and_neither_is_recorded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    get = FakeGet(_answer([_item(7, "SUP-1", in_stock=False), _item(9, "sup-1", in_stock=False)]))
+    source, item, prod = _setup(monkeypatch, get, write=True)
+    run = _run(source)
+    assert run.status == ImportRun.Status.SUCCEEDED
+    assert "errors: 1" in run.log
+    assert not SourceState.objects.filter(item=item).exists()
+    prod.refresh_from_db()
+    assert prod.stock_qty == 5
+
+
+def test_two_items_with_one_sku_are_an_error_and_neither_is_recorded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    get = FakeGet(_answer([_item(7, "SUP-1", in_stock=False)]))
+    source, item, _prod = _setup(monkeypatch, get, write=True)
+    other = SourceItemFactory.create(
+        source=source, product=ProductFactory.create(vendor=source.vendor), sku="SUP-1"
+    )
+    run = _run(source)
+    assert run.status == ImportRun.Status.SUCCEEDED
+    assert "errors: 1" in run.log
+    assert not SourceState.objects.filter(item__in=[item, other]).exists()
