@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.cms.tests.factories import LegalPageFactory
 from apps.compliance import services, terms_clauses
 from apps.core.audit import AuditContext
-from apps.core.i18n import primary_language
+from apps.core.i18n import configured_languages, primary_language
 from apps.core.models import AuditLog
 from apps.vendors import engine
 from apps.vendors.models import ContractAcceptance, Vendor, VendorContract
@@ -30,6 +30,18 @@ from apps.vendors.tests.factories import (
 from tests.i18n import other_language, third_language
 
 pytestmark = pytest.mark.django_db
+
+# The refund fee and what the clause must not say, per drafted wording.
+FEE = {
+    "en": ("EUR 2.00", ("pass it on", "return terms")),
+    "it": ("EUR 2,00", ("trasferirlo", "condizioni di reso")),
+}
+
+
+def drafted_languages() -> list[str]:
+    """The configured languages that have a drafted clause wording."""
+    return [code for code in terms_clauses.LANGUAGES if code in configured_languages()]
+
 
 CTX = AuditContext(actor_id=1, actor_label="staff:legal", source="admin", ip="127.0.0.1")
 
@@ -52,25 +64,17 @@ def test_the_published_version_carries_clauses_d_to_h_in_english_and_italian() -
     assert all(
         p.startswith("vendor_terms_text_missing:") for p in services.vendor_terms_problems(contract)
     )
-    for language in (primary_language(), other_language()):
+    for language in drafted_languages():
         body = contract.translations.get(language=language).body
         assert terms_clauses.missing_clauses(terms_clauses.VENDOR, body, language) == []
-    assert "EUR 2.00" in contract.translations.get(language=primary_language()).body
-    assert "EUR 2,00" in contract.translations.get(language=other_language()).body
+        assert FEE[language][0] in body
     entry = AuditLog.objects.get(action="vendor.contract_saved")
     assert entry.actor_label == "staff:legal"
 
 
-@pytest.mark.parametrize(
-    ("language", "amount", "pass_on"),
-    [
-        (primary_language(), "EUR 2.00", ("pass it on", "return terms")),
-        (other_language(), "EUR 2,00", ("trasferirlo", "condizioni di reso")),
-    ],
-)
-def test_the_published_refund_fee_clause_has_no_pass_on_sentence(
-    language: str, amount: str, pass_on: tuple[str, str]
-) -> None:
+@pytest.mark.parametrize("language", drafted_languages())
+def test_the_published_refund_fee_clause_has_no_pass_on_sentence(language: str) -> None:
+    amount, pass_on = FEE[language]
     # Owner's legal review 2026-11-13: Codice del consumo artt. 56-57 forbid charging the consumer
     # refund handling costs, so the vendor terms never let the vendor pass the fee on.
     body = publish().translations.get(language=language).body
@@ -81,6 +85,8 @@ def test_the_published_refund_fee_clause_has_no_pass_on_sentence(
 
 def test_a_version_with_the_old_wording_is_reported_and_republishing_makes_a_new_version() -> None:
     # The version in force before the owner's review carried the pass-on sentence in (f).
+    if "en" not in configured_languages():
+        pytest.skip("the old wording is the English one")
     old_fee = "The vendor may pass it on in its own return terms within the law. "
     first = publish()
     text = first.translations.get(language=primary_language())
@@ -134,6 +140,36 @@ def test_a_published_foreign_text_is_kept_and_a_draft_is_never_published() -> No
     assert "vendor_terms_text_missing:es" in problems
 
 
+def test_only_configured_languages_with_a_drafted_wording_are_published() -> None:
+    # `terms_clauses` drafts en and it; a language that is not configured cannot hold a text.
+    contract = publish()
+    configured = set(configured_languages())
+    published = set(contract.translations.values_list("language", flat=True))
+    assert published == configured & set(terms_clauses.LANGUAGES)
+    assert services.vendor_terms_problems(contract) == [
+        f"vendor_terms_text_missing:{code}"
+        for code in configured_languages()
+        if code not in published
+    ]
+
+
+def test_a_previous_text_in_a_language_no_longer_configured_is_not_carried_forward() -> None:
+    old = VendorContractFactory.create(valid_from=timezone.now() - dt.timedelta(days=30))
+    old.translations.create(language="fr", title="Ancien", body="Ancien.", status="published")
+    contract = publish()
+    stored = set(contract.translations.values_list("language", flat=True))
+    assert ("fr" in stored) == ("fr" in configured_languages())
+    assert stored <= set(configured_languages())
+
+
+def test_a_reader_asking_for_an_unpublished_language_gets_the_source_language_text() -> None:
+    contract = publish()
+    resolved = contract.translation("fr" if "fr" not in configured_languages() else "es")
+    assert resolved.translation is not None
+    assert resolved.translation.language == primary_language()
+    assert resolved.is_fallback
+
+
 def test_a_dry_run_publishes_nothing() -> None:
     changes = services.publish_vendor_terms(valid_from=timezone.now(), ctx=CTX, dry_run=True)
     assert changes
@@ -143,8 +179,9 @@ def test_a_dry_run_publishes_nothing() -> None:
 def test_a_version_without_the_clauses_is_reported() -> None:
     VendorContractFactory.create()
     problems = services.vendor_terms_problems()
-    assert "vendor_terms_clause_missing:en:f" in problems
-    assert "vendor_terms_clause_missing:it:d" in problems  # no Italian text at all
+    assert f"vendor_terms_clause_missing:{primary_language()}:f" in problems
+    for code in drafted_languages():  # no text at all in the languages the factory leaves out
+        assert f"vendor_terms_clause_missing:{code}:d" in problems
     VendorContract.objects.all().delete()
     assert services.vendor_terms_problems() == ["vendor_terms_missing"]
 
@@ -196,7 +233,8 @@ def test_accepting_the_new_version_records_the_hash_of_the_clause_text(language:
     assert contract_item(vendor).done
     newest = ContractAcceptance.objects.filter(contract=offer.contract).get()
     assert newest.text_hash == offer.text_hash
-    assert newest.language == language
+    # a language without a published text is offered the source-language text
+    assert newest.language == (language if language in drafted_languages() else primary_language())
 
 
 def test_an_accepted_clause_version_is_locked_and_the_next_one_is_a_new_version() -> None:
@@ -226,7 +264,7 @@ def publish_terms(language_body: str) -> None:
 def test_customer_terms_without_the_clauses_are_reported() -> None:
     publish_terms("Sample terms.")
     problems = services.customer_terms_problems([primary_language()])
-    assert problems == [f"customer_terms_clause_missing:en:{c}" for c in "abc"]
+    assert problems == [f"customer_terms_clause_missing:{primary_language()}:{c}" for c in "abc"]
     assert services.customer_terms_problems(["fr"]) == ["customer_terms_missing:fr"]
 
 
@@ -245,7 +283,7 @@ def test_the_command_publishes_the_vendor_version_and_check_reports_the_customer
     out = StringIO()
     call_command("publish_terms_clauses", stdout=out)
     assert VendorContract.objects.count() == 1
-    with pytest.raises(CommandError, match="customer_terms_missing:en"):
+    with pytest.raises(CommandError, match=f"customer_terms_missing:{primary_language()}"):
         call_command("publish_terms_clauses", "--check")
     problems = services.vendor_terms_problems()
     assert all(p.startswith("vendor_terms_text_missing:") for p in problems)

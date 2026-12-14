@@ -2237,8 +2237,11 @@ def publish_vendor_terms(
             text.language: text
             for text in (previous.translations.filter(status=published) if previous else ())
         }
-        drafted = terms_clauses.LANGUAGES
-        for language in (*drafted, *sorted(set(carried) - set(drafted))):
+        # Only configured languages can hold a text (`full_clean` rejects the others).
+        configured = configured_languages()
+        drafted = [code for code in terms_clauses.LANGUAGES if code in configured]
+        kept = sorted(code for code in set(carried) - set(drafted) if code in configured)
+        for language in (*drafted, *kept):
             old = carried.get(language)
             title = old.title if old else _VENDOR_TERMS_TITLES[language]
             # Every language ends with the clause block; one without drafted wording gets the
@@ -2271,8 +2274,9 @@ def vendor_terms_problems(contract: VendorContract | None = None) -> list[str]:
         text.language: text
         for text in contract.translations.filter(status=VendorContractTranslation.Status.PUBLISHED)
     }
-    site = [code for code, _name in settings.LANGUAGES]
-    for language in dict.fromkeys((*terms_clauses.LANGUAGES, *site, *sorted(texts))):
+    site = configured_languages()
+    drafted = [code for code in terms_clauses.LANGUAGES if code in site]
+    for language in dict.fromkeys((*drafted, *site, *sorted(texts))):
         text = texts.get(language)
         if text is None and language not in terms_clauses.LANGUAGES:
             problems.append(f"vendor_terms_text_missing:{language}")
@@ -2294,7 +2298,8 @@ def customer_terms_problems(languages: Iterable[str] | None = None) -> list[str]
     without a live terms page reports `customer_terms_missing:<language>`.
     """
     problems: list[str] = []
-    for language in languages or terms_clauses.LANGUAGES:
+    configured = configured_languages()
+    for language in languages or [c for c in terms_clauses.LANGUAGES if c in configured]:
         text = legal_page_plain_text("terms", language)
         if text is None:
             problems.append(f"customer_terms_missing:{language}")
