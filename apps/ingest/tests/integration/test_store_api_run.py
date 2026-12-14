@@ -8,12 +8,13 @@ from typing import Any
 import pytest
 from django.utils import timezone
 
+from apps.accounts.tests.factories import UserFactory
 from apps.catalog.models import Product
 from apps.catalog.tests.factories import ProductFactory
 from apps.core import safe_http
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog
-from apps.ingest import fetch, sync
+from apps.ingest import fetch, services, sync
 from apps.ingest.adapters.store_api_transport import SafeStoreApiTransport
 from apps.ingest.models import ImportRun, ReviewItem, SourceItem, SourceState, SupplierSource
 from apps.ingest.tests.factories import SourceItemFactory, SupplierSourceFactory
@@ -203,8 +204,20 @@ def test_back_in_stock_keeps_zero_and_opens_one_non_blocking_review(
     assert review.decision in {ReviewItem.Decision.PENDING, ReviewItem.Decision.DEFERRED}
     assert review.payload["reason"] == fetch.BACK_IN_STOCK
 
+    # Decide the review so it is no longer open: a regression that reports every in-stock run
+    # would then open a second one instead of silently refreshing the open one.
+    services.decide_review(
+        review,
+        ReviewItem.Decision.ACCEPTED,
+        user=UserFactory.create(platform_staff=True),
+        ctx=CTX,
+    )
+    audits_before = AuditLog.objects.filter(action__startswith="ingest.review.").count()
+
     assert _run(source).status == ImportRun.Status.SUCCEEDED  # still in stock: nothing new
     assert ReviewItem.objects.filter(item=item).count() == 1
+    assert AuditLog.objects.filter(action__startswith="ingest.review.").count() == audits_before
+    assert not AuditLog.objects.filter(action=sync.REVIEW_REFRESHED).exists()
 
 
 def test_two_products_with_one_sku_are_an_error_and_neither_is_recorded(
