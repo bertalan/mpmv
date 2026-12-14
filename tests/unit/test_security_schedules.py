@@ -65,6 +65,49 @@ def all_steps(workflow: dict[Any, Any]) -> list[dict[str, Any]]:
     return [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
 
 
+SERVICE_IMAGE = re.compile(r"^[\w./-]+:(?P<tag>\d+(?:\.\d+)*)(?:@sha256:[0-9a-f]{64})?$")
+
+
+def is_version_pinned_image(image: str) -> bool:
+    """`image:<version>` or `image:<version>@sha256:<64 lowercase hex>`; never a floating tag."""
+    return SERVICE_IMAGE.match(image) is not None
+
+
+DIGEST = "a" * 64
+
+
+@pytest.mark.parametrize(
+    "image",
+    [
+        "postgres:17",
+        "postgres:17.2",
+        f"postgres:17@sha256:{DIGEST}",
+        f"postgres:17.2@sha256:{DIGEST}",
+    ],
+)
+def test_service_image_accepts_version_tag_with_optional_digest(image: str) -> None:
+    assert is_version_pinned_image(image)
+
+
+@pytest.mark.parametrize(
+    "image",
+    [
+        "postgres:latest",
+        "postgres",
+        f"postgres@sha256:{DIGEST}",
+        f"postgres:latest@sha256:{DIGEST}",
+        "postgres:17@sha256:" + "a" * 63,
+        "postgres:17@sha256:" + "a" * 65,
+        "postgres:17@sha256:" + "A" * 64,
+        "postgres:17@sha256:" + "g" * 64,
+        "postgres:17@md5:" + "a" * 64,
+        "postgres:17@sha256:",
+    ],
+)
+def test_service_image_rejects_floating_tags_and_bad_digests(image: str) -> None:
+    assert not is_version_pinned_image(image)
+
+
 @pytest.fixture(scope="module", params=[NIGHTLY, STAGE], ids=["nightly", "stage"])
 def workflow_path(request: pytest.FixtureRequest) -> Path:
     path = request.param
@@ -127,8 +170,7 @@ def test_actions_and_images_are_pinned(workflow_path: Path) -> None:
             assert SHA_PIN_LINE.search(line), f"{line.strip()}: SHA pin needs a '# vX.Y.Z' comment"
     for job in workflow["jobs"].values():
         for service in job.get("services", {}).values():
-            tag = service["image"].rsplit(":", 1)[-1]
-            assert tag.split(".")[0].isdigit(), service["image"]
+            assert is_version_pinned_image(service["image"]), service["image"]
 
 
 def test_scanner_images_are_pinned_to_a_version() -> None:
