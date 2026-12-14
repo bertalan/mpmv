@@ -355,6 +355,7 @@ def test_a_method_wide_skip_is_reported_under_the_empty_country(
 def test_the_image_link_is_the_absolute_cover_url_and_the_rest_are_additional(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
     item = _product(vendor, image=False)
     ProductImageFactory.create(product=item, position=2)
     cover = ProductImageFactory.create(product=item, position=5, is_cover=True)
@@ -395,6 +396,7 @@ def _variable(vendor: Vendor) -> Product:
 def test_a_variable_product_is_one_item_per_variant_with_its_own_price_and_stock(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
     item = _variable(vendor)
     found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
     assert set(found) == {"MPN-s", "MPN-l"}
@@ -471,6 +473,7 @@ def _stem(row: Any) -> str:
 
 
 def test_the_image_link_is_the_width_1200_rendition_when_it_exists(vendor: Vendor) -> None:
+    _ships(vendor)
     item = _product(vendor, image=False)
     cover = ProductImageFactory.create(product=item, position=0, is_cover=True)
     rendition = MediaImageRenditionFactory.create(image=cover.image, filter_spec="width-1200")
@@ -481,6 +484,7 @@ def test_the_image_link_is_the_width_1200_rendition_when_it_exists(vendor: Vendo
 
 
 def test_an_image_dedicated_to_another_language_is_never_the_image_link(vendor: Vendor) -> None:
+    _ships(vendor)
     item = _product(vendor, image=False)
     german = ProductImageFactory.create(product=item, position=0, is_cover=True, language="de")
     neutral = ProductImageFactory.create(product=item, position=1)
@@ -492,6 +496,7 @@ def test_an_image_dedicated_to_another_language_is_never_the_image_link(vendor: 
 def test_a_variant_gallery_leads_with_its_own_images_then_falls_back_to_the_product(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
     item = _variable(vendor)
     shared = ProductImageFactory.create(product=item, position=0)
     small, large = item.variants.order_by("position")
@@ -519,6 +524,7 @@ def _ids_by_mpn() -> dict[str, str]:
 def test_the_first_variant_of_a_migrated_variable_product_keeps_the_legacy_id(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
     item = _variable(vendor)
     Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
     ids = _ids_by_mpn()
@@ -528,6 +534,7 @@ def test_the_first_variant_of_a_migrated_variable_product_keeps_the_legacy_id(
 
 
 def test_the_default_variant_keeps_the_legacy_id_before_the_position(vendor: Vendor) -> None:
+    _ships(vendor)
     item = _variable(vendor)
     Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
     item.variants.filter(mpn="MPN-l").update(is_default=True)
@@ -539,6 +546,7 @@ def test_the_default_variant_keeps_the_legacy_id_before_the_position(vendor: Ven
 def test_the_legacy_id_passes_to_the_next_variant_when_the_first_is_not_listed(
     vendor: Vendor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _ships(vendor)
     from apps.catalog import engine as catalog_engine
 
     item = _variable(vendor)
@@ -567,6 +575,7 @@ def test_a_zero_weight_override_is_a_weight_not_a_missing_one(vendor: Vendor) ->
 def test_a_variant_of_a_draft_product_or_a_suspended_vendor_is_not_listed(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
     draft = _variable(vendor)
     Product.objects.filter(pk=draft.pk).update(status=Product.Status.DRAFT)
     assert _items("en") == []
