@@ -12921,8 +12921,8 @@ msgstr ""
 "separados por comas."
 
 #: apps/manager/templates/manager/shop/fitment_import.html
-msgid "The largest file accepted is %(mb)s MB."
-msgstr "El archivo más grande aceptado es de %(mb)s MB."
+msgid "The largest file accepted is %(mb)s MiB."
+msgstr "El archivo más grande aceptado es de %(mb)s MiB."
 
 #: apps/manager/templates/manager/platform/orders.html
 msgid ""

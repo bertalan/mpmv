@@ -13018,8 +13018,8 @@ msgstr ""
 "séparés par des virgules."
 
 #: apps/manager/templates/manager/shop/fitment_import.html
-msgid "The largest file accepted is %(mb)s MB."
-msgstr "Le plus gros fichier accepté fait %(mb)s Mo."
+msgid "The largest file accepted is %(mb)s MiB."
+msgstr "Le plus gros fichier accepté fait %(mb)s Mio."
 
 #: apps/manager/templates/manager/platform/orders.html
 msgid ""

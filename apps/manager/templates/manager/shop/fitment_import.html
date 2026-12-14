@@ -47,7 +47,7 @@
   {% endif %}
   <h2>{% translate "Upload a file" %}</h2>
   <p class="manager-lead">{% blocktranslate with columns=columns %}The file is a CSV with the separator ";" and the columns: {{ columns }}. Nothing is written to your products until you apply the report.{% endblocktranslate %}</p>
-  <p>{% blocktranslate with mb=max_mb %}The largest file accepted is {{ mb }} MB.{% endblocktranslate %}</p>
+  <p>{% blocktranslate with mb=max_mb %}The largest file accepted is {{ mb }} MiB.{% endblocktranslate %}</p>
   {% include "components/error_summary.html" with form=form autofocus=True only %}
   <form method="post" enctype="multipart/form-data" class="manager-form" novalidate>
     {% csrf_token %}

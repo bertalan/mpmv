@@ -13037,8 +13037,8 @@ msgstr ""
 "getrennt."
 
 #: apps/manager/templates/manager/shop/fitment_import.html
-msgid "The largest file accepted is %(mb)s MB."
-msgstr "Die größte akzeptierte Datei hat %(mb)s MB."
+msgid "The largest file accepted is %(mb)s MiB."
+msgstr "Die größte akzeptierte Datei hat %(mb)s MiB."
 
 #: apps/manager/templates/manager/platform/orders.html
 msgid ""

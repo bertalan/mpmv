@@ -12926,8 +12926,8 @@ msgid ""
 msgstr "Le lingue in cui risponde l'assistenza, come codici tipo 'en' o 'it', separati da virgole."
 
 #: apps/manager/templates/manager/shop/fitment_import.html
-msgid "The largest file accepted is %(mb)s MB."
-msgstr "Il file più grande accettato è di %(mb)s MB."
+msgid "The largest file accepted is %(mb)s MiB."
+msgstr "Il file più grande accettato è di %(mb)s MiB."
 
 #: apps/manager/templates/manager/platform/orders.html
 msgid ""

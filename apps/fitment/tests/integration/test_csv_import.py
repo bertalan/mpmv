@@ -421,3 +421,32 @@ def test_set_product_fitment_locks_nodes_in_a_fixed_order(
     ]
     assert node_locks
     assert all("ORDER BY" in sql for sql in node_locks)
+
+
+def test_an_exception_releases_the_unapplied_claimed_rows(
+    vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for sku in ("P-1", "P-2", "P-3"):
+        ProductFactory.create(vendor=vendor, sku=sku)
+    report = stage(
+        vendor,
+        "P-1;specific;Make One;;;;;0\nP-2;specific;Make One;;;;;0\nP-3;specific;Make One;;;;;0\n",
+    )
+    assert report.batch is not None
+    real = services.set_product_fitment
+    calls: list[str] = []
+
+    def flaky(product, *args, **kwargs):  # type: ignore[no-untyped-def]
+        calls.append(product.sku)
+        if len(calls) == 2:
+            raise RuntimeError("boom")
+        return real(product, *args, **kwargs)
+
+    monkeypatch.setattr(csv_import, "set_product_fitment", flaky)
+    with pytest.raises(RuntimeError):
+        csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    statuses = dict(StagedFitment.objects.values_list("sku", "status"))
+    assert statuses == {"P-1": "applied", "P-2": "ready", "P-3": "ready"}
+    monkeypatch.setattr(csv_import, "set_product_fitment", real)
+    again = csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    assert again.applied == 2

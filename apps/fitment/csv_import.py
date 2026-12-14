@@ -228,6 +228,12 @@ def apply_staged(
     change, or whose declaration breaks a rule, is skipped: its rows end `refused` with the
     reason and the rest go on. One `AuditLog` entry records the batch; each product also has the
     entry `set_product_fitment` writes.
+
+    If anything raises partway (a permission error, a deadlock abort, any other exception), the
+    claimed rows not yet applied or refused go back to `ready` in a short transaction and the
+    exception is re-raised; the products already written stay `applied`. A crash of the whole
+    process cannot run that release and leaves the rows in `applying`: reclaiming such stale
+    rows is a documented follow-up.
     """
     services.check_vendor_actor(vendor, ctx)  # before any write: no partial apply
     rows = StagedFitment.objects.filter(vendor=vendor, batch=batch)
@@ -255,7 +261,16 @@ def apply_staged(
         .select_related("product", "node")
         .order_by("line")
     )
-    report = _apply_rows(vendor, staged, ctx=ctx, dry_run=False)
+    done = False
+    try:
+        report = _apply_rows(vendor, staged, ctx=ctx, dry_run=False)
+        done = True
+    finally:
+        if not done:  # any exception: give the unapplied claimed rows back so a retry can run
+            with transaction.atomic():
+                rows.filter(pk__in=claimed, status=StagedFitment.Status.APPLYING).update(
+                    status=StagedFitment.Status.READY
+                )
     after = {
         "vendor": str(vendor.public_id),
         "products": report.applied,
