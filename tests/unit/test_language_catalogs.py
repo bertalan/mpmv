@@ -240,13 +240,39 @@ FORMAL_SCOPE = (
     "apps/manager/templates/",
     "apps/vendors/templates/",
     "apps/accounts/templates/accounts/mfa/",
+    # I18N.13 register sweep: the Python sources whose strings only vendors and staff read
+    # (form and model help texts, Wagtail blocks, Manager messages, the vendor-facing notices).
+    "apps/manager/",
+    "apps/catalog/fields.py",
+    "apps/catalog/models.py",
+    "apps/catalog/taxonomy.py",
+    "apps/catalog/taxonomy_admin.py",
+    "apps/cms/blocks.py",
+    "apps/cms/choosers.py",
+    "apps/cms/models.py",
+    "apps/cms/slugs.py",
+    "apps/compliance/models.py",
+    "apps/core/models.py",
+    "apps/events/models.py",
+    "apps/events/admin_views.py",
+    "apps/shipping/models.py",
+    "apps/tax/models.py",
+    "apps/vendors/models.py",
+    "apps/vendors/admin.py",
+    "apps/themes/admin_views.py",
+    "apps/seo/templates/seo/admin/",
+    "apps/accounts/templates/accounts/admin/",
+    "apps/accounts/mfa_views.py",
+    "apps/orders/amendments.py",
+    "apps/orders/amendment_engine.py",
+    "apps/orders/templates/email/orders/_invoice_notice",
 )
-SHARED_WITH_CUSTOMER = ("compliance/privacy_account.html", "apps/events/", "apps/orders/")
+SHARED_WITH_CUSTOMER = ("compliance/privacy_account.html",)
 
 INFORMAL_VERBS = {
-    "it": r"tu|tuo|tua|tuoi|tue|ti|hai|sei|puoi|potrai|vuoi|devi|riesci|ricordati|assicurati",
+    "it": r"tu|tuo|tua|tuoi|tue|ti|hai|sei(?!\s+(?:cifre|secondi|mesi|giorni|ore|slide|volte))|puoi|potrai|vuoi|devi|riesci|ricordati|assicurati",
     "de": r"du|dein\w*|dir|dich|kannst|musst|willst|hast|bist|euch|euer\w*",
-    "fr": r"tu|ton|ta|tes|toi|te|peux|veux|dois|as|es",
+    "fr": r"tu|ton|ta|tes|toi|te|peux|veux|dois",
     "es": r"tú|tu|tus|ti|contigo|tienes|puedes|quieres|debes|eres",
 }
 IMPERATIVES = {
@@ -254,7 +280,7 @@ IMPERATIVES = {
         "annulla traduci scegli inserisci clicca vai scansiona guarda seleziona compila carica usa "
         "controlla verifica aggiungi salva conferma rimuovi elimina modifica crea invia apri "
         "scrivi digita premi torna leggi ricorda attendi prova imposta indica descrivi cerca "
-        "scarica collega configura registra chiedi usa trascina trova"
+        "scarica collega configura registra chiedi usa trascina trova lascia lascialo lasciala spunta spuntala tieni"
     ),
     "de": (
         "gib wähle scanne sieh bewahre verwende klicke gehe füge speichere lösche bestätige prüfe "
@@ -264,12 +290,12 @@ IMPERATIVES = {
     "fr": (
         "ajoute choisis clique saisis vérifie enregistre supprime confirme ouvre écris scanne "
         "utilise garde conserve contrôle télécharge regarde sélectionne remplis crée envoie "
-        "modifie retourne reviens annule traduis va lis appuie renseigne indique ajoute"
+        "modifie retourne reviens annule traduis va lis appuie renseigne"
     ),
     "es": (
         "elige escanea introduce guárdalos haz pulsa selecciona añade guarda elimina confirma "
         "abre escribe revisa usa comprueba descarga vuelve cancela traduce crea envía ve busca "
-        "rellena completa sube pide recuerda asegúrate indica configura conecta registra cambia "
+        "rellena completa sube pide recuerda asegúrate configura conecta registra cambia "
         "modifica"
     ),
 }
@@ -278,7 +304,10 @@ INFORMAL_PRONOUN = {
     lang: re.compile(rf"\b({words})\b", re.IGNORECASE) for lang, words in INFORMAL_VERBS.items()
 }
 INFORMAL_IMPERATIVE = {
-    lang: re.compile(SENTENCE_START + "(" + "|".join(words.split()) + r")\b", re.IGNORECASE)
+    lang: re.compile(
+        SENTENCE_START + "(" + "|".join(words.split()) + r")\b(?!\s+(?:minore|sostanziale)\b)",
+        re.IGNORECASE,
+    )
     for lang, words in IMPERATIVES.items()
 }
 
