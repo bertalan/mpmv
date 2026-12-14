@@ -1368,7 +1368,7 @@ msgstr "Ebene hinzufügen"
 
 #: apps/cms/blocks.py
 msgid "Add a link, or choose a product or a category."
-msgstr "Füge einen Link hinzu oder wähle ein Produkt oder eine Kategorie."
+msgstr "Fügen Sie einen Link hinzu oder wählen Sie ein Produkt oder eine Kategorie."
 
 #: apps/accounts/templates/accounts/levels/_banner.html
 msgid "Add a passkey"
@@ -1389,7 +1389,7 @@ msgstr "Externen Link hinzufügen"
 
 #: apps/accounts/mfa_views.py
 msgid "Add another factor before removing your last one."
-msgstr "Füge einen weiteren Faktor hinzu, bevor du deinen letzten entfernst."
+msgstr "Fügen Sie einen weiteren Faktor hinzu, bevor Sie Ihren letzten entfernen."
 
 #: apps/accounts/templates/accounts/mfa/_passkey_register_form.html
 #: themes/ride/templates/accounts/mfa/_passkey_register_form.html
@@ -2809,7 +2809,7 @@ msgstr ""
 
 #: apps/cms/blocks.py
 msgid "Choose a product or a category, not both."
-msgstr "Wähle ein Produkt oder eine Kategorie, nicht beides."
+msgstr "Wählen Sie ein Produkt oder eine Kategorie, nicht beides."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -14605,7 +14605,7 @@ msgid ""
 "under the home page. Choose another slug."
 msgstr ""
 "Der Slug '%(slug)s' ist für die Hilfeseiten der Website reserviert und kann nicht für eine Seite "
-"direkt unter der Startseite verwendet werden. Wähle einen anderen Slug."
+"direkt unter der Startseite verwendet werden. Wählen Sie einen anderen Slug."
 
 #: apps/ingest/onboarding.py
 msgid "The source is active"

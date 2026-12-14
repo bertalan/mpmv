@@ -1360,7 +1360,7 @@ msgstr "Ajouter un niveau"
 
 #: apps/cms/blocks.py
 msgid "Add a link, or choose a product or a category."
-msgstr "Ajoute un lien, ou choisis un produit ou une catégorie."
+msgstr "Ajoutez un lien, ou choisissez un produit ou une catégorie."
 
 #: apps/accounts/templates/accounts/levels/_banner.html
 msgid "Add a passkey"
@@ -2801,7 +2801,7 @@ msgstr ""
 
 #: apps/cms/blocks.py
 msgid "Choose a product or a category, not both."
-msgstr "Choisis un produit ou une catégorie, pas les deux."
+msgstr "Choisissez un produit ou une catégorie, pas les deux."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -14579,7 +14579,7 @@ msgid ""
 "under the home page. Choose another slug."
 msgstr ""
 "Le slug '%(slug)s' est réservé aux pages d'aide du site et ne peut pas servir à une page placée "
-"directement sous la page d'accueil. Choisis un autre slug."
+"directement sous la page d'accueil. Choisissez un autre slug."
 
 #: apps/ingest/onboarding.py
 msgid "The source is active"

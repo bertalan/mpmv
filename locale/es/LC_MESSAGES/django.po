@@ -1351,7 +1351,7 @@ msgstr "Añadir un nivel"
 
 #: apps/cms/blocks.py
 msgid "Add a link, or choose a product or a category."
-msgstr "Añade un enlace, o elige un producto o una categoría."
+msgstr "Añada un enlace, o elija un producto o una categoría."
 
 #: apps/accounts/templates/accounts/levels/_banner.html
 msgid "Add a passkey"
@@ -1372,7 +1372,7 @@ msgstr "Añadir un enlace externo"
 
 #: apps/accounts/mfa_views.py
 msgid "Add another factor before removing your last one."
-msgstr "Añade otro factor antes de eliminar el último."
+msgstr "Añada otro factor antes de eliminar el último."
 
 #: apps/accounts/templates/accounts/mfa/_passkey_register_form.html
 #: themes/ride/templates/accounts/mfa/_passkey_register_form.html
@@ -2777,7 +2777,7 @@ msgstr ""
 
 #: apps/cms/blocks.py
 msgid "Choose a product or a category, not both."
-msgstr "Elige un producto o una categoría, no ambos."
+msgstr "Elija un producto o una categoría, no ambos."
 
 #: apps/cms/blocks.py
 msgid ""
@@ -4742,7 +4742,7 @@ msgstr "¿Has olvidado tu contraseña?"
 
 #: apps/accounts/templates/accounts/admin/login.html
 msgid "Forgotten your login credentials?"
-msgstr "¿Has olvidado tus credenciales de acceso?"
+msgstr "¿Ha olvidado sus credenciales de acceso?"
 
 #: themes/base/templates/403_csrf.html
 msgid "Form expired"
@@ -6129,7 +6129,7 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "Leave it empty if you do not want to show a price."
-msgstr "Déjalo vacío si no quieres mostrar un precio."
+msgstr "Déjelo vacío si no quiere mostrar un precio."
 
 #: apps/compliance/forms.py
 msgid "Leave on the first choice unless one of these applies: it allows a shorter notice."
@@ -14461,7 +14461,7 @@ msgid ""
 "under the home page. Choose another slug."
 msgstr ""
 "El slug '%(slug)s' está reservado para las páginas de ayuda del sitio y no puede usarse para una "
-"página situada directamente bajo la página de inicio. Elige otro slug."
+"página situada directamente bajo la página de inicio. Elija otro slug."
 
 #: apps/ingest/onboarding.py
 msgid "The source is active"
@@ -15961,7 +15961,7 @@ msgstr ""
 
 #: apps/manager/event_forms.py
 msgid "Tick it when the event is moved: change the date above to the new one."
-msgstr "Márcalo cuando el evento se aplace: cambia arriba la fecha por la nueva."
+msgstr "Márquelo cuando el evento se aplace: cambie arriba la fecha por la nueva."
 
 #: apps/manager/amendment_forms.py
 msgid ""
@@ -17799,7 +17799,7 @@ msgid ""
 " the next deploy updates it."
 msgstr ""
 "Quién gestiona el texto. Un texto que viene de un archivo del repositorio es de solo lectura aquí:"
-" cambia el archivo y la próxima versión lo actualiza."
+" cambie el archivo y la próxima versión lo actualiza."
 
 #: apps/vendors/models.py
 msgid "Who pays the cost of sending goods back."
@@ -18150,8 +18150,8 @@ msgid ""
 "You are authenticated as %(username)s, but are not authorised to access this page. Would you like "
 "to login to a different account?"
 msgstr ""
-"Has iniciado sesión como %(username)s, pero no tienes autorización para acceder a esta página. "
-"¿Quieres iniciar sesión con otra cuenta?"
+"Ha iniciado sesión como %(username)s, pero no tiene autorización para acceder a esta página. "
+"¿Quiere iniciar sesión con otra cuenta?"
 
 #: apps/compliance/templates/compliance/includes/model_withdrawal_information.html
 msgid ""
