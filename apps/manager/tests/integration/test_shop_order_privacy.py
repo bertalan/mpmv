@@ -178,6 +178,9 @@ def test_an_active_order_is_shown_normally(client: Client, owner: User, sub: Ven
     assert response.status_code == 200
     assert NAME in response.text
     assert "42 Sample Road" in response.text
+    # Positive control: the values the masked tests assert absent really render here, verbatim.
+    for shown in ("Fakeville", "ZX9 4QF", "+39 333 0001122"):
+        assert shown in response.text, shown
     assert "data-privacy-masked" not in response.text
     assert EMAIL not in response.text  # the vendor page never showed the e-mail (ORD.6)
 
