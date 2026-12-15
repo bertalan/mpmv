@@ -469,6 +469,8 @@ def test_every_model_pointing_at_the_user_has_an_export_and_erasure_decision() -
         "the lock is released on erasure (SET_NULL), the text stays (CMS.14)",
         "events.eventindexpage": "staff page owner (Wagtail), not the customer's data",
         "ingest.reviewitem": "staff or vendor reviewer (resolved_by), not the customer's data",
+        "ingest.vendoraiprovideract": "vendor member who acted: a legal acceptance record the "
+        "platform keeps; vendor-linked users are refused (Q-16, CMP.4 2/2)",
     }
     found = set()
     for model in django_apps.get_models(include_auto_created=True):

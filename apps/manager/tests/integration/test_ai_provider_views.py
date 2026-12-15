@@ -10,6 +10,7 @@ from apps.accounts import levels
 from apps.accounts.models import User
 from apps.accounts.tests.mfa import verified_login
 from apps.core.models import AuditLog
+from apps.ingest import provider_services as svc
 from apps.ingest.models import VendorAIProvider
 from apps.ingest.tests.factories import VendorAIProviderFactory
 from apps.vendors.models import Vendor
@@ -18,6 +19,14 @@ from apps.vendors.tests.factories import VendorMemberFactory
 from .conftest import PICKER, SHOP
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _acts_recorded(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about the key and the provider; the two-act gate is in test_provider_acts."""
+    monkeypatch.setattr(svc, "acts_recorded", lambda vendor: True)
+
+
 URL = f"{SHOP}ai-provider/"
 
 
