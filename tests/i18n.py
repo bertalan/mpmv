@@ -39,6 +39,12 @@ def require_language(code: str) -> None:
         pytest.skip(f"{code} is not a configured language")
 
 
+def served_language(code: str) -> str:
+    """The language an email or document for `code` is really written in: `code` when it is
+    configured, else the primary language (spec 09 fallback; `en` is not served under `it,de`)."""
+    return code if code in configured_languages() else primary_language()
+
+
 def translated(msgid: str, lang: str | None = None) -> str:
     """`msgid` translated into `lang` (default: the primary language), as a page in it shows it."""
     with translation.override(lang or primary_language()):

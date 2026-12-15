@@ -16,7 +16,7 @@ from apps.orders.models import Order, PrivacyStatus, VendorOrder
 from apps.orders.tests.integration.test_notifications import BANNED, LANGS, two_vendor_order
 from apps.orders.tests.integration.test_services import CTX, line_input, pay, place, vendor_input
 from apps.vendors.tests.factories import VendorFactory
-from tests.i18n import third_language
+from tests.i18n import served_language, third_language
 
 pytestmark = pytest.mark.django_db
 
@@ -69,7 +69,7 @@ def test_the_pdf_is_per_vendor_labelled_non_fiscal_and_never_an_invoice(lang: st
     order = two_vendor_order(language=lang)
     a = sub_with(order, "Cup from A")
     text = text_of(documents.render_vendor_confirmation_pdf(a))
-    assert LABELS[lang] in text
+    assert LABELS[served_language(lang)] in text
     assert order.number in text
     assert (a.vendor_snapshot.get("display_name") or a.vendor.display_name) in text
     assert "Cup from A" in text
@@ -100,7 +100,7 @@ def test_an_unknown_order_language_renders_in_english() -> None:
     order = place(language=primary_language())
     Order.objects.filter(pk=order.pk).update(language="xx")
     sub = sub_orders(Order.objects.get(pk=order.pk))[0]
-    assert LABELS["en"] in text_of(documents.render_vendor_confirmation_pdf(sub))
+    assert LABELS[served_language("en")] in text_of(documents.render_vendor_confirmation_pdf(sub))
 
 
 def test_hostile_names_are_inert_and_shown_as_text(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -191,7 +191,7 @@ def test_each_confirmation_email_carries_its_own_vendors_pdf(
         assert not any(word in attachment.filename.lower() for word in BANNED)
         assert attachment.content.startswith(b"%PDF")
         text = text_of(attachment.content)
-        assert LABELS["fr"] in text
+        assert LABELS[served_language("fr")] in text
         title = "Cup from A" if "Cup from A" in message.text_body else "Bowl from B"
         other = "Bowl from B" if title == "Cup from A" else "Cup from A"
         assert title in text
