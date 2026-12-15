@@ -544,9 +544,11 @@ def _not_deliverable(entries: Sequence[GrossMerchantShipping], postcode: str) ->
 def _shown(entry: GrossMerchantShipping, price_net: Decimal | None) -> Decimal:
     """The price the feed shows on `entry` for an item of net price `price_net`, through the feed's
     own conversion and rule (`feed_shipping`, `feed_engine.applicable_shipping`), so a feed that
-    drops the free-shipping threshold fails here."""
+    drops the free-shipping threshold fails here. The rule compares the GROSS price (SHP.17): the
+    net price is taken to the gross at the entry's rate, as the buyer sees it."""
     converted = feed_shipping(entry)
-    (shown,) = feed_engine.applicable_shipping([converted], converted.weight_kg, price_net)
+    gross = None if price_net is None else engine.gross_amount(price_net, entry.vat_rate)
+    (shown,) = feed_engine.applicable_shipping([converted], converted.weight_kg, gross)
     return shown.price
 
 
@@ -883,6 +885,37 @@ def test_a_variant_weight_override_is_priced_at_the_override() -> None:
     assert _feed_price(result, "0.500") == _real_checkout(
         vendor, "IT", "00100", product=product, variant=plain
     )
+
+
+def test_a_variant_price_over_the_threshold_ships_free_like_checkout() -> None:
+    """The variant's own net price (override, else the product's) meets the threshold."""
+    vendor, method, (product,) = _banded_vendor("0.500")
+    method.free_shipping_threshold = D("100.00")
+    method.save()
+    product.kind = Product.Kind.VARIABLE
+    product.save()
+    rich = VariantFactory.create(product=product, price_net_override=D("150.00"), stock_qty=10)
+    plain = VariantFactory.create(product=product, stock_qty=10)  # the product's 50.00
+    result = merchant_shipping_gross([vendor])
+    free = _real_checkout(vendor, "IT", "00100", product=product, variant=rich)
+    paid = _real_checkout(vendor, "IT", "00100", product=product, variant=plain)
+    assert _feed_price(result, "0.500", price_net=D("150.00")) == free == D("0.00")
+    assert _feed_price(result, "0.500", price_net=D("50.00")) == paid == D("12.81")
+
+
+def test_the_feed_free_shipping_threshold_equals_checkouts_around_a_gross_threshold() -> None:
+    """SHP.17: both compare the GROSS goods value with the stored threshold. At 22% VAT, net
+    49.99, 50.00 and 50.01 are gross 60.99, 61.00 and 61.01: against 61.00 the first pays the
+    band (12.81) and the other two ship free, in the feed and at checkout alike."""
+    vendor, method, (product,) = _banded_vendor("0.500")
+    method.free_shipping_threshold = D("61.00")
+    method.save()
+    result = merchant_shipping_gross([vendor])
+    for net, expected in (("49.99", "12.81"), ("50.00", "0.00"), ("50.01", "0.00")):
+        product.price_net = D(net)
+        product.save()
+        charged = _real_checkout(vendor, "IT", "00100", product=product)
+        assert _feed_price(result, "0.500", price_net=D(net)) == charged == D(expected)
 
 
 def test_a_product_without_weight_is_reported_and_gets_no_shipping() -> None:
