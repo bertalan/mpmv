@@ -27,7 +27,7 @@ from apps.core.changeset import ChangeSet
 from apps.core.services import run_mutation
 from apps.core.validity import VatRateUnavailable
 
-from . import engine, identity_engine
+from . import engine, fetch, identity_engine
 from .models import (
     ImportRun,
     ReviewItem,
@@ -479,39 +479,57 @@ def run_sync(
     transaction (all the plan or nothing), so a failure inside it rolls the whole sync back and
     the failed run reports `errors=1` with nothing applied. Only when the close itself fails
     after the sync committed are the writes real: the failed run then keeps the computed
-    counters."""
+    counters.
+
+    A network source (ING.3: the Store API) is fetched first on a stock run, through the
+    SSRF-guarded transport and outside any transaction; the fetched states and the sync are then
+    one transaction. A dry run fetches and records the same way and rolls that transaction back,
+    so its plan and report equal the real run's and nothing it touched stays (no summary audit,
+    as for a file source). A price run on a network source fetches and writes no price yet; its
+    identity checks still run on the stored states."""
     run: ImportRun | None = None
     counters: dict[str, int] | None = None
     try:
         run, _ = queue_run(source, kind, ctx=ctx, write=source.write_enabled)
         transition_run(run, engine.RUNNING, ctx=ctx)
-        if kind == ImportRun.Kind.STOCK:
-            result = sync_stock(run, ctx=ctx, now=now, max_age=stale_max_age())
+        fetched: fetch.FetchResult | None = None
+        identity: SyncResult | None = None
+        notes: list[str] = []
+        if fetch.is_network(source) and kind == ImportRun.Kind.PRICE:
+            # Store API prices cannot feed the ING.8 sale rule yet (the current price is the
+            # sale price while a sale runs): no fetch, no price written. Follow-up in ING.3.
+            result = SyncResult([], ChangeSet())
+            counters = _counters(result)
+            notes.append("prices are not supported yet for Store API sources: nothing fetched")
+            identity = sync_identity(run, ctx=ctx)  # stored states only, as on a file source
+        elif fetch.is_network(source):
+            raws = fetch.discover(source)  # network only, no transaction held open
+            with transaction.atomic():
+                fetched = fetch.record(run, raws, ctx=ctx, now=now)
+                restocks = _back_in_stock_reviews(run, fetched, ctx=ctx, now=now)
+                result = _sync(run, kind, ctx=ctx, now=now)
+                if run.dry_run:
+                    # The dry run records the fetched states for real so that its plan is the
+                    # real run's plan, then rolls the savepoint back: nothing it wrote stays.
+                    # Like a file source's dry run, it leaves no summary audit.
+                    transaction.set_rollback(True)
+            notes.append(f"back in stock reviews opened: {restocks}")
+            counters = _counters(result)
         else:
-            result = sync_prices(
-                run,
-                ctx=ctx,
-                now=now,
-                max_age=stale_max_age(),
-                vat_rate_for=vat_rate_resolver(),
-            )
-        kinds = [action.kind for action in result.actions]
-        counters = {
-            "seen": len(kinds),
-            "updated": result.applied,
-            "unchanged": kinds.count(engine.UNCHANGED),
-            "skipped": kinds.count(engine.SKIP),
-            "errors": len(result.errors),
-        }
+            result = _sync(run, kind, ctx=ctx, now=now)
+            counters = _counters(result)
+            if kind == ImportRun.Kind.PRICE:
+                identity = sync_identity(run, ctx=ctx)
         log = "\n".join(
             [
                 f"{kind} sync, dry run: {run.dry_run}",
+                *([fetched.summary(), *fetched.errors] if fetched else []),
+                *notes,
                 f"reviews opened: {result.reviews}",
                 *result.errors,
             ]
         )
-        if kind == ImportRun.Kind.PRICE:
-            identity = sync_identity(run, ctx=ctx)
+        if identity is not None:
             log += f"\nidentity reviews opened: {identity.reviews}"
         transition_run(run, engine.SUCCEEDED, ctx=ctx, counters=counters, log=log)
     except Exception as exc:
@@ -519,6 +537,48 @@ def run_sync(
         if run is not None:
             _fail(run, exc, ctx, counters)
     return run
+
+
+def _back_in_stock_reviews(
+    run: ImportRun, fetched: fetch.FetchResult, *, ctx: AuditContext, now: dt.datetime
+) -> int:
+    """Open a non-blocking review for each item recorded out of stock that reports "in stock"
+    again without a quantity: the product keeps 0 (no quantity is invented) until a person sets
+    it. Fires once per transition (the new state no longer says 0), so a repeat opens nothing."""
+    opened = 0
+    for item in fetched.back_in_stock:
+        payload = {"sync": "stock", "reason": fetch.BACK_IN_STOCK, "observed_at": now.isoformat()}
+        if _open_review(
+            run,
+            item,
+            ReviewItem.Kind.STALE,
+            payload,
+            fingerprint=f"{fetch.BACK_IN_STOCK}|{now.isoformat()}",
+            ctx=ctx,
+            changes=fetched.changes,
+            dry_run=run.dry_run,
+        ):
+            opened += 1
+    return opened
+
+
+def _sync(run: ImportRun, kind: str, *, ctx: AuditContext, now: dt.datetime) -> SyncResult:
+    if kind == ImportRun.Kind.STOCK:
+        return sync_stock(run, ctx=ctx, now=now, max_age=stale_max_age())
+    return sync_prices(
+        run, ctx=ctx, now=now, max_age=stale_max_age(), vat_rate_for=vat_rate_resolver()
+    )
+
+
+def _counters(result: SyncResult) -> dict[str, int]:
+    kinds = [action.kind for action in result.actions]
+    return {
+        "seen": len(kinds),
+        "updated": result.applied,
+        "unchanged": kinds.count(engine.UNCHANGED),
+        "skipped": kinds.count(engine.SKIP),
+        "errors": len(result.errors),
+    }
 
 
 def _fail(
