@@ -20,7 +20,9 @@ LOAD_MODES = (REPLACE, ADD)
 DEFAULT_LOAD_MODE = REPLACE
 
 MAX_ROWS = 500_000
-MAX_BYTES = 50 * 1024 * 1024
+# Under the 26 MiB request body cap of the proxy (deploy/caddy/Caddyfile, SEC.2), which leaves
+# room for the multipart form around the file. Spec 17 §17.3.3 matches (owner decision).
+MAX_BYTES = 25 * 1024 * 1024
 
 SKU = "sku"
 MODE = "mode"
@@ -93,13 +95,14 @@ def header_for(level_codes: Sequence[str]) -> list[str]:
 
 def file_size_error(size: int) -> str | None:
     if size > MAX_BYTES:
-        return f"The file is over {MAX_BYTES // (1024 * 1024)} MB."
+        return f"The file is over {MAX_BYTES // (1024 * 1024)} MiB."
     return None
 
 
 def header_errors(cells: Sequence[str], level_codes: Sequence[str]) -> list[str]:
     """The reasons a header cannot be used; empty when it can. The column order is free."""
     names = [cell.strip().lstrip("﻿").casefold() for cell in cells]
+    level_codes = [code.casefold() for code in level_codes]  # the header cells are folded too
     errors: list[str] = []
     allowed = {*FIXED_COLUMNS, *level_codes}
     for name in dict.fromkeys(names):
@@ -187,6 +190,7 @@ def parse_csv(
     lines are skipped and not counted.
     """
     result = ParsedCsv()
+    level_codes = [code.casefold() for code in level_codes]
     reader = csv.reader(io.StringIO(text), delimiter=DELIMITER)
     try:
         header = next(reader)

@@ -1440,6 +1440,10 @@ msgstr "Aggiungi al calendario"
 msgid "Add to cart"
 msgstr "Aggiungi al carrello"
 
+#: apps/manager/fitment_shop_forms.py
+msgid "Add to the fitment of the products in the file"
+msgstr "Aggiungi alla compatibilità dei prodotti del file"
+
 #: apps/manager/templates/manager/shop/event_translate.html
 #: apps/manager/templates/manager/shop/events.html
 msgid "Add translation"
@@ -1807,6 +1811,12 @@ msgstr[1] "E altri %(counter)s."
 msgid "And %(more)s more."
 msgstr "E altri %(more)s."
 
+#: apps/manager/templates/manager/shop/fitment_import_more.html
+msgid "And %(n)s more line."
+msgid_plural "And %(n)s more lines."
+msgstr[0] "Ancora %(n)s riga."
+msgstr[1] "Ancora %(n)s righe."
+
 #: apps/manager/templates/manager/platform/notice_detail.html
 msgid "Anonymous"
 msgstr "Anonimo"
@@ -1890,6 +1900,10 @@ msgstr "Si candidi ora"
 #: apps/manager/templates/manager/amendment.html
 msgid "Apply the change"
 msgstr "Applica la modifica"
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Apply the file"
+msgstr "Applica il file"
 
 #: apps/vendors/templates/vendors/apply/form.html
 msgid "Apply to sell with us"
@@ -2162,6 +2176,7 @@ msgid "Back to the prepared carts"
 msgstr "Torna ai carrelli preparati"
 
 #: apps/manager/templates/manager/platform/product.html
+#: apps/manager/templates/manager/shop/fitment_import.html
 #: apps/manager/templates/manager/shop/fitment_product.html
 #: apps/manager/templates/manager/shop/fitment_proposals.html
 #: apps/manager/templates/manager/shop/fitment_report.html
@@ -2699,6 +2714,10 @@ msgid ""
 msgstr ""
 "Controlla il carrello, poi vai alla cassa: nulla è ordinato o pagato finché non effettui l'ordine "
 "e paghi."
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Check the file"
+msgstr "Controlla il file"
 
 #: apps/catalog/templates/catalog/includes/product_card.html
 #: themes/base/templates/components/badge.html
@@ -3504,6 +3523,10 @@ msgstr "Accrediti"
 #: apps/manager/country_names.py
 msgid "Croatia"
 msgstr "Croazia"
+
+#: apps/manager/fitment_shop_forms.py
+msgid "CSV file"
+msgstr "File CSV"
 
 #: apps/manager/templates/manager/shop/shop_slug.html
 msgid "Current address"
@@ -5498,6 +5521,10 @@ msgstr ""
 msgid "How to challenge this decision"
 msgstr "Come contestare questa decisione"
 
+#: apps/manager/fitment_shop_forms.py
+msgid "How to load it"
+msgstr "Come caricarlo"
+
 #: apps/catalog/templates/catalog/includes/product_returns.html
 msgid "How to return"
 msgstr "Come restituire"
@@ -5699,6 +5726,11 @@ msgstr "Immagini senza tutte le varianti"
 #: apps/catalog/taxonomy.py
 msgid "import batch"
 msgstr "lotto di importazione"
+
+#: apps/manager/fitment_shop_views.py apps/manager/site_map.py
+#: apps/manager/templates/manager/shop/fitment_list.html
+msgid "Import fitment from a file"
+msgstr "Importa la compatibilità da un file"
 
 #: apps/manager/templates/manager/platform/swiss_counter.html
 msgid "Import VAT"
@@ -7321,6 +7353,10 @@ msgstr "Non è stato ancora modificato nulla. Controlli le modifiche qui sotto, 
 #: apps/manager/templates/manager/platform/trust_rule_preview.html
 msgid "Nothing has changed yet. Check the effect below, then confirm."
 msgstr "Non è ancora cambiato nulla. Controlli l'effetto qui sotto, poi confermi."
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Nothing in the file can be applied."
+msgstr "Nessuna riga del file può essere applicata."
 
 #: apps/orders/templates/orders/draft_link.html
 msgid ""
@@ -9165,6 +9201,10 @@ msgstr "Prodotti e categorie"
 msgid "Products still undeclared"
 msgstr "Prodotti ancora non dichiarati"
 
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Products that would be skipped"
+msgstr "Prodotti che verrebbero saltati"
+
 #: apps/orders/templates/orders/_legal_recap.html themes/ride/templates/orders/_legal_recap.html
 msgid "professional seller"
 msgstr "venditore professionale"
@@ -9710,6 +9750,10 @@ msgstr "Si ripete ogni anno"
 msgid "Repetition"
 msgstr "Ripetizione"
 
+#: apps/manager/fitment_shop_forms.py
+msgid "Replace the fitment of the products in the file"
+msgstr "Sostituisci la compatibilità dei prodotti del file"
+
 #: apps/vendors/models.py
 msgid "Replaced by a newer proposal"
 msgstr "Sostituita da una proposta più recente"
@@ -9721,6 +9765,10 @@ msgstr "Segnala contenuti illegali"
 #: apps/seo/site_links.py
 msgid "Report illegal content (DSA)"
 msgstr "Segnala contenuti illegali (DSA)"
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Report of the file"
+msgstr "Rapporto sul file"
 
 #: apps/compliance/templates/compliance/notice_received.html
 msgid "Report received"
@@ -9817,6 +9865,7 @@ msgstr "Limita e invia la motivazione"
 msgid "Restriction"
 msgstr "Restrizione"
 
+#: apps/manager/templates/manager/shop/fitment_import.html
 #: apps/orders/templates/orders/staff/simulator.html
 #: apps/themes/templates/themes/admin/palette_builder.html
 msgid "Result"
@@ -9997,6 +10046,30 @@ msgstr "Riga"
 #: apps/manager/templates/manager/platform/ingest_source_new.html
 msgid "Row %(n)s:"
 msgstr "Riga %(n)s:"
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Rows applied: %(n)s."
+msgstr "Righe applicate: %(n)s."
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Rows not applied"
+msgstr "Righe non applicate"
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Rows ready: %(ready)s. Products that applying would change: %(n)s."
+msgstr "Righe pronte: %(ready)s. Prodotti che l'applicazione cambierebbe: %(n)s."
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Rows still being applied: %(n)s. Reload the page to see the progress."
+msgstr "Righe ancora in applicazione: %(n)s. Ricarichi la pagina per vedere l'avanzamento."
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Rows that need review"
+msgstr "Righe da rivedere"
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Rows the file refused"
+msgstr "Righe rifiutate dal file"
 
 #: apps/manager/templates/manager/shop/fitment_report.html
 msgid "Rows waiting on an item that is not approved"
@@ -12441,6 +12514,18 @@ msgstr "I campi che questa modifica imposta, come flag veri."
 msgid "The file has no columns."
 msgstr "Il file non ha colonne."
 
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid ""
+"The file is a CSV with the separator \";\" and the columns: %(columns)s. Nothing is written to "
+"your products until you apply the report."
+msgstr ""
+"Il file è un CSV con il separatore \";\" e le colonne: %(columns)s. Ai suoi prodotti non viene "
+"scritto nulla finché non applica il rapporto."
+
+#: apps/manager/fitment_shop_views.py
+msgid "The file is being applied. This can take a few minutes."
+msgstr "Il file è in fase di applicazione. Può richiedere alcuni minuti."
+
 #: apps/manager/ingest_views.py
 msgid "The file is larger than the allowed size."
 msgstr "Il file supera la dimensione consentita."
@@ -12482,6 +12567,10 @@ msgstr ""
 #: apps/manager/fitment_shop_views.py
 msgid "The fitment is added to the selected products."
 msgstr "La compatibilità è aggiunta ai prodotti selezionati."
+
+#: apps/manager/fitment_shop_views.py
+msgid "The fitment of %(applied)d products is saved; %(skipped)d were skipped."
+msgstr "La compatibilità di %(applied)d prodotti è salvata; %(skipped)d sono stati saltati."
 
 #: apps/manager/fitment_shop_views.py
 msgid "The fitment of this product is saved."
@@ -12835,6 +12924,10 @@ msgstr ""
 msgid ""
 "The languages the support team answers in, as codes such as 'en' or 'it', separated by commas."
 msgstr "Le lingue in cui risponde l'assistenza, come codici tipo 'en' o 'it', separati da virgole."
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "The largest file accepted is %(mb)s MiB."
+msgstr "Il file più grande accettato è di %(mb)s MiB."
 
 #: apps/manager/templates/manager/platform/orders.html
 msgid ""
@@ -15434,6 +15527,10 @@ msgstr ""
 msgid "This field cannot be set."
 msgstr "Questo campo non può essere impostato."
 
+#: apps/manager/fitment_shop_views.py
+msgid "This file is already applied, or being applied."
+msgstr "Questo file è già stato applicato o è in fase di applicazione."
+
 #: apps/events/templates/email/events/event_hidden/body.html
 #: apps/events/templates/email/events/event_hidden/body.txt
 msgid "This follows a notice (reference %(dsa_notice_ref)s)."
@@ -16592,6 +16689,10 @@ msgstr "aggiornati"
 #: apps/manager/media.py apps/manager/templates/manager/shop/event_images.html
 msgid "Upload"
 msgstr "Carica"
+
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "Upload a file"
+msgstr "Carichi un file"
 
 #: apps/catalog/taxonomy_admin.py
 msgid ""

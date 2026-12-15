@@ -200,3 +200,11 @@ def test_tab_and_carriage_return_leading_cells_are_neutralised(lead: str) -> Non
     cells = next(iter(list(csv.reader(io.StringIO(text), delimiter=";"))[1:]))
     assert cells[0] == "'" + f"{lead}x"
     assert cells[2] == "'" + f"{lead}Make"
+
+
+def test_level_codes_are_casefolded_like_the_header_cells() -> None:
+    codes = ["Make", "MODEL", "Variant"]
+    assert csv_engine.header_errors(HEADER.split(";"), codes) == []
+    result = csv_engine.parse_csv(HEADER + "\nA;specific;M;N;;;;\n", codes)
+    assert result.errors == []
+    assert result.rows[0].names == ("M", "N")

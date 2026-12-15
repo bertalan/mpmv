@@ -529,6 +529,7 @@ class FitmentNodeProposal(BaseModel):
 class StagedStatus(models.TextChoices):
     READY = "ready", _("Ready to apply")
     UNMATCHED = "unmatched", _("Needs review")
+    APPLYING = "applying", _("Being applied")
     APPLIED = "applied", _("Applied")
     REFUSED = "refused", _("Refused")
 
