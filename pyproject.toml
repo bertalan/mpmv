@@ -54,7 +54,7 @@ dev = [
   # only on the same Hypothesis version, and Hypothesis releases several times a week. A bump
   # comes as its own Dependabot PR, so a new failing example points at the bump, not at a change
   # in our code (docs/dev/dependency-updates.md).
-  "hypothesis==6.170.27",
+  "hypothesis==6.176.1",
   "pytest-xdist>=3.6",
   # ORD.9 3/3: text extraction from the confirmation PDF in tests only (ADR-0010).
   "pypdf>=6",
