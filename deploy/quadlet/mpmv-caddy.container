@@ -12,7 +12,7 @@ After=network-online.target mpmv-app.service mpmv-caddy.socket
 
 [Container]
 ContainerName=mpmv-caddy
-Image=docker.io/library/caddy:2.11.9@sha256:0c2243efcf437ab7f7a978f1027fcf0d4f9be8a75df27b1b3fbc5dbe0ffa8cf0
+Image=docker.io/library/caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
 Network=mpmv.network
 # MPMV_SITE_ADDRESS (the public host name) comes from the env file; see deploy/README.md.
 EnvironmentFile=%h/.config/mpmv/caddy.env
