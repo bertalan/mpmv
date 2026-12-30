@@ -861,6 +861,10 @@ msgstr ""
 "Una pregunta que haría un vendedor nuevo, por ejemplo «¿Cuánto cuesta?». Obligatorio: sin ella no "
 "se puede guardar la pregunta."
 
+#: apps/orders/quotes.py
+msgid "A quote link must stay valid for 1 to %(max)d hours."
+msgstr "El enlace del presupuesto debe seguir siendo válido de 1 a %(max)d horas."
+
 #: apps/vendors/services.py
 msgid "A range that has already ended cannot be saved."
 msgstr "No se puede guardar un periodo que ya ha terminado."
@@ -1701,6 +1705,10 @@ msgstr "Una modificación no puede eliminar todas las líneas: cancele el paquet
 #: apps/orders/amendment_engine.py
 msgid "An amendment needs at least one change."
 msgstr "Una modificación necesita al menos un cambio."
+
+#: apps/orders/quotes.py
+msgid "An amount is out of range."
+msgstr "Un importe está fuera de rango."
 
 #: apps/compliance/models.py
 msgid ""
@@ -18454,10 +18462,6 @@ msgstr "No puede modificar este evento."
 #: apps/orders/quotes.py
 msgid "You cannot quote for this vendor."
 msgstr "No puede presupuestar para este vendedor."
-
-#: apps/orders/quotes.py
-msgid "You cannot send this quote."
-msgstr "No puede enviar este presupuesto."
 
 #: themes/base/templates/403.html
 msgid "You do not have permission to open this page."

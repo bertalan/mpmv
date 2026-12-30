@@ -26,7 +26,7 @@ from apps.orders.tests.factories import (
     VendorOrderFactory,
     unchecked,
 )
-from apps.shipping.engine import QuoteState
+from apps.shipping.engine import QuoteState, link_is_valid
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
 
@@ -92,7 +92,7 @@ def test_both_vendors_make_it_ready_and_it_is_then_sent() -> None:
     case.quote(0)
     assert case.quote(1, "4.00", "5.00").state is QuoteState.READY
     assert case.state() == "quote_ready"
-    result = quotes.send_quote(case.order, case.users[0], ctx=CTX, now=NOW)
+    result = quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW)
     assert result.link is not None
     assert result.link.revision == 1
     assert result.link.expires_at == NOW + dt.timedelta(hours=168)
@@ -103,7 +103,7 @@ def test_send_is_refused_until_every_vendor_has_quoted() -> None:
     case = Case()
     case.quote(0)
     with pytest.raises(quotes.QuoteRefused):
-        quotes.send_quote(case.order, case.users[0], ctx=CTX, now=NOW)
+        quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW)
     assert QuoteLink.objects.count() == 0
 
 
@@ -156,7 +156,7 @@ def test_send_is_refused_in_a_state_that_is_not_ready() -> None:
         case.quote(i)
     QuoteRequest.objects.filter(pk=case.request.pk).update(state="paid")
     with pytest.raises(quotes.QuoteRefused):
-        quotes.send_quote(case.order, case.users[0], ctx=CTX, now=NOW)
+        quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW)
 
 
 def test_a_discount_above_the_goods_total_is_refused() -> None:
@@ -201,7 +201,7 @@ def test_every_step_is_audited() -> None:
     case.quote(0)
     case.quote(1)
     assert AuditLog.objects.filter(action=quotes.ACTION_QUOTED).count() == 4
-    quotes.send_quote(case.order, case.users[0], ctx=CTX, now=NOW)
+    quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW)
     sent = AuditLog.objects.filter(action=quotes.ACTION_SENT)
     assert {a.target_model for a in sent} == {"orders.quotelink"}
 
@@ -210,7 +210,7 @@ def test_only_the_hash_of_the_token_is_stored() -> None:
     case = Case()
     for i in (0, 1):
         case.quote(i)
-    result = quotes.send_quote(case.order, case.users[0], ctx=CTX, now=NOW)
+    result = quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW)
     link = QuoteLink.objects.get()
     assert result.token
     assert result.token != link.token_hash
@@ -223,7 +223,7 @@ def test_an_edit_after_sending_is_a_revision_and_a_new_send_revokes_the_old_link
     case = Case()
     for i in (0, 1):
         case.quote(i)
-    first = quotes.send_quote(case.order, case.users[0], ctx=CTX, now=NOW)
+    first = quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW)
     assert case.quote(0, "12.00").state is QuoteState.REVISION
     assert ShippingQuote.objects.filter(vendor_order__vendor=case.vendors[0]).count() == 2
     assert case.state() == "quote_revision"
@@ -237,8 +237,8 @@ def test_an_edit_after_sending_is_a_revision_and_a_new_send_revokes_the_old_link
         action=quotes.ACTION_SENT, target_model="orders.quoterequest"
     ).exists()
     old = QuoteLink.objects.get(pk=first.link.pk)  # type: ignore[union-attr]
-    assert old.used_at is not None
-    assert QuoteLink.objects.get(pk=second.link.pk).used_at is None
+    assert old.revoked_at is not None
+    assert QuoteLink.objects.get(pk=second.link.pk).revoked_at is None
 
 
 def test_a_stranger_cannot_send() -> None:
@@ -257,3 +257,97 @@ def test_a_zero_expiry_is_refused() -> None:
         case.quote(i)
     with pytest.raises(quotes.QuoteRefused):
         quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW, expires_in_h=0)
+
+
+def test_a_second_edit_stays_in_revision_and_the_old_link_stays_dead() -> None:
+    case = Case()
+    for i in (0, 1):
+        case.quote(i)
+    first = quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW)
+    assert first.link is not None
+    case.quote(0, "12.00")
+    case.quote(1, "6.00")
+    assert case.state() == "quote_revision"
+    old = QuoteLink.objects.get(pk=first.link.pk)
+    assert old.revoked_at is not None
+    assert old.used_at is None
+    case.request.refresh_from_db()
+    assert not link_is_valid(
+        QuoteState(case.request.state),
+        link_revision=old.revision,
+        current_revision=case.request.revision,
+        expires_at=old.expires_at,
+        used=old.used_at is not None or old.revoked_at is not None,
+        now=NOW,
+    )
+    second = quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW)
+    assert second.link is not None
+    assert second.link.revision == 2
+
+
+def test_the_first_edit_after_sending_revokes_the_link_at_once_and_audits_it() -> None:
+    case = Case()
+    for i in (0, 1):
+        case.quote(i)
+    quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW)
+    dry = case.quote(0, "12.00", dry_run=True)
+    assert "orders.quotelink" in {c.model for c in dry.changeset.changes}
+    assert QuoteLink.objects.get().revoked_at is None
+    case.quote(0, "12.00")
+    assert QuoteLink.objects.get().revoked_at is not None
+    assert AuditLog.objects.filter(
+        action=quotes.ACTION_QUOTED, target_model="orders.quotelink"
+    ).exists()
+
+
+def test_a_resend_revokes_the_old_link_in_the_changeset() -> None:
+    case = Case()
+    for i in (0, 1):
+        case.quote(i)
+    quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW)
+    dry = quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW, dry_run=True)
+    assert [c.op for c in dry.changeset.changes if c.model == "orders.quotelink"] == [
+        "update",
+        "create",
+    ]
+
+
+def test_a_vendor_cannot_send_and_gets_no_token() -> None:
+    case = Case()
+    for i in (0, 1):
+        case.quote(i)
+    with pytest.raises(PermissionDenied):
+        quotes.send_quote(case.order, case.users[0], ctx=CTX, now=NOW)
+    assert QuoteLink.objects.count() == 0
+
+
+def test_a_stranger_learns_nothing_from_the_refusal() -> None:
+    case = Case()  # still requested: a staff send would be refused as not ready
+    with pytest.raises(PermissionDenied):
+        quotes.send_quote(case.order, UserFactory.create(), ctx=CTX, now=NOW)
+
+
+@pytest.mark.parametrize("amount", ["10000000000", "1e11", "1e30", "NaN", "Infinity"])
+def test_out_of_range_amounts_are_refused(amount: str) -> None:
+    case = Case()
+    with pytest.raises(quotes.QuoteRefused):
+        case.quote(0, amount)
+    with pytest.raises(quotes.QuoteRefused):
+        case.quote(0, "5", amount)
+    assert ShippingQuote.objects.count() == 0
+
+
+@pytest.mark.parametrize("hours", [0, -1, quotes.QUOTE_MAX_EXPIRY_HOURS + 1, 10**8])
+def test_an_out_of_range_expiry_is_refused(hours: int) -> None:
+    case = Case()
+    for i in (0, 1):
+        case.quote(i)
+    with pytest.raises(quotes.QuoteRefused):
+        quotes.send_quote(case.order, case.staff, ctx=CTX, now=NOW, expires_in_h=hours)
+
+
+def test_the_request_is_audited_under_its_own_key() -> None:
+    case = Case()
+    case.quote(0)
+    row = AuditLog.objects.get(action=quotes.ACTION_QUOTED, target_model="orders.quoterequest")
+    assert row.target_key == str(case.request.public_id)

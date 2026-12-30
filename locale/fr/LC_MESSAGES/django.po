@@ -872,6 +872,10 @@ msgstr ""
 "Une question que poserait un nouveau vendeur, par exemple 'Combien ça coûte ?'. Obligatoire : la "
 "question ne peut pas être enregistrée sans elle."
 
+#: apps/orders/quotes.py
+msgid "A quote link must stay valid for 1 to %(max)d hours."
+msgstr "Le lien du devis doit rester valable de 1 à %(max)d heures."
+
 #: apps/vendors/services.py
 msgid "A range that has already ended cannot be saved."
 msgstr "Une période déjà terminée ne peut pas être enregistrée."
@@ -1712,6 +1716,10 @@ msgstr "Une modification ne peut pas supprimer toutes les lignes : annulez plut�
 #: apps/orders/amendment_engine.py
 msgid "An amendment needs at least one change."
 msgstr "Une modification nécessite au moins un changement."
+
+#: apps/orders/quotes.py
+msgid "An amount is out of range."
+msgstr "Un montant est hors limites."
 
 #: apps/compliance/models.py
 msgid ""
@@ -18617,10 +18625,6 @@ msgstr "Vous ne pouvez pas modifier cet événement."
 #: apps/orders/quotes.py
 msgid "You cannot quote for this vendor."
 msgstr "Vous ne pouvez pas établir de devis pour ce vendeur."
-
-#: apps/orders/quotes.py
-msgid "You cannot send this quote."
-msgstr "Vous ne pouvez pas envoyer ce devis."
 
 #: themes/base/templates/403.html
 msgid "You do not have permission to open this page."

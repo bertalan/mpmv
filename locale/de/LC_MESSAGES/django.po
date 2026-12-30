@@ -874,6 +874,10 @@ msgstr ""
 "Eine Frage, die ein neuer Verkäufer stellen würde, zum Beispiel 'Was kostet es?'. Pflichtfeld: "
 "Ohne sie kann die Frage nicht gespeichert werden."
 
+#: apps/orders/quotes.py
+msgid "A quote link must stay valid for 1 to %(max)d hours."
+msgstr "Der Angebotslink muss 1 bis %(max)d Stunden gültig bleiben."
+
 #: apps/vendors/services.py
 msgid "A range that has already ended cannot be saved."
 msgstr "Ein bereits beendeter Zeitraum kann nicht gespeichert werden."
@@ -1724,6 +1728,10 @@ msgstr "Eine Änderung kann nicht alle Positionen entfernen: Stornieren Sie stat
 #: apps/orders/amendment_engine.py
 msgid "An amendment needs at least one change."
 msgstr "Eine Änderung braucht mindestens eine Anpassung."
+
+#: apps/orders/quotes.py
+msgid "An amount is out of range."
+msgstr "Ein Betrag liegt außerhalb des zulässigen Bereichs."
 
 #: apps/compliance/models.py
 msgid ""
@@ -18671,10 +18679,6 @@ msgstr "Sie können diese Veranstaltung nicht ändern."
 #: apps/orders/quotes.py
 msgid "You cannot quote for this vendor."
 msgstr "Sie können für diesen Verkäufer kein Angebot abgeben."
-
-#: apps/orders/quotes.py
-msgid "You cannot send this quote."
-msgstr "Sie können dieses Angebot nicht versenden."
 
 #: themes/base/templates/403.html
 msgid "You do not have permission to open this page."
