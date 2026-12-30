@@ -9278,7 +9278,7 @@ msgstr "SKU du produit"
 #: apps/cms/templates/cms/term_landing_page.html apps/manager/event_block_forms.py
 #: apps/manager/event_forms.py apps/manager/product_views.py apps/manager/sections.py
 #: apps/manager/site_map.py apps/manager/templates/manager/_unpriced_notice.html
-#: apps/manager/templates/manager/shop/dashboard.html apps/seo/feed.py
+#: apps/manager/templates/manager/shop/dashboard.html apps/seo/feed.py apps/seo/meta_catalog.py
 #: themes/ride/templates/catalog/listing.html themes/ride/templates/catalog/search.html
 #: themes/ride/templates/cms/term_landing_page.html
 msgid "Products"
