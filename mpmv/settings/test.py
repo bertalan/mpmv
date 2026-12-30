@@ -40,6 +40,8 @@ COMPLIANCE_COUNTRY_LANGUAGES_CACHE_SECONDS = 0  # the same reason: tests roll ba
 # VIES (TAX.5): the suite never leaves the machine. A check without a fake fails the test, and the
 # URL is the local discard port in case a test builds the real HTTP client from these settings.
 VIES_CLIENT = "apps.tax.tests.fakes.RefusingViesClient"
+# SEO.24: no test reaches the Merchant API; the fake records the calls.
+MERCHANT_CLIENT_FACTORY = "apps.seo.tests.merchant_fake.current"
 VIES_API_URL = "http://127.0.0.1:9/"
 # CORE.28: the suite never reaches the breach API; tests use the fake (accounts tests fakes).
 BREACH_CHECKER = "apps.accounts.tests.fakes.FakeBreachChecker"

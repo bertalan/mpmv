@@ -65,8 +65,8 @@ class _InTree:
 
 
 def _home_without_index() -> HomePage:
-    home: HomePage
-    for home in HomePage.objects.order_by("path"):
+    for candidate in HomePage.objects.order_by("path"):
+        home: HomePage = candidate
         if not EventIndexPage.objects.child_of(home).exists():
             return home
     created: HomePage = HomePageFactory.create()
