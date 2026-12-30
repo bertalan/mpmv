@@ -883,6 +883,10 @@ msgstr ""
 "Una domanda che farebbe un nuovo venditore, per esempio 'Quanto costa?'. Obbligatoria: senza non "
 "si può salvare la domanda."
 
+#: apps/orders/quotes.py
+msgid "A quote link must stay valid for 1 to %(max)d hours."
+msgstr "Il link del preventivo deve restare valido da 1 a %(max)d ore."
+
 #: apps/vendors/services.py
 msgid "A range that has already ended cannot be saved."
 msgstr "Un intervallo già concluso non può essere salvato."
@@ -1741,6 +1745,10 @@ msgstr "Una modifica non può togliere tutte le righe: annulla invece il pacco."
 #: apps/orders/amendment_engine.py
 msgid "An amendment needs at least one change."
 msgstr "Una modifica richiede almeno un cambio."
+
+#: apps/orders/quotes.py
+msgid "An amount is out of range."
+msgstr "Un importo è fuori intervallo."
 
 #: apps/compliance/models.py
 msgid ""
@@ -4546,6 +4554,10 @@ msgstr ""
 #: apps/events/templates/events/admin/policies.html
 msgid "Every vendor follows the default threshold."
 msgstr "Tutti i venditori seguono la soglia predefinita."
+
+#: apps/orders/quotes.py
+msgid "Every vendor must quote before the quote is sent."
+msgstr "Tutti i venditori devono fare il preventivo prima dell'invio."
 
 #: apps/manager/event_forms.py
 msgid "Every week, on these days"
@@ -15992,6 +16004,10 @@ msgstr ""
 "Questo ordine ha una modifica in corso, iniziata da %(who)s (ultima modifica %(since)s). Solo "
 "quella parte può cambiarla, applicarla o scartarla."
 
+#: apps/orders/quotes.py
+msgid "This order has no quote request."
+msgstr "Questo ordine non ha una richiesta di preventivo."
+
 #: apps/orders/templates/orders/_payment_status.html
 msgid "This order is no longer open for payment."
 msgstr "Questo ordine non è più aperto al pagamento."
@@ -16003,6 +16019,10 @@ msgstr "Questo ordine non è ancora pagato, quindi qui non si può modificare."
 #: apps/orders/amendments.py
 msgid "This order is not paid yet: change it through the checkout or the quote instead."
 msgstr "Questo ordine non è ancora pagato: modificalo dal checkout o dal preventivo."
+
+#: apps/orders/quotes.py
+msgid "This order is not waiting for a quote."
+msgstr "Questo ordine non è in attesa di un preventivo."
 
 #: apps/orders/staff_drafts.py
 msgid "This order's customer data is no longer kept."
@@ -16125,6 +16145,18 @@ msgstr ""
 "Se il tuo indirizzo è corretto così, spunta la casella qui sotto e il venditore ti farà un "
 "preventivo per la spedizione."
 
+#: apps/orders/quotes.py
+msgid "This quote can no longer be changed."
+msgstr "Questo preventivo non può più essere modificato."
+
+#: apps/orders/quotes.py
+msgid "This quote is not ready to send."
+msgstr "Questo preventivo non è pronto per l'invio."
+
+#: apps/orders/quotes.py
+msgid "This quote request has expired."
+msgstr "Questa richiesta di preventivo è scaduta."
+
 #: apps/manager/regime_views.py
 msgid "This request was already reviewed: it cannot be withdrawn."
 msgstr "Questa richiesta è già stata verificata: non può essere ritirata."
@@ -16183,6 +16215,10 @@ msgstr "Questo venditore ha già una fonte con questo nome."
 #: apps/orders/ui/present.py
 msgid "This vendor does not ship to your address."
 msgstr "Questo venditore non spedisce al tuo indirizzo."
+
+#: apps/orders/quotes.py
+msgid "This vendor has no package in this order."
+msgstr "Questo venditore non ha un pacco in questo ordine."
 
 #: apps/manager/templates/manager/shop/vendor_closed.html
 msgid "This vendor is closed, so its shop pages are no longer available."
@@ -18684,6 +18720,10 @@ msgstr "Non può aggiungere immagini per questo negozio."
 #: apps/manager/event_block_views.py
 msgid "You cannot change this event."
 msgstr "Non può modificare questo evento."
+
+#: apps/orders/quotes.py
+msgid "You cannot quote for this vendor."
+msgstr "Non può fare preventivi per questo venditore."
 
 #: themes/base/templates/403.html
 msgid "You do not have permission to open this page."

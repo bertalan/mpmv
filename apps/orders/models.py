@@ -1095,6 +1095,8 @@ class QuoteLink(BaseModel):
     revision = models.PositiveIntegerField()
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
+    # Set when a later edit or send made the link useless; `used_at` is only the customer's use.
+    revoked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

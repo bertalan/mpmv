@@ -890,6 +890,10 @@ msgstr ""
 "Eine Frage, die ein neuer Verkäufer stellen würde, zum Beispiel 'Was kostet es?'. Pflichtfeld: "
 "Ohne sie kann die Frage nicht gespeichert werden."
 
+#: apps/orders/quotes.py
+msgid "A quote link must stay valid for 1 to %(max)d hours."
+msgstr "Der Angebotslink muss 1 bis %(max)d Stunden gültig bleiben."
+
 #: apps/vendors/services.py
 msgid "A range that has already ended cannot be saved."
 msgstr "Ein bereits beendeter Zeitraum kann nicht gespeichert werden."
@@ -1760,6 +1764,10 @@ msgstr "Eine Änderung kann nicht alle Positionen entfernen: Stornieren Sie stat
 #: apps/orders/amendment_engine.py
 msgid "An amendment needs at least one change."
 msgstr "Eine Änderung braucht mindestens eine Anpassung."
+
+#: apps/orders/quotes.py
+msgid "An amount is out of range."
+msgstr "Ein Betrag liegt außerhalb des zulässigen Bereichs."
 
 #: apps/compliance/models.py
 msgid ""
@@ -4595,6 +4603,10 @@ msgstr ""
 #: apps/events/templates/events/admin/policies.html
 msgid "Every vendor follows the default threshold."
 msgstr "Alle Verkäufer folgen dem Standardschwellenwert."
+
+#: apps/orders/quotes.py
+msgid "Every vendor must quote before the quote is sent."
+msgstr "Alle Verkäufer müssen ein Angebot abgeben, bevor es versendet wird."
 
 #: apps/manager/event_forms.py
 msgid "Every week, on these days"
@@ -16161,6 +16173,10 @@ msgstr ""
 "Für diese Bestellung läuft eine Änderung, begonnen von %(who)s (zuletzt bearbeitet %(since)s). Nur"
 " diese Seite darf sie ändern, anwenden oder verwerfen."
 
+#: apps/orders/quotes.py
+msgid "This order has no quote request."
+msgstr "Diese Bestellung hat keine Angebotsanfrage."
+
 #: apps/orders/templates/orders/_payment_status.html
 msgid "This order is no longer open for payment."
 msgstr "Diese Bestellung steht nicht mehr zur Zahlung offen."
@@ -16174,6 +16190,10 @@ msgid "This order is not paid yet: change it through the checkout or the quote i
 msgstr ""
 "Diese Bestellung ist noch nicht bezahlt: Ändern Sie sie stattdessen über den Checkout oder das "
 "Angebot."
+
+#: apps/orders/quotes.py
+msgid "This order is not waiting for a quote."
+msgstr "Diese Bestellung wartet nicht auf ein Angebot."
 
 #: apps/orders/staff_drafts.py
 msgid "This order's customer data is no longer kept."
@@ -16298,6 +16318,18 @@ msgstr ""
 "Wenn deine Adresse so richtig ist, kreuze das Kästchen unten an und der Verkäufer erstellt ein "
 "Angebot für den Versand."
 
+#: apps/orders/quotes.py
+msgid "This quote can no longer be changed."
+msgstr "Dieses Angebot kann nicht mehr geändert werden."
+
+#: apps/orders/quotes.py
+msgid "This quote is not ready to send."
+msgstr "Dieses Angebot ist nicht versandbereit."
+
+#: apps/orders/quotes.py
+msgid "This quote request has expired."
+msgstr "Diese Angebotsanfrage ist abgelaufen."
+
 #: apps/manager/regime_views.py
 msgid "This request was already reviewed: it cannot be withdrawn."
 msgstr "Diese Anfrage wurde bereits geprüft: Sie kann nicht zurückgezogen werden."
@@ -16356,6 +16388,10 @@ msgstr "Dieser Verkäufer hat bereits eine Quelle mit diesem Namen."
 #: apps/orders/ui/present.py
 msgid "This vendor does not ship to your address."
 msgstr "Dieser Verkäufer versendet nicht an deine Adresse."
+
+#: apps/orders/quotes.py
+msgid "This vendor has no package in this order."
+msgstr "Dieser Verkäufer hat kein Paket in dieser Bestellung."
 
 #: apps/manager/templates/manager/shop/vendor_closed.html
 msgid "This vendor is closed, so its shop pages are no longer available."
@@ -18914,6 +18950,10 @@ msgstr "Sie können für diesen Shop keine Bilder hinzufügen."
 #: apps/manager/event_block_views.py
 msgid "You cannot change this event."
 msgstr "Sie können diese Veranstaltung nicht ändern."
+
+#: apps/orders/quotes.py
+msgid "You cannot quote for this vendor."
+msgstr "Sie können für diesen Verkäufer kein Angebot abgeben."
 
 #: themes/base/templates/403.html
 msgid "You do not have permission to open this page."

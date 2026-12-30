@@ -1547,10 +1547,12 @@ def state_after_quote(state: QuoteState, *, quoted: int, vendors: int) -> QuoteS
     quoted. An unquoted request is never payable: only `ready` leads to payment."""
     if state is QuoteState.READY:
         target = QuoteState.REVISION
-    elif state in (QuoteState.REQUESTED, QuoteState.PARTIAL, QuoteState.REVISION):
-        # a revision stays a revision until every vendor has quoted; otherwise it is partial
-        waiting = state if state is QuoteState.REVISION else QuoteState.PARTIAL
-        target = QuoteState.READY if quoted >= vendors else waiting
+    elif state is QuoteState.REVISION:
+        # every package already has a quote: only sending leads back to ready (new token,
+        # revision +1), so an edit in a revision never makes the old link valid again
+        target = QuoteState.REVISION
+    elif state in (QuoteState.REQUESTED, QuoteState.PARTIAL):
+        target = QuoteState.READY if quoted >= vendors else QuoteState.PARTIAL
     else:
         raise IllegalQuoteTransition(f"a quote cannot be entered in state {state.value!r}")
     if target is not state:
