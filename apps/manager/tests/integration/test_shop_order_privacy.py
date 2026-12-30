@@ -34,6 +34,8 @@ pytestmark = pytest.mark.django_db
 CTX = AuditContext(actor_label="system:test", source=AuditLog.Source.SYSTEM)
 
 # Obviously fake personal data; every value is long enough for a masked form to differ.
+# The postcode mixes letters and a space on purpose: a digits-only one (for example 00199) is a
+# substring of order numbers such as 2999-000199 and made the page assertions flaky.
 NAME = "Jane Example"
 EMAIL = "jane.example@example.com"
 VAT = "IT12345678901"
@@ -41,7 +43,7 @@ TAX_ID = "EXMJNE80A01Z000X"
 ADDRESS = {
     "name": "Jane Example",
     "line1": "42 Sample Road",
-    "postcode": "00199",
+    "postcode": "ZX9 4QF",
     "city": "Fakeville",
     "country": "IT",
     "phone": "+39 333 0001122",
@@ -57,7 +59,7 @@ RAW = [
     TAX_ID,
     "42 Sample Road",
     "Sample Road",
-    "00199",
+    "ZX9 4QF",
     "Fakeville",
     "+39 333 0001122",
     "0001122",
@@ -176,6 +178,9 @@ def test_an_active_order_is_shown_normally(client: Client, owner: User, sub: Ven
     assert response.status_code == 200
     assert NAME in response.text
     assert "42 Sample Road" in response.text
+    # Positive control: the values the masked tests assert absent really render here, verbatim.
+    for shown in ("Fakeville", "ZX9 4QF", "+39 333 0001122"):
+        assert shown in response.text, shown
     assert "data-privacy-masked" not in response.text
     assert EMAIL not in response.text  # the vendor page never showed the e-mail (ORD.6)
 
