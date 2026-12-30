@@ -32,6 +32,7 @@ from apps.fitment import garage_profiles
 from apps.orders import engine, staff_drafts
 from apps.orders import services as order_services
 from apps.orders.models import Order
+from apps.trust.models import ProductReview
 from apps.vendors.models import ContractAcceptance, SelfCertification, VendorMember
 
 from .models import ErasureRequest
@@ -197,6 +198,19 @@ def export_customer_data(user: User, *, ctx: AuditContext) -> dict[str, Any]:
         "emails": emails,
         "devices": devices,
         "garage_profiles": garage_profiles.export_profiles(user),
+        "product_reviews": [  # CMS.6: the account's own reviews (article 15)
+            {
+                "product": str(review.product.public_id) if review.product else None,
+                "rating": review.rating,
+                "body": review.body,
+                "language": review.language,
+                "state": review.state,
+                "created_at": _iso(review.created_at),
+            }
+            for review in ProductReview.objects.filter(reviewer=user)
+            .select_related("product")
+            .order_by("id")
+        ],
         "service_messages": [  # CORE.19: which service messages went to the account
             {
                 "kind": row.kind,
@@ -217,6 +231,7 @@ def export_customer_data(user: User, *, ctx: AuditContext) -> dict[str, Any]:
             "emails",
             "devices",
             "garage_profiles",
+            "product_reviews",
             "service_messages",
             "audit_entries",
         )
@@ -338,6 +353,9 @@ def anonymise_customer(
                         ).changes
                     )
             garage_profiles.erase_profiles(locked, own)  # FIT.5: the account garage goes too
+            # CMS.6 (spec 16 §16.9, Q-T8): a review stays as "Verified customer", no longer linked
+            # to the account; "also delete my reviews" is the opt-in box of TRU.5
+            ProductReview.objects.filter(reviewer=locked).update(reviewer=None)
             # ORD.32 (#757): a staff-draft link sent before the erasure no longer opens
             own.changes.extend(staff_drafts.expire_links_of_customer(locked, now=stamp).changes)
             Cart.objects.filter(user=locked).delete()
