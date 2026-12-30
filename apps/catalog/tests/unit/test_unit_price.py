@@ -25,6 +25,9 @@ def test_a_500_ml_item_at_12_20_costs_24_40_per_litre() -> None:
         ("2.00", "1.5", "l", "100ml", "0.13", "100 ml"),  # 0.1333 rounds down
         ("1.00", "3", "l", "1l", "0.33", "l"),
         ("0.05", "1", "kg", "100g", "0.01", "100 g"),  # 0.005 rounds half up
+        ("0.25", "2", "l", "", "0.13", "l"),  # 0.125 rounds up (half-even gives 0.12)
+        ("1.25", "2", "l", "", "0.63", "l"),  # 0.625 rounds up (half-even gives 0.62)
+        ("12.20", "8", "l", "", "1.53", "l"),  # 1.525 rounds up (half-even gives 1.52)
     ],
 )
 def test_units_convert_and_round_half_up(
@@ -54,6 +57,8 @@ def test_a_litre_base_for_a_weight_falls_back_to_the_kilogram() -> None:
         (D("12.20"), D("-5"), "ml"),
         (D("12.20"), D("500"), ""),
         (D("12.20"), D("500"), "oz"),
+        (D("0"), D("500"), "ml"),  # a free item has no unit price
+        (D("0.01"), D("1000000"), "kg"),  # rounds to 0.00: never shown
     ],
 )
 def test_a_missing_or_invalid_input_shows_no_unit_price(
@@ -94,14 +99,26 @@ def test_the_net_quantity_and_its_unit_go_together(
 
 
 class _Measured:
-    def __init__(self, quantity: Decimal | None, unit: str) -> None:
+    def __init__(
+        self, quantity: Decimal | None, unit: str, override: Decimal | None = None
+    ) -> None:
         self.net_quantity, self.net_quantity_unit = quantity, unit
+        self.price_net_override = override
 
 
-def test_a_variant_uses_its_own_quantity_else_the_products() -> None:
+def test_a_variant_uses_its_own_quantity() -> None:
     product = _Measured(D("500"), "ml")
     assert engine.variant_net_quantity(product, _Measured(D("1"), "l")) == (D("1"), "l")
+    # Its own measure wins whatever its price.
+    own = _Measured(D("2"), "l", D("20.00"))
+    assert engine.variant_net_quantity(product, own) == (D("2"), "l")
+
+
+def test_a_variant_inherits_the_products_quantity_only_without_a_price_override() -> None:
+    product = _Measured(D("500"), "ml")
     assert engine.variant_net_quantity(product, _Measured(None, "")) == (D("500"), "ml")
+    # A surcharged variant without a measure may be another size: no unit price, never a guess.
+    assert engine.variant_net_quantity(product, _Measured(None, "", D("20.00"))) == (None, "")
 
 
 class _Product:

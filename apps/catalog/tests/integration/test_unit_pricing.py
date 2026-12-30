@@ -210,3 +210,91 @@ def test_a_card_shows_the_unit_price_next_to_the_price() -> None:
 @pytest.mark.usefixtures("consumer_prices")
 def test_a_card_without_a_net_quantity_shows_no_unit_price() -> None:
     assert "unit-price" not in card_html(live())
+
+
+@pytest.mark.usefixtures("consumer_prices")
+def test_the_price_path_rounds_half_up() -> None:
+    live(net_quantity=Decimal("8"), net_quantity_unit="l")
+    unit = page().select_one(".product-price .unit-price")
+    assert unit is not None
+    assert digits(unit) == "153"  # 12.20 gross for 8 l is 1.525 per l: half up, not half even
+
+
+@pytest.mark.usefixtures("consumer_prices")
+def test_a_surcharged_variant_without_its_own_measure_shows_no_unit_price() -> None:
+    product = live(kind=Product.Kind.VARIABLE, net_quantity=Decimal("1"), net_quantity_unit="l")
+    plain = VariantFactory.create(product=product, sku="OIL-PLAIN", is_default=True)
+    surcharged = VariantFactory.create(
+        product=product, sku="OIL-BIG", price_net_override=Decimal("20.00")
+    )
+    for variant in (plain, surcharged):
+        VariantTranslationFactory.create(
+            variant=variant, language=primary_language(), label=variant.sku, status=PUBLISHED
+        )
+    items = {
+        item.select_one("input")["value"]: item.select_one(".variant-price .unit-price")
+        for item in page().select(".product-variants li")
+    }
+    assert items["OIL-PLAIN"] is not None
+    assert items["OIL-BIG"] is None
+
+
+@pytest.mark.usefixtures("consumer_prices")
+def test_a_free_product_shows_no_unit_price() -> None:
+    live(
+        net_quantity=Decimal("500"),
+        net_quantity_unit="ml",
+        price_net=None,
+        sales_mode=Product.SalesMode.CATALOG_ONLY,
+    )
+    assert page().select_one(".unit-price") is None
+
+
+@pytest.mark.usefixtures("consumer_prices")
+def test_the_unit_price_follows_the_net_amount_of_a_business_net_view() -> None:
+    live(net_quantity=Decimal("500"), net_quantity_unit="ml")
+    client = Client()
+    session = client.session
+    session["tax_business_net_view"] = True  # the tax app's opt-in key (MQ-12)
+    session.save()
+    response = client.get(product_url(primary_language(), f"oil-{primary_language()}"))
+    html = BeautifulSoup(response.content, "html.parser")
+    assert html.select_one(".product-price data")["value"] == "10.00"
+    unit = html.select_one(".product-price .unit-price")
+    assert unit is not None
+    assert digits(unit) == "2000"  # 10.00 net for 500 ml = 20.00 per l
+
+
+@pytest.mark.usefixtures("consumer_prices")
+def test_the_unit_price_comes_before_the_price_note() -> None:
+    live(net_quantity=Decimal("500"), net_quantity_unit="ml")
+    price = page().select_one(".product-price")
+    classes = [tag.get("class", [""])[0] for tag in price.find_all(["data", "small"])]
+    assert classes.index("unit-price") < classes.index("price-note")
+
+
+@pytest.mark.usefixtures("consumer_prices")
+def test_cards_read_the_category_in_one_query() -> None:
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    vendor = VendorFactory.create(status=Vendor.Status.ACTIVE, sells_online=True)
+
+    def products(count: int) -> list[Product]:
+        for _ in range(count):
+            ProductFactory.create(
+                vendor=vendor,
+                net_quantity=Decimal("500"),
+                net_quantity_unit="ml",
+                category=CategoryFactory.create(unit_price_base="100ml"),
+            )
+        return list(Product.objects.select_related("vendor").order_by("pk"))
+
+    two = products(2)
+    with CaptureQueriesContext(connection) as small:
+        services.product_cards(two, primary_language())
+    five = products(3)
+    assert len(five) == 5
+    with CaptureQueriesContext(connection) as big:
+        services.product_cards(five, primary_language())
+    assert len(big) == len(small)
