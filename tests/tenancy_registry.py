@@ -190,8 +190,8 @@ from apps.tax.tests.factories import (
     VendorTaxProfileFactory,
     VendorTaxProfileTranslationFactory,
 )
-from apps.trust.models import VendorTrustSnapshot
-from apps.trust.tests.factories import VendorTrustSnapshotFactory
+from apps.trust.models import ProductReview, VendorTrustSnapshot
+from apps.trust.tests.factories import ProductReviewFactory, VendorTrustSnapshotFactory
 from apps.vendors.models import (
     ContractAcceptance,
     CrossVendorConsent,
@@ -262,6 +262,10 @@ OWNED_OBJECTS: dict[type[models.Model], ObjectMaker] = {
     SelfCertification: lambda vendor: SelfCertificationFactory.create(vendor=vendor),
     # TRU.1: a vendor's computed trust result; the Manager shows a vendor its own (TRU.2).
     VendorTrustSnapshot: lambda vendor: VendorTrustSnapshotFactory.create(vendor=vendor),
+    # CMS.6: a buyer's review belongs to the vendor of the reviewed line.
+    ProductReview: lambda vendor: ProductReviewFactory.create(
+        order_line__vendor_order__vendor=vendor
+    ),
     # VEN.35: a published version of the seller's sales terms and the pointer to the one in force.
     ReturnPolicyVersion: lambda vendor: ReturnPolicyVersionFactory.create(vendor=vendor),
     SalesTermsVersion: lambda vendor: SalesTermsVersionFactory.create(vendor=vendor),
@@ -941,6 +945,11 @@ ENDPOINTS: dict[str, Access] = {
         make=lambda vendor: FitmentNodeProposalFactory.create(vendor=vendor),
         identify=lambda proposal: str(proposal.node.name),  # type: ignore[attr-defined]
     ),
+    "manager:shop:fitment_import": NoVendorData(
+        "The GET page is the upload form and the file format, no vendor data; a batch is read and "
+        "applied through the shop's own staged rows only "
+        "(apps/manager/tests/integration/test_shop_fitment_import.py)."
+    ),
     "manager:shop:fitment_report": VendorScopedList(
         make=lambda vendor: ProductFactory.create(
             vendor=vendor, category=FitmentCategoryFactory.create().category
@@ -1087,6 +1096,11 @@ ENDPOINTS: dict[str, Access] = {
         "platform owner read it; other roles and a vendor member get 404 "
         "(test_swiss_counter_page). Platform-wide totals only, no shop's rows."
     ),
+    "manager:platform:supply_records": StaffOnly(
+        "VAT records of facilitated supplies (CMP.12 2/2): Finance and the platform owner pick "
+        "one vendor and a period and download that vendor's rows only (test_supply_records_"
+        "download); other roles and a vendor member are refused. Staff span vendors by design."
+    ),
     "manager:platform:ingest_sources": StaffOnly(
         "Supplier sources (ING.13): staff only, across vendors by design."
     ),
@@ -1152,6 +1166,10 @@ ENDPOINTS: dict[str, Access] = {
     "manager:platform:config_identity": StaffOnly(
         "The operator's identity and contact settings with a dry-run preview (ARC.24): the "
         "configuration role only; the POST needs the operator_config session level."
+    ),
+    "manager:platform:config_regions": StaffOnly(
+        "Countries and languages (ARC.24 part 4), read only: platform configuration with no "
+        "vendor data; the configuration role and the platform owner only; a POST is refused."
     ),
     "manager:platform:trust_rules": StaffOnly(
         "The trust rules versions (TRU.1 part 2): platform configuration, no vendor data; the "

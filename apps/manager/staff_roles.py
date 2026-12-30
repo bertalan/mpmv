@@ -27,6 +27,7 @@ from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
+from django.utils.translation import gettext as _
 
 from apps.accounts.services import end_sessions_after_change
 from apps.core.audit import AuditContext, user_context
@@ -70,7 +71,7 @@ def _audit_context(actor: Any, ctx: AuditContext) -> AuditContext:
 
 def _check_role(role_key: str) -> None:
     if role_key not in roles.ROLE_KEYS:
-        raise RoleAssignmentError(f"Unknown role {role_key!r}.")
+        raise RoleAssignmentError(_("Unknown role %(role)r.") % {"role": role_key})
 
 
 def platform_owners() -> Any:
@@ -116,10 +117,10 @@ def _grant_locked(
     target: Any, role_key: str, *, actor: Any, ctx: AuditContext, reason: str, dry_run: bool
 ) -> ChangeSet:
     if not target.is_active:
-        raise RoleAssignmentError("That account is inactive.")
+        raise RoleAssignmentError(_("That account is inactive."))
     if is_vendor_member(target):
         raise RoleAssignmentError(
-            "That account is a vendor member. Platform roles and vendor membership never mix."
+            _("That account is a vendor member. Platform roles and vendor membership never mix.")
         )
     before = user_roles(target) | (
         frozenset({roles.OWNER}) if _holds_owner_directly(target) else frozenset()
@@ -128,24 +129,29 @@ def _grant_locked(
         return ChangeSet()
     if not (target.is_staff or target.is_superuser):
         raise RoleAssignmentError(
-            "Only an account created as staff can receive a platform role; "
-            "create the staff account in the Django admin first."
+            _(
+                "Only an account created as staff can receive a platform role; "
+                "create the staff account in the Django admin first."
+            )
         )
     if Order.objects.filter(customer=target).exists():
         raise RoleAssignmentError(
-            "That account is a customer (it has placed orders), so it cannot receive a role."
+            _("That account is a customer (it has placed orders), so it cannot receive a role.")
         )
     after = before | {role_key}
     pairs = roles.incompatible(after)
     if pairs and not flag_enabled(ONE_PERSON_TEAM):
         names = "; ".join(" + ".join(roles.role(k).label for k in pair) for pair in pairs)
         raise RoleAssignmentError(
-            f"{names} cannot be held by one person unless a superuser switches on the "
-            "one-person-team setting."
+            _(
+                "%(names)s cannot be held by one person unless a superuser switches on the "
+                "one-person-team setting."
+            )
+            % {"names": names}
         )
     self_assigned = target.pk == actor.pk
     if self_assigned and not reason:
-        raise RoleAssignmentError("Giving yourself a role needs a reason.")
+        raise RoleAssignmentError(_("Giving yourself a role needs a reason."))
     changes = ChangeSet()
     changes.update(
         USER_MODEL,
@@ -203,7 +209,7 @@ def revoke_role(
             frozenset({roles.OWNER}) if _holds_owner_directly(target) else frozenset()
         )
         if role_key == roles.OWNER and not platform_owners().exclude(pk=target.pk).exists():
-            raise RoleAssignmentError("The last platform owner cannot be removed or demoted.")
+            raise RoleAssignmentError(_("The last platform owner cannot be removed or demoted."))
         remaining = before - {role_key}
         changes = ChangeSet()
         changes.update(

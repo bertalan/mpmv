@@ -12,6 +12,8 @@ import uuid
 from dataclasses import dataclass, field
 
 from django.db import transaction
+from django.db.models import Q
+from django.utils.translation import gettext as _
 
 from apps.catalog.engine import sku_match_key
 from apps.catalog.models import Product
@@ -72,7 +74,10 @@ def _resolve(
     for depth, name in enumerate(names):
         node = index.get((path, engine.normalize_name(name)))
         if node is None:
-            return None, f"no active {codes[depth]} named {name!r} here."
+            return None, _("no active %(level)s named %(name)s here.") % {
+                "level": codes[depth],
+                "name": repr(name),
+            }
         path = node.path
     return node, ""
 
@@ -82,9 +87,14 @@ def stage_csv(
     file: str | bytes,
     load_mode: str,
     *,
+    ctx: AuditContext,
     dry_run: bool = True,
 ) -> StageReport:
-    """Stage a file for `vendor`; with `dry_run` the report lists what would be staged."""
+    """Stage a file for `vendor`; with `dry_run` the report lists what would be staged.
+
+    The actor is checked first, so a stranger cannot even probe which SKUs a shop has.
+    """
+    services.check_vendor_actor(vendor, ctx)
     if error := csv_engine.load_mode_error(load_mode):
         raise FitmentError(error)
     report = StageReport()
@@ -109,11 +119,13 @@ def stage_csv(
         product_id = products.get(sku_match_key(row.sku))
         node, reason = (None, "")
         if product_id is None:
-            reason = "the SKU matches no product of this shop."
+            reason = _("the SKU matches no product of this shop.")
         elif row.mode == engine.SPECIFIC:
             node, reason = _resolve(row.names, index, codes)
         if reason:
-            report.unmatched.append(f"Line {row.line}: {reason}")
+            report.unmatched.append(
+                _("Line %(line)s: %(reason)s") % {"line": row.line, "reason": reason}
+            )
         else:
             report.ready += 1
         rows.append(
@@ -147,6 +159,30 @@ def stage_csv(
     return report
 
 
+def batch_summary(vendor: Vendor, batch: uuid.UUID) -> dict[str, int]:
+    """How many rows of the batch are in each status (read only)."""
+    counts = dict.fromkeys(StagedFitment.Status.values, 0)
+    for row in StagedFitment.objects.filter(vendor=vendor, batch=batch).values_list(
+        "status", flat=True
+    ):
+        counts[row] += 1
+    return counts
+
+
+def batch_problems(vendor: Vendor, batch: uuid.UUID, *, limit: int) -> list[str]:
+    """The first `limit` rows of the batch that were not applied, with their reason (read only)."""
+    rows = (
+        StagedFitment.objects.filter(vendor=vendor, batch=batch)
+        .filter(status__in=[StagedFitment.Status.REFUSED, StagedFitment.Status.UNMATCHED])
+        .order_by("line")
+        .values_list("line", "sku", "reason")[:limit]
+    )
+    return [
+        _("Line %(line)s (%(sku)s): %(reason)s") % {"line": line, "sku": sku, "reason": reason}
+        for line, sku, reason in rows
+    ]
+
+
 def _inputs(rows: list[StagedFitment]) -> list[RowInput]:
     seen: dict[tuple[int, int | None, int | None, bool], RowInput] = {}
     for staged in rows:
@@ -160,25 +196,25 @@ def _plan(product: Product, rows: list[StagedFitment]) -> tuple[str, list[RowInp
     """The declaration to write for one product, or the reason it is skipped."""
     declared = {r.declared_mode for r in rows}
     if len(declared) > 1:
-        return "the file mixes universal and specific rows for it."
+        return _("the file mixes universal and specific rows for it.")
     is_replace = rows[0].load_mode == csv_engine.REPLACE
     if declared == {engine.UNIVERSAL}:
         if is_replace:
             return engine.UNIVERSAL, []
         mode, current = services.existing_inputs(product)
         if mode == engine.UNIVERSAL:
-            return "it already fits everything."
+            return _("it already fits everything.")
         if current:
-            return "it already lists models: use replace."
+            return _("it already lists models: use replace.")
         return engine.UNIVERSAL, []
     if any(r.node is None for r in rows):
-        return "a node of the file no longer exists."
+        return _("a node of the file no longer exists.")
     wanted = _inputs(rows)
     if is_replace:
         return engine.SPECIFIC, wanted
     mode, current = services.existing_inputs(product, keep_source=True)
     if mode == engine.UNIVERSAL:
-        return "it fits everything: it takes no extra rows."
+        return _("it fits everything: it takes no extra rows.")
     have = {services.row_key(r) for r in current}
     return engine.SPECIFIC, current + [r for r in wanted if services.row_key(r) not in have]
 
@@ -192,18 +228,72 @@ def apply_staged(
 ) -> ApplyReport:
     """Write the ready rows of `batch`, one product at a time, source `csv`.
 
-    A product the actor may not change, or whose declaration breaks a rule, is skipped with its
+    A real apply first claims the ready rows in a short transaction (status `applying`), so a
+    second apply of the batch, at the same time or later, finds nothing to claim and returns an
+    empty report without writing anything (no fitment, no audit entry). Then each product is
+    written and committed on its own:
+    `set_product_fitment` holds its node and product locks for one product, never for the batch,
+    so two shops' batches over the same nodes cannot deadlock. A product the actor may not
+    change, or whose declaration breaks a rule, is skipped: its rows end `refused` with the
     reason and the rest go on. One `AuditLog` entry records the batch; each product also has the
     entry `set_product_fitment` writes.
+
+    If anything raises partway (a permission error, a deadlock abort, any other exception), the
+    claimed rows not yet applied or refused go back to `ready` in a short transaction and the
+    exception is re-raised; the products already written stay `applied`. A crash of the whole
+    process cannot run that release and leaves the rows in `applying`: reclaiming such stale
+    rows is a documented follow-up.
     """
     services.check_vendor_actor(vendor, ctx)  # before any write: no partial apply
-    report = ApplyReport()
+    rows = StagedFitment.objects.filter(vendor=vendor, batch=batch)
+    if dry_run:
+        staged = list(
+            rows.filter(status__in=[StagedFitment.Status.READY, StagedFitment.Status.UNMATCHED])
+            .select_related("product", "node")
+            .order_by("line")
+        )
+        return _apply_rows(vendor, staged, ctx=ctx, dry_run=True)
+    with transaction.atomic():
+        claimed = list(
+            rows.select_for_update(of=("self",))
+            .filter(status=StagedFitment.Status.READY)
+            .order_by("line")
+            .values_list("pk", flat=True)
+        )
+        if not claimed and rows.exclude(status=StagedFitment.Status.UNMATCHED).exists():
+            return ApplyReport()  # applied, or claimed by another apply: nothing to write
+        rows.filter(pk__in=claimed).update(status=StagedFitment.Status.APPLYING)
     staged = list(
-        StagedFitment.objects.filter(vendor=vendor, batch=batch)
-        .exclude(status__in=[StagedFitment.Status.APPLIED, StagedFitment.Status.REFUSED])
+        rows.filter(
+            Q(pk__in=claimed) | Q(status=StagedFitment.Status.UNMATCHED),
+        )
         .select_related("product", "node")
         .order_by("line")
     )
+    done = False
+    try:
+        report = _apply_rows(vendor, staged, ctx=ctx, dry_run=False)
+        done = True
+    finally:
+        if not done:  # any exception: give the unapplied claimed rows back so a retry can run
+            with transaction.atomic():
+                rows.filter(pk__in=claimed, status=StagedFitment.Status.APPLYING).update(
+                    status=StagedFitment.Status.READY
+                )
+    after = {
+        "vendor": str(vendor.public_id),
+        "products": report.applied,
+        "skipped": len(report.skipped),
+    }
+    record(ctx, CSV_APPLIED, _MODEL, str(batch), None, after)
+    return report
+
+
+def _apply_rows(
+    vendor: Vendor, staged: list[StagedFitment], *, ctx: AuditContext, dry_run: bool
+) -> ApplyReport:
+    """Apply the rows product by product; with `dry_run` nothing is written."""
+    report = ApplyReport()
     by_product: dict[int, list[StagedFitment]] = {}
     blocked: set[int] = set()
     for row in staged:
@@ -212,40 +302,41 @@ def apply_staged(
         by_product.setdefault(row.product_id, []).append(row)
         if row.status == StagedFitment.Status.UNMATCHED:
             blocked.add(row.product_id)
+
+    def refuse(rows: list[StagedFitment], reason: str) -> None:
+        product = rows[0].product
+        report.skipped.append(
+            _("%(sku)s: %(reason)s")
+            % {"sku": product.sku if product else rows[0].sku, "reason": reason}
+        )
+        if not dry_run:
+            StagedFitment.objects.filter(
+                pk__in=[r.pk for r in rows if r.status != StagedFitment.Status.UNMATCHED]
+            ).update(status=StagedFitment.Status.REFUSED, reason=reason[:255])
+
     for product_id, rows in by_product.items():
         product = rows[0].product
         if product is None:
             continue
         if product_id in blocked:
-            report.skipped.append(f"{product.sku}: a row of the file needs review.")
+            refuse(rows, _("a row of the file needs review."))
             continue
         plan = _plan(product, rows)
         if isinstance(plan, str):
-            report.skipped.append(f"{product.sku}: {plan}")
+            refuse(rows, plan)
             continue
         try:
-            with transaction.atomic():
+            with transaction.atomic():  # one product per transaction: its locks end here
                 changes = set_product_fitment(
                     product, plan[0], plan[1], ProductFitment.Source.CSV, ctx=ctx, dry_run=dry_run
                 )
+                if not dry_run:
+                    StagedFitment.objects.filter(pk__in=[r.pk for r in rows]).update(
+                        status=StagedFitment.Status.APPLIED
+                    )
         except FitmentError as exc:
-            report.skipped.append(f"{product.sku}: {exc}")
-            if not dry_run:
-                StagedFitment.objects.filter(pk__in=[r.pk for r in rows]).update(
-                    status=StagedFitment.Status.REFUSED, reason=str(exc)[:255]
-                )
+            refuse(rows, str(exc))
             continue
         report.changes.changes.extend(changes.changes)
         report.applied += 1
-        if not dry_run:
-            StagedFitment.objects.filter(pk__in=[r.pk for r in rows]).update(
-                status=StagedFitment.Status.APPLIED
-            )
-    if not dry_run:
-        after = {
-            "vendor": str(vendor.public_id),
-            "products": report.applied,
-            "skipped": len(report.skipped),
-        }
-        record(ctx, CSV_APPLIED, _MODEL, str(batch), None, after)
     return report

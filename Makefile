@@ -3,7 +3,7 @@
 .PHONY: test-db-template i18n i18n-check help install docs docs-check docs-open db db-stop db-reset db-shell image dev dev-down dev-reset dev-status dev-logs migrate seed run assets worker test test-unit test-security-nightly test-e2e e2e-baselines test-all check lint fmt typecheck imports theme-gates audit sbom
 
 DB_NAME      := mpmv-db
-DB_IMAGE     := docker.io/library/postgres:17
+DB_IMAGE     := docker.io/library/postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
 DB_VOLUME    := mpmv-pgdata
 DB_PORT      ?= 55432
 MANAGE       := uv run python manage.py
