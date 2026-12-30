@@ -10,3 +10,10 @@
 # task = "SEC.5"               # the backlog task that tracks the fix
 # reason = "No fixed release yet; the vulnerable code path is never called because ..."
 # expires = 2026-12-31
+
+[[ignore]]
+id = "CVE-2026-137940"   # GHSA-rr9w-vmjp-9cg9, published 2026-12-22, no fixed release yet
+package = "pillow"
+task = "SEC.5"
+reason = "No fixed release yet. The crash needs ImageMath integer divide or modulo on a mode-I image; no MPMV code and no installed dependency outside PIL itself imports ImageMath. Drop this entry with the first Pillow release that fixes it."
+expires = 2027-01-31
