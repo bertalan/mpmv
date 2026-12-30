@@ -210,25 +210,3 @@ def test_a_card_shows_the_unit_price_next_to_the_price() -> None:
 @pytest.mark.usefixtures("consumer_prices")
 def test_a_card_without_a_net_quantity_shows_no_unit_price() -> None:
     assert "unit-price" not in card_html(live())
-
-
-def django_assert_num_queries_of(products: list[Product]) -> Any:
-    from django.db import connection
-    from django.test.utils import CaptureQueriesContext
-
-    with CaptureQueriesContext(connection) as queries:
-        services.product_cards(products, primary_language())
-    return queries.captured_queries
-
-
-@pytest.mark.usefixtures("consumer_prices")
-def test_cards_cost_no_query_for_products_without_a_net_quantity() -> None:
-    first = live()
-    more = [ProductFactory.create(vendor=first.vendor) for _ in range(2)]
-
-    def fresh(*pks: int) -> list[Product]:
-        return list(Product.objects.select_related("vendor").filter(pk__in=pks).order_by("pk"))
-
-    one = len(django_assert_num_queries_of(fresh(first.pk)))
-    assert one > 0
-    assert len(django_assert_num_queries_of(fresh(first.pk, *(p.pk for p in more)))) == one

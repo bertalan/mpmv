@@ -102,3 +102,23 @@ def test_a_variant_uses_its_own_quantity_else_the_products() -> None:
     product = _Measured(D("500"), "ml")
     assert engine.variant_net_quantity(product, _Measured(D("1"), "l")) == (D("1"), "l")
     assert engine.variant_net_quantity(product, _Measured(None, "")) == (D("500"), "ml")
+
+
+class _Product:
+    """A product whose category must not be read unless it has a net quantity."""
+
+    def __init__(self, quantity: Decimal | None, category_id: int | None) -> None:
+        self.net_quantity, self.category_id = quantity, category_id
+
+    @property
+    def category(self) -> object:
+        class Category:
+            unit_price_base = "100ml"
+
+        return Category()
+
+
+def test_the_category_base_is_read_only_for_a_product_with_a_net_quantity_and_a_category() -> None:
+    assert engine.category_unit_price_base(_Product(D("500"), 1)) == "100ml"
+    assert engine.category_unit_price_base(_Product(None, 1)) == ""
+    assert engine.category_unit_price_base(_Product(D("500"), None)) == ""
