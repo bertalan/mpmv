@@ -24,6 +24,7 @@ from apps.compliance import supply_records
 from apps.compliance import supply_records_engine as engine
 from apps.core.audit import audit_context
 from apps.core.models import AuditLog
+from apps.core.services import business_tz
 from apps.vendors.models import Vendor
 
 from .views import ManagerView
@@ -54,7 +55,7 @@ class SupplyRecordsForm(forms.Form):
 
     def clean(self) -> dict[str, Any] | None:
         data = super().clean()
-        latest = timezone.localdate() + dt.timedelta(days=MAX_DAYS_AHEAD)
+        latest = timezone.localdate(timezone=business_tz()) + dt.timedelta(days=MAX_DAYS_AHEAD)
         for name in ("first", "last"):
             day = (data or {}).get(name)
             if isinstance(day, dt.date) and not EARLIEST <= day <= latest:
