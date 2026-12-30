@@ -4488,6 +4488,10 @@ msgstr ""
 msgid "Every vendor follows the default threshold."
 msgstr "Tous les vendeurs suivent le seuil par défaut."
 
+#: apps/orders/quotes.py
+msgid "Every vendor must quote before the quote is sent."
+msgstr "Tous les vendeurs doivent établir leur devis avant l'envoi."
+
 #: apps/manager/event_forms.py
 msgid "Every week, on these days"
 msgstr "Chaque semaine, ces jours-là"
@@ -15773,6 +15777,10 @@ msgstr ""
 "Cette commande a une modification en cours, commencée par %(who)s (dernière modification "
 "%(since)s). Seule cette partie peut la modifier, l’appliquer ou l’abandonner."
 
+#: apps/orders/quotes.py
+msgid "This order has no quote request."
+msgstr "Cette commande n'a pas de demande de devis."
+
 #: apps/orders/templates/orders/_payment_status.html
 msgid "This order is no longer open for payment."
 msgstr "Cette commande n'est plus ouverte au paiement."
@@ -15784,6 +15792,10 @@ msgstr "Cette commande n’est pas encore payée, elle ne peut donc pas être mo
 #: apps/orders/amendments.py
 msgid "This order is not paid yet: change it through the checkout or the quote instead."
 msgstr "Cette commande n'est pas encore payée : modifiez-la plutôt via le paiement ou le devis."
+
+#: apps/orders/quotes.py
+msgid "This order is not waiting for a quote."
+msgstr "Cette commande n'attend pas de devis."
 
 #: apps/orders/staff_drafts.py
 msgid "This order's customer data is no longer kept."
@@ -15906,6 +15918,18 @@ msgstr ""
 "détermine la livraison. Si ton adresse est correcte telle quelle, coche la case ci-dessous et le "
 "vendeur te fera un devis pour la livraison."
 
+#: apps/orders/quotes.py
+msgid "This quote can no longer be changed."
+msgstr "Ce devis ne peut plus être modifié."
+
+#: apps/orders/quotes.py
+msgid "This quote is not ready to send."
+msgstr "Ce devis n'est pas prêt à être envoyé."
+
+#: apps/orders/quotes.py
+msgid "This quote request has expired."
+msgstr "Cette demande de devis a expiré."
+
 #: apps/manager/regime_views.py
 msgid "This request was already reviewed: it cannot be withdrawn."
 msgstr "Cette demande a déjà été examinée : elle ne peut pas être retirée."
@@ -15960,6 +15984,10 @@ msgstr "Ce vendeur a déjà une source portant ce nom."
 #: apps/orders/ui/present.py
 msgid "This vendor does not ship to your address."
 msgstr "Ce vendeur n'expédie pas à ton adresse."
+
+#: apps/orders/quotes.py
+msgid "This vendor has no package in this order."
+msgstr "Ce vendeur n'a pas de colis dans cette commande."
 
 #: apps/manager/templates/manager/shop/vendor_closed.html
 msgid "This vendor is closed, so its shop pages are no longer available."
@@ -18484,6 +18512,14 @@ msgstr "Vous ne pouvez pas ajouter d'images pour cette boutique."
 #: apps/manager/event_block_views.py
 msgid "You cannot change this event."
 msgstr "Vous ne pouvez pas modifier cet événement."
+
+#: apps/orders/quotes.py
+msgid "You cannot quote for this vendor."
+msgstr "Vous ne pouvez pas établir de devis pour ce vendeur."
+
+#: apps/orders/quotes.py
+msgid "You cannot send this quote."
+msgstr "Vous ne pouvez pas envoyer ce devis."
 
 #: themes/base/templates/403.html
 msgid "You do not have permission to open this page."

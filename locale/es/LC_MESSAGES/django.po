@@ -4449,6 +4449,10 @@ msgstr ""
 msgid "Every vendor follows the default threshold."
 msgstr "Todos los vendedores siguen el umbral predeterminado."
 
+#: apps/orders/quotes.py
+msgid "Every vendor must quote before the quote is sent."
+msgstr "Todos los vendedores deben presupuestar antes del envío."
+
 #: apps/manager/event_forms.py
 msgid "Every week, on these days"
 msgstr "Cada semana, en estos días"
@@ -15638,6 +15642,10 @@ msgstr ""
 "Este pedido tiene un cambio en curso, iniciado por %(who)s (última modificación %(since)s). Solo "
 "esa parte puede modificarlo, aplicarlo o descartarlo."
 
+#: apps/orders/quotes.py
+msgid "This order has no quote request."
+msgstr "Este pedido no tiene una solicitud de presupuesto."
+
 #: apps/orders/templates/orders/_payment_status.html
 msgid "This order is no longer open for payment."
 msgstr "Este pedido ya no está abierto al pago."
@@ -15650,6 +15658,10 @@ msgstr "Este pedido aún no está pagado, por lo que no se puede modificar aquí
 msgid "This order is not paid yet: change it through the checkout or the quote instead."
 msgstr ""
 "Este pedido todavía no está pagado: modifíquelo en su lugar mediante el checkout o el presupuesto."
+
+#: apps/orders/quotes.py
+msgid "This order is not waiting for a quote."
+msgstr "Este pedido no está esperando un presupuesto."
 
 #: apps/orders/staff_drafts.py
 msgid "This order's customer data is no longer kept."
@@ -15772,6 +15784,18 @@ msgstr ""
 "Si tu dirección es correcta tal como está, marca la casilla de abajo y el vendedor te enviará un "
 "presupuesto del envío."
 
+#: apps/orders/quotes.py
+msgid "This quote can no longer be changed."
+msgstr "Este presupuesto ya no se puede modificar."
+
+#: apps/orders/quotes.py
+msgid "This quote is not ready to send."
+msgstr "Este presupuesto no está listo para enviarse."
+
+#: apps/orders/quotes.py
+msgid "This quote request has expired."
+msgstr "Esta solicitud de presupuesto ha caducado."
+
 #: apps/manager/regime_views.py
 msgid "This request was already reviewed: it cannot be withdrawn."
 msgstr "Esta solicitud ya fue revisada: no puede retirarse."
@@ -15826,6 +15850,10 @@ msgstr "Este vendedor ya tiene una fuente con este nombre."
 #: apps/orders/ui/present.py
 msgid "This vendor does not ship to your address."
 msgstr "Este vendedor no envía a tu dirección."
+
+#: apps/orders/quotes.py
+msgid "This vendor has no package in this order."
+msgstr "Este vendedor no tiene ningún paquete en este pedido."
 
 #: apps/manager/templates/manager/shop/vendor_closed.html
 msgid "This vendor is closed, so its shop pages are no longer available."
@@ -18321,6 +18349,14 @@ msgstr "No puede añadir imágenes para esta tienda."
 #: apps/manager/event_block_views.py
 msgid "You cannot change this event."
 msgstr "No puede modificar este evento."
+
+#: apps/orders/quotes.py
+msgid "You cannot quote for this vendor."
+msgstr "No puede presupuestar para este vendedor."
+
+#: apps/orders/quotes.py
+msgid "You cannot send this quote."
+msgstr "No puede enviar este presupuesto."
 
 #: themes/base/templates/403.html
 msgid "You do not have permission to open this page."

@@ -220,6 +220,7 @@ EXTRA_FILES = (
 FILES = (
     "apps/ingest/onboarding.py",  # the wizard refusals and checklist labels (ING.13)
     "apps/orders/messages.py",
+    "apps/orders/quotes.py",  # the quote refusals shown to vendors and staff (SHP.9)
     "apps/orders/amendments.py",
     "apps/orders/amendment_engine.py",  # the classification reasons and refusals (ORD.20)
     "apps/orders/amendment_notices.py",
