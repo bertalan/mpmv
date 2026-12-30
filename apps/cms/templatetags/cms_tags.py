@@ -186,7 +186,7 @@ def _anonymous(request: HttpRequest | None) -> bool:
 
 def _plain_links(context: dict[str, Any], request: HttpRequest | None) -> list[LanguageLink]:
     """The anonymous switcher (see `language_links`): a URL per language, none from the request."""
-    current = translation.get_language()
+    current = translation.get_language() or settings.LANGUAGE_CODE
     urls: Mapping[str, str] | None = context.get("language_urls")
     page: Page | None = context.get("page")
     if urls is None and page is not None:
@@ -235,7 +235,7 @@ def language_links(context: dict[str, Any]) -> list[LanguageLink]:
     request: HttpRequest | None = context.get("request")
     if _anonymous(request):
         return _plain_links(context, request)
-    current = translation.get_language()
+    current = translation.get_language() or settings.LANGUAGE_CODE
     if context.get("language_switch_home"):  # an error page: never its path or query
         return _homes(current)
     query = request.META.get("QUERY_STRING", "") if request is not None else ""

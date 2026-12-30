@@ -258,12 +258,12 @@ class LinkBlock(blocks.StructBlock):  # type: ignore[misc]
         value_class = LinkValue
 
     def clean(self, value: LinkValue) -> LinkValue:
-        value = super().clean(value)
-        if (value.get("page") is None) == (not value.get("url")):
+        cleaned: LinkValue = super().clean(value)
+        if (cleaned.get("page") is None) == (not cleaned.get("url")):
             raise StructBlockValidationError(
                 non_block_errors=[ValidationError(_("Choose a page or enter a URL, not both."))]
             )
-        return value
+        return cleaned
 
 
 class HeroSlideBlock(blocks.StructBlock):  # type: ignore[misc]
@@ -815,7 +815,10 @@ def _card_targets(
     key = (language, tuple((kind, tuple(t.pk for t in found)) for kind, found in chosen.items()))
     kept: dict[Any, dict[tuple[str, int], _Target]] | None = None
     if request is not None:
-        kept = request.__dict__.setdefault("_cms_card_targets", {})
+        store: dict[Any, dict[tuple[str, int], _Target]] = request.__dict__.setdefault(
+            "_cms_card_targets", {}
+        )
+        kept = store
         if key in kept:
             return kept[key]
     resolved = {
@@ -849,10 +852,10 @@ class VendorChooserBlock(vendor_chooser.get_block_class("_VendorChooserBlock", _
     """A vendor with a public storefront, chosen in the vendor chooser modal."""
 
     def clean(self, value: Vendor | None) -> Vendor | None:
-        value = super().clean(value)
-        if value is not None and not has_public_storefront(value):
+        vendor: Vendor | None = super().clean(value)
+        if vendor is not None and not has_public_storefront(vendor):
             raise ValidationError(_("Choose an active vendor."))
-        return value
+        return vendor
 
 
 class ProductChooserBlock(product_chooser.get_block_class("_ProductChooserBlock", __name__)):  # type: ignore[misc]
@@ -1742,7 +1745,10 @@ class ProductCardsBlock(blocks.StructBlock):  # type: ignore[misc]
         request = (parent_context or {}).get("request")
         cache: dict[tuple[int, str], tuple[Any, list[ProductCard]]] | None = None
         if request is not None:
-            cache = request.__dict__.setdefault("_product_cards_cache", {})
+            store: dict[tuple[int, str], tuple[Any, list[ProductCard]]] = (
+                request.__dict__.setdefault("_product_cards_cache", {})
+            )
+            cache = store
             hit = cache.get((id(value), language))
             if hit is not None and hit[0] is value:
                 return hit[1]
