@@ -3912,6 +3912,10 @@ msgstr "Indicazioni su Google Maps"
 msgid "Directions on OpenStreetMap"
 msgstr "Indicazioni su OpenStreetMap"
 
+#: apps/seo/feed_pairs.py
+msgid "Disabling these pairs deletes their items from Google: %(pairs)s."
+msgstr "La disattivazione di queste coppie elimina i loro articoli da Google: %(pairs)s."
+
 #: apps/manager/templates/manager/amendment.html
 msgid "Discard the draft"
 msgstr "Scarta la bozza"
@@ -6573,6 +6577,14 @@ msgstr "Menu"
 msgid "Menu on the band"
 msgstr "Menu sulla fascia"
 
+#: apps/seo/models.py
+msgid "Merchant data source"
+msgstr "Origine dati Merchant"
+
+#: apps/seo/models.py
+msgid "Merchant data sources"
+msgstr "Origini dati Merchant"
+
 #: apps/catalog/templates/admin/catalog/brand/merge.html
 msgid "Merge"
 msgstr "Unisci"
@@ -9206,7 +9218,7 @@ msgstr "SKU del prodotto"
 #: apps/cms/templates/cms/term_landing_page.html apps/manager/event_block_forms.py
 #: apps/manager/event_forms.py apps/manager/product_views.py apps/manager/sections.py
 #: apps/manager/site_map.py apps/manager/templates/manager/_unpriced_notice.html
-#: apps/manager/templates/manager/shop/dashboard.html apps/seo/feed.py
+#: apps/manager/templates/manager/shop/dashboard.html apps/seo/feed.py apps/seo/meta_catalog.py
 #: themes/ride/templates/catalog/listing.html themes/ride/templates/catalog/search.html
 #: themes/ride/templates/cms/term_landing_page.html
 msgid "Products"

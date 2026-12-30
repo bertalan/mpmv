@@ -379,6 +379,7 @@ source_modules = [
   "apps.seo.feed_pair_engine",
   "apps.seo.graph_engine",
   "apps.seo.llms_engine",
+  "apps.seo.meta_catalog_engine",
   "apps.seo.meta_engine",
   "apps.seo.site_links_engine",
   "apps.seo.sitemap_engine",

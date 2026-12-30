@@ -13,6 +13,7 @@ are checked against the real account at the STAGE validation (SEO.29).
 """
 
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -30,6 +31,8 @@ from .feed_engine import FeedItem
 API_BASE = "https://merchantapi.googleapis.com"
 TIMEOUT_SECONDS = 20
 PAGE_SIZE = 250
+MAX_PAGES = 400  # 100,000 products; a longer listing is a loop, not a catalogue
+DATA_SOURCE_NAME = re.compile(r"accounts/\d+/dataSources/\d+")
 
 
 class MerchantError(Exception):
@@ -178,6 +181,8 @@ class HttpMerchantClient:
         return name
 
     def delete_data_source(self, data_source_id: str) -> None:
+        if not DATA_SOURCE_NAME.fullmatch(data_source_id):
+            raise MerchantError("Merchant data source name is malformed")
         self._call("DELETE", f"datasources/v1/{urllib.parse.quote(data_source_id, safe='/')}")
 
     def insert_product(self, data_source_id: str, item: FeedItem) -> None:
@@ -202,7 +207,8 @@ class HttpMerchantClient:
         """Products are listed per account, so the data source is matched on each product."""
         ids: list[str] = []
         token = ""
-        while True:
+        seen: set[str] = set()
+        for _page in range(MAX_PAGES):
             query = {"pageSize": str(PAGE_SIZE), **({"pageToken": token} if token else {})}
             answer = self._call("GET", f"products/v1/{self._account()}/products", query=query)
             for product in answer.get("products", []):
@@ -211,6 +217,10 @@ class HttpMerchantClient:
             token = str(answer.get("nextPageToken") or "")
             if not token:
                 return ids
+            if token in seen:
+                raise MerchantError("Merchant API repeated a page token")
+            seen.add(token)
+        raise MerchantError("Merchant API listing exceeded the page cap (pages)")
 
 
 def get_merchant_client() -> MerchantClient:
