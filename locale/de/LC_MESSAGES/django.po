@@ -1349,6 +1349,10 @@ msgstr "Aktionen"
 msgid "Activate the source"
 msgstr "Die Quelle aktivieren"
 
+#: apps/accounts/templates/accounts/activation/request.html
+msgid "Activate your account"
+msgstr "Aktiviere dein Konto"
+
 #: apps/fitment/templates/fitment/garage_account.html apps/manager/fitment_forms.py
 #: apps/manager/templates/manager/platform/ingest_sources.html
 #: themes/ride/templates/fitment/garage_account.html
@@ -2751,6 +2755,7 @@ msgstr "Probe prüfen"
 msgid "Check the spelling, try fewer words or a part of the product code."
 msgstr "Prüfe die Schreibweise, versuche es mit weniger Wörtern oder einem Teil des Produktcodes."
 
+#: apps/accounts/templates/accounts/activation/sent.html
 #: apps/accounts/templates/accounts/password/reset_sent.html
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid "Check your email"
@@ -3087,6 +3092,10 @@ msgid ""
 msgstr ""
 "Wählen Sie, warum das Paket storniert wird: Verschulden des Shops, Wunsch des Kunden oder "
 "Plattformfehler."
+
+#: apps/accounts/templates/accounts/activation/set.html
+msgid "Choose your password"
+msgstr "Wähle dein Passwort"
 
 #: apps/manager/templates/manager/shop/_fitment_rows.html
 msgid "Choose: {label}"
@@ -5150,6 +5159,10 @@ msgstr "GTIN"
 msgid "Guest"
 msgstr "Gast"
 
+#: apps/manager/templates/manager/login.html
+msgid "Had an account on the previous site? Activate it"
+msgstr "Hattest du ein Konto auf der früheren Seite? Aktiviere es"
+
 #: apps/manager/staff_draft_views.py apps/orders/customer_views.py
 msgid "has no price yet"
 msgstr "hat noch keinen Preis"
@@ -6341,6 +6354,7 @@ msgstr "Link"
 msgid "Link after the launch"
 msgstr "Link nach dem Start"
 
+#: apps/accounts/templates/accounts/activation/invalid.html
 #: apps/accounts/templates/accounts/password/reset_invalid.html
 #: apps/vendors/templates/vendors/apply/invalid.html
 #: apps/vendors/templates/vendors/claim/invalid.html
@@ -7356,6 +7370,7 @@ msgstr "In dieser Sprache noch nicht verfügbar; angezeigt auf %(endonym)s"
 msgid "Note"
 msgstr "Hinweis"
 
+#: apps/accounts/templates/accounts/activation/sent.html
 #: apps/accounts/templates/accounts/password/reset_sent.html
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid "Nothing arrived after a few minutes? Check your spam folder."
@@ -10433,10 +10448,12 @@ msgstr "Senden"
 msgid "Send for review"
 msgstr "Zur Prüfung senden"
 
+#: apps/accounts/templates/accounts/activation/invalid.html
 #: apps/accounts/templates/accounts/password/reset_invalid.html
 msgid "Send me a new link"
 msgstr "Neuen Link senden"
 
+#: apps/accounts/templates/accounts/activation/request.html
 #: apps/accounts/templates/accounts/password/reset_request.html
 msgid "Send me the link"
 msgstr "Link senden"
@@ -10543,6 +10560,10 @@ msgstr "Regel für einen Verkäufer festlegen"
 #: apps/manager/config_views.py
 msgid "Set by the platform owner"
 msgstr "Vom Plattforminhaber festgelegt"
+
+#: apps/accounts/templates/accounts/activation/set.html
+msgid "Set my password"
+msgstr "Mein Passwort festlegen"
 
 #: apps/accounts/templates/accounts/mfa/totp.html themes/ride/templates/accounts/mfa/totp.html
 msgid "Set up an authenticator app"
@@ -13117,6 +13138,7 @@ msgstr ""
 msgid "The link goes to"
 msgstr "Der Link geht an"
 
+#: apps/accounts/templates/accounts/activation/invalid.html
 #: apps/accounts/templates/accounts/password/reset_invalid.html
 msgid "The link has expired or was already used. Ask for a new one."
 msgstr "Der Link ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an."
@@ -14656,6 +14678,11 @@ msgstr ""
 "Die Website hat sich geändert und Ihr Konto braucht ein neues Passwort. Öffnen Sie den Link unten "
 "innerhalb von %(expires_hours)s Stunden und wählen Sie eines."
 
+#: apps/accounts/templates/accounts/activation/request.html
+msgid ""
+"The site has changed. Tell us your email address and we send you a link to choose a new password."
+msgstr "Die Website hat sich geändert. Nenne uns deine E-Mail-Adresse, und wir senden dir einen Link, um ein neues Passwort zu wählen."
+
 #: apps/accounts/templates/email/accounts/service_notice/body.html
 #: apps/accounts/templates/email/accounts/service_notice/body.txt
 msgid ""
@@ -14666,6 +14693,12 @@ msgstr ""
 "Die Website hat sich geändert. Ihr Konto besteht weiterhin, aber Sie müssen ein neues Passwort "
 "festlegen, bevor Sie sich wieder anmelden. Öffnen Sie die Anmeldeseite, wählen Sie «Passwort "
 "vergessen» und wir senden Ihnen sofort einen Link."
+
+#: apps/accounts/templates/accounts/activation/sent.html
+msgid ""
+"The site has changed: if an account exists for that address, we sent you a link to set a new "
+"password. It works once and expires soon."
+msgstr "Die Website hat sich geändert: Wenn es zu dieser Adresse ein Konto gibt, haben wir dir einen Link zum Festlegen eines neuen Passworts geschickt. Er funktioniert nur einmal und läuft bald ab."
 
 #: apps/accounts/templates/email/accounts/activation_link/subject.txt
 msgid "The site has changed: set a new password for your account"
@@ -15744,6 +15777,7 @@ msgstr "Dieser Link ist abgelaufen. Bitte den Support um einen neuen."
 msgid "This link is for another customer. Sign out, then open it again."
 msgstr "Dieser Link ist für einen anderen Kunden. Melde dich ab und öffne ihn dann erneut."
 
+#: apps/accounts/templates/accounts/activation/invalid.html
 #: apps/accounts/templates/accounts/password/reset_invalid.html
 #: apps/vendors/templates/vendors/apply/invalid.html
 msgid "This link is not valid"
@@ -16478,7 +16512,7 @@ msgid_plural "Too many attempts. Please try again in %(minutes)s minutes."
 msgstr[0] "Zu viele Versuche. Bitte versuchen Sie es in %(minutes)s Minute erneut."
 msgstr[1] "Zu viele Versuche. Bitte versuchen Sie es in %(minutes)s Minuten erneut."
 
-#: apps/accounts/action_link_views.py apps/accounts/decorators.py
+#: apps/accounts/action_link_views.py apps/accounts/activation_views.py apps/accounts/decorators.py
 #: apps/accounts/password_reset_views.py apps/compliance/privacy_views.py
 #: apps/manager/stray_views.py apps/orders/customer_views.py apps/vendors/views.py
 msgid "Too many attempts. Please try again later."
@@ -17303,7 +17337,7 @@ msgstr "Wir konnten dieses Produkt nicht finden."
 msgid "We could not open your cart."
 msgstr "Wir konnten deinen Warenkorb nicht öffnen."
 
-#: apps/accounts/password_reset_views.py
+#: apps/accounts/activation_views.py apps/accounts/password_reset_views.py
 msgid "We could not verify that you are human. Please try again."
 msgstr "Wir konnten nicht bestätigen, dass du ein Mensch bist. Versuche es bitte noch einmal."
 
@@ -18952,6 +18986,10 @@ msgstr ""
 #: apps/accounts/password_reset_views.py
 msgid "Your password is changed. Sign in with the new one."
 msgstr "Dein Passwort ist geändert. Melde dich mit dem neuen an."
+
+#: apps/accounts/activation_views.py
+msgid "Your password is set. Sign in with it."
+msgstr "Dein Passwort ist festgelegt. Melde dich damit an."
 
 #: apps/accounts/breach.py
 msgid "Your password must not appear in a known data breach."

@@ -11,6 +11,7 @@ from apps.core.audit import user_context
 from apps.core.http import client_ip
 from apps.core.i18n import configured_languages
 
+from .activation_self_service import request_activation
 from .backends import BREACH_FOUND_ATTR
 from .models import User
 from .services import (
@@ -30,6 +31,11 @@ def count_failed_login(
     identifier = credentials.get("username", credentials.get(User.USERNAME_FIELD))
     ip = client_ip(request) if request is not None else None
     record_failed_login(identifier if isinstance(identifier, str) else None, ip)
+    if isinstance(identifier, str) and identifier:
+        # CORE.19: a failed sign-in of a non-activated account sends the activation link. The
+        # job runs for every identifier alike and answers nothing, so the login page tells
+        # nothing about which accounts exist.
+        request_activation(identifier, ip=ip)
 
 
 def reset_after_login(

@@ -317,9 +317,9 @@ def test_a_mailed_link_validates_for_its_recipient_and_nobody_else() -> None:
     check = services.check_action_token(link_token(mail))
     assert check.refusal is None
     assert check.user == target
-    # The same token opened by another account is refused.
+    # The link never goes through Continue (CORE.19 2/4: session-free), whoever is signed in.
     stranger = services.redeem_action_token(link_token(mail), session_user=other, ctx=CTX)
-    assert stranger.refusal == "wrong_recipient"
+    assert stranger.refusal == "no_sign_in"
 
 
 def test_the_link_alone_never_gives_a_vendor_member_a_session() -> None:
@@ -329,7 +329,7 @@ def test_the_link_alone_never_gives_a_vendor_member_a_session() -> None:
     activation.send_due(ctx=CTX, now=T0)
     token = link_token(mails()[0])
     result = services.redeem_action_token(token, session_user=None, ctx=CTX)
-    assert result.refusal == "no_second_factor"
+    assert result.refusal == "no_sign_in"  # session-free: the activation page sets the password
     assert not ActionLinkUse.objects.exists()
 
 

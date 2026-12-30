@@ -54,6 +54,8 @@ RECIPIENT_MODEL = "accounts.activationrecipient"
 
 SECTION = "platform.activation"
 PURPOSE = "accounts.activation"
+LINK_PATH = "/account/activate/{token}/"  # where the emailed link opens (self-service pages)
+REQUEST_PATH = "/account/activate/"  # the request page: where a refused link leads
 LINK_VERSION = "1"  # the object has no version of its own; setting a password revokes the link
 LINK_TEMPLATE = "accounts.activation_link"
 NOTICE_TEMPLATE = "accounts.service_notice"
@@ -79,6 +81,11 @@ def _eligible(user: User) -> bool:
     return user.is_active and not user.has_usable_password() and not is_privileged(user)
 
 
+def awaiting_activation(user: User) -> bool:
+    """Whether `user` is a non-activated account the self-service path may mail a link to."""
+    return _eligible(user)
+
+
 def _version_of(object_key: str) -> str | None:
     user = User.objects.filter(public_id=object_key).first()
     return LINK_VERSION if user is not None and _eligible(user) else None
@@ -94,7 +101,12 @@ def register_activation_purpose() -> None:
             name=PURPOSE,
             version_of=_version_of,
             may_act=_may_act,
-            url_of=lambda object_key: "/account/password/set/",  # the page: a later slice
+            url_of=lambda object_key: REQUEST_PATH,
+            # Session-free (CORE.33 pattern): the Continue POST never signs it in, so a vendor
+            # member with no second factor yet can still set the password; the member enrols
+            # MFA at the first sign-in (CORE.4). The pages are `activation_views`.
+            session_free=True,
+            link_path=lambda token: LINK_PATH.format(token=token),
         )
     )
 

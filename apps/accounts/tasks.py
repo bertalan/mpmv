@@ -26,3 +26,12 @@ def send_password_reset(sealed_address: str, ip: str | None) -> None:
     from .password_reset import deliver_reset_request
 
     deliver_reset_request(sealed_address, ip=ip)
+
+
+@task("accounts.send_activation_link", retry=NO_RETRY)
+def send_activation_link(sealed_address: str, ip: str | None) -> None:
+    """Behind a self-service activation request (CORE.19): the lookup, the limit, the link and
+    the mail. The address is sealed (encrypted), so no plain address sits in the queue."""
+    from .activation_self_service import deliver_activation_request
+
+    deliver_activation_request(sealed_address, ip=ip)
