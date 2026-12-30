@@ -1157,6 +1157,10 @@ ENDPOINTS: dict[str, Access] = {
         "The operator's identity and contact settings with a dry-run preview (ARC.24): the "
         "configuration role only; the POST needs the operator_config session level."
     ),
+    "manager:platform:config_regions": StaffOnly(
+        "Countries and languages (ARC.24 part 4), read only: platform configuration with no "
+        "vendor data; the configuration role and the platform owner only; a POST is refused."
+    ),
     "manager:platform:trust_rules": StaffOnly(
         "The trust rules versions (TRU.1 part 2): platform configuration, no vendor data; the "
         "configuration role and the platform owner only."

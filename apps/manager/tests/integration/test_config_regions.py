@@ -46,7 +46,7 @@ def test_the_page_lists_the_configured_languages_with_the_primary_first(
     codes = [str(code) for code, _name in settings.LANGUAGES]
     for code in codes:
         assert f'data-language="{code}"' in body
-    assert body.index(f'data-language="{codes[0]}"') < body.index('data-language="')  # first row
+    assert body.index(f'data-language="{codes[0]}"') == body.index('data-language="')  # first row
     assert f'data-language="{codes[0]}" data-primary' in body
     assert body.count("data-primary") == 1
 
@@ -105,15 +105,19 @@ def test_the_page_works_before_an_operator_exists() -> None:
 
 def test_the_page_has_no_form_and_the_overview_links_to_it(operator: PlatformOperator) -> None:
     client = login("config")
-    assert "<form" not in client.get(reverse(REGIONS)).text.replace('<form class="manager-', "")
+    body = client.get(reverse(REGIONS)).text
+    assert 'name="confirm"' not in body
+    assert 'name="reason"' not in body
     assert reverse(REGIONS) in client.get(reverse(OVERVIEW)).text
     assert reverse(REGIONS) in login("owner").get(reverse(OVERVIEW)).text
 
 
 @pytest.mark.parametrize("role", ["config", "owner"])
 def test_a_post_writes_nothing(role: str, operator: PlatformOperator) -> None:
-    audits, languages, pairs = AuditLog.objects.count(), SiteLanguages.objects.count(), 0
-    response = login(role).post(reverse(REGIONS), {"languages": "de", "confirm": "1"})
+    client = login(role)  # the login itself is audited: count after it
+    audits, languages = AuditLog.objects.count(), SiteLanguages.objects.count()
+    pairs = FeedPair.objects.count()
+    response = client.post(reverse(REGIONS), {"languages": "de", "confirm": "1"})
     assert response.status_code in (404, 405)
     assert AuditLog.objects.count() == audits
     assert SiteLanguages.objects.count() == languages

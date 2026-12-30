@@ -165,6 +165,7 @@ NOT_LISTED: Final = frozenset(
         "manager:platform:ingest_source_new",  # ING.13: the wizard, opened from the sources page
         "manager:platform:ingest_source_mapping",  # ING.13: needs a source record
         "manager:platform:config_identity",
+        "manager:platform:config_regions",  # linked from the overview
         "manager:platform:user_sessions_find",
         "manager:platform:catalog_product",
         "manager:platform:fitment_node_new",

@@ -12,6 +12,7 @@ from . import (
     amendment_views,
     closure_staff_views,
     closure_views,
+    config_regions_views,
     config_views,
     event_block_views,
     event_views,
@@ -359,6 +360,12 @@ platform = (
             "config/identity/",
             config_views.IdentityContactView.as_view(),
             name="config_identity",
+        ),
+        # ARC.24 part 4: countries and languages, read only (no model to version yet).
+        path(
+            "config/regions/",
+            config_regions_views.RegionsView.as_view(),
+            name="config_regions",
         ),
         # The three order-amendment settings, read-only (configuration role and the owner).
         path(
