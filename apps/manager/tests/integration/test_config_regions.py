@@ -84,6 +84,20 @@ def test_languages_only_added_in_the_settings_need_no_command(operator: Platform
         assert "nothing to run" in body
 
 
+def test_a_language_the_command_removed_is_never_called_a_pending_addition(
+    operator: PlatformOperator,
+) -> None:
+    """After `change_languages --apply` removed a secondary language and before the setting
+    follows, the settings are a superset with the same primary, but settings_conflict refuses
+    the removed language: it is not applied at the next migration."""
+    codes = [str(c) for c, _n in settings.LANGUAGES]
+    SiteLanguages.objects.all().delete()
+    SiteLanguages.objects.create(codes=codes[:-1], removed=[codes[-1]])
+    body = login("config").get(reverse(REGIONS)).text
+    assert 'data-drift="other"' in body
+    assert "nothing to run" not in body
+
+
 def test_the_order_of_the_secondary_languages_is_not_a_difference(
     operator: PlatformOperator,
 ) -> None:
