@@ -54,7 +54,7 @@ def vendor() -> Vendor:
 def stage(
     vendor: Vendor, text: str, mode: str = "replace", *, dry_run: bool = False
 ) -> csv_import.StageReport:
-    return csv_import.stage_csv(vendor, HEADER + text, mode, dry_run=dry_run)
+    return csv_import.stage_csv(vendor, HEADER + text, mode, ctx=CTX, dry_run=dry_run)
 
 
 def test_dry_run_stages_nothing(vendor: Vendor) -> None:
@@ -68,7 +68,7 @@ def test_dry_run_stages_nothing(vendor: Vendor) -> None:
 
 def test_default_is_a_dry_run(vendor: Vendor) -> None:
     ProductFactory.create(vendor=vendor, sku="P-1")
-    csv_import.stage_csv(vendor, HEADER + "P-1;specific;Make One;;;;;0\n", "replace")
+    csv_import.stage_csv(vendor, HEADER + "P-1;specific;Make One;;;;;0\n", "replace", ctx=CTX)
     assert not StagedFitment.objects.exists()
 
 
@@ -170,11 +170,11 @@ def test_another_vendors_sku_is_refused(vendor: Vendor) -> None:
 
 
 def test_a_bad_header_stages_nothing_and_a_bad_mode_raises(vendor: Vendor) -> None:
-    report = csv_import.stage_csv(vendor, "sku;nope\nx;y\n", "replace", dry_run=False)
+    report = csv_import.stage_csv(vendor, "sku;nope\nx;y\n", "replace", ctx=CTX, dry_run=False)
     assert report.errors
     assert report.batch is None
     with pytest.raises(FitmentError):
-        csv_import.stage_csv(vendor, HEADER, "merge")
+        csv_import.stage_csv(vendor, HEADER, "merge", ctx=CTX)
 
 
 def test_a_feed_refresh_leaves_csv_rows_alone(vendor: Vendor, tree: dict[str, FitmentNode]) -> None:
@@ -282,3 +282,171 @@ def test_a_sku_mixing_universal_and_specific_is_refused_at_staging(vendor: Vendo
     report = stage(vendor, "P-1;specific;Make One;Model A;;;;0\nP-1;universal;;;;;;0\n")
     assert report.errors
     assert report.ready == 1
+
+
+def _outsider_ctx() -> AuditContext:
+    base = user_context(VendorMemberFactory.create().user, "127.0.0.1")
+    return AuditContext(actor_id=base.actor_id, actor_label=base.actor_label, source="vendor")
+
+
+def test_another_vendors_actor_is_refused_before_staging(vendor: Vendor) -> None:
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    with pytest.raises(PermissionDenied):
+        csv_import.stage_csv(
+            vendor,
+            HEADER + "P-1;specific;Make One;;;;;0\n",
+            "replace",
+            ctx=_outsider_ctx(),
+            dry_run=False,
+        )
+    assert not StagedFitment.objects.exists()
+
+
+def test_apply_dry_run_writes_nothing(vendor: Vendor) -> None:
+    product = ProductFactory.create(vendor=vendor, sku="P-1")
+    report = stage(vendor, "P-1;specific;Make One;Model A;;;;0\n")
+    assert report.batch is not None
+    before = AuditLog.objects.count()
+    result = csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=True)
+    assert result.applied == 1
+    assert not result.changes.is_empty
+    assert not ProductFitment.objects.filter(product=product).exists()
+    assert not ProductFitmentState.objects.filter(product=product).exists()
+    assert StagedFitment.objects.filter(batch=report.batch, status="ready").count() == 1
+    assert AuditLog.objects.count() == before
+
+
+def test_a_batch_of_another_vendor_is_not_applied(vendor: Vendor) -> None:
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    report = stage(vendor, "P-1;specific;Make One;Model A;;;;0\n")
+    assert report.batch is not None
+    stranger = VendorFactory.create()
+    result = csv_import.apply_staged(stranger, report.batch, ctx=CTX, dry_run=False)
+    assert result.applied == 0
+    assert not ProductFitment.objects.exists()
+    assert StagedFitment.objects.get(batch=report.batch).status == "ready"
+
+
+def test_apply_locks_the_staged_rows(vendor: Vendor) -> None:
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    report = stage(vendor, "P-1;specific;Make One;Model A;;;;0\n")
+    assert report.batch is not None
+    with CaptureQueriesContext(connection) as queries:
+        csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    assert any("FOR UPDATE" in q["sql"] and "fitment_stagedfitment" in q["sql"] for q in queries)
+
+
+def test_header_level_codes_are_casefolded(vendor: Vendor) -> None:
+    from apps.fitment.models import FitmentLevel
+
+    first = FitmentLevel.objects.order_by("position").first()
+    assert first is not None
+    first.code = "Level_1"
+    first.save()
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    report = stage(vendor, "P-1;specific;Make One;;;;;0\n")
+    assert report.errors == []
+    assert report.ready == 1
+
+
+def _applied_audits() -> int:
+    return AuditLog.objects.filter(action=csv_import.CSV_APPLIED).count()
+
+
+def test_a_batch_claimed_by_another_apply_writes_nothing(vendor: Vendor) -> None:
+    """A second apply running at the same time finds the rows claimed and writes nothing."""
+    product = ProductFactory.create(vendor=vendor, sku="P-1")
+    report = stage(vendor, "P-1;specific;Make One;Model A;;;;0\n")
+    assert report.batch is not None
+    StagedFitment.objects.filter(batch=report.batch).update(status=StagedFitment.Status.APPLYING)
+    result = csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    assert result.applied == 0
+    assert result.changes.is_empty
+    assert not ProductFitment.objects.filter(product=product).exists()
+    assert _applied_audits() == 0
+    assert StagedFitment.objects.get(batch=report.batch).status == "applying"
+
+
+def test_a_second_apply_of_the_same_batch_writes_nothing(vendor: Vendor) -> None:
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    report = stage(vendor, "P-1;specific;Make One;Model A;;;;0\n")
+    assert report.batch is not None
+    csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    rows, audits = ProductFitment.objects.count(), AuditLog.objects.count()
+    result = csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    assert result.applied == 0
+    assert ProductFitment.objects.count() == rows
+    assert AuditLog.objects.count() == audits
+
+
+def test_apply_leaves_no_row_claimed(vendor: Vendor) -> None:
+    """Every claimed row ends applied or refused with its reason, a skipped product included."""
+    ProductFactory.create(vendor=vendor, sku="P-1")
+    ProductFactory.create(vendor=vendor, sku="P-2")
+    report = stage(
+        vendor,
+        "P-1;specific;Make One;Model A;;;;0\nP-2;specific;Make One;Model A;;;;0\n"
+        "P-2;specific;Make One;Nope;;;;0\n",
+    )
+    assert report.batch is not None
+    csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    statuses = dict(StagedFitment.objects.filter(batch=report.batch).values_list("line", "status"))
+    assert statuses == {2: "applied", 3: "refused", 4: "unmatched"}
+    assert StagedFitment.objects.get(batch=report.batch, line=3).reason
+
+
+def test_set_product_fitment_locks_nodes_in_a_fixed_order(
+    vendor: Vendor, tree: dict[str, FitmentNode]
+) -> None:
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    product = ProductFactory.create(vendor=vendor)
+    with CaptureQueriesContext(connection) as queries:
+        services.set_product_fitment(
+            product,
+            "specific",
+            [RowInput(tree["b"]), RowInput(tree["a"])],
+            "csv",
+            ctx=CTX,
+            dry_run=False,
+        )
+    node_locks = [
+        q["sql"]
+        for q in queries
+        if "FOR UPDATE" in q["sql"] and 'FROM "fitment_fitmentnode"' in q["sql"]
+    ]
+    assert node_locks
+    assert all("ORDER BY" in sql for sql in node_locks)
+
+
+def test_an_exception_releases_the_unapplied_claimed_rows(
+    vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for sku in ("P-1", "P-2", "P-3"):
+        ProductFactory.create(vendor=vendor, sku=sku)
+    report = stage(
+        vendor,
+        "P-1;specific;Make One;;;;;0\nP-2;specific;Make One;;;;;0\nP-3;specific;Make One;;;;;0\n",
+    )
+    assert report.batch is not None
+    real = services.set_product_fitment
+    calls: list[str] = []
+
+    def flaky(product, *args, **kwargs):  # type: ignore[no-untyped-def]
+        calls.append(product.sku)
+        if len(calls) == 2:
+            raise RuntimeError("boom")
+        return real(product, *args, **kwargs)
+
+    monkeypatch.setattr(csv_import, "set_product_fitment", flaky)
+    with pytest.raises(RuntimeError):
+        csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    statuses = dict(StagedFitment.objects.values_list("sku", "status"))
+    assert statuses == {"P-1": "applied", "P-2": "ready", "P-3": "ready"}
+    monkeypatch.setattr(csv_import, "set_product_fitment", real)
+    again = csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
+    assert again.applied == 2

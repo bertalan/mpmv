@@ -13,7 +13,7 @@ from apps.orders.tests.factories import unchecked
 from apps.orders.tests.integration.test_notifications import render, two_vendor_order
 from apps.orders.tests.integration.test_services import CTX, pay, place
 from apps.vendors.models import Vendor
-from tests.i18n import other_language
+from tests.i18n import other_language, translated
 
 pytestmark = pytest.mark.django_db
 
@@ -43,7 +43,7 @@ def test_delivery_tells_the_customer_once_in_their_language() -> None:
     services.transition_vendor_order(sub, "delivered", ctx=CTX)
     notifications.notify_vendor_order_delivered(sub)  # replay: idempotent
     (mail,) = mails("orders.vendor_order_delivered")
-    assert (mail.recipient, mail.language) == (order.email, "it")
+    assert (mail.recipient, mail.language) == (order.email, other_language())
     assert order.number in render(mail).subject
 
 
@@ -63,7 +63,7 @@ def test_cancelling_an_unpaid_order_tells_the_customer_once() -> None:
     services.transition_order(order, "cancelled", ctx=CTX)
     notifications.notify_order_cancelled(order)
     (mail,) = mails("orders.order_cancelled")
-    assert (mail.recipient, mail.language) == (order.email, "en")
+    assert (mail.recipient, mail.language) == (order.email, primary_language())
     assert OutboxEmail.objects.count() == 1
 
 
@@ -179,7 +179,10 @@ def test_italian_wording_for_delivery() -> None:
     ship(sub)
     services.transition_vendor_order(sub, "delivered", ctx=CTX)
     (mail,) = mails("orders.vendor_order_delivered")
-    assert "consegnat" in render(mail).text_body.lower()
+    expected = translated(
+        "%(vendor_name)s's part of order %(order_number)s was delivered.", other_language()
+    ) % {"vendor_name": sub.vendor.display_name, "order_number": order.number}
+    assert expected in render(mail).text_body
 
 
 def test_a_restricted_order_gets_no_lifecycle_email() -> None:
