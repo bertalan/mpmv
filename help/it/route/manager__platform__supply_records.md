@@ -1,7 +1,7 @@
-# Registri IVA delle cessioni agevolate
+# Registri IVA delle cessioni facilitate
 last-checked: 2026-12-30
 
-Utilizzi questa pagina per scaricare i registri che la piattaforma deve conservare per le cessioni che agevola (articolo 242 bis della direttiva IVA, articolo 54 ter del regolamento 282/2011). Le autorità possono richiederli in formato elettronico.
+Utilizzi questa pagina per scaricare i registri che la piattaforma deve conservare per le cessioni che facilita (articolo 242 bis della direttiva IVA, articolo 54 quater del regolamento 282/2011). Le autorità possono richiederli in formato elettronico.
 
 ## Come scaricare
 Scelga il **Venditore**, indichi il periodo nei campi **Primo giorno** e **Ultimo giorno** e prema **Scarica CSV**. Il file contiene solo le cessioni di quel venditore con data fiscale nel periodo, una riga per ogni quota fiscale. Importi e IVA sono copiati dagli ordini come registrati; nulla viene ricalcolato.

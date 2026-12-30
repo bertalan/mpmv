@@ -1,7 +1,7 @@
 # Registres de TVA des livraisons facilitées
 last-checked: 2026-12-30
 
-Cette page vous permet de télécharger les registres que la plateforme doit tenir pour les livraisons qu'elle facilite (article 242 bis de la directive TVA, article 54 ter du règlement 282/2011). Les autorités peuvent les demander sous forme électronique.
+Cette page vous permet de télécharger les registres que la plateforme doit tenir pour les livraisons qu'elle facilite (article 242 bis de la directive TVA, article 54 quater du règlement 282/2011). Les autorités peuvent les demander sous forme électronique.
 
 ## Comment télécharger
 Choisissez le **Vendeur**, saisissez la période dans les champs **Premier jour** et **Dernier jour**, puis appuyez sur **Télécharger le CSV**. Le fichier ne contient que les livraisons de ce vendeur dont la date fiscale tombe dans la période, une ligne par part fiscale. Les montants et la TVA sont repris des commandes tels qu'enregistrés ; rien n'est recalculé.

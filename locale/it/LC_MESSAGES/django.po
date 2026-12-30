@@ -3984,7 +3984,7 @@ msgid ""
 "Download the records that the platform must keep for the supplies it facilitates (article 242a of "
 "the VAT directive). Choose a vendor and a period; the file holds that vendor's supplies with a tax"
 " date in the period. Each download is recorded in the audit log."
-msgstr "Scarichi i registri che la piattaforma deve conservare per le cessioni che agevola (articolo 242 bis della direttiva IVA). Scelga un venditore e un periodo; il file contiene le cessioni di quel venditore con data fiscale nel periodo. Ogni download viene registrato nel registro di audit."
+msgstr "Scarichi i registri che la piattaforma deve conservare per le cessioni che facilita (articolo 242 bis della direttiva IVA). Scelga un venditore e un periodo; il file contiene le cessioni di quel venditore con data fiscale nel periodo. Ogni download viene registrato nel registro di audit."
 
 #: apps/compliance/templates/compliance/privacy_account.html
 #: themes/ride/templates/compliance/privacy_account.html
@@ -4547,7 +4547,7 @@ msgstr ""
 
 #: apps/manager/sections.py apps/manager/site_map.py
 msgid "Facilitated supplies"
-msgstr "Cessioni agevolate"
+msgstr "Cessioni facilitate"
 
 #: apps/manager/templates/manager/platform/termination_detail.html
 #: apps/manager/templates/manager/shop/statements.html
@@ -16828,7 +16828,7 @@ msgstr "Aliquota IVA"
 
 #: apps/manager/templates/manager/platform/supply_records.html
 msgid "VAT records of facilitated supplies"
-msgstr "Registri IVA delle cessioni agevolate"
+msgstr "Registri IVA delle cessioni facilitate"
 
 #: apps/manager/config_views.py apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/shop/tax_regime.html

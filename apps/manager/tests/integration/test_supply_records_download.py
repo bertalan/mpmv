@@ -198,6 +198,8 @@ def test_the_filename_and_headers_are_safe(vendor: Vendor) -> None:
         {"vendor": "00000000-0000-0000-0000-000000000000"},  # no such vendor
         {"vendor": "'; drop table"},
         {"vendor": ""},
+        {"first": "0001-01-01"},  # outside the range: no overflow, no 500
+        {"last": "9999-12-31"},
     ],
 )
 def test_a_bad_form_shows_an_error_and_exports_nothing(vendor: Vendor, bad: dict[str, str]) -> None:

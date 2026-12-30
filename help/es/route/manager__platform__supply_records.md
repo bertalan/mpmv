@@ -1,7 +1,7 @@
 # Registros de IVA de las entregas facilitadas
 last-checked: 2026-12-30
 
-Utilice esta página para descargar los registros que la plataforma debe conservar de las entregas que facilita (artículo 242 bis de la Directiva del IVA, artículo 54 ter del Reglamento 282/2011). Las autoridades pueden pedirlos en formato electrónico.
+Utilice esta página para descargar los registros que la plataforma debe conservar de las entregas que facilita (artículo 242 bis de la Directiva del IVA, artículo 54 quater del Reglamento 282/2011). Las autoridades pueden pedirlos en formato electrónico.
 
 ## Cómo descargar
 Elija el **Vendedor**, indique el período en los campos **Primer día** y **Último día** y pulse **Descargar CSV**. El archivo contiene solo las entregas de ese vendedor con fecha fiscal dentro del período, una fila por cada parte fiscal. Los importes y el IVA se copian de los pedidos tal como se registraron; no se recalcula nada.

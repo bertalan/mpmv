@@ -16,6 +16,7 @@ from typing import Any, Final
 from django import forms
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.decorators import requires_level_method
@@ -28,6 +29,9 @@ from apps.vendors.models import Vendor
 from .views import ManagerView
 
 SECTION: Final = "platform.tax_reports"  # a row of roles.MATRIX
+# Days outside this range are refused by the form: they would overflow the period arithmetic.
+EARLIEST: Final = dt.date(2000, 1, 1)
+MAX_DAYS_AHEAD: Final = 366
 
 
 class _VendorChoice(forms.ModelChoiceField):  # type: ignore[type-arg]
@@ -50,6 +54,11 @@ class SupplyRecordsForm(forms.Form):
 
     def clean(self) -> dict[str, Any] | None:
         data = super().clean()
+        latest = timezone.localdate() + dt.timedelta(days=MAX_DAYS_AHEAD)
+        for name in ("first", "last"):
+            day = (data or {}).get(name)
+            if isinstance(day, dt.date) and not EARLIEST <= day <= latest:
+                self.add_error(name, _("Enter a day between 2000 and next year."))
         first, last = (data or {}).get("first"), (data or {}).get("last")
         if isinstance(first, dt.date) and isinstance(last, dt.date) and last < first:
             self.add_error("last", _("The last day cannot be before the first day."))
