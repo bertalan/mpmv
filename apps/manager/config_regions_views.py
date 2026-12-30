@@ -17,7 +17,7 @@ from django.utils.translation import gettext_lazy
 
 from apps.core.language_checks import is_language_gated
 from apps.core.language_engine import url_prefix
-from apps.core.language_services import configured_codes, recorded_codes
+from apps.core.language_services import configured_codes, recorded_codes, removed_codes
 from apps.core.models import PlatformOperator
 from apps.core.services import (
     NoPlatformOperator,
@@ -54,17 +54,20 @@ def language_rows() -> list[dict[str, Any]]:
     ]
 
 
-def language_drift(recorded: list[str], configured: list[str]) -> str:
+def language_drift(recorded: list[str], configured: list[str], removed: list[str]) -> str:
     """How the settings and the applied set differ; "" when they agree.
 
     Only the primary language and the set matter: the order of the others changes no address.
-    "added": the settings only add languages (applied at the next migration, nothing to run).
+    "added": the settings only add languages that were never removed by the command (applied at
+    the next migration, nothing to run).
     "other": a language is missing from the settings, or the primary differs. That is what the
     settings look like before `MPMV_LANGUAGES` follows a `change_languages --apply`, and also
     what a mistaken edit looks like, so the page cannot tell which side is right.
     """
     if not recorded or (recorded[:1] == configured[:1] and set(recorded) == set(configured)):
         return ""
+    if set(configured) & set(removed):
+        return "other"  # the command removed it: settings_conflict refuses it, it is never applied
     if recorded[:1] == configured[:1] and set(recorded) <= set(configured):
         return "added"
     return "other"
@@ -91,7 +94,7 @@ class RegionsView(ManagerView):
         context.update(
             title=_("Countries and languages"),
             languages=language_rows(),
-            drift=language_drift(recorded, configured_codes()),
+            drift=language_drift(recorded, configured_codes(), removed_codes()),
             recorded=", ".join(recorded),
             configured=", ".join(configured_codes()),
             fallback=fallback and operator is not None,
