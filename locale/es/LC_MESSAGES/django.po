@@ -1219,7 +1219,6 @@ msgstr "una fila «universal» no puede ser una exclusión."
 msgid "a universal row takes no node and no year."
 msgstr "una fila «universal» no admite nodo ni año."
 
-#: apps/manager/config_views.py
 #: apps/manager/config_views.py apps/manager/templates/manager/platform/config_regions.html
 msgid "A vendor may be based in one of these countries"
 msgstr "El vendedor puede tener su sede en uno de los siguientes países"
@@ -7297,7 +7296,9 @@ msgstr "Ningún vehículo está activo: la tienda lo muestra todo."
 
 #: apps/manager/templates/manager/platform/config_regions.html
 msgid "No version is in force now, or more than one is. These are the values of the latest version."
-msgstr "Ahora no hay ninguna versión en vigor, o hay más de una. Estos son los valores de la última versión."
+msgstr ""
+"Ahora no hay ninguna versión en vigor, o hay más de una. Estos son los valores de la última "
+"versión."
 
 #: apps/manager/templates/manager/platform/config.html
 msgid "No version is in force now. These are the values of the latest version."
@@ -14645,13 +14646,20 @@ msgid ""
 "The server settings and the languages last applied differ. Settings: %(configured)s. Applied: "
 "%(recorded)s. If the language change command was run, update the language setting to match and "
 "restart. Otherwise the setting is wrong: restore it, or run the command to apply it."
-msgstr "La configuración del servidor y los últimos idiomas aplicados difieren. Configuración: %(configured)s. Aplicados: %(recorded)s. Si se ejecutó el comando de cambio de idiomas, actualice el ajuste de idiomas en consecuencia y reinicie. De lo contrario, el ajuste es erróneo: restáurelo o ejecute el comando para aplicarlo."
+msgstr ""
+"La configuración del servidor y los últimos idiomas aplicados difieren. Configuración: "
+"%(configured)s. Aplicados: %(recorded)s. Si se ejecutó el comando de cambio de idiomas, actualice "
+"el ajuste de idiomas en consecuencia y reinicie. De lo contrario, el ajuste es erróneo: restáurelo"
+" o ejecute el comando para aplicarlo."
 
 #: apps/manager/templates/manager/platform/config_regions.html
 msgid ""
 "The server settings list languages that are not applied yet. Settings: %(configured)s. Applied: "
 "%(recorded)s. They are applied at the next migration; there is nothing to run."
-msgstr "La configuración del servidor lista idiomas que aún no están aplicados. Configuración: %(configured)s. Aplicados: %(recorded)s. Se aplicarán en la próxima migración; no hay nada que ejecutar."
+msgstr ""
+"La configuración del servidor lista idiomas que aún no están aplicados. Configuración: "
+"%(configured)s. Aplicados: %(recorded)s. Se aplicarán en la próxima migración; no hay nada que "
+"ejecutar."
 
 #: apps/manager/fitment_forms.py
 msgid "The service email goes out this many days before. Shorter than the months."

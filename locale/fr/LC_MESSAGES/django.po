@@ -1230,7 +1230,6 @@ msgstr "une ligne « universal » ne peut pas être une exclusion."
 msgid "a universal row takes no node and no year."
 msgstr "une ligne « universal » n’accepte ni nœud ni année."
 
-#: apps/manager/config_views.py
 #: apps/manager/config_views.py apps/manager/templates/manager/platform/config_regions.html
 msgid "A vendor may be based in one of these countries"
 msgstr "Le vendeur peut avoir son siège dans l'un des pays suivants"
@@ -7351,7 +7350,9 @@ msgstr "Aucun véhicule n'est actif : la boutique montre tout."
 
 #: apps/manager/templates/manager/platform/config_regions.html
 msgid "No version is in force now, or more than one is. These are the values of the latest version."
-msgstr "Aucune version n'est en vigueur actuellement, ou plusieurs le sont. Voici les valeurs de la dernière version."
+msgstr ""
+"Aucune version n'est en vigueur actuellement, ou plusieurs le sont. Voici les valeurs de la "
+"dernière version."
 
 #: apps/manager/templates/manager/platform/config.html
 msgid "No version is in force now. These are the values of the latest version."
@@ -14764,13 +14765,20 @@ msgid ""
 "The server settings and the languages last applied differ. Settings: %(configured)s. Applied: "
 "%(recorded)s. If the language change command was run, update the language setting to match and "
 "restart. Otherwise the setting is wrong: restore it, or run the command to apply it."
-msgstr "Les paramètres du serveur et les dernières langues appliquées diffèrent. Paramètres : %(configured)s. Appliquées : %(recorded)s. Si la commande de changement de langues a été exécutée, mettez le paramètre des langues en conformité et redémarrez. Sinon, le paramètre est erroné : rétablissez-le, ou exécutez la commande pour l'appliquer."
+msgstr ""
+"Les paramètres du serveur et les dernières langues appliquées diffèrent. Paramètres : "
+"%(configured)s. Appliquées : %(recorded)s. Si la commande de changement de langues a été exécutée,"
+" mettez le paramètre des langues en conformité et redémarrez. Sinon, le paramètre est erroné : "
+"rétablissez-le, ou exécutez la commande pour l'appliquer."
 
 #: apps/manager/templates/manager/platform/config_regions.html
 msgid ""
 "The server settings list languages that are not applied yet. Settings: %(configured)s. Applied: "
 "%(recorded)s. They are applied at the next migration; there is nothing to run."
-msgstr "Les paramètres du serveur listent des langues pas encore appliquées. Paramètres : %(configured)s. Appliquées : %(recorded)s. Elles seront appliquées à la prochaine migration ; il n'y a rien à exécuter."
+msgstr ""
+"Les paramètres du serveur listent des langues pas encore appliquées. Paramètres : %(configured)s. "
+"Appliquées : %(recorded)s. Elles seront appliquées à la prochaine migration ; il n'y a rien à "
+"exécuter."
 
 #: apps/manager/fitment_forms.py
 msgid "The service email goes out this many days before. Shorter than the months."

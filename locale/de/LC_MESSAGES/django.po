@@ -1237,7 +1237,6 @@ msgstr "eine Zeile „universal“ kann keine Ausnahme sein."
 msgid "a universal row takes no node and no year."
 msgstr "eine Zeile „universal“ erlaubt weder Knoten noch Jahr."
 
-#: apps/manager/config_views.py
 #: apps/manager/config_views.py apps/manager/templates/manager/platform/config_regions.html
 msgid "A vendor may be based in one of these countries"
 msgstr "Der Verkäufer darf seinen Sitz in einem der folgenden Länder haben"
@@ -7355,7 +7354,9 @@ msgstr "Kein Fahrzeug ist aktiv: Der Shop zeigt alles."
 
 #: apps/manager/templates/manager/platform/config_regions.html
 msgid "No version is in force now, or more than one is. These are the values of the latest version."
-msgstr "Derzeit ist keine Version gültig, oder es sind mehrere gültig. Dies sind die Werte der neuesten Version."
+msgstr ""
+"Derzeit ist keine Version gültig, oder es sind mehrere gültig. Dies sind die Werte der neuesten "
+"Version."
 
 #: apps/manager/templates/manager/platform/config.html
 msgid "No version is in force now. These are the values of the latest version."
@@ -14791,13 +14792,21 @@ msgid ""
 "The server settings and the languages last applied differ. Settings: %(configured)s. Applied: "
 "%(recorded)s. If the language change command was run, update the language setting to match and "
 "restart. Otherwise the setting is wrong: restore it, or run the command to apply it."
-msgstr "Die Servereinstellungen und die zuletzt angewendeten Sprachen weichen voneinander ab. Einstellungen: %(configured)s. Angewendet: %(recorded)s. Wurde der Befehl zum Sprachwechsel ausgeführt, passen Sie die Spracheinstellung entsprechend an und starten Sie neu. Andernfalls ist die Einstellung falsch: Stellen Sie sie wieder her oder führen Sie den Befehl aus, um sie anzuwenden."
+msgstr ""
+"Die Servereinstellungen und die zuletzt angewendeten Sprachen weichen voneinander ab. "
+"Einstellungen: %(configured)s. Angewendet: %(recorded)s. Wurde der Befehl zum Sprachwechsel "
+"ausgeführt, passen Sie die Spracheinstellung entsprechend an und starten Sie neu. Andernfalls ist "
+"die Einstellung falsch: Stellen Sie sie wieder her oder führen Sie den Befehl aus, um sie "
+"anzuwenden."
 
 #: apps/manager/templates/manager/platform/config_regions.html
 msgid ""
 "The server settings list languages that are not applied yet. Settings: %(configured)s. Applied: "
 "%(recorded)s. They are applied at the next migration; there is nothing to run."
-msgstr "Die Servereinstellungen nennen Sprachen, die noch nicht angewendet sind. Einstellungen: %(configured)s. Angewendet: %(recorded)s. Sie werden bei der nächsten Migration angewendet; es ist nichts auszuführen."
+msgstr ""
+"Die Servereinstellungen nennen Sprachen, die noch nicht angewendet sind. Einstellungen: "
+"%(configured)s. Angewendet: %(recorded)s. Sie werden bei der nächsten Migration angewendet; es ist"
+" nichts auszuführen."
 
 #: apps/manager/fitment_forms.py
 msgid "The service email goes out this many days before. Shorter than the months."
