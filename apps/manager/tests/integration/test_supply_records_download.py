@@ -148,9 +148,9 @@ def test_each_download_writes_one_audit_row_with_who_vendor_and_period(vendor: V
     first, second = downloads()
     assert first.actor_id == user.pk
     assert first.target_key == str(vendor.public_id)
-    assert first.after["first"] == "2027-03-01"
-    assert first.after["last"] == "2027-03-31"
-    assert first.after["packages"] == 1
+    assert (first.after or {})["first"] == "2027-03-01"
+    assert (first.after or {})["last"] == "2027-03-31"
+    assert (first.after or {})["packages"] == 1
     assert second.pk != first.pk
     assert "Brake pads" not in str(first.after)  # counts only, never the contents
 
