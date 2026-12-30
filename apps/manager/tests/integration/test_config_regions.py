@@ -6,12 +6,14 @@ force and writes nothing: the configuration role and the platform owner read it,
 role gets 404 and a POST is refused.
 """
 
+import datetime as dt
 from typing import Any
 
 import pytest
 from django.conf import settings
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.mfa import verified_login
@@ -62,13 +64,70 @@ def test_a_listed_language_without_the_review_mark_is_shown_as_gated(
     assert body.count("data-language-gated") == len(gated)
 
 
-def test_a_difference_between_settings_and_the_applied_set_is_shown(
+def test_a_language_missing_from_the_settings_is_shown_without_naming_a_direction(
     operator: PlatformOperator,
 ) -> None:
     SiteLanguages.objects.all().delete()
     SiteLanguages.objects.create(codes=["zz"])
     body = login("config").get(reverse(REGIONS)).text
-    assert "data-languages-differ" in body
+    assert 'data-drift="other"' in body
+    assert "If the language change command was run" in body
+
+
+def test_languages_only_added_in_the_settings_need_no_command(operator: PlatformOperator) -> None:
+    codes = [str(c) for c, _n in settings.LANGUAGES]
+    SiteLanguages.objects.all().delete()
+    SiteLanguages.objects.create(codes=codes[:1])
+    body = login("config").get(reverse(REGIONS)).text
+    if len(codes) > 1:
+        assert 'data-drift="added"' in body
+        assert "nothing to run" in body
+
+
+def test_the_order_of_the_secondary_languages_is_not_a_difference(
+    operator: PlatformOperator,
+) -> None:
+    codes = [str(c) for c, _n in settings.LANGUAGES]
+    SiteLanguages.objects.all().delete()
+    SiteLanguages.objects.create(codes=[codes[0], *reversed(codes[1:])])
+    assert "data-languages-differ" not in login("config").get(reverse(REGIONS)).text
+
+
+def test_a_different_primary_language_is_a_difference(operator: PlatformOperator) -> None:
+    codes = [str(c) for c, _n in settings.LANGUAGES]
+    SiteLanguages.objects.all().delete()
+    SiteLanguages.objects.create(codes=[*codes[1:], codes[0]])
+    assert 'data-drift="other"' in login("config").get(reverse(REGIONS)).text
+
+
+def test_a_version_that_starts_later_is_not_shown_as_in_force() -> None:
+    PlatformOperatorFactory.create(
+        country="DE",
+        allowed_vendor_countries=["AT"],
+        valid_from=timezone.now() - dt.timedelta(days=10),
+        valid_to=timezone.now() + dt.timedelta(days=30),
+    )
+    PlatformOperatorFactory.create(
+        country="FR",
+        allowed_vendor_countries=["BE"],
+        valid_from=timezone.now() + dt.timedelta(days=30),
+        open_ended=True,
+    )
+    body = login("config").get(reverse(REGIONS)).text
+    assert "Germany (DE)" in body
+    assert "Austria (AT)" in body
+    assert "France (FR)" not in body
+    assert "Belgium (BE)" not in body
+    assert "data-config-fallback" not in body
+
+
+def test_without_a_version_in_force_the_latest_is_shown_and_said_so() -> None:
+    PlatformOperatorFactory.create(
+        country="FR", valid_from=timezone.now() + dt.timedelta(days=30), open_ended=True
+    )
+    body = login("config").get(reverse(REGIONS)).text
+    assert "France (FR)" in body
+    assert "data-config-fallback" in body
 
 
 def test_no_difference_warning_when_the_applied_set_matches(operator: PlatformOperator) -> None:

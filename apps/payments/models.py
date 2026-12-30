@@ -70,7 +70,7 @@ class ConnectedAccount(BaseModel):
     vendor's own Manager page. The status is a mirror of what the provider reported."""
 
     vendor_scope: ClassVar[str] = "vendor"
-    objects: ClassVar[VendorScopedManager["ConnectedAccount"]] = VendorScopedManager()
+    objects = VendorScopedManager()
 
     vendor = models.OneToOneField(
         Vendor, on_delete=models.PROTECT, related_name="connected_account"

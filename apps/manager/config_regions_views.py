@@ -19,7 +19,12 @@ from apps.core.language_checks import is_language_gated
 from apps.core.language_engine import url_prefix
 from apps.core.language_services import configured_codes, recorded_codes
 from apps.core.models import PlatformOperator
-from apps.core.services import latest_operator
+from apps.core.services import (
+    NoPlatformOperator,
+    OverlappingPlatformOperators,
+    current_operator,
+    latest_operator,
+)
 from apps.seo.feed_pairs import current_pairs
 
 from .config_views import SECTION, render_value
@@ -49,19 +54,47 @@ def language_rows() -> list[dict[str, Any]]:
     ]
 
 
+def language_drift(recorded: list[str], configured: list[str]) -> str:
+    """How the settings and the applied set differ; "" when they agree.
+
+    Only the primary language and the set matter: the order of the others changes no address.
+    "added": the settings only add languages (applied at the next migration, nothing to run).
+    "other": a language is missing from the settings, or the primary differs. That is what the
+    settings look like before `MPMV_LANGUAGES` follows a `change_languages --apply`, and also
+    what a mistaken edit looks like, so the page cannot tell which side is right.
+    """
+    if not recorded or (recorded[:1] == configured[:1] and set(recorded) == set(configured)):
+        return ""
+    if recorded[:1] == configured[:1] and set(recorded) <= set(configured):
+        return "added"
+    return "other"
+
+
+def operator_in_force() -> tuple[PlatformOperator | None, bool]:
+    """The version in force now, or (as the overview does) the latest one with `True` when
+    none or several are in force: a version that starts later is not in force."""
+    try:
+        return current_operator(), False
+    except (NoPlatformOperator, OverlappingPlatformOperators):
+        return latest_operator(), True
+
+
 class RegionsView(ManagerView):
     section = SECTION
     template_name = "manager/platform/config_regions.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
-        operator: PlatformOperator | None = latest_operator()
+        operator, fallback = operator_in_force()
         recorded = recorded_codes()
         pairs = sorted(current_pairs(), key=lambda pair: (pair.country, pair.language))
         context.update(
             title=_("Countries and languages"),
             languages=language_rows(),
-            differ=bool(recorded) and recorded != configured_codes(),
+            drift=language_drift(recorded, configured_codes()),
+            recorded=", ".join(recorded),
+            configured=", ".join(configured_codes()),
+            fallback=fallback and operator is not None,
             countries=(
                 [
                     {"label": label, "value": render_value(name, getattr(operator, name))}
