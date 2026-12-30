@@ -1,12 +1,14 @@
 """Background jobs of the fitment app (ADR-0004, docs/dev/background-jobs.md)."""
 
 import logging
+import uuid
 
 from apps.core.audit import AuditContext
 from apps.core.models import AuditLog
 from apps.core.tasks import NO_RETRY, locked, periodic, task
+from apps.vendors.models import Vendor
 
-from . import garage_cleanup
+from . import csv_import, garage_cleanup
 
 logger = logging.getLogger(__name__)
 
@@ -20,3 +22,20 @@ def cleanup_inactive_garage_profiles(timestamp: int) -> None:
     ctx = AuditContext(actor_label="system:garage-cleanup", source=AuditLog.Source.TASK)
     changes = garage_cleanup.run_inactivity_cleanup(ctx=ctx)
     logger.info("fitment.cleanup_inactive_garage_profiles made %d change(s)", len(changes.changes))
+
+
+@task("fitment.apply_csv_batch", retry=NO_RETRY)
+def apply_csv_batch(vendor_public_id: str, batch: str, actor_id: int, actor_label: str) -> None:
+    """Apply a staged fitment CSV in the background (FIT.4): a large file does not hold a request.
+
+    The actor is checked again at run time, so a member removed in the meantime writes nothing.
+    The outcome is on the staged rows (`csv_import.batch_summary`) and in the audit trail.
+    """
+    vendor = Vendor.objects.get(public_id=vendor_public_id)
+    ctx = AuditContext(actor_label=actor_label, source=AuditLog.Source.VENDOR, actor_id=actor_id)
+    report = csv_import.apply_staged(vendor, uuid.UUID(batch), ctx=ctx, dry_run=False)
+    logger.info(
+        "fitment.apply_csv_batch applied %d product(s), skipped %d",
+        report.applied,
+        len(report.skipped),
+    )

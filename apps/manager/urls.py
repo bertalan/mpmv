@@ -174,6 +174,9 @@ shop = (
         path(
             "fitment/report/", fitment_shop_views.FitmentReportView.as_view(), name="fitment_report"
         ),
+        path(
+            "fitment/import/", fitment_shop_views.FitmentImportView.as_view(), name="fitment_import"
+        ),
         path("fitment/nodes/", fitment_picker.FitmentNodeChildren.as_view(), name="fitment_nodes"),
         path(
             "fitment/<uuid:public_id>/",
