@@ -14,7 +14,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 import django
 
@@ -128,7 +128,7 @@ class PostgresAdmin:
     def __init__(self) -> None:
         from django.db import connection
 
-        self._params = connection.get_connection_params() | {"dbname": "postgres"}
+        self._params: dict[str, Any] = connection.get_connection_params() | {"dbname": "postgres"}
 
     def _run(self, sql: str, args: tuple[str, ...] = ()) -> list[tuple[str, ...]]:
         import psycopg
