@@ -207,11 +207,21 @@ def deliver_reset_request(sealed_address: str, *, ip: str | None) -> None:
         if user is None:
             record(ctx, RESET_REQUESTED, USER_MODEL, UNKNOWN_ACCOUNT, None, None)
             return
-        record(ctx, RESET_REQUESTED, USER_MODEL, str(user.public_id), None, {"eligible": eligible})
-        if eligible and awaiting_activation(user):
-            # CORE.19: "forgot password" of a non-activated account sends the activation link.
-            send_activation_link(user, ctx=ctx)
-        elif eligible:
+        activation = eligible and awaiting_activation(user)
+        sent = True
+        if activation:
+            # CORE.19: "forgot password" of a non-activated account sends the activation link,
+            # under the shared 3-an-hour limit; a throttled request is recorded as not sent.
+            sent = send_activation_link(user, ctx=ctx)
+        record(
+            ctx,
+            RESET_REQUESTED,
+            USER_MODEL,
+            str(user.public_id),
+            None,
+            {"eligible": eligible and sent},
+        )
+        if eligible and not activation:
             send_action_link_email(
                 purpose=PURPOSE,
                 object_key=str(user.public_id),

@@ -395,6 +395,8 @@ def test_forgot_password_counts_against_the_same_three_an_hour() -> None:
                 done.add(job.id)
                 password_reset.deliver_reset_request(**job.task_kwargs)
     assert len(link_mails()) == 3
+    rows = AuditLog.objects.filter(action="accounts.password_reset.requested")
+    assert [r.after for r in rows.order_by("id")] == [{"eligible": False}] * 3  # throttled
 
 
 def failed_login(client: Client, email: str, **extra: str) -> None:
