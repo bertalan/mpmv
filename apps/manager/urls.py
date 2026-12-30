@@ -31,6 +31,7 @@ from . import (
     staff_draft_views,
     statement_views,
     stray_views,
+    supply_records_views,
     swiss_counter_views,
     termination_views,
     translation_queue_views,
@@ -320,6 +321,12 @@ platform = (
         # CMP.15: the Swiss small-consignment counter, read-only.
         path(
             "swiss-counter/", swiss_counter_views.SwissCounterView.as_view(), name="swiss_counter"
+        ),
+        # CMP.12 2/2: staff download the VAT records of facilitated supplies (POST, passkey step).
+        path(
+            "supply-records/",
+            supply_records_views.SupplyRecordsView.as_view(),
+            name="supply_records",
         ),
         # ING.13: supplier sources, the checklist of one and the "new vendor from source" wizard.
         path("sources/", ingest_views.SourcesView.as_view(), name="ingest_sources"),

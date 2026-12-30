@@ -1096,6 +1096,11 @@ ENDPOINTS: dict[str, Access] = {
         "platform owner read it; other roles and a vendor member get 404 "
         "(test_swiss_counter_page). Platform-wide totals only, no shop's rows."
     ),
+    "manager:platform:supply_records": StaffOnly(
+        "VAT records of facilitated supplies (CMP.12 2/2): Finance and the platform owner pick "
+        "one vendor and a period and download that vendor's rows only (test_supply_records_"
+        "download); other roles and a vendor member are refused. Staff span vendors by design."
+    ),
     "manager:platform:ingest_sources": StaffOnly(
         "Supplier sources (ING.13): staff only, across vendors by design."
     ),
