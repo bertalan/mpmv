@@ -1098,9 +1098,10 @@ def set_product_fitment(
         known_nodes = {r.node_id for r in existing}
         nodes = {
             n.pk: n
-            for n in FitmentNode.objects.select_for_update().filter(
-                pk__in={r.node.pk for r in wanted}
-            )
+            # A fixed lock order: two writers over the same nodes cannot deadlock.
+            for n in FitmentNode.objects.select_for_update()
+            .filter(pk__in={r.node.pk for r in wanted})
+            .order_by("pk")
         }
         resolved: list[tuple[RowInput, FitmentNode]] = []
         for row in wanted:

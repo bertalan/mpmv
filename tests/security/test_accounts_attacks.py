@@ -19,6 +19,7 @@ from django.contrib.auth.hashers import get_hasher
 from django.contrib.sessions.backends.db import SessionStore
 from django.test import Client
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.accounts import services
 from apps.accounts.mfa_session import VERIFIED_AT_SESSION_KEY
@@ -38,7 +39,6 @@ pytestmark = [
 LOGIN_URL = "/django-admin/login/"
 LOGOUT_URL = "/django-admin/logout/"
 IP = "203.0.113.7"
-GENERIC_ERROR = "Please enter the correct email and password for a staff account."
 SENSITIVE = "/test/sensitive/"  # step_up_required(): the 300 s window of spec 02
 VERY_SENSITIVE = "/test/very-sensitive/"  # step_up_required(max_age=30)
 SYSTEM = AuditContext(actor_label="system:test", source=AuditLog.Source.SYSTEM)
@@ -107,12 +107,28 @@ def hash_calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return calls
 
 
-def _attempt_cost(client: Client, email: str, calls: list[str]) -> tuple[int, int, bool]:
-    """(hashes computed, status code, generic error shown) for one wrong-password login."""
+def _generic_error_text(form: Any) -> str:
+    invalid = form.get_invalid_login_error()
+    return str(invalid.message % invalid.params)
+
+
+def _blank_login_form(client: Client) -> Any:
+    return client.get(LOGIN_URL).context["form"]
+
+
+def _attempt_cost(
+    client: Client, email: str, calls: list[str], expected: str
+) -> tuple[int, int, tuple[str, ...], bool]:
+    """(hashes, status, form errors, error text rendered) for one wrong-password login.
+
+    `expected` is the generic text of an unbound form, computed before any attempt, so a product
+    override that words the error per account cannot move the reference along with it.
+    """
     calls.clear()
     response = _login(client, email, _password())
-    shown = GENERIC_ERROR in response.content.decode() if response.status_code == 200 else False
-    return len(calls), response.status_code, shown
+    errors = tuple(str(e) for e in response.context["form"].non_field_errors())
+    rendered = escape(expected) in response.content.decode()
+    return len(calls), response.status_code, errors, rendered
 
 
 def _locked_attempt(
@@ -131,8 +147,9 @@ def test_login_does_the_same_work_whether_or_not_the_account_exists(
     UserFactory.create(email="staff@example.com", staff=True)
     UserFactory.create(email="customer@example.com")
     UserFactory.create(email="gone@example.com", staff=True, is_active=False)
+    expected = _generic_error_text(_blank_login_form(client))
     costs = {
-        email: _attempt_cost(client, email, hash_calls)
+        email: _attempt_cost(client, email, hash_calls, expected)
         for email in (
             "staff@example.com",
             "customer@example.com",
@@ -140,7 +157,7 @@ def test_login_does_the_same_work_whether_or_not_the_account_exists(
             "nobody@example.com",
         )
     }
-    assert set(costs.values()) == {(1, 200, True)}, costs
+    assert set(costs.values()) == {(1, 200, (expected,), True)}, costs
     assert AuditLog.objects.filter(action=services.LOGIN_FAILED).count() == len(costs)
 
 
@@ -161,7 +178,7 @@ def test_a_locked_login_does_the_same_work_whether_or_not_the_account_exists(
     hashes, status, errors = locked["staff@example.com"]
     assert (hashes, status) == (0, 200)
     assert errors
-    assert GENERIC_ERROR not in errors
+    assert _generic_error_text(_blank_login_form(client)) not in errors
     assert AuditLog.objects.filter(action=services.LOCKED_OUT).count() == 2
 
 

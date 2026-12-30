@@ -241,7 +241,8 @@ A-200;universal;;;;;;
   batch proposal as in §17.3.2).
 - Always a dry run first: a report of rows read, matched, unmatched, rejected (with the line and the
   reason), and the ChangeSet. Set-based upsert through a staging table, limits of 500 000 rows and
-  50 MB per file, processed as a background task (ARC.9) with progress.
+  25 MiB per file (under the proxy body cap, SEC.2), processed as a background task (ARC.9) with
+  progress.
 - The same module exports a vendor's fitment as the same CSV (round trip test, like SHP.14).
 
 ### 17.3.4 The import pipeline (ING)

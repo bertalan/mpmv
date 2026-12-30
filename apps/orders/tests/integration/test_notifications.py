@@ -12,7 +12,7 @@ from apps.orders.models import Order, VendorOrder
 from apps.orders.tests.factories import unchecked
 from apps.orders.tests.integration.test_services import CTX, line_input, pay, place, vendor_input
 from apps.vendors.tests.factories import VendorFactory
-from tests.i18n import other_language
+from tests.i18n import other_language, served_language, translated
 
 pytestmark = pytest.mark.django_db
 
@@ -43,7 +43,7 @@ def test_order_received_goes_once_to_the_customer_in_their_language() -> None:
     assert (mail.template_key, mail.recipient, mail.language) == (
         "orders.order_received",
         order.email,
-        "it",
+        other_language(),
     )
     assert order.number in render(mail).subject
 
@@ -53,7 +53,7 @@ def test_unknown_language_falls_back_to_english() -> None:
     Order.objects.filter(pk=order.pk).update(language="xx")
     order.refresh_from_db()
     notifications.notify_order_placed(order)
-    assert OutboxEmail.objects.get().language == "en"
+    assert OutboxEmail.objects.get().language == served_language("en")
 
 
 def test_payment_sends_one_confirmation_per_vendor_and_one_vendor_mail_each() -> None:
@@ -97,7 +97,9 @@ def test_confirmation_is_per_vendor_non_fiscal_and_never_an_invoice() -> None:
         "es": "Documento no fiscal",
     }
     for mail in mails:
-        for lang, label in labels.items():
+        for lang in labels:
+            shown = served_language(lang)  # a language that is not configured falls back
+            label = labels[shown]
             r = core_services.render_email(mail.template_key, lang, mail.context_data)
             assert label in r.text_body
             assert label in r.html_body
@@ -137,7 +139,7 @@ def test_shipping_notifies_the_customer_once_with_tracking() -> None:
     services.transition_vendor_order(sub, "shipped", ctx=CTX, tracking_number="TRK9", carrier="X")
     services.transition_vendor_order(sub, "delivered", ctx=CTX)
     mail = OutboxEmail.objects.get(template_key="orders.vendor_order_shipped")
-    assert (mail.recipient, mail.language) == (order.email, "it")
+    assert (mail.recipient, mail.language) == (order.email, other_language())
     assert "TRK9" in render(mail).text_body
 
 
@@ -182,9 +184,16 @@ def test_italian_and_english_wording_differ_per_the_catalog() -> None:
     order = place(language=other_language())
     notifications.notify_order_placed(order)
     mail = OutboxEmail.objects.get()
-    assert "Abbiamo ricevuto" in render(mail).text_body
-    english = core_services.render_email(mail.template_key, "en", mail.context_data)
-    assert "We received your order" in english.text_body
+    msgid = (
+        "We received your order %(order_number)s (total %(total)s EUR)."
+        " We will confirm it when the payment is complete."
+    )
+    context = {"order_number": order.number, "total": mail.context_data["total"]}
+    here = render(mail).text_body
+    assert (translated(msgid, other_language()) % context) in here
+    primary = core_services.render_email(mail.template_key, primary_language(), mail.context_data)
+    assert (translated(msgid, primary_language()) % context) in primary.text_body
+    assert here != primary.text_body
 
 
 def test_a_malformed_customer_address_never_blocks_the_payment() -> None:
@@ -241,14 +250,15 @@ def test_each_confirmation_gives_the_seller_details_for_the_withdrawal_informati
     pay(order)
     for mail in OutboxEmail.objects.filter(template_key="orders.order_confirmation"):
         shop = VendorOrder.objects.get(public_id=mail.context_data["vendor_order_ref"]).vendor
-        body = core_services.render_email(mail.template_key, "en", mail.context_data)
+        lang = served_language("en")
+        body = core_services.render_email(mail.template_key, lang, mail.context_data)
         for part in (body.text_body, body.html_body):
-            assert "Seller details" in part
+            assert translated("Seller details", lang) in part
             assert shop.legal_name in part
             assert f"{shop.registered_postal_code} {shop.registered_city}" in part
             assert shop.contact_email in part
             if shop.pk == first.pk:
                 assert shop.phone in part
             else:
-                assert "Phone" not in part
+                assert translated("Phone", lang) not in part
         assert html_violations(body.html_body) == []

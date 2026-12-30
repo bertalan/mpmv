@@ -131,3 +131,16 @@ def test_merging_a_proposal_drops_the_record() -> None:
     assert proposed is not None
     services.merge_nodes(proposed, target, ctx=SYSTEM)
     assert not FitmentNodeProposal.objects.exists()
+
+
+def test_bulk_add_keeps_the_source_of_existing_rows_and_adds_new_ones_as_manual() -> None:
+    vendor = VendorFactory.create()
+    kept = FitmentNodeFactory.create()
+    added = FitmentNodeFactory.create()
+    product = ProductFactory.create(vendor=vendor)
+    services.set_product_fitment(
+        product, "specific", [RowInput(kept, source="feed")], "manual", ctx=SYSTEM
+    )
+    services.add_product_fitment([product], [RowInput(added)], ctx=SYSTEM)
+    sources = dict(ProductFitment.objects.filter(product=product).values_list("node_id", "source"))
+    assert sources == {kept.pk: "feed", added.pk: "manual"}

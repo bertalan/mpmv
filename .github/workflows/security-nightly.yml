@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 60
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
         env:
           POSTGRES_USER: mpmv
           POSTGRES_HOST_AUTH_METHOD: trust
@@ -42,8 +42,9 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.13.13"  # same uv as the Containerfile; bump both together
           enable-cache: true
       - run: uv sync
       - name: Pytest (security_slow and tests/security, nightly Hypothesis profile)
@@ -66,7 +67,9 @@ jobs:
       OSV_IMAGE: ghcr.io/google/osv-scanner:v2.6.0
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"  # same uv as the Containerfile; bump both together
       - name: pip-audit (exported requirements)
         id: pip_audit
         continue-on-error: true

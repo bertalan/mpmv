@@ -61,6 +61,8 @@ SCOPES = (
     "apps/ingest/provider_services.py",  # the AI provider form errors (ING.14), shown to vendors
     "apps/fitment/templates/email",  # the garage inactivity notice (FIT.5 3/3)
     "apps/fitment/services.py",  # the publish gate message (FIT.18), shown to vendors and staff
+    "apps/fitment/csv_engine.py",  # the CSV size, header and row errors (FIT.4), shown to staff
+    "apps/fitment/csv_import.py",  # the CSV import report and staged reasons (FIT.4)
     "apps/payments/stray.py",  # closing a stray-payment alert (PAY.4), staff, formal
     "apps/accounts",
     "apps/orders/templates",
@@ -220,6 +222,7 @@ EXTRA_FILES = (
 FILES = (
     "apps/ingest/onboarding.py",  # the wizard refusals and checklist labels (ING.13)
     "apps/orders/messages.py",
+    "apps/orders/quotes.py",  # the quote refusals shown to vendors and staff (SHP.9)
     "apps/orders/amendments.py",
     "apps/orders/amendment_engine.py",  # the classification reasons and refusals (ORD.20)
     "apps/orders/amendment_notices.py",
