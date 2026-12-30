@@ -191,6 +191,7 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:order_drafts": "platform",  # ORD.32
         "manager:platform:stray_payments": "platform",  # PAY.4
         "manager:platform:swiss_counter": "platform",  # CMP.15
+        "manager:platform:supply_records": "platform",  # CMP.12 2/2
         "manager:platform:ingest_sources": "platform",  # ING.13
         "manager:platform:ingest_source": "platform",
         "manager:platform:ingest_source_new": "platform",
@@ -206,6 +207,7 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:trust_rule_new": "platform",
         "manager:platform:config": "platform",  # ARC.24
         "manager:platform:config_identity": "platform",
+        "manager:platform:config_regions": "platform",  # ARC.24 part 4
     }
 
 

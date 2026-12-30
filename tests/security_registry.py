@@ -417,6 +417,11 @@ IDOR_REVIEWED: dict[str, str] = {
         "Platform space only (CORE.18 row platform.swiss_counter); it shows no order or "
         "customer data."
     ),
+    "manager:platform:supply_records": (
+        "No identifier in the URL; the vendor is a form field resolved by public id, an unknown "
+        "one is a form error. Platform space only (CORE.18 row platform.tax_reports), the POST is "
+        "the sensitive `export` action (CORE.25) and every download is audited (CMP.12 2/2)."
+    ),
     "manager:platform:ingest_sources": (
         "Platform space only (CORE.18 row platform.ingest_sources); lists sources of every vendor "
         "by design (ING.13)."

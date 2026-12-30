@@ -12,6 +12,7 @@ from . import (
     amendment_views,
     closure_staff_views,
     closure_views,
+    config_regions_views,
     config_views,
     event_block_views,
     event_views,
@@ -31,6 +32,7 @@ from . import (
     staff_draft_views,
     statement_views,
     stray_views,
+    supply_records_views,
     swiss_counter_views,
     termination_views,
     translation_queue_views,
@@ -321,6 +323,12 @@ platform = (
         path(
             "swiss-counter/", swiss_counter_views.SwissCounterView.as_view(), name="swiss_counter"
         ),
+        # CMP.12 2/2: staff download the VAT records of facilitated supplies (POST, passkey step).
+        path(
+            "supply-records/",
+            supply_records_views.SupplyRecordsView.as_view(),
+            name="supply_records",
+        ),
         # ING.13: supplier sources, the checklist of one and the "new vendor from source" wizard.
         path("sources/", ingest_views.SourcesView.as_view(), name="ingest_sources"),
         path("sources/new/", ingest_views.SourceNewView.as_view(), name="ingest_source_new"),
@@ -362,6 +370,12 @@ platform = (
             "config/identity/",
             config_views.IdentityContactView.as_view(),
             name="config_identity",
+        ),
+        # ARC.24 part 4: countries and languages, read only (no model to version yet).
+        path(
+            "config/regions/",
+            config_regions_views.RegionsView.as_view(),
+            name="config_regions",
         ),
         # The three order-amendment settings, read-only (configuration role and the owner).
         path(

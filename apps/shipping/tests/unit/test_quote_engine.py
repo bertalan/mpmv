@@ -53,6 +53,12 @@ def test_a_vendor_quote_moves_the_request_on() -> None:
     assert engine.state_after_quote(S.READY, quoted=2, vendors=2) == S.REVISION
 
 
+def test_a_request_in_revision_stays_in_revision_until_it_is_sent() -> None:
+    # Only `send_quote` leads back to ready (new token, revision +1); an edit never does.
+    assert engine.state_after_quote(S.REVISION, quoted=2, vendors=2) == S.REVISION
+    assert engine.state_after_quote(S.REVISION, quoted=1, vendors=2) == S.REVISION
+
+
 def test_a_quote_cannot_move_a_closed_request() -> None:
     with pytest.raises(engine.IllegalQuoteTransition):
         engine.state_after_quote(S.EXPIRED, quoted=1, vendors=1)
