@@ -10,14 +10,14 @@ from django.urls import reverse
 from apps.accounts.models import User
 from apps.accounts.tests.mfa import verified_login
 from apps.catalog.tests.factories import ProductFactory
-from apps.fitment import tasks
+from apps.fitment import csv_engine, tasks
 from apps.fitment.models import FitmentLevel, FitmentNode, ProductFitment, StagedFitment
 from apps.fitment.tests.factories import FitmentNodeFactory, StagedFitmentFactory
 from apps.manager import fitment_shop_views
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("english_interface")]
 
 URL = "manager:shop:fitment_import"
 
@@ -214,3 +214,26 @@ def test_long_report_lists_are_capped(
     assert response.status_code == 200  # type: ignore[attr-defined]
     assert len(response.context["unmatched"]) == 2  # type: ignore[attr-defined]
     assert response.context["unmatched_more"] == 3  # type: ignore[attr-defined]
+
+
+def test_the_page_shows_the_file_errors_in_the_staff_language(
+    signed_in: Client, vendor: Vendor, owner: User, make: FitmentNode
+) -> None:
+    owner.preferred_language = "it"
+    owner.save()
+    response = signed_in.post(
+        reverse(URL),
+        {"file": _csv("P-1;fits;Make One;;;0\n"), "load_mode": "replace"},
+    )
+    too_big = signed_in.post(
+        reverse(URL),
+        {
+            "file": SimpleUploadedFile("fit.csv", b"x" * (csv_engine.MAX_BYTES + 1)),
+            "load_mode": "replace",
+        },
+    )
+    html = response.content.decode()
+    assert "Riga 2: la modalità &#x27;fits&#x27; deve essere specific o universal." in html
+    assert "%(" not in html
+    big = too_big.content.decode()
+    assert f"Il file supera {csv_engine.MAX_BYTES // (1024 * 1024)} MiB." in big

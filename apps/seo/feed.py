@@ -267,7 +267,8 @@ def _snapshots(
     items = []
     # A migrated variable product was one item whose id was the legacy post id: the main
     # variant (`Variant.is_default`, else the lowest position) keeps it, so Merchant history
-    # follows. If the engine drops that variant, the id passes to the next one listed.
+    # follows. If the engine drops that variant (not listed, or checkout cannot ship it), the id
+    # passes to the next one the feed lists.
     variants = sorted(product.variants.all(), key=lambda v: (not v.is_default, v.position, v.pk))
     for variant in variants:
         own = [r for r in product.images.all() if r.variant_id == variant.pk]
@@ -295,7 +296,7 @@ def _snapshots(
             )
         )
     for index, item in enumerate(items):
-        if engine.listed(item):
+        if engine.build_item(item) is not None:
             items[index] = replace(item, legacy_id=legacy)
             break
     return items
