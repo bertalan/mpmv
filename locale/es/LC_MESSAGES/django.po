@@ -5113,7 +5113,7 @@ msgstr "Invitado"
 
 #: apps/manager/templates/manager/login.html
 msgid "Had an account on the previous site? Activate it"
-msgstr "¿Tenías una cuenta en el sitio anterior? Actívala"
+msgstr "¿Tenía una cuenta en el sitio anterior? Actívela"
 
 #: apps/manager/staff_draft_views.py apps/orders/customer_views.py
 msgid "has no price yet"

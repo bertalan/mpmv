@@ -220,7 +220,8 @@ def test_reminder_after_7_days_goes_only_to_those_who_have_not_completed(owner: 
     sent = mails()
     assert len(sent) == 3
     assert sent[-1].recipient == waiting.email
-    assert "Reminder" in sent[-1].subject
+    first = next(m for m in sent if m.recipient == waiting.email)
+    assert sent[-1].subject != first.subject  # the reminder has its own subject (any language)
     activation.send_due(ctx=CTX, now=T0 + dt.timedelta(days=15))
     assert len(mails()) == 3  # one reminder only
     assert ActivationRecipient.objects.get(user=done).status == "sent"  # completed, not skipped

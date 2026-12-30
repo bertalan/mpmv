@@ -5161,7 +5161,7 @@ msgstr "Gast"
 
 #: apps/manager/templates/manager/login.html
 msgid "Had an account on the previous site? Activate it"
-msgstr "Hattest du ein Konto auf der früheren Seite? Aktiviere es"
+msgstr "Hatten Sie ein Konto auf der früheren Seite? Aktivieren Sie es"
 
 #: apps/manager/staff_draft_views.py apps/orders/customer_views.py
 msgid "has no price yet"

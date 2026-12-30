@@ -5111,7 +5111,7 @@ msgstr "Ospite"
 
 #: apps/manager/templates/manager/login.html
 msgid "Had an account on the previous site? Activate it"
-msgstr "Avevi un account sul sito precedente? Attivalo"
+msgstr "Aveva un account sul sito precedente? Lo attivi"
 
 #: apps/manager/staff_draft_views.py apps/orders/customer_views.py
 msgid "has no price yet"
