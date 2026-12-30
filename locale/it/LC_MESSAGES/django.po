@@ -269,6 +269,13 @@ msgstr "%(name)s è ora il tuo veicolo attivo."
 msgid "%(name)s removed."
 msgstr "%(name)s rimosso."
 
+#: apps/manager/staff_roles.py
+msgid ""
+"%(names)s cannot be held by one person unless a superuser switches on the one-person-team setting."
+msgstr ""
+"%(names)s non possono essere ricoperti dalla stessa persona, a meno che un superuser non attivi "
+"l'impostazione del team di una persona sola."
+
 #: themes/base/templates/components/garage_menu.html
 msgid "%(noun)s: %(name)s"
 msgstr "%(noun)s: %(name)s"
@@ -4967,6 +4974,10 @@ msgstr "Assegna il ruolo"
 msgid "Give the screen or page type: letters, digits and . : _ - only."
 msgstr "Indichi la schermata o il tipo di pagina: solo lettere, cifre e . : _ -"
 
+#: apps/manager/staff_roles.py
+msgid "Giving yourself a role needs a reason."
+msgstr "Per assegnarsi un ruolo da soli serve un motivo."
+
 #: themes/ride/templates/components/hero_slider.html themes/ride/templates/components/strip.html
 msgid "Go to slide %(count)s of %(total)s"
 msgstr "Vai alla diapositiva %(count)s di %(total)s"
@@ -7621,6 +7632,14 @@ msgstr "Solo un evento pubblicato può essere annullato."
 #: apps/catalog/bundles.py
 msgid "Only a published product can be added to a bundle."
 msgstr "Solo un prodotto pubblicato può essere aggiunto a un bundle."
+
+#: apps/manager/staff_roles.py
+msgid ""
+"Only an account created as staff can receive a platform role; create the staff account in the "
+"Django admin first."
+msgstr ""
+"Solo un account creato come staff può ricevere un ruolo di piattaforma: crei prima l'account staff"
+" nell'admin di Django."
 
 #: apps/catalog/taxonomy.py
 msgid ""
@@ -11472,6 +11491,20 @@ msgstr "testo di ringraziamento"
 msgid "That account had no session to end."
 msgstr "Quell'account non aveva sessioni da terminare."
 
+#: apps/manager/staff_roles.py
+msgid "That account is a customer (it has placed orders), so it cannot receive a role."
+msgstr "Questo account è un cliente (ha effettuato ordini), quindi non può ricevere un ruolo."
+
+#: apps/manager/staff_roles.py
+msgid "That account is a vendor member. Platform roles and vendor membership never mix."
+msgstr ""
+"Questo account è un membro di un venditore. I ruoli di piattaforma e l'appartenenza a un venditore"
+" non si combinano mai."
+
+#: apps/manager/staff_roles.py
+msgid "That account is inactive."
+msgstr "Questo account non è attivo."
+
 #: apps/manager/termination_views.py
 msgid "That date is too early: the notice is at least 30 days unless an exception applies."
 msgstr "La data è troppo vicina: il preavviso è di almeno 30 giorni, salvo un’eccezione."
@@ -12883,6 +12916,10 @@ msgstr ""
 "L'ultima parte dell'indirizzo web del Suo negozio: lettere minuscole, cifre e trattini. Il vecchio"
 " indirizzo continua a funzionare e inoltra i visitatori al nuovo, ma non è possibile tornare a un "
 "indirizzo già usato in precedenza. Obbligatorio."
+
+#: apps/manager/staff_roles.py
+msgid "The last platform owner cannot be removed or demoted."
+msgstr "L'ultimo titolare della piattaforma non può essere rimosso né declassato."
 
 #: apps/events/models.py
 msgid "The last time a change that matters to calendars was published. The platform fills it in."
@@ -16521,6 +16558,10 @@ msgstr "Dispositivo sconosciuto"
 #: apps/seo/feed_exclusions.py
 msgid "Unknown feed rule: %(mode)s."
 msgstr "Regola del feed sconosciuta: %(mode)s."
+
+#: apps/manager/staff_roles.py
+msgid "Unknown role %(role)r."
+msgstr "Ruolo sconosciuto %(role)r."
 
 #: apps/manager/product_views.py
 msgid "Unpublish (back to draft)"
