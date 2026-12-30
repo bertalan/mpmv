@@ -3958,6 +3958,10 @@ msgstr "Hecho:"
 msgid "Download"
 msgstr "Descargar"
 
+#: apps/manager/templates/manager/platform/supply_records.html
+msgid "Download CSV"
+msgstr "Descargar CSV"
+
 #: apps/manager/templates/manager/shop/termination.html
 msgid "Download my data"
 msgstr "Descargar mis datos"
@@ -3974,6 +3978,13 @@ msgstr "Descargar el calendario (ICS)"
 #: apps/compliance/templates/compliance/includes/model_withdrawal_form.html
 msgid "Download the form as PDF"
 msgstr "Descargar el formulario en PDF"
+
+#: apps/manager/templates/manager/platform/supply_records.html
+msgid ""
+"Download the records that the platform must keep for the supplies it facilitates (article 242a of "
+"the VAT directive). Choose a vendor and a period; the file holds that vendor's supplies with a tax"
+" date in the period. Each download is recorded in the audit log."
+msgstr "Descargue los registros que la plataforma debe conservar de las entregas que facilita (artículo 242 bis de la Directiva del IVA). Elija un vendedor y un período; el archivo contiene las entregas de ese vendedor con fecha fiscal dentro del período. Cada descarga queda anotada en el registro de auditoría."
 
 #: apps/compliance/templates/compliance/privacy_account.html
 #: themes/ride/templates/compliance/privacy_account.html
@@ -4535,6 +4546,10 @@ msgstr ""
 "ejemplo [{\"code\": \"model_year\", \"kind\": \"number\", \"required\": false, \"label\": \"Model "
 "year\"}]. Déjelo vacío si no son necesarios. El tipo es uno de: text, number, boolean."
 
+#: apps/manager/sections.py apps/manager/site_map.py
+msgid "Facilitated supplies"
+msgstr "Entregas facilitadas"
+
 #: apps/manager/templates/manager/platform/termination_detail.html
 #: apps/manager/templates/manager/shop/statements.html
 #: apps/manager/templates/manager/shop/termination.html
@@ -4662,7 +4677,7 @@ msgstr "Primer día de cierre"
 msgid "First closed day."
 msgstr "Primer día de cierre."
 
-#: apps/manager/event_forms.py
+#: apps/manager/event_forms.py apps/manager/supply_records_views.py
 msgid "First day"
 msgstr "Primer día"
 
@@ -6058,7 +6073,7 @@ msgstr "Último día de cierre"
 msgid "Last closed day."
 msgstr "Último día de cierre."
 
-#: apps/manager/event_forms.py
+#: apps/manager/event_forms.py apps/manager/supply_records_views.py
 msgid "Last day"
 msgstr "Último día"
 
@@ -12872,6 +12887,10 @@ msgstr ""
 "Los últimos %(days)s días. Cuando una tienda dice que el cliente pidió cancelar, la tienda no paga"
 " comisión de reembolso solo por su palabra: revise las tiendas que tienen muchas."
 
+#: apps/manager/supply_records_views.py
+msgid "The last day cannot be before the first day."
+msgstr "El último día no puede ser anterior al primer día."
+
 #: apps/manager/event_forms.py
 msgid "The last day of an all-day event, included. Same as the first for one day."
 msgstr "El último día de un evento de todo el día, incluido. Igual que el primero para un solo día."
@@ -16813,6 +16832,10 @@ msgstr "IVA sobre comisiones y tarifas según las reglas generales"
 msgid "VAT rate"
 msgstr "Tipo de IVA"
 
+#: apps/manager/templates/manager/platform/supply_records.html
+msgid "VAT records of facilitated supplies"
+msgstr "Registros de IVA de las entregas facilitadas"
+
 #: apps/manager/config_views.py apps/manager/sections.py apps/manager/site_map.py
 #: apps/manager/templates/manager/shop/tax_regime.html
 msgid "VAT regime"
@@ -16823,7 +16846,8 @@ msgstr "Régimen de IVA"
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.txt
 #: apps/events/templates/events/_filters.html apps/events/templates/events/admin/policies.html
 #: apps/events/templates/events/admin/review.html apps/events/templates/events/event_page.html
-#: apps/manager/ingest_views.py apps/manager/templates/manager/layout.html
+#: apps/manager/ingest_views.py apps/manager/supply_records_views.py
+#: apps/manager/templates/manager/layout.html
 #: apps/manager/templates/manager/platform/ingest_sources.html
 #: apps/manager/templates/manager/platform/terminations.html
 #: apps/manager/templates/manager/shop/dashboard.html

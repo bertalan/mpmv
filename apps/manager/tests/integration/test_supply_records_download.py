@@ -64,13 +64,13 @@ def test_finance_and_the_owner_download_the_csv_of_the_1_of_2_engine(
 ) -> None:
     order = place(vendor)
     csv_text = expected_csv(vendor, *MARCH)
-    AuditLog.objects.filter(action=ACTION).delete()
+    before = len(downloads())  # the audit log is append-only: count from here
     response = client_for(role).post(PAGE, form(vendor))
     assert response.status_code == 200
     assert response["Content-Type"].startswith("text/csv")
     assert response.content.decode() == csv_text
     assert order.number in csv_text
-    assert len(downloads()) == 1
+    assert len(downloads()) == before + 1
 
 
 @pytest.mark.parametrize("role", ["config", "catalog", "support"])

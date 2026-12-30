@@ -1,0 +1,16 @@
+{% extends "manager/layout.html" %}
+{% load i18n %}
+{% comment %}
+VAT records of facilitated supplies (CMP.12 2/2): staff pick a vendor and a period and download
+the CSV. A POST (CSRF), behind the passkey step of the "export" action. No inline script or style.
+{% endcomment %}
+{% block manager_content %}
+  <h1>{% translate "VAT records of facilitated supplies" %}</h1>
+  <p class="manager-lead">{% translate "Download the records that the platform must keep for the supplies it facilitates (article 242a of the VAT directive). Choose a vendor and a period; the file holds that vendor's supplies with a tax date in the period. Each download is recorded in the audit log." %}</p>
+  <form method="post" class="manager-form">
+    {% csrf_token %}
+    {{ form.as_div }}
+    {% translate "Download CSV" as download %}
+    {% include "components/button.html" with label=download type="submit" only %}
+  </form>
+{% endblock %}
