@@ -61,12 +61,12 @@ def vendor() -> Vendor:
 
 
 def _with(document: dict[str, Any], value: str) -> dict[str, Any]:
-    document = json.loads(json.dumps(document))
-    for zone in document["zones"]:
+    copy: dict[str, Any] = json.loads(json.dumps(document))
+    for zone in copy["zones"]:
         zone["name"] = value
-    for pickup in document["pickup_options"]:
+    for pickup in copy["pickup_options"]:
         pickup["address"] = value
-    return document
+    return copy
 
 
 @pytest.mark.parametrize("value", TEXT_VALUES, ids=range(len(TEXT_VALUES)))
