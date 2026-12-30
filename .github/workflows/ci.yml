@@ -64,8 +64,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.1
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.13"  # same uv as the Containerfile; bump both together
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync
@@ -144,8 +145,9 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.1
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.13"  # same uv as the Containerfile; bump both together
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync
@@ -179,8 +181,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.1
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.13"  # same uv as the Containerfile; bump both together
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync
@@ -203,8 +206,9 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.1
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.13"  # same uv as the Containerfile; bump both together
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync
@@ -367,8 +371,9 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.1
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.13"  # same uv as the Containerfile; bump both together
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync

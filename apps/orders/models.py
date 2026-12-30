@@ -312,7 +312,7 @@ class VendorOrder(_StateGuarded):
     """
 
     vendor_scope: ClassVar[str] = "vendor"
-    objects: ClassVar[VendorScopedManager["VendorOrder"]] = VendorScopedManager()
+    objects = VendorScopedManager()
     _machine = staticmethod(engine.check_vendor_order_transition)
     _initial_states = engine.VENDOR_ORDER_INITIAL_STATES
 
@@ -466,7 +466,7 @@ class OrderLine(BaseModel):
     """An immutable snapshot of what was bought, at which price and tax."""
 
     vendor_scope: ClassVar[str] = "vendor_order__vendor"
-    objects: ClassVar[VendorScopedManager["OrderLine"]] = VendorScopedManager()
+    objects = VendorScopedManager()
 
     vendor_order = models.ForeignKey(VendorOrder, on_delete=models.PROTECT, related_name="lines")
     product = models.ForeignKey(
@@ -568,7 +568,7 @@ class StockReservation(BaseModel):
     """
 
     vendor_scope: ClassVar[str] = "product__vendor"
-    objects: ClassVar[VendorScopedManager["StockReservation"]] = VendorScopedManager()
+    objects = VendorScopedManager()
 
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="reservations")
     variant = models.ForeignKey(
@@ -622,7 +622,7 @@ class VendorOrderVersion(BaseModel):
     """
 
     vendor_scope: ClassVar[str] = "vendor_order__vendor"
-    objects: ClassVar[VendorScopedManager["VendorOrderVersion"]] = VendorScopedManager()
+    objects = VendorScopedManager()
 
     vendor_order = models.ForeignKey(VendorOrder, on_delete=models.PROTECT, related_name="versions")
     number = models.PositiveIntegerField()
@@ -735,7 +735,7 @@ class OrderAmendment(BaseModel):
     """
 
     vendor_scope: ClassVar[str] = "vendor_order__vendor"
-    objects: ClassVar[VendorScopedManager["OrderAmendment"]] = VendorScopedManager()
+    objects = VendorScopedManager()
 
     vendor_order = models.ForeignKey(
         VendorOrder, on_delete=models.PROTECT, related_name="amendments"
@@ -859,7 +859,7 @@ class OrderEvent(BaseModel):
     """
 
     vendor_scope: ClassVar[str] = "vendor_order__vendor"
-    objects: ClassVar[VendorScopedManager["OrderEvent"]] = VendorScopedManager()
+    objects = VendorScopedManager()
 
     order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="events")
     vendor_order = models.ForeignKey(
@@ -1056,7 +1056,7 @@ class ShippingQuote(BaseModel):
     One row per revision; an edit after sending adds the next revision, never rewrites one."""
 
     vendor_scope: ClassVar[str] = "vendor_order__vendor"
-    objects: ClassVar[VendorScopedManager["ShippingQuote"]] = VendorScopedManager()
+    objects = VendorScopedManager()
 
     vendor_order = models.ForeignKey(
         VendorOrder, on_delete=models.PROTECT, related_name="shipping_quotes"

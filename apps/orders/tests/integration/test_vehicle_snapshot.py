@@ -14,6 +14,7 @@ from apps.orders import notifications
 from apps.orders.models import Order
 from apps.orders.tests.integration import test_retention
 from apps.orders.tests.integration.test_services import pay, place
+from tests.i18n import require_language, served_language
 
 pytestmark = pytest.mark.django_db
 
@@ -60,6 +61,9 @@ def test_the_audit_snapshot_says_a_vehicle_was_kept_without_its_labels() -> None
 
 @pytest.mark.parametrize("lang", LANGS)
 def test_the_customer_and_vendor_emails_show_the_vehicle_line(lang: str) -> None:
+    # The vehicle sentence is written in the order's own language, which is only served when it
+    # is configured (an order cannot be placed in another one).
+    require_language(lang)
     order = place(vehicle=VEHICLE, language=lang)
     pay(order)
     notifications.notify_order_paid(order)
@@ -70,10 +74,13 @@ def test_the_customer_and_vendor_emails_show_the_vehicle_line(lang: str) -> None
     assert PHRASES[lang] in rendered.text_body
     assert PHRASES[lang] in rendered.html_body
     vendor_mail = OutboxEmail.objects.get(template_key="orders.vendor_new_order")
-    assert vendor_mail.language == "en"  # vendors have no language of their own yet
-    vendor = core_services.render_email("orders.vendor_new_order", "en", vendor_mail.context_data)
-    assert PHRASES["en"] in vendor.text_body
-    assert PHRASES["en"] in vendor.html_body
+    platform = served_language("en")  # vendors have no language of their own yet
+    assert vendor_mail.language == platform
+    vendor = core_services.render_email(
+        "orders.vendor_new_order", platform, vendor_mail.context_data
+    )
+    assert PHRASES[platform] in vendor.text_body
+    assert PHRASES[platform] in vendor.html_body
 
 
 def test_an_order_without_a_vehicle_has_no_vehicle_line_in_the_emails() -> None:
@@ -83,8 +90,10 @@ def test_an_order_without_a_vehicle_has_no_vehicle_line_in_the_emails() -> None:
     for mail in OutboxEmail.objects.filter(
         template_key__in=("orders.order_confirmation", "orders.vendor_new_order")
     ):
-        rendered = core_services.render_email(mail.template_key, "en", mail.context_data)
-        assert "compatibility" not in rendered.text_body + rendered.html_body
+        shown = served_language("en")
+        rendered = core_services.render_email(mail.template_key, shown, mail.context_data)
+        stem = PHRASES[shown].split(":")[0]  # the wording the vehicle line starts with
+        assert stem not in rendered.text_body + rendered.html_body
 
 
 def test_the_scrub_clears_the_vehicle() -> None:

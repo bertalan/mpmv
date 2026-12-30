@@ -75,8 +75,8 @@ def graph_of(client: Client, path: str = "") -> tuple[str, dict[str, Any]]:
 
 
 def node(document: dict[str, Any], kind: str) -> dict[str, Any]:
-    found: dict[str, Any]
-    [found] = [n for n in document["@graph"] if n["@type"] == kind]
+    matches: list[dict[str, Any]] = [n for n in document["@graph"] if n["@type"] == kind]
+    [found] = matches
     return found
 
 
@@ -477,12 +477,12 @@ def _role_item(client: Client, **kwargs: Any) -> tuple[dict[str, Any], dict[str,
 
 
 def _org(document: dict[str, Any]) -> dict[str, Any]:
-    org: dict[str, Any]
-    [org] = [
+    matches: list[dict[str, Any]] = [
         n
         for n in document["@graph"]
         if n["@type"] == "Organization" and n["@id"].startswith("http://localhost/shop/")
     ]
+    [org] = matches
     return org
 
 
@@ -821,11 +821,12 @@ def test_the_query_count_does_not_grow_with_the_variants(client: Client) -> None
 
 
 def _own_node(document: dict[str, Any]) -> dict[str, Any]:
-    return next(
+    found: dict[str, Any] = next(
         n
         for n in document["@graph"]
         if n["@type"] == "OfferShippingDetails" and "hasShippingService" not in n
     )
+    return found
 
 
 def test_a_vendor_closure_extends_the_handling_time_in_every_shipping_node(

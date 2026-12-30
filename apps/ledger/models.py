@@ -257,7 +257,7 @@ class Refund(models.Model):
     overdue_alerted_at = models.DateTimeField(null=True, blank=True)
     succeeded_at = models.DateTimeField(null=True, blank=True)
 
-    objects: ClassVar[VendorScopedManager["Refund"]] = VendorScopedManager()
+    objects = VendorScopedManager()
 
     class Meta:
         ordering = ["id"]

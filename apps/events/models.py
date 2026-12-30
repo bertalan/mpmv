@@ -1316,7 +1316,7 @@ class VendorEventPolicy(BaseModel):
     Mode = PolicyMode
 
     vendor_scope: ClassVar[str] = "vendor"
-    objects: ClassVar[VendorScopedManager["VendorEventPolicy"]] = VendorScopedManager()
+    objects = VendorScopedManager()
 
     vendor = models.OneToOneField(
         Vendor, verbose_name=_("vendor"), on_delete=models.CASCADE, related_name="event_policy"

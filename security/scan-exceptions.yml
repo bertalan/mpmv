@@ -1,0 +1,12 @@
+# Reviewed exceptions to the release image vulnerability scan (OPS.16, docs/dev/security-scans.md).
+#
+# A fixable critical or high finding fails the release unless it is listed here. Add an entry only
+# in a PR that explains it; every change to this file needs the lane review (CODEOWNERS).
+# Every field is required. `expires` is a date at most 90 days ahead; an expired entry fails the
+# release again, so the exception is reviewed instead of living forever.
+#
+# exceptions:
+#   - id: CVE-2099-0000        # the id as Grype prints it
+#     reason: "Vulnerable code path is never reached because ..."
+#     expires: 2027-01-31
+exceptions: []
