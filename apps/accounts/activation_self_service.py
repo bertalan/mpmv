@@ -86,8 +86,26 @@ def request_activation(email: str, *, ip: str | None) -> None:
     enqueue(tasks.send_activation_link, sealed_address=sealed, ip=ip)
 
 
-def send_activation_link(user: User, *, ctx: AuditContext) -> None:
-    """Email `user` the activation link now (the account must be `awaiting_activation`)."""
+def _address_limited(address: str) -> bool:
+    """Count one link for `address` against the hourly limit; True when it is over it."""
+    return bool(
+        consume_rate_limit(
+            f"activation:email:{keyed_hash(address, purpose=EMAIL_AUDIT_PURPOSE)}",
+            limit=settings.ACTIVATION_EMAIL_LIMIT,
+            window=EMAIL_WINDOW,
+        )
+    )
+
+
+def send_activation_link(user: User, *, ctx: AuditContext, counted: bool = False) -> bool:
+    """Email `user` the activation link now (the account must be `awaiting_activation`).
+
+    Every path (the activation page, "forgot password", a failed sign-in) goes through here, so
+    all of them count against the same `ACTIVATION_EMAIL_LIMIT` an hour per address. A caller
+    that already counted the typed address passes `counted=True`. Returns whether a link went out.
+    """
+    if not counted and _address_limited(user.email):
+        return False
     send_action_link_email(
         purpose=activation.PURPOSE,
         object_key=str(user.public_id),
@@ -97,6 +115,7 @@ def send_activation_link(user: User, *, ctx: AuditContext) -> None:
         ctx=ctx,
         recipient=user,
     )
+    return True
 
 
 def deliver_activation_request(sealed_address: str, *, ip: str | None) -> None:
@@ -107,11 +126,7 @@ def deliver_activation_request(sealed_address: str, *, ip: str | None) -> None:
     """
     ctx = AuditContext(actor_label="anonymous", source=AuditLog.Source.SYSTEM, ip=ip)
     normalized = configured_keyring().decrypt(sealed_address, context=JOB_CONTEXT)
-    allowed = bool(normalized) and not consume_rate_limit(
-        f"activation:email:{keyed_hash(normalized, purpose=EMAIL_AUDIT_PURPOSE)}",
-        limit=settings.ACTIVATION_EMAIL_LIMIT,
-        window=EMAIL_WINDOW,
-    )
+    allowed = bool(normalized) and not _address_limited(normalized)
     user = User.objects.filter(email=normalized, is_active=True).first() if allowed else None
     with transaction.atomic():
         if user is None:
@@ -120,7 +135,7 @@ def deliver_activation_request(sealed_address: str, *, ip: str | None) -> None:
         eligible = activation.awaiting_activation(user)
         record(ctx, REQUESTED, USER_MODEL, str(user.public_id), None, {"eligible": eligible})
         if eligible:
-            send_activation_link(user, ctx=ctx)
+            send_activation_link(user, ctx=ctx, counted=True)
 
 
 def _usable(token: str, now: float | None) -> ActionLinkCheck | None:

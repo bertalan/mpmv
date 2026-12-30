@@ -48,6 +48,17 @@ def test_the_token_free_reset_pages_stay_readable() -> None:
     )
 
 
+def test_the_activation_token_is_redacted_but_its_token_free_pages_stay_readable() -> None:
+    token = fake_token()
+    assert redact_secret_paths(f"GET /account/activate/{token}/ HTTP/1.1") == (
+        f"GET /account/activate/{REDACTED}/ HTTP/1.1"
+    )
+    assert has_secret_path(f"/en/account/activate/{token}/")
+    for path in ("/account/activate/", "/account/activate/set/", "/account/activate/sent/"):
+        assert redact_secret_paths(f"GET {path} HTTP/1.1") == f"GET {path} HTTP/1.1"
+        assert not has_secret_path(path)
+
+
 def test_the_continue_path_and_other_paths_are_kept() -> None:
     assert redact_secret_paths("POST /account/link/continue/") == "POST /account/link/continue/"
     assert redact_secret_paths("GET /en/shop/link/abc/") == "GET /en/shop/link/abc/"
@@ -211,6 +222,7 @@ SECRET_PREFIXES = (
     "/account/link/",
     "/account/cart-draft/",
     "/account/password/reset/",
+    "/account/activate/",
     "/vendor/claim/",
     "/vendor/terms/",
     "/vendor/apply/confirm/",

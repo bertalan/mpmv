@@ -22,8 +22,8 @@ from django.urls import reverse
 
 from apps.accounts import activation
 from apps.accounts import activation_self_service as selfserve
-from apps.accounts.models import User
-from apps.accounts.services import issue_action_token
+from apps.accounts.models import ActionLinkUse, User
+from apps.accounts.services import check_action_token, issue_action_token
 from apps.accounts.tests.factories import UserFactory
 from apps.accounts.tests.fakes import FakeCaptchaVerifier
 from apps.core.audit import AuditContext
@@ -144,6 +144,7 @@ def test_happy_path_request_link_set_password_then_sign_in_page() -> None:
     assert "_auth_user_id" not in client.session
     user.refresh_from_db()
     assert user.check_password(chosen)
+    assert ActionLinkUse.objects.filter(purpose=activation.PURPOSE, user=user).count() == 1
     actions = set(AuditLog.objects.values_list("action", flat=True))
     assert {selfserve.REQUESTED, selfserve.COMPLETED, "accounts.action_link.sent"} <= actions
     assert "accounts.action_link.used" in actions
@@ -174,8 +175,10 @@ def test_a_link_works_once() -> None:
     assert client.post(reverse("account_activation:set"), form).status_code == 302
     assert Client().get(reverse("account_activation:link", args=[token])).status_code == 403
     assert client.get(reverse("account_activation:set")).status_code == 403
+    assert ActionLinkUse.objects.filter(purpose=activation.PURPOSE).count() == 1
     with pytest.raises(selfserve.InvalidActivationLink):
         selfserve.complete_activation(token, secrets.token_urlsafe(18), ctx=CTX)
+    assert check_action_token(token).refusal is not None
     assert AuditLog.objects.filter(action="accounts.action_link.refused").exists()
 
 
@@ -363,6 +366,62 @@ def test_a_failed_sign_in_of_a_non_activated_account_sends_the_link_at_once() ->
     Client().post(reverse("login"), {"username": user.email, "password": "wrong-" + IP})
     run_jobs()
     assert len(link_mails()) == 1
+
+
+def test_the_token_never_reaches_a_log_line_or_the_login_page(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = ask(pending().email)
+    with caplog.at_level("WARNING"):
+        Client().get(reverse("account_activation:link", args=["x" * 60]))
+    page = Client().get(reverse("login"), {"next": f"/account/activate/{token}/"})
+    assert token not in page.content.decode()
+    from mpmv.log_redaction import redact_secret_paths
+
+    assert token not in redact_secret_paths(f"Forbidden: /account/activate/{token}/")
+
+
+def test_forgot_password_counts_against_the_same_three_an_hour() -> None:
+    from apps.accounts import password_reset
+
+    user = pending()
+    for _ in range(3):
+        ask(user.email)
+    done: set[int] = set()
+    for _ in range(3):
+        Client().post(reverse("account_recovery:reset"), {"email": user.email})
+        for job in list_jobs("accounts.send_password_reset"):
+            if job.id not in done:
+                done.add(job.id)
+                password_reset.deliver_reset_request(**job.task_kwargs)
+    assert len(link_mails()) == 3
+
+
+def failed_login(client: Client, email: str, **extra: str) -> None:
+    client.post(
+        reverse("login"), {"username": email, "password": "wrong-" + secrets.token_hex(4), **extra}
+    )
+
+
+@override_settings(**CAPTCHA_ON)
+def test_a_login_refused_by_the_captcha_queues_no_activation_job() -> None:
+    FakeCaptchaVerifier.reset()
+    user = pending()
+    for _ in range(4):  # a fifth failure would lock the account (5 free attempts)
+        failed_login(Client(), user.email)  # no captcha token
+    assert not list_jobs(selfserve.JOB)
+    fresh_ip = Client(REMOTE_ADDR="198.51.100.9")  # the refused attempts may have locked the first
+    failed_login(fresh_ip, user.email, **{"cf-turnstile-response": FakeCaptchaVerifier.VALID_TOKEN})
+    assert len(list_jobs(selfserve.JOB)) == 1
+    FakeCaptchaVerifier.reset()
+
+
+@override_settings(ACTIVATION_IP_LIMIT=1)
+def test_the_failed_login_hook_counts_against_the_activation_ip_limit() -> None:
+    user = pending()
+    for _ in range(3):
+        failed_login(Client(), user.email)
+    assert len(list_jobs(selfserve.JOB)) == 1
 
 
 def test_the_pages_answer_the_wrong_method_with_405() -> None:
