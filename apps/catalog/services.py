@@ -327,6 +327,8 @@ PRODUCT_EDIT_FIELDS = (
     "sales_mode",
     "fiscal_category",
     "weight_kg",
+    "net_quantity",
+    "net_quantity_unit",
     "length_cm",
     "width_cm",
     "height_cm",
@@ -338,7 +340,13 @@ PRODUCT_EDIT_FIELDS = (
 )
 TRANSLATION_MODEL = "catalog.producttranslation"
 TRANSLATION_FACT_FIELDS = ("material", "colour")  # CAT.22: audited like the product facts
-VARIANT_EDIT_FIELDS = ("weight_kg_override", "gtin", "mpn")  # and the cover image (CAT.23)
+VARIANT_EDIT_FIELDS = (
+    "weight_kg_override",
+    "net_quantity",
+    "net_quantity_unit",
+    "gtin",
+    "mpn",
+)  # and the cover image (CAT.23)
 PRODUCT_RELATIONS = ("secondary_categories", "terms", "upsells")
 
 VENDOR_NEVER_CHANGES = (
@@ -2606,6 +2614,11 @@ class ProductCard:
     vendor: Vendor | None = None
     public_id: uuid.UUID | None = None  # the product's API identifier (CAT.15)
     needs_check: bool = False  # the garage says "check the fit" (FIT.8, spec 17 §17.5.1)
+    # SEO.28: what the product holds and what its category quotes the unit price per; the
+    # template turns the price it shows into a unit price with the `unit_price` tag.
+    net_quantity: Decimal | None = None
+    net_quantity_unit: str = ""
+    unit_price_base: str = ""
 
     @property
     def badges(self) -> tuple[str, ...]:
@@ -2655,6 +2668,9 @@ def product_cards(
                 vendor=product.vendor,
                 public_id=product.public_id,
                 needs_check=product.pk in checks,
+                net_quantity=product.net_quantity,
+                net_quantity_unit=product.net_quantity_unit,
+                unit_price_base=engine.category_unit_price_base(product),
             )
         )
     return cards

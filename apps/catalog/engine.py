@@ -9,7 +9,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from html.parser import HTMLParser
 from typing import Any, Protocol, cast
 from urllib.parse import unquote_to_bytes, urlsplit
@@ -198,6 +198,102 @@ def public_variant_price(product: Priced, variant: Overriding) -> Decimal | None
     if public_price(product) is None:
         return None
     return product.price_net if variant.price_net_override is None else variant.price_net_override
+
+
+# --- Unit pricing (SEO.28, Directive 98/6/EC): the gross price per litre or kilogram.
+
+NET_QUANTITY_UNITS = ("ml", "l", "g", "kg")
+UNIT_PRICE_BASES = ("1l", "100ml", "1kg", "100g")
+NET_QUANTITY_DIGITS, NET_QUANTITY_DECIMALS = 10, 3
+# Each unit: its dimension and its size in the dimension's base unit (litre, kilogram).
+_UNIT_SIZE = {
+    "ml": ("volume", Decimal("0.001")),
+    "l": ("volume", Decimal(1)),
+    "g": ("weight", Decimal("0.001")),
+    "kg": ("weight", Decimal(1)),
+}
+_DEFAULT_BASE = {"volume": "1l", "weight": "1kg"}
+
+
+@dataclass(frozen=True)
+class UnitPrice:
+    """`amount` per `base_quantity` `base_unit`, for example 24.40 per 1 l."""
+
+    amount: Decimal
+    base_quantity: int
+    base_unit: str
+
+    @property
+    def base_label(self) -> str:
+        if self.base_quantity == 1:
+            return self.base_unit
+        return f"{self.base_quantity} {self.base_unit}"
+
+
+def _split_base(base: str) -> tuple[int, str]:
+    unit = base.lstrip("0123456789")
+    return int(base[: len(base) - len(unit)]), unit
+
+
+def net_quantity_error(quantity: object, unit: object) -> str | None:
+    """Why a net quantity and its unit do not go together (both or neither, above 0, a known
+    unit, a number that fits the column), or None; ends with a period."""
+    if quantity is None and not unit:
+        return None
+    if quantity is None or not unit:
+        return "needs both a quantity and a unit, or neither."
+    if unit not in NET_QUANTITY_UNITS:
+        return "needs a unit among ml, l, g and kg."
+    if not isinstance(quantity, Decimal) or not quantity.is_finite() or quantity <= 0:
+        return "must be a number above 0."
+    error = decimal_fit_error(quantity, NET_QUANTITY_DIGITS, NET_QUANTITY_DECIMALS)
+    return None if error is None else f"{error}."
+
+
+class _Measured(Protocol):
+    @property
+    def net_quantity(self) -> Decimal | None: ...
+
+    @property
+    def net_quantity_unit(self) -> str: ...
+
+
+def variant_net_quantity(product: _Measured, variant: _Measured) -> tuple[Decimal | None, str]:
+    """The net quantity of `variant`: its own when it has one, else the product's."""
+    if variant.net_quantity is not None and variant.net_quantity_unit:
+        return variant.net_quantity, variant.net_quantity_unit
+    return product.net_quantity, product.net_quantity_unit
+
+
+def category_unit_price_base(product: Any) -> str:
+    """The unit price base of the product's own category ("" when it has no net quantity, no
+    category or no base set: `unit_price` then uses its default). Reads the category only for
+    a product that has a net quantity, so a card of any other product costs no query."""
+    if product.net_quantity is None or product.category_id is None:
+        return ""
+    return str(product.category.unit_price_base)
+
+
+def unit_price(
+    price: Decimal | None, quantity: Decimal | None, unit: str, base: str = ""
+) -> UnitPrice | None:
+    """The price of `base` (`1l`, `100ml`, `1kg`, `100g`) of an item sold at `price` (the amount
+    the page shows, gross) holding `quantity` `unit`; ROUND_HALF_UP to the cent.
+
+    An empty or unknown `base`, or one of another dimension than the item (a litre base for a
+    weight), falls back to 1 l for a volume and 1 kg for a weight. None, so no unit price is
+    shown, when the price is missing or negative, the quantity is missing or not above 0, or the
+    unit is unknown: never a guess.
+    """
+    if price is None or quantity is None or price < 0 or quantity <= 0 or unit not in _UNIT_SIZE:
+        return None
+    dimension, size = _UNIT_SIZE[unit]
+    if base not in UNIT_PRICE_BASES or _UNIT_SIZE[_split_base(base)[1]][0] != dimension:
+        base = _DEFAULT_BASE[dimension]
+    base_quantity, base_unit = _split_base(base)
+    base_size = base_quantity * _UNIT_SIZE[base_unit][1]
+    amount = (price * base_size / (quantity * size)).quantize(CENT, rounding=ROUND_HALF_UP)
+    return UnitPrice(amount=amount, base_quantity=base_quantity, base_unit=base_unit)
 
 
 # --- Trees (CAT.2): categories and terms use treebeard materialized paths.
