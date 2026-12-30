@@ -259,7 +259,9 @@ def test_the_unit_price_follows_the_net_amount_of_a_business_net_view() -> None:
     session.save()
     response = client.get(product_url(primary_language(), f"oil-{primary_language()}"))
     html = BeautifulSoup(response.content, "html.parser")
-    assert html.select_one(".product-price data")["value"] == "10.00"
+    data = html.select_one(".product-price data")
+    assert data is not None
+    assert data["value"] == "10.00"
     unit = html.select_one(".product-price .unit-price")
     assert unit is not None
     assert digits(unit) == "2000"  # 10.00 net for 500 ml = 20.00 per l
@@ -291,6 +293,8 @@ def test_cards_read_the_category_in_one_query() -> None:
         return list(Product.objects.select_related("vendor").order_by("pk"))
 
     two = products(2)
+    services.product_cards(two, primary_language())  # warm the operator cache
+    two = list(Product.objects.select_related("vendor").filter(pk__in=[p.pk for p in two]))
     with CaptureQueriesContext(connection) as small:
         services.product_cards(two, primary_language())
     five = products(3)
