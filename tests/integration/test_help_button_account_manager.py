@@ -207,6 +207,7 @@ def _manager_pages() -> dict[str, str]:
         "manager:platform:trust_rule_new": "platform",
         "manager:platform:config": "platform",  # ARC.24
         "manager:platform:config_identity": "platform",
+        "manager:platform:config_regions": "platform",  # ARC.24 part 4
     }
 
 
