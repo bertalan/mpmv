@@ -32,7 +32,7 @@ CTX = AuditContext(actor_id=1, actor_label="staff:catalog", source="admin", ip="
 NODE_OWNED = {FitmentNodeAlias, FitmentNodeTranslation}
 
 
-def foreign_keys_to_nodes() -> list[tuple[type[models.Model], str, models.ForeignKey]]:  # type: ignore[type-arg]
+def foreign_keys_to_nodes() -> list[tuple[type[models.Model], str, models.ForeignKey]]:  # type: ignore[type-arg, unused-ignore]  # unused under mypy 2.5
     found = []
     for model in apps.get_models():
         for field in model._meta.get_fields():

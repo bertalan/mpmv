@@ -704,7 +704,7 @@ class WithdrawalStatement(BaseModel):
     """
 
     vendor_scope: ClassVar[str] = "vendor_order__vendor"
-    objects: ClassVar[VendorScopedManager["WithdrawalStatement"]] = VendorScopedManager()
+    objects = VendorScopedManager()
 
     order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="withdrawals")
     vendor_order = models.OneToOneField(

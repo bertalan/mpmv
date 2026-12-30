@@ -73,6 +73,7 @@ SHOP_PAGES: Final[Pages] = (
     (gettext_noop("Fitment"), "manager:shop:fitment"),
     (gettext_noop("Fitment report"), "manager:shop:fitment_report"),
     (gettext_noop("Propose a missing item"), "manager:shop:fitment_proposals"),
+    (gettext_noop("Import fitment from a file"), "manager:shop:fitment_import"),
     (gettext_noop("Choose a vendor"), "manager:shop:vendor"),
     (gettext_noop("Termination notice"), "manager:shop:termination"),
     (gettext_noop("Statements of reasons"), "manager:shop:statements"),
