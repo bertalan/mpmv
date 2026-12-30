@@ -369,6 +369,7 @@ def test_the_image_link_is_the_absolute_cover_url_and_the_rest_are_additional(
 
 
 def test_a_product_without_an_image_is_left_out(vendor: Vendor) -> None:
+    _ships(vendor)
     _product(vendor, image=False)
     assert _items("en") == []
 
@@ -431,6 +432,7 @@ def test_a_variant_ships_at_its_own_weight_override_like_checkout(vendor: Vendor
 
 
 def test_a_variable_product_without_variants_is_not_listed(vendor: Vendor) -> None:
+    _ships(vendor)
     _product(vendor, kind=Product.Kind.VARIABLE, price_net=D("10.00"))
     assert _items("en") == []
 
@@ -438,6 +440,8 @@ def test_a_variable_product_without_variants_is_not_listed(vendor: Vendor) -> No
 def test_the_feed_query_count_does_not_grow_with_products_variants_or_images(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
+
     def count(n: int) -> int:
         Product.objects.all().delete()
         for _i in range(n):
@@ -453,6 +457,8 @@ def test_the_feed_query_count_does_not_grow_with_products_variants_or_images(
 def test_the_query_count_covers_simple_products_renditions_and_variant_images(
     vendor: Vendor,
 ) -> None:
+    _ships(vendor)
+
     def count(n: int) -> int:
         Product.objects.all().delete()
         for _i in range(n):
@@ -605,3 +611,51 @@ def test_a_country_skipped_by_the_shipping_export_is_logged_and_reported(
     # Its only country is skipped: no shipping entry, so the item is left out, never listed bare.
     assert report.left_out == {"no_shipping_method": 1}
     assert _items("en") == []
+
+
+# --- Variants and checkout's shipping rules (lane-a review of #1238) ---------------------------
+
+
+def test_a_variant_whose_gross_price_reaches_the_threshold_ships_free(
+    vendor: Vendor,
+) -> None:
+    """SHP.17: the variant's own gross price (its override, else the product's, VAT included)
+    is compared with the method's threshold: the 20.00 net variant (24.40) reaches 15.00 and ships
+    at 0.00, the 10.00 net one (12.20) pays."""
+    _ships(vendor, free_shipping_threshold=D("15.00"))
+    _variable(vendor)
+    found = {e.findtext("g:mpn", namespaces=NS): e for e in _items("en")}
+    assert found["MPN-s"].findtext("g:shipping/g:price", namespaces=NS) == "12.08 EUR"
+    assert found["MPN-l"].findtext("g:shipping/g:price", namespaces=NS) == "0.00 EUR"
+
+
+def test_a_variant_with_a_zero_weight_override_is_left_out_and_counted(vendor: Vendor) -> None:
+    """An override of 0 is a weight of 0 (checkout's `_unit_weight`): NO_WEIGHT, no quote."""
+    from apps.seo.feed import feed_report
+
+    _ships(vendor)
+    item = _variable(vendor)
+    item.variants.filter(sku__startswith="V-S").update(weight_kg_override=D("0"))
+    assert set(_ids_by_mpn()) == {"MPN-l"}
+    assert feed_report("en").left_out == {"no_weight": 1}
+
+
+def test_a_variant_override_beyond_the_last_band_is_left_out_and_counted(vendor: Vendor) -> None:
+    """40 kg against a 0-5 kg band and the QUOTE policy: checkout asks for a quote."""
+    from apps.seo.feed import feed_report
+
+    _ships(vendor)
+    item = _variable(vendor)
+    item.variants.filter(sku__startswith="V-L").update(weight_kg_override=D("40.000"))
+    assert set(_ids_by_mpn()) == {"MPN-s"}
+    assert feed_report("en").left_out == {"no_shipping_for_weight": 1}
+
+
+def test_the_legacy_id_passes_on_when_checkout_cannot_ship_the_first_variant(
+    vendor: Vendor,
+) -> None:
+    _ships(vendor)
+    item = _variable(vendor)
+    Product.objects.filter(pk=item.pk).update(legacy_wp_id_en=4412)
+    item.variants.filter(sku__startswith="V-S").update(weight_kg_override=D("0"))
+    assert _ids_by_mpn() == {"MPN-l": "4412"}

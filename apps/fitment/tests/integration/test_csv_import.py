@@ -1,5 +1,7 @@
 """FIT.4 2/n: staging and applying a fitment CSV (spec 17 §17.3.3)."""
 
+import uuid
+
 import pytest
 from django.core.exceptions import PermissionDenied
 
@@ -22,7 +24,7 @@ from apps.fitment.tests.factories import (
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("english_interface")]
 
 CTX = AuditContext(actor_label="system:test", source="task")
 HEADER = "sku;mode;level_1;level_2;level_3;year_from;year_to;exclude\n"
@@ -450,3 +452,22 @@ def test_an_exception_releases_the_unapplied_claimed_rows(
     monkeypatch.setattr(csv_import, "set_product_fitment", real)
     again = csv_import.apply_staged(vendor, report.batch, ctx=CTX, dry_run=False)
     assert again.applied == 2
+
+
+def test_the_report_and_the_stored_reasons_are_in_the_active_language(vendor: Vendor) -> None:
+    from django.utils import translation
+
+    text = "NOPE;specific;Make One;;;;;0\nA;fits;Make One;;;;;0\n"
+    with translation.override("it"):
+        report = stage(vendor, text)
+    assert report.errors == ["Riga 3: la modalità 'fits' deve essere specific o universal."]
+    assert report.unmatched == [
+        "Riga 2: il SKU non corrisponde a nessun prodotto di questo negozio."
+    ]
+    staged = StagedFitment.objects.get(vendor=vendor, line=2)
+    assert staged.reason == "il SKU non corrisponde a nessun prodotto di questo negozio."
+    assert "%(" not in report.unmatched[0]
+    with translation.override("it"):
+        assert csv_import.batch_problems(vendor, report.batch or uuid.uuid4(), limit=5)[
+            0
+        ].startswith("Riga 2 (NOPE): ")
