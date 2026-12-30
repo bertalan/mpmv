@@ -1110,6 +1110,11 @@ ENDPOINTS: dict[str, Access] = {
         "platform owner read it; other roles and a vendor member get 404 "
         "(test_swiss_counter_page). Platform-wide totals only, no shop's rows."
     ),
+    "manager:platform:supply_records": StaffOnly(
+        "VAT records of facilitated supplies (CMP.12 2/2): Finance and the platform owner pick "
+        "one vendor and a period and download that vendor's rows only (test_supply_records_"
+        "download); other roles and a vendor member are refused. Staff span vendors by design."
+    ),
     "manager:platform:ingest_sources": StaffOnly(
         "Supplier sources (ING.13): staff only, across vendors by design."
     ),
@@ -1175,6 +1180,10 @@ ENDPOINTS: dict[str, Access] = {
     "manager:platform:config_identity": StaffOnly(
         "The operator's identity and contact settings with a dry-run preview (ARC.24): the "
         "configuration role only; the POST needs the operator_config session level."
+    ),
+    "manager:platform:config_regions": StaffOnly(
+        "Countries and languages (ARC.24 part 4), read only: platform configuration with no "
+        "vendor data; the configuration role and the platform owner only; a POST is refused."
     ),
     "manager:platform:trust_rules": StaffOnly(
         "The trust rules versions (TRU.1 part 2): platform configuration, no vendor data; the "

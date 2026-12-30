@@ -1,0 +1,59 @@
+{% extends "manager/layout.html" %}
+{% load i18n %}
+{% comment %}Countries and languages (ARC.24 part 4): read only, nothing here writes.{% endcomment %}
+{% block manager_content %}
+  <h1>{{ title }}</h1>
+  <p class="manager-lead">{% translate "The languages the site is served in and the countries it is configured for. This page is read only." %}</p>
+  <h2>{% translate "Languages" %}</h2>
+  {% if drift %}<div data-languages-differ data-drift="{{ drift }}">{% if drift == "added" %}{% blocktranslate asvar drift_message %}The server settings list languages that are not applied yet. Settings: {{ configured }}. Applied: {{ recorded }}. They are applied at the next migration; there is nothing to run.{% endblocktranslate %}{% else %}{% blocktranslate asvar drift_message %}The server settings and the languages last applied differ. Settings: {{ configured }}. Applied: {{ recorded }}. If the language change command was run, update the language setting to match and restart. Otherwise the setting is wrong: restore it, or run the command to apply it.{% endblocktranslate %}{% endif %}{% include "components/alert.html" with level="warning" message=drift_message only %}</div>{% endif %}
+  <div class="table-scroll" role="region" aria-labelledby="config-languages-caption" tabindex="0">
+    <table class="table" data-config-languages>
+      <caption id="config-languages-caption">{% translate "Site languages, the primary one first." %}</caption>
+      <thead><tr>
+        <th scope="col">{% translate "Language" %}</th>
+        <th scope="col">{% translate "Code" %}</th>
+        <th scope="col">{% translate "Address prefix" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+      </tr></thead>
+      <tbody>
+        {% for language in languages %}<tr data-language="{{ language.code }}"{% if language.primary %} data-primary{% endif %}{% if language.gated %} data-language-gated{% endif %}>
+          <th scope="row">{{ language.name }}</th>
+          <td>{{ language.code }}</td>
+          <td><code>{{ language.prefix }}</code></td>
+          <td>{% if language.primary %}<strong>{% translate "Primary" %}</strong>{% else %}{% translate "Enabled" %}{% endif %}{% if language.gated %} · {% translate "Not served to customers until its sensitive texts are reviewed" %}{% endif %}</td>
+        </tr>{% empty %}<tr><td colspan="4">{% translate "Nothing to show." %}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p>{% translate "The set of languages is part of the server settings. Removing a language or changing the primary one moves the page addresses and is done with the language change command, which redirects the old addresses and records the change in the audit log." %}</p>
+  <h2>{% translate "Countries" %}</h2>
+  {% if fallback %}<div data-config-fallback>{% include "components/alert.html" with level="warning" message=_("No version is in force now, or more than one is. These are the values of the latest version.") only %}</div>{% endif %}
+  {% if countries %}
+    <dl class="manager-facts" data-config-countries>
+      {% for row in countries %}<dt>{{ row.label }}</dt><dd>{{ row.value }}</dd>{% endfor %}
+      <dt>{% translate "A vendor may be based in one of these countries" %}</dt><dd data-owner-only>{{ vendor_countries }}</dd>
+    </dl>
+    <p>{% translate "The vendor countries are set only by the platform owner. Where goods are sold and shipped to follows the shipping zones and the vendors' own settings." %}</p>
+  {% else %}
+    {% include "components/alert.html" with level="info" message=_("No operator version is configured yet.") only %}
+  {% endif %}
+  <h2>{% translate "Google feed countries and languages" %}</h2>
+  <div class="table-scroll" role="region" aria-labelledby="config-pairs-caption" tabindex="0">
+    <table class="table" data-config-feed-pairs>
+      <caption id="config-pairs-caption">{% translate "Target country and language pairs of the product feed." %}</caption>
+      <thead><tr>
+        <th scope="col">{% translate "Country" %}</th>
+        <th scope="col">{% translate "Language" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+      </tr></thead>
+      <tbody>
+        {% for pair in pairs %}<tr data-feed-pair="{{ pair.country }}-{{ pair.language }}">
+          <th scope="row">{{ pair.country }}</th>
+          <td>{{ pair.language }}</td>
+          <td>{% if pair.enabled %}<span data-feed-pair-enabled>{% translate "On" %}</span>{% else %}{% translate "Off" %}{% endif %}</td>
+        </tr>{% empty %}<tr><td colspan="3">{% translate "Nothing to show." %}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p><a href="{{ overview_url }}">{% translate "Back to Configuration and tax" %}</a></p>
+{% endblock %}

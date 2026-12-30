@@ -99,6 +99,7 @@ PLATFORM_PAGES: Final[Pages] = (
     (gettext_noop("Stray payments"), "manager:platform:stray_payments"),
     (gettext_noop("Swiss small consignments"), "manager:platform:swiss_counter"),
     (gettext_noop("Shop closures"), "manager:platform:shop_closures"),
+    (gettext_noop("Facilitated supplies"), "manager:platform:supply_records"),
     (gettext_noop("Configuration and tax"), "manager:platform:config"),
     (gettext_noop("Order change settings"), "manager:platform:amendment_settings"),
     (gettext_noop("Trust rules"), "manager:platform:trust_rules"),
@@ -166,6 +167,7 @@ NOT_LISTED: Final = frozenset(
         "manager:platform:ingest_source_new",  # ING.13: the wizard, opened from the sources page
         "manager:platform:ingest_source_mapping",  # ING.13: needs a source record
         "manager:platform:config_identity",
+        "manager:platform:config_regions",  # linked from the overview
         "manager:platform:user_sessions_find",
         "manager:platform:catalog_product",
         "manager:platform:fitment_node_new",

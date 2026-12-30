@@ -34,6 +34,7 @@ from .spaces import Space
 from .staff_draft_views import SECTION as ORDER_DRAFTS_SECTION
 from .statement_views import SECTION as STATEMENTS_SECTION
 from .stray_views import SECTION as STRAY_SECTION
+from .supply_records_views import SECTION as SUPPLY_RECORDS_SECTION
 from .swiss_counter_views import SECTION as SWISS_COUNTER_SECTION
 from .termination_views import PLATFORM_SECTION as TERMINATIONS_SECTION
 from .termination_views import SHOP_SECTION as TERMINATION_SECTION
@@ -371,6 +372,15 @@ BUILT_IN = (
         "manager:platform:swiss_counter",
         order=54,
         allowed=platform_role(SWISS_COUNTER_SECTION),
+    ),
+    # CMP.12 2/2: download the VAT records of facilitated supplies (Finance, the owner).
+    Section(
+        SUPPLY_RECORDS_SECTION,
+        Space.PLATFORM,
+        _("Facilitated supplies"),
+        "manager:platform:supply_records",
+        order=55,
+        allowed=platform_role(SUPPLY_RECORDS_SECTION),
     ),
     # VEN.20: staff manage the closures of any shop (Support and the platform owner).
     Section(

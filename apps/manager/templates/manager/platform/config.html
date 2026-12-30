@@ -43,6 +43,7 @@
   </div>
   <h2>{% translate "Other settings" %}</h2>
   <ul>
+    <li><a href="{% url 'manager:platform:config_regions' %}">{% translate "Countries and languages" %}</a></li>
     <li><a href="{% url 'manager:platform:amendment_settings' %}">{% translate "Order change settings" %}</a></li>
   </ul>
 {% endblock %}
