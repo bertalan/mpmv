@@ -225,6 +225,10 @@ def django_assert_num_queries_of(products: list[Product]) -> Any:
 def test_cards_cost_no_query_for_products_without_a_net_quantity() -> None:
     first = live()
     more = [ProductFactory.create(vendor=first.vendor) for _ in range(2)]
-    one = len(django_assert_num_queries_of([first]))
+
+    def fresh(*pks: int) -> list[Product]:
+        return list(Product.objects.filter(pk__in=pks).order_by("pk"))
+
+    one = len(django_assert_num_queries_of(fresh(first.pk)))
     assert one > 0
-    assert len(django_assert_num_queries_of([first, *more])) == one
+    assert len(django_assert_num_queries_of(fresh(first.pk, *(p.pk for p in more)))) == one
