@@ -39,6 +39,10 @@ msgstr "%(amount)s remboursés."
 msgid "%(browser)s on %(system)s"
 msgstr "%(browser)s sur %(system)s"
 
+#: apps/fitment/csv_engine.py
+msgid "%(column)s %(value)s is not a year."
+msgstr "%(column)s %(value)s n’est pas une année."
+
 #: apps/fitment/views.py
 msgid "%(count)d profile added to your account."
 msgid_plural "%(count)d profiles added to your account."
@@ -290,6 +294,10 @@ msgstr "%(quantity)s × %(unit_price)s"
 #: apps/manager/templates/manager/shop/tax_regime.html
 msgid "%(regime)s from %(date)s: %(status)s."
 msgstr "%(regime)s à partir du %(date)s : %(status)s."
+
+#: apps/fitment/csv_import.py
+msgid "%(sku)s: %(reason)s"
+msgstr "%(sku)s : %(reason)s"
 
 #: apps/manager/templates/manager/shop/fitment_product.html
 msgid "%(sku)s: %(state)s."
@@ -662,6 +670,10 @@ msgstr ""
 msgid "a legal or regulatory obligation"
 msgstr "une obligation légale ou réglementaire"
 
+#: apps/fitment/csv_engine.py
+msgid "a level is filled below an empty level."
+msgstr "un niveau est rempli sous un niveau vide."
+
 #: apps/orders/amendment_engine.py
 msgid "A line needs at least one unit; remove the line instead."
 msgstr "Une ligne nécessite au moins une unité ; supprimez plutôt la ligne."
@@ -725,6 +737,10 @@ msgid "A negative balance means your shop owes the platform: it is set off again
 msgstr ""
 "Un solde négatif signifie que votre boutique doit un montant à la plateforme : il est compensé sur"
 " vos prochaines ventes."
+
+#: apps/fitment/csv_import.py
+msgid "a node of the file no longer exists."
+msgstr "un nœud du fichier n’existe plus."
 
 #: apps/ingest/models.py
 msgid "A note on the decision."
@@ -890,6 +906,10 @@ msgstr "un remboursement au client par l’équipe de la plateforme"
 #: apps/manager/regime_views.py
 msgid "A request is already waiting for review. Withdraw it first."
 msgstr "Une demande attend déjà d'être examinée. Retirez-la d'abord."
+
+#: apps/fitment/csv_import.py
+msgid "a row of the file needs review."
+msgstr "une ligne du fichier doit être vérifiée."
 
 #: apps/ingest/onboarding.py
 msgid "A sample was read without errors with the current mapping"
@@ -1123,6 +1143,10 @@ msgstr ""
 "Une source lit la liste de prix ou le flux d'un fournisseur. Ajoutez un nouveau vendeur à partir "
 "d'un fichier échantillon, sans écrire de code."
 
+#: apps/fitment/csv_engine.py
+msgid "a specific row needs at least the first level."
+msgstr "une ligne « specific » exige au moins le premier niveau."
+
 #: apps/manager/money_views.py
 msgid "A statement needs a start and an end date. The current month is shown."
 msgstr "Un relevé nécessite une date de début et une date de fin. Le mois en cours est affiché."
@@ -1190,6 +1214,14 @@ msgid ""
 msgstr ""
 "Un titre affiché au-dessus des produits, par exemple 'Nos coups de cœur'. 120 caractères au "
 "maximum. Si vous le laissez vide, aucun titre n'est affiché."
+
+#: apps/fitment/csv_engine.py
+msgid "a universal row cannot be an exclusion."
+msgstr "une ligne « universal » ne peut pas être une exclusion."
+
+#: apps/fitment/csv_engine.py
+msgid "a universal row takes no node and no year."
+msgstr "une ligne « universal » n’accepte ni nœud ni année."
 
 #: apps/manager/config_views.py
 msgid "A vendor may be based in one of these countries"
@@ -4532,6 +4564,10 @@ msgstr "Frais d'exemple, fixés par l'opérateur."
 msgid "excl. VAT"
 msgstr "HT"
 
+#: apps/fitment/csv_engine.py
+msgid "exclude %(value)s must be 0 or 1."
+msgstr "exclude %(value)s doit valoir 0 ou 1."
+
 #: apps/manager/fitment_shop_forms.py apps/manager/templates/manager/shop/_fitment_rows.html
 msgid "Excludes"
 msgstr "Exclut"
@@ -5938,6 +5974,14 @@ msgstr "Facture"
 msgid "Ireland"
 msgstr "Irlande"
 
+#: apps/fitment/csv_import.py
+msgid "it already fits everything."
+msgstr "il convient déjà à tout."
+
+#: apps/fitment/csv_import.py
+msgid "it already lists models: use replace."
+msgstr "il énumère déjà des modèles : utilisez replace."
+
 #: apps/accounts/templates/accounts/levels/_banner.html
 msgid "It also closes when you sign out or after inactivity."
 msgstr "Elle se ferme aussi lorsque vous vous déconnectez ou après une période d'inactivité."
@@ -5945,6 +5989,10 @@ msgstr "Elle se ferme aussi lorsque vous vous déconnectez ou après une périod
 #: apps/manager/event_forms.py
 msgid "It ends"
 msgstr "Se termine"
+
+#: apps/fitment/csv_import.py
+msgid "it fits everything: it takes no extra rows."
+msgstr "il convient à tout : il n’accepte pas de lignes supplémentaires."
 
 #: apps/orders/templates/email/orders/_credit_time.txt
 msgctxt "(L)"
@@ -6322,6 +6370,18 @@ msgstr "Niveaux du schéma"
 msgid "Licence"
 msgstr "Licence"
 
+#: apps/fitment/csv_import.py
+msgid "Line %(line)s (%(sku)s): %(reason)s"
+msgstr "Ligne %(line)s (%(sku)s) : %(reason)s"
+
+#: apps/fitment/csv_engine.py
+msgid "Line %(line)s: %(found)s columns instead of %(expected)s."
+msgstr "Ligne %(line)s : %(found)s colonnes au lieu de %(expected)s."
+
+#: apps/fitment/csv_engine.py apps/fitment/csv_import.py
+msgid "Line %(line)s: %(reason)s"
+msgstr "Ligne %(line)s : %(reason)s"
+
 #: apps/orders/simulator_views.py
 msgid "Line %(number)d: expected a product id, a quantity and optionally a variant id."
 msgstr ""
@@ -6331,6 +6391,18 @@ msgstr ""
 #: apps/orders/simulator_views.py
 msgid "Line %(number)d: the quantity must be 1 to %(max)d."
 msgstr "Ligne %(number)d : la quantité doit être comprise entre 1 et %(max)d."
+
+#: apps/fitment/csv_engine.py
+msgid "Line 1: the column %(name)s appears more than once."
+msgstr "Ligne 1 : la colonne %(name)s apparaît plusieurs fois."
+
+#: apps/fitment/csv_engine.py
+msgid "Line 1: the column %(name)s is missing."
+msgstr "Ligne 1 : la colonne %(name)s est absente."
+
+#: apps/fitment/csv_engine.py
+msgid "Line 1: unknown column %(name)s."
+msgstr "Ligne 1 : colonne %(name)s inconnue."
 
 #: apps/orders/templates/orders/_cart_mini.html apps/orders/templates/orders/_package.html
 #: themes/base/templates/components/cart_line.html themes/ride/templates/components/cart_line.html
@@ -6985,6 +7057,10 @@ msgstr "Aucun accès"
 #: apps/compliance/templates/email/compliance/notice_decision/body.txt
 msgid "No action"
 msgstr "Aucune mesure"
+
+#: apps/fitment/csv_import.py
+msgid "no active %(level)s named %(name)s here."
+msgstr "aucun élément actif de niveau %(level)s nommé %(name)s à cet endroit."
 
 #: apps/manager/templates/manager/platform/swiss_counter.html
 msgid "No alert yet this year."
@@ -12602,6 +12678,10 @@ msgstr ""
 msgid "The fields this change sets, as true flags."
 msgstr "Les champs que cette modification définit, sous forme d'indicateurs vrais."
 
+#: apps/fitment/csv_engine.py
+msgid "The file has more than %(max)s rows."
+msgstr "Le fichier compte plus de %(max)s lignes."
+
 #: apps/manager/ingest_views.py
 msgid "The file has no columns."
 msgstr "Le fichier n'a pas de colonnes."
@@ -12618,9 +12698,21 @@ msgstr ""
 msgid "The file is being applied. This can take a few minutes."
 msgstr "Le fichier est en cours d'application. Cela peut prendre quelques minutes."
 
+#: apps/fitment/csv_engine.py
+msgid "The file is empty."
+msgstr "Le fichier est vide."
+
 #: apps/manager/ingest_views.py
 msgid "The file is larger than the allowed size."
 msgstr "Le fichier dépasse la taille autorisée."
+
+#: apps/fitment/csv_engine.py
+msgid "The file is over %(mb)s MiB."
+msgstr "Le fichier dépasse %(mb)s Mio."
+
+#: apps/fitment/csv_import.py
+msgid "the file mixes universal and specific rows for it."
+msgstr "le fichier mélange des lignes « universal » et « specific » pour ce produit."
 
 #: apps/manager/event_forms.py
 msgid "The first day of an all-day event."
@@ -12639,6 +12731,10 @@ msgstr "Le premier jour d'application du nouveau régime. Obligatoire."
 #: apps/manager/forms.py
 msgid "The first day on which the shop is closed. Required."
 msgstr "Le premier jour où la boutique est fermée. Obligatoire."
+
+#: apps/fitment/csv_engine.py
+msgid "the first year is after the last year."
+msgstr "la première année est postérieure à la dernière année."
 
 #: apps/orders/amendment_engine.py
 msgid ""
@@ -13306,6 +13402,10 @@ msgid ""
 msgstr ""
 "L'association est enregistrée. L'échantillon n'est pas conservé : choisissez à nouveau le fichier "
 "sur cette page et lisez-le pour confirmer l'association."
+
+#: apps/fitment/csv_engine.py
+msgid "the mode %(mode)s must be %(specific)s or %(universal)s."
+msgstr "le mode %(mode)s doit être %(specific)s ou %(universal)s."
 
 #: apps/manager/forms.py
 msgid "The model name as the provider writes it, for example the current small model."
@@ -14708,6 +14808,18 @@ msgstr "Le site auquel appartiennent ces paramètres ; chaque site a son propre 
 msgid "The site this theme is for. Each site has one theme."
 msgstr "Le site auquel s'applique ce thème. Chaque site a un seul thème."
 
+#: apps/fitment/csv_engine.py
+msgid "the sku is empty."
+msgstr "le SKU est vide."
+
+#: apps/fitment/csv_import.py
+msgid "the SKU matches no product of this shop."
+msgstr "le SKU ne correspond à aucun produit de cette boutique."
+
+#: apps/fitment/csv_engine.py
+msgid "the sku was already given as %(mode)s."
+msgstr "le SKU a déjà été indiqué comme %(mode)s."
+
 #: apps/cms/blocks.py
 msgid "The slide's title, up to 120 characters. Required."
 msgstr "Le titre de la diapositive, 120 caractères au maximum. Obligatoire."
@@ -15969,6 +16081,10 @@ msgstr ""
 msgid "This request was already reviewed: it cannot be withdrawn."
 msgstr "Cette demande a déjà été examinée : elle ne peut pas être retirée."
 
+#: apps/fitment/csv_engine.py
+msgid "this scheme does not use a year."
+msgstr "ce schéma n’utilise pas d’année."
+
 #: apps/orders/ui/present.py
 msgid ""
 "This seller sells to businesses only. To buy these items, enter in your business details a VAT "
@@ -16765,6 +16881,10 @@ msgstr "Appareil inconnu"
 #: apps/seo/feed_exclusions.py
 msgid "Unknown feed rule: %(mode)s."
 msgstr "Règle de flux inconnue : %(mode)s."
+
+#: apps/fitment/csv_engine.py
+msgid "Unknown load mode %(mode)s: use %(first)s or %(second)s."
+msgstr "Mode de chargement %(mode)s inconnu : utilisez %(first)s ou %(second)s."
 
 #: apps/manager/product_views.py
 msgid "Unpublish (back to draft)"

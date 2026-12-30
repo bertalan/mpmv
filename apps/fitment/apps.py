@@ -15,6 +15,12 @@ class FitmentConfig(AppConfig):
 
         register_builtin_references()
 
+        from django.utils.translation import gettext
+
+        from . import csv_engine
+
+        csv_engine.install_translation(gettext)
+
         from django.core import checks
 
         from .checks import check_garage_cookie_settings
