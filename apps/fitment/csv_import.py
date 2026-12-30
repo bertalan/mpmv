@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 from django.db.models import Q
+from django.utils.translation import gettext as _
 
 from apps.catalog.engine import sku_match_key
 from apps.catalog.models import Product
@@ -73,7 +74,10 @@ def _resolve(
     for depth, name in enumerate(names):
         node = index.get((path, engine.normalize_name(name)))
         if node is None:
-            return None, f"no active {codes[depth]} named {name!r} here."
+            return None, _("no active %(level)s named %(name)s here.") % {
+                "level": codes[depth],
+                "name": repr(name),
+            }
         path = node.path
     return node, ""
 
@@ -115,11 +119,13 @@ def stage_csv(
         product_id = products.get(sku_match_key(row.sku))
         node, reason = (None, "")
         if product_id is None:
-            reason = "the SKU matches no product of this shop."
+            reason = _("the SKU matches no product of this shop.")
         elif row.mode == engine.SPECIFIC:
             node, reason = _resolve(row.names, index, codes)
         if reason:
-            report.unmatched.append(f"Line {row.line}: {reason}")
+            report.unmatched.append(
+                _("Line %(line)s: %(reason)s") % {"line": row.line, "reason": reason}
+            )
         else:
             report.ready += 1
         rows.append(
@@ -171,7 +177,10 @@ def batch_problems(vendor: Vendor, batch: uuid.UUID, *, limit: int) -> list[str]
         .order_by("line")
         .values_list("line", "sku", "reason")[:limit]
     )
-    return [f"Line {line} ({sku}): {reason}" for line, sku, reason in rows]
+    return [
+        _("Line %(line)s (%(sku)s): %(reason)s") % {"line": line, "sku": sku, "reason": reason}
+        for line, sku, reason in rows
+    ]
 
 
 def _inputs(rows: list[StagedFitment]) -> list[RowInput]:
@@ -187,25 +196,25 @@ def _plan(product: Product, rows: list[StagedFitment]) -> tuple[str, list[RowInp
     """The declaration to write for one product, or the reason it is skipped."""
     declared = {r.declared_mode for r in rows}
     if len(declared) > 1:
-        return "the file mixes universal and specific rows for it."
+        return _("the file mixes universal and specific rows for it.")
     is_replace = rows[0].load_mode == csv_engine.REPLACE
     if declared == {engine.UNIVERSAL}:
         if is_replace:
             return engine.UNIVERSAL, []
         mode, current = services.existing_inputs(product)
         if mode == engine.UNIVERSAL:
-            return "it already fits everything."
+            return _("it already fits everything.")
         if current:
-            return "it already lists models: use replace."
+            return _("it already lists models: use replace.")
         return engine.UNIVERSAL, []
     if any(r.node is None for r in rows):
-        return "a node of the file no longer exists."
+        return _("a node of the file no longer exists.")
     wanted = _inputs(rows)
     if is_replace:
         return engine.SPECIFIC, wanted
     mode, current = services.existing_inputs(product, keep_source=True)
     if mode == engine.UNIVERSAL:
-        return "it fits everything: it takes no extra rows."
+        return _("it fits everything: it takes no extra rows.")
     have = {services.row_key(r) for r in current}
     return engine.SPECIFIC, current + [r for r in wanted if services.row_key(r) not in have]
 
@@ -296,7 +305,10 @@ def _apply_rows(
 
     def refuse(rows: list[StagedFitment], reason: str) -> None:
         product = rows[0].product
-        report.skipped.append(f"{product.sku if product else rows[0].sku}: {reason}")
+        report.skipped.append(
+            _("%(sku)s: %(reason)s")
+            % {"sku": product.sku if product else rows[0].sku, "reason": reason}
+        )
         if not dry_run:
             StagedFitment.objects.filter(
                 pk__in=[r.pk for r in rows if r.status != StagedFitment.Status.UNMATCHED]
@@ -307,7 +319,7 @@ def _apply_rows(
         if product is None:
             continue
         if product_id in blocked:
-            refuse(rows, "a row of the file needs review.")
+            refuse(rows, _("a row of the file needs review."))
             continue
         plan = _plan(product, rows)
         if isinstance(plan, str):

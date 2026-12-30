@@ -5,6 +5,8 @@ import pytest
 from apps.fitment import csv_engine
 from apps.fitment.csv_engine import CsvRow
 
+pytestmark = pytest.mark.usefixtures("english_interface")
+
 CODES = ["make", "model", "variant"]
 HEADER = "sku;mode;make;model;variant;year_from;year_to;exclude"
 
