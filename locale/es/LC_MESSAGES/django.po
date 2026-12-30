@@ -196,6 +196,10 @@ msgstr "%(currency)s %(amount)s"
 msgid "%(currency)s %(amount)s per %(base)s"
 msgstr "%(currency)s %(amount)s por %(base)s"
 
+#: apps/catalog/templates/catalog/includes/unit_price.html
+msgid "%(currency)s %(amount)s per %(quantity)s %(base)s"
+msgstr "%(currency)s %(amount)s por %(quantity)s %(base)s"
+
 #: apps/catalog/templates/catalog/includes/product_returns.html
 msgid "%(days)s day from delivery"
 msgid_plural "%(days)s days from delivery"

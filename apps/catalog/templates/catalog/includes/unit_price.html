@@ -1,2 +1,2 @@
-{% load i18n l10n %}{# SEO.28: needs `unit` (engine.UnitPrice) and `currency`; the amount is the shown price per base unit. #}
-<small class="unit-price">({% blocktranslate with amount=unit.amount base=unit.base_label %}{{ currency }} {{ amount }} per {{ base }}{% endblocktranslate %})</small>
+{% load i18n %}{# SEO.28: needs `unit` (engine.UnitPrice) and `currency`; the amount is the shown price per base unit. #}
+<small class="unit-price">({% if unit.base_quantity == 1 %}{% blocktranslate with amount=unit.amount base=unit.base_unit %}{{ currency }} {{ amount }} per {{ base }}{% endblocktranslate %}{% else %}{% blocktranslate with amount=unit.amount quantity=unit.base_quantity base=unit.base_unit %}{{ currency }} {{ amount }} per {{ quantity }} {{ base }}{% endblocktranslate %}{% endif %})</small>

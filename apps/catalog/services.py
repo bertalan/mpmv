@@ -2636,6 +2636,11 @@ def product_cards(
     # price on its cards (VEN.6). Listings select the vendor and its account with the products
     # (`listed_products`), so this fetches nothing for them.
     models.prefetch_related_objects(rows, "translations", "vendor__connected_account")
+    # SEO.28: one query for the categories of the measured products, never one per card.
+    models.prefetch_related_objects(
+        [p for p in rows if p.net_quantity is not None and p.category_id is not None],
+        "category",
+    )
     cards: list[ProductCard] = []
     for product in rows:
         # Resolved in Python from the prefetched rows: `product.translation()` filters the

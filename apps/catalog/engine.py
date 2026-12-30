@@ -258,10 +258,21 @@ class _Measured(Protocol):
     def net_quantity_unit(self) -> str: ...
 
 
-def variant_net_quantity(product: _Measured, variant: _Measured) -> tuple[Decimal | None, str]:
-    """The net quantity of `variant`: its own when it has one, else the product's."""
+class _MeasuredVariant(_Measured, Protocol):
+    @property
+    def price_net_override(self) -> Decimal | None: ...
+
+
+def variant_net_quantity(
+    product: _Measured, variant: _MeasuredVariant
+) -> tuple[Decimal | None, str]:
+    """The net quantity of `variant`: its own when it has one. Without one it inherits the
+    product's only when it has no price override of its own: a surcharged variant may well be
+    another size, and a wrong unit price is worse than none, so it shows none."""
     if variant.net_quantity is not None and variant.net_quantity_unit:
         return variant.net_quantity, variant.net_quantity_unit
+    if variant.price_net_override is not None:
+        return None, ""
     return product.net_quantity, product.net_quantity_unit
 
 
@@ -282,10 +293,10 @@ def unit_price(
 
     An empty or unknown `base`, or one of another dimension than the item (a litre base for a
     weight), falls back to 1 l for a volume and 1 kg for a weight. None, so no unit price is
-    shown, when the price is missing or negative, the quantity is missing or not above 0, or the
+    shown, when the price is missing or not above 0, the quantity is missing or not above 0, or the
     unit is unknown: never a guess.
     """
-    if price is None or quantity is None or price < 0 or quantity <= 0 or unit not in _UNIT_SIZE:
+    if price is None or quantity is None or price <= 0 or quantity <= 0 or unit not in _UNIT_SIZE:
         return None
     dimension, size = _UNIT_SIZE[unit]
     if base not in UNIT_PRICE_BASES or _UNIT_SIZE[_split_base(base)[1]][0] != dimension:
@@ -293,6 +304,8 @@ def unit_price(
     base_quantity, base_unit = _split_base(base)
     base_size = base_quantity * _UNIT_SIZE[base_unit][1]
     amount = (price * base_size / (quantity * size)).quantize(CENT, rounding=ROUND_HALF_UP)
+    if amount <= 0:  # a huge quantity: 0.00 per base unit would be no information
+        return None
     return UnitPrice(amount=amount, base_quantity=base_quantity, base_unit=base_unit)
 
 
