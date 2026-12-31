@@ -705,6 +705,20 @@ ENDPOINTS: dict[str, Access] = {
         "Set-password page of the reset (CORE.33): without a link opened in the session it "
         "shows only the generic 'link not valid' page; reads no vendor data."
     ),
+    "account_activation:request": NoVendorData(
+        "Activation request (CORE.19): asks for an email and shows the same neutral page "
+        "for every address; reads no vendor data."
+    ),
+    "account_activation:sent": NoVendorData("Static neutral activation page (CORE.19)."),
+    "account_activation:link": NoVendorData(
+        "Emailed activation link (CORE.19): shows only the generic 'link not valid' page or a "
+        "redirect; reads no vendor data.",
+        kwargs={"token": "not-a-token"},
+    ),
+    "account_activation:set": NoVendorData(
+        "Set-password page of the activation (CORE.19): without a link opened in the session it "
+        "shows only the generic 'link not valid' page; reads no vendor data."
+    ),
     "action_link:continue": NoVendorData(
         "Secure action link Continue POST (CORE.15): a token of another user or object is "
         "refused before anything is shown."

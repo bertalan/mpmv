@@ -31,4 +31,5 @@ follows on the MFA pages (CORE.4). The Turnstile widget renders only when the ca
     {% include "components/button.html" with label=_("Sign in") type="submit" only %}
   </form>
   <p><a href="{% url 'account_recovery:reset' %}">{% translate "Forgot your password?" %}</a></p>
+  <p><a href="{% url 'account_activation:request' %}">{% translate "Had an account on the previous site? Activate it" %}</a></p>
 {% endblock %}

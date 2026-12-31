@@ -39,6 +39,8 @@ from apps.core.tasks import enqueue
 from apps.core.throttling import ip_bucket
 
 from . import engine, tasks
+from .activation import awaiting_activation
+from .activation_self_service import send_activation_link
 from .models import User, normalize_email_address
 from .services import (
     UNKNOWN_ACCOUNT,
@@ -205,8 +207,21 @@ def deliver_reset_request(sealed_address: str, *, ip: str | None) -> None:
         if user is None:
             record(ctx, RESET_REQUESTED, USER_MODEL, UNKNOWN_ACCOUNT, None, None)
             return
-        record(ctx, RESET_REQUESTED, USER_MODEL, str(user.public_id), None, {"eligible": eligible})
-        if eligible:
+        activation = eligible and awaiting_activation(user)
+        sent = True
+        if activation:
+            # CORE.19: "forgot password" of a non-activated account sends the activation link,
+            # under the shared 3-an-hour limit; a throttled request is recorded as not sent.
+            sent = send_activation_link(user, ctx=ctx)
+        record(
+            ctx,
+            RESET_REQUESTED,
+            USER_MODEL,
+            str(user.public_id),
+            None,
+            {"eligible": eligible and sent},
+        )
+        if eligible and not activation:
             send_action_link_email(
                 purpose=PURPOSE,
                 object_key=str(user.public_id),
