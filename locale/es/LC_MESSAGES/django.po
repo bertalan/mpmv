@@ -16234,6 +16234,10 @@ msgid "This quote is not ready to send."
 msgstr "Este presupuesto no está listo para enviarse."
 
 #: apps/orders/quotes.py
+msgid "This quote link is not valid."
+msgstr "Este enlace de presupuesto no es válido."
+
+#: apps/orders/quotes.py
 msgid "This quote request has expired."
 msgstr "Esta solicitud de presupuesto ha caducado."
 

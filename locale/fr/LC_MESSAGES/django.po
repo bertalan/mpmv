@@ -16371,6 +16371,10 @@ msgid "This quote is not ready to send."
 msgstr "Ce devis n'est pas prêt à être envoyé."
 
 #: apps/orders/quotes.py
+msgid "This quote link is not valid."
+msgstr "Ce lien de devis n'est pas valide."
+
+#: apps/orders/quotes.py
 msgid "This quote request has expired."
 msgstr "Cette demande de devis a expiré."
 
