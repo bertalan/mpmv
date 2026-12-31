@@ -28,8 +28,9 @@ BEFORE_SPLIT = "0020_ord20_order_events"
 # version trigger: no column. 0029 (ORD.41) only replaces the guard function again: no column.
 # 0030 (CMP.12 2a, renumbered from 0029 after ORD.41 took it) changes a help text and the vendor
 # order guard (the anonymisation scrub may drop the supplier contact from `vendor_snapshot`):
-# no column. 0031 (SHP.9 2/4) adds a nullable column to the quote link table only.
-CHECKED_LEAF = "0031_shp9_quote_link_revoked"
+# no column. 0031 (SHP.9 2/4) adds a nullable column to the quote link table only; 0032 (SHP.9
+# 3/4) adds `offer`, a column with a default on the same table.
+CHECKED_LEAF = "0032_shp9_quote_offer"
 # The orders migrations that rewrite `orders_order_guard`, found by name so that neither test
 # below needs an edit whichever number each gets (CMP.12 #1225 and ORD.41 #1133 both started as
 # 0025), and the clause each one must leave in the guard while it is applied.

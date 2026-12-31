@@ -2266,6 +2266,8 @@ ON_REQUEST: Final = "on_request"
 # The payout account status that lets a vendor sell online. The payments app owns the account and
 # uses this same value (`payments.stripe_engine.ACTIVE`).
 PAYOUT_ACCOUNT_READY: Final = "active"
+# The provider whose accounts settlement transfers to (D-08).
+PAYOUT_PROVIDER: Final = "stripe"
 
 
 def vendor_sales_mode(vendor_mode: str, *, payout_ready: bool, terms_ok: bool = True) -> str:

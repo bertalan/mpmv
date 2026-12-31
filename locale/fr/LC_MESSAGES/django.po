@@ -1242,6 +1242,12 @@ msgstr "une ligne « universal » ne peut pas être une exclusion."
 msgid "a universal row takes no node and no year."
 msgstr "une ligne « universal » n’accepte ni nœud ni année."
 
+#: apps/orders/quotes.py
+msgid "A vendor has no active payout account yet: the quote can be sent once it is active."
+msgstr ""
+"Un vendeur n'a pas encore de compte de versement actif : le devis pourra être envoyé dès qu'il "
+"sera actif."
+
 #: apps/manager/config_views.py apps/manager/templates/manager/platform/config_regions.html
 msgid "A vendor may be based in one of these countries"
 msgstr "Le vendeur peut avoir son siège dans l'un des pays suivants"
@@ -4031,6 +4037,11 @@ msgstr "Abandonner le brouillon"
 msgid "Discarded"
 msgstr "Écarté"
 
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Discount: %(amount)s EUR (excluding VAT)"
+msgstr "Remise : %(amount)s EUR (hors TVA)"
+
 #: themes/base/templates/components/launch_countdown.html
 #: themes/ride/templates/components/launch_countdown.html
 msgid "Discover it"
@@ -5312,6 +5323,8 @@ msgstr "Hauteur"
 #: apps/orders/templates/email/orders/order_received/body.txt
 #: apps/orders/templates/email/orders/payment_confirmed/body.html
 #: apps/orders/templates/email/orders/payment_confirmed/body.txt
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
 #: apps/orders/templates/email/orders/staff_draft_link/body.html
 #: apps/orders/templates/email/orders/staff_draft_link/body.txt
 #: apps/orders/templates/email/orders/vendor_order_cancelled/body.html
@@ -5339,6 +5352,8 @@ msgstr "Bonjour %(customer_name)s,"
 #: apps/orders/templates/email/orders/package_cancelled/body.txt
 #: apps/orders/templates/email/orders/payment_confirmed/body.html
 #: apps/orders/templates/email/orders/payment_confirmed/body.txt
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
 #: apps/orders/templates/email/orders/rest_cancelled/body.html
 #: apps/orders/templates/email/orders/rest_cancelled/body.txt
 #: apps/orders/templates/email/orders/staff_draft_link/body.html
@@ -6198,6 +6213,11 @@ msgstr "Articles lus"
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.txt
 msgid "Items to ship:"
 msgstr "Articles à expédier :"
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Items: %(goods_net)s EUR"
+msgstr "Articles : %(goods_net)s EUR"
 
 #: apps/manager/templates/manager/platform/fitment_merge.html
 msgid ""
@@ -7640,6 +7660,11 @@ msgstr ""
 "Rien n’est commandé ni payé maintenant : tu vérifies le panier, tu lis les détails de la commande "
 "à la caisse et tu paies toi-même. Le lien fonctionne une seule fois."
 
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Nothing is ordered or paid until you pay yourself."
+msgstr "Rien n'est commandé ni payé tant que tu n'as pas payé toi-même."
+
 #: apps/vendors/templates/vendors/apply/cancelled.html
 msgid "Nothing is waiting"
 msgstr "Rien n'est en attente"
@@ -8214,6 +8239,14 @@ msgstr "Ouvrir la page publique"
 msgid "Open the review list"
 msgstr "Ouvrir la liste de relecture"
 
+#: apps/orders/templates/email/orders/quote_ready/body.html
+msgid "Open your quote"
+msgstr "Ouvrir ton devis"
+
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Open your quote here:"
+msgstr "Ouvre ton devis ici :"
+
 #: apps/orders/models.py
 msgid "Open: staff may change it and send the link"
 msgstr "Ouvert : l'équipe peut la modifier et envoyer le lien"
@@ -8361,6 +8394,14 @@ msgstr "Commande %(order_number)s : nous avons reçu ta rétractation"
 #: apps/orders/templates/email/orders/amendment_applied/subject.txt
 msgid "Order %(order_number)s: your order from %(vendor_name)s was changed"
 msgstr "Commande %(order_number)s : ta commande auprès de %(vendor_name)s a été modifiée"
+
+#: apps/orders/templates/email/orders/quote_ready/subject.txt
+msgid "Order %(order_number)s: your quote is ready"
+msgstr "Commande %(order_number)s : ton devis est prêt"
+
+#: apps/orders/templates/email/orders/quote_ready/subject.txt
+msgid "Order %(order_number)s: your updated quote"
+msgstr "Commande %(order_number)s : ton devis mis à jour"
 
 #: apps/orders/templates/orders/customer_order.html
 msgid "Order again"
@@ -10982,11 +11023,21 @@ msgstr "Expédition, hors TVA"
 msgid "Shipping, VAT included"
 msgstr "Expédition, TVA incluse"
 
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Shipping: %(amount)s EUR (excluding VAT)"
+msgstr "Livraison : %(amount)s EUR (hors TVA)"
+
 #: apps/orders/templates/documents/orders/vendor_confirmation.html
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
 msgid "Shipping: %(shipping)s EUR"
 msgstr "Livraison : %(shipping)s EUR"
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Shipping: %(shipping_net)s EUR"
+msgstr "Livraison : %(shipping_net)s EUR"
 
 #: apps/manager/product_views.py apps/manager/templates/manager/amendment.html
 #: apps/manager/templates/manager/layout.html apps/manager/templates/manager/platform/orders.html
@@ -11322,6 +11373,8 @@ msgid "Sold by %(name)s"
 msgstr "Vendu par %(name)s"
 
 #: apps/catalog/templates/catalog/includes/other_sellers.html
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
 #: themes/ride/templates/catalog/includes/other_sellers.html
 #: themes/ride/templates/catalog/includes/product_card.html
 msgid "Sold by %(seller)s"
@@ -12021,6 +12074,10 @@ msgstr "L'adresse avec laquelle tu t'es inscrit. Si nous la connaissons, nous t'
 #: apps/manager/stray_views.py
 msgid "The alert is closed. Support gets no more reminders."
 msgstr "L'alerte est fermée. Le Support ne reçoit plus de rappels."
+
+#: apps/orders/quotes.py
+msgid "The amounts of this quote cannot be calculated. Contact Support."
+msgstr "Les montants de ce devis ne peuvent pas être calculés. Contactez le support."
 
 #: apps/ingest/models.py
 msgid "The answer of the provider, as it came."
@@ -13438,9 +13495,14 @@ msgstr ""
 "sont listées. Nécessaire avec un nouveau fichier. Exemple : 'Œuvre personnelle' pour un logo que "
 "la marque nous a fourni."
 
-#: apps/orders/staff_drafts.py
+#: apps/orders/quotes.py apps/orders/staff_drafts.py
 msgid "The link could not be emailed to the customer."
 msgstr "Le lien n’a pas pu être envoyé au client par e-mail."
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "The link expires on %(expires)s."
+msgstr "Le lien expire le %(expires)s."
 
 #: apps/manager/templates/manager/platform/order_draft.html
 msgid ""
@@ -14544,6 +14606,16 @@ msgid ""
 msgstr ""
 "Les questions que les nouveaux vendeurs posent le plus souvent, avec vos réponses. Si vous n'en "
 "ajoutez pas, la page n'affiche aucune question."
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "The quote for your order %(order_number)s has changed. This one replaces the earlier one."
+msgstr "Le devis de ta commande %(order_number)s a changé. Celui-ci remplace le précédent."
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "The quote for your order %(order_number)s is ready."
+msgstr "Le devis de ta commande %(order_number)s est prêt."
 
 #: apps/orders/amendment_engine.py
 msgid "the recompute raises what the customer pays by %(amount)s EUR, and a minor change never does"
@@ -16241,7 +16313,7 @@ msgstr "Cette commande n'est pas encore payée : modifiez-la plutôt via le paie
 msgid "This order is not waiting for a quote."
 msgstr "Cette commande n'attend pas de devis."
 
-#: apps/orders/staff_drafts.py
+#: apps/orders/quotes.py apps/orders/staff_drafts.py
 msgid "This order's customer data is no longer kept."
 msgstr "Les données client de cette commande ne sont plus conservées."
 
@@ -16983,6 +17055,11 @@ msgstr "Total des colis prêts"
 msgid "Total with VAT"
 msgstr "Total TTC"
 
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Total: %(grand_total)s EUR"
+msgstr "Total : %(grand_total)s EUR"
+
 #: apps/orders/templates/documents/orders/vendor_confirmation.html
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
@@ -17454,6 +17531,11 @@ msgstr "Registres de TVA des livraisons facilitées"
 #: apps/manager/templates/manager/shop/tax_regime.html
 msgid "VAT regime"
 msgstr "Régime de TVA"
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "VAT: %(tax_total)s EUR"
+msgstr "TVA : %(tax_total)s EUR"
 
 #: apps/catalog/templates/catalog/includes/listing_filters.html
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.html

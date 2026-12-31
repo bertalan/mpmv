@@ -190,3 +190,9 @@ def test_the_hourly_job_expires_the_due_requests() -> None:
     tasks.expire_quotes(0)
     case.request.refresh_from_db()
     assert case.request.state == "expired"
+
+
+def test_an_account_of_another_provider_blocks_the_link() -> None:
+    case = Case()
+    account_model().objects.filter(vendor=case.vendors[0]).update(provider="other")
+    case.refused()

@@ -1,0 +1,18 @@
+{% load i18n %}{% if customer_name %}{% blocktranslate %}Hello {{ customer_name }},{% endblocktranslate %}{% else %}{% translate "Hello," %}{% endif %}
+
+{% if revised %}{% blocktranslate %}The quote for your order {{ order_number }} has changed. This one replaces the earlier one.{% endblocktranslate %}{% else %}{% blocktranslate %}The quote for your order {{ order_number }} is ready.{% endblocktranslate %}{% endif %}
+{% for package in packages %}
+{% blocktranslate with seller=package.seller %}Sold by {{ seller }}{% endblocktranslate %}{% for item in package.items %}
+- {{ item.quantity }} x {{ item.title }}{% if item.variant %} ({{ item.variant }}){% endif %}{% endfor %}
+{% blocktranslate with amount=package.shipping_net %}Shipping: {{ amount }} EUR (excluding VAT){% endblocktranslate %}{% if package.discount_net %}
+{% blocktranslate with amount=package.discount_net %}Discount: {{ amount }} EUR (excluding VAT){% endblocktranslate %}{% endif %}
+{% endfor %}
+{% blocktranslate %}Items: {{ goods_net }} EUR{% endblocktranslate %}
+{% blocktranslate %}Shipping: {{ shipping_net }} EUR{% endblocktranslate %}
+{% blocktranslate %}VAT: {{ tax_total }} EUR{% endblocktranslate %}
+{% blocktranslate %}Total: {{ grand_total }} EUR{% endblocktranslate %}
+
+{% translate "Open your quote here:" %}
+{{ link }}
+
+{% blocktranslate %}The link expires on {{ expires }}.{% endblocktranslate %} {% translate "Nothing is ordered or paid until you pay yourself." %}

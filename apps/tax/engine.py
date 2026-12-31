@@ -1234,7 +1234,19 @@ def resolve_shipping_tax(
     gives no portions. `ctx` is kept for the signature of spec 05 (the decisions already carry
     the context's outcome).
     """
-    net = shipping.net
+    lines = list(goods)
+    portions = split_shipping_tax(lines, shipping.net)
+    if ctx.vendor_profile.regime == EXEMPT:
+        # Re-checked so a vendor profile that became incomplete blocks here too (never a silent 0%).
+        _exempt(ctx.vendor_profile, vendor_country=ctx.vendor_country)
+    return portions
+
+
+def split_shipping_tax(
+    goods: Iterable[tuple[Decimal, TaxDecision]], net: Decimal
+) -> list[TaxPortion]:
+    """The split of `resolve_shipping_tax` on goods decisions already taken, such as the ones an
+    order line keeps (SHP.9): no context is needed."""
     if not isinstance(net, Decimal):
         raise TypeError("shipping net must be Decimal")
     if not net.is_finite() or net < 0:
@@ -1242,9 +1254,6 @@ def resolve_shipping_tax(
     lines = list(goods)
     if not lines:
         raise ValueError("shipping VAT needs the package's goods: no goods given")
-    if ctx.vendor_profile.regime == EXEMPT:
-        # Re-checked so a vendor profile that became incomplete blocks here too (never a silent 0%).
-        _exempt(ctx.vendor_profile, vendor_country=ctx.vendor_country)
     if net == 0:
         return []
 
