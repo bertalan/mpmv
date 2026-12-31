@@ -45,7 +45,7 @@ from apps.core.services import audit_changes, email_language, enqueue_email
 from apps.shipping import engine as quote_engine
 from apps.tax.engine import TaxDecision, TaxReason
 from apps.vendors.commission import compute_commission
-from apps.vendors.engine import NoCommissionRule
+from apps.vendors.engine import PAYOUT_PROVIDER, NoCommissionRule
 from apps.vendors.models import Vendor
 from apps.vendors.services import has_vendor_permission, payout_ready
 
@@ -403,7 +403,7 @@ def send_quote(
             .order_by("pk")
         )
         offer = _offer(packages)
-        if not all(payout_ready(package.vendor) for package in packages):
+        if not all(payout_ready(package.vendor, provider=PAYOUT_PROVIDER) for package in packages):
             raise QuoteRefused(
                 gettext(
                     "A vendor has no active payout account yet: the quote can be sent once it "

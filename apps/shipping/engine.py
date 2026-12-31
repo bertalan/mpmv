@@ -1623,7 +1623,9 @@ def validate_vendor_quote(
 
 def split_discount(line_totals: Sequence[Decimal], discount: Decimal) -> list[Decimal]:
     """The discount shared over the lines in proportion to their totals, each share rounded half
-    up; the rounding remainder goes on the last line. Shares add up to the discount."""
+    up; the rounding remainder goes on the last line. Shares add up to the discount, and none is
+    negative or above its line: what the last line cannot take (or would have to give back) is
+    moved to the earlier ones, the nearest first."""
     total = sum(line_totals, Decimal(0))
     disc = _money(discount)
     if disc < 0 or disc > total:
@@ -1632,8 +1634,14 @@ def split_discount(line_totals: Sequence[Decimal], discount: Decimal) -> list[De
         return []
     if total == 0:
         return [Decimal("0.00")] * len(line_totals)
-    shares = [_money(disc * line / total) for line in line_totals[:-1]]
-    shares.append(disc - sum(shares, Decimal(0)))
+    shares = [_money(disc * line / total) for line in line_totals[:-1]] + [Decimal("0.00")]
+    left = disc - sum(shares, Decimal(0))
+    for i in reversed(range(len(shares))):
+        move = min(max(left, -shares[i]), line_totals[i] - shares[i])
+        shares[i] += move
+        left -= move
+    if left:  # amounts finer than a cent: never share out less or more than the discount
+        raise InvalidQuote("the discount cannot be shared over the lines")
     return shares
 
 
