@@ -24,6 +24,31 @@ def cleanup_inactive_garage_profiles(timestamp: int) -> None:
     logger.info("fitment.cleanup_inactive_garage_profiles made %d change(s)", len(changes.changes))
 
 
+def _vendor_context(
+    vendor_public_id: str, actor_id: int, actor_label: str
+) -> tuple[Vendor, AuditContext]:
+    vendor = Vendor.objects.get(public_id=vendor_public_id)
+    ctx = AuditContext(actor_label=actor_label, source=AuditLog.Source.VENDOR, actor_id=actor_id)
+    return vendor, ctx
+
+
+@locked()
+@task("fitment.check_csv_import", retry=NO_RETRY)
+def check_csv_import(vendor_public_id: str, batch: str, actor_id: int, actor_label: str) -> None:
+    """Stage an uploaded fitment CSV and write its dry-run report (FIT.4).
+
+    One check at a time (the lock bounds memory); the queueing lock is per batch, given by the
+    caller, so one shop's waiting job never drops another's.
+    """
+    vendor, ctx = _vendor_context(vendor_public_id, actor_id, actor_label)
+    try:
+        csv_import.check_import(vendor, uuid.UUID(batch), ctx=ctx, dry_run=False)
+    except Exception:
+        csv_import.fail_import(vendor, uuid.UUID(batch), dry_run=False)
+        raise
+
+
+@locked()
 @task("fitment.apply_csv_batch", retry=NO_RETRY)
 def apply_csv_batch(vendor_public_id: str, batch: str, actor_id: int, actor_label: str) -> None:
     """Apply a staged fitment CSV in the background (FIT.4): a large file does not hold a request.
@@ -31,8 +56,7 @@ def apply_csv_batch(vendor_public_id: str, batch: str, actor_id: int, actor_labe
     The actor is checked again at run time, so a member removed in the meantime writes nothing.
     The outcome is on the staged rows (`csv_import.batch_summary`) and in the audit trail.
     """
-    vendor = Vendor.objects.get(public_id=vendor_public_id)
-    ctx = AuditContext(actor_label=actor_label, source=AuditLog.Source.VENDOR, actor_id=actor_id)
+    vendor, ctx = _vendor_context(vendor_public_id, actor_id, actor_label)
     report = csv_import.apply_staged(vendor, uuid.UUID(batch), ctx=ctx, dry_run=False)
     logger.info(
         "fitment.apply_csv_batch applied %d product(s), skipped %d",

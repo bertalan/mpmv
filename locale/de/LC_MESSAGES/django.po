@@ -9521,6 +9521,12 @@ msgstr "Noch nicht erklärte Produkte"
 msgid "Products that would be skipped"
 msgstr "Produkte, die übersprungen würden"
 
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid ""
+"Products with a new fitment: %(created)s. Products with a changed fitment: %(updated)s. Fitment "
+"rows removed: %(removed)s."
+msgstr "Produkte mit neuer Passform: %(created)s. Produkte mit geänderter Passform: %(updated)s. Entfernte Passform-Zeilen: %(removed)s."
+
 #: apps/orders/templates/orders/_legal_recap.html themes/ride/templates/orders/_legal_recap.html
 msgid "professional seller"
 msgstr "gewerblicher Verkäufer"
@@ -12887,6 +12893,10 @@ msgstr ""
 msgid "The fields this change sets, as true flags."
 msgstr "Die Felder, die diese Änderung setzt, als wahre Flags."
 
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "The file could not be checked. Upload it again."
+msgstr "Die Datei konnte nicht geprüft werden. Laden Sie sie erneut hoch."
+
 #: apps/fitment/csv_engine.py
 msgid "The file has more than %(max)s rows."
 msgstr "Die Datei hat mehr als %(max)s Zeilen."
@@ -12907,6 +12917,10 @@ msgstr ""
 msgid "The file is being applied. This can take a few minutes."
 msgstr "Die Datei wird angewendet. Das kann einige Minuten dauern."
 
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "The file is being checked. Reload the page to see the report."
+msgstr "Die Datei wird geprüft. Laden Sie die Seite neu, um den Bericht zu sehen."
+
 #: apps/fitment/csv_engine.py
 msgid "The file is empty."
 msgstr "Die Datei ist leer."
@@ -12922,6 +12936,10 @@ msgstr "Die Datei ist größer als %(mb)s MiB."
 #: apps/fitment/csv_import.py
 msgid "the file mixes universal and specific rows for it."
 msgstr "die Datei mischt hierfür Zeilen „universal“ und „specific“."
+
+#: apps/manager/fitment_shop_views.py
+msgid "The file was received and is being checked."
+msgstr "Die Datei wurde empfangen und wird geprüft."
 
 #: apps/manager/event_forms.py
 msgid "The first day of an all-day event."
@@ -16073,6 +16091,10 @@ msgstr ""
 #: apps/events/services.py
 msgid "This field cannot be set."
 msgstr "Dieses Feld kann nicht gesetzt werden."
+
+#: apps/manager/fitment_shop_views.py
+msgid "This file has no report to apply."
+msgstr "Für diese Datei gibt es keinen Bericht zum Anwenden."
 
 #: apps/manager/fitment_shop_views.py
 msgid "This file is already applied, or being applied."

@@ -16,6 +16,7 @@ from apps.core.i18n import primary_language
 from apps.core.models import TranslationStatus
 from apps.fitment.models import (
     FitmentCategory,
+    FitmentImport,
     FitmentLevel,
     FitmentLevelTranslation,
     FitmentNode,
@@ -183,6 +184,16 @@ class GarageProfileFactory(DjangoModelFactory[GarageProfile]):
     node = factory.SubFactory(FitmentNodeFactory)
     name = factory.Sequence(lambda n: f"Profile {n}")
     is_active = False
+
+
+class FitmentImportFactory(DjangoModelFactory[FitmentImport]):
+    class Meta:
+        model = FitmentImport
+
+    vendor = factory.SubFactory(VendorFactory)
+    batch = factory.Faker("uuid4", cast_to=None)
+    load_mode = "replace"
+    status = FitmentImport.Status.QUEUED
 
 
 class StagedFitmentFactory(DjangoModelFactory[StagedFitment]):
