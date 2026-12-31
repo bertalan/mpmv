@@ -365,7 +365,8 @@ def expire_quotes(now) -> int                                 # hourly job
 - **Commission** (owner decision 2026-12-31). Computed on the discounted goods, plus the quoted
   shipping when the commission rule's base says so (`net_goods_and_shipping`,
   [04](04-vendors-commissions-ledger.md)).
-- **Expiry** (owner decision 2026-12-31). An expired request closes its order as expired: nothing is
+- **Expiry** (owner decision 2026-12-31). An expired request closes its order
+  (order `cancelled`, reason quote expired): nothing is
   payable and held stock is released. The customer and the vendors are told by email; the emails
   come with SHP.10.
 
@@ -459,7 +460,7 @@ and `apps.shipping` from importing `apps.events` (VEN.20, EVT.1).
 | SHP.6 | Admin zone/rate editor with diff, impact and versions/rollback | P2 | 12 | SHP.12, CORE.8 | Rollback to a previous version works |
 | SHP.7 | Cart simulator (admin + `/shipping/simulate`) | P2 | 6 | SHP.4 | Parity with the current simulator on seed cases |
 | SHP.8 | Daily health check + report | P2 | 6 | SHP.1, ARC.9, ARC.16 | Email report with the 7 checks |
-| SHP.9 | Quotes: models, states, `submit_vendor_quote`, `send_quote`, token link, expiry | P1 | 16 | ORD.2, SHP.3 | End-to-end flow with 2 vendors; quote amounts are in the order's currency (EUR today; CUR sweep); the offer's amounts are written to the same order once, at send of the accepted revision and before any payment, only while it is in `quote_flow`, and audited, and every other rewrite of order amounts is still refused; VAT rates are resolved again at send; commission is on the discounted goods, plus the quoted shipping when the rule's base says so; an expired request closes its order as expired, with nothing payable and held stock released (owner decision 2026-12-31) |
+| SHP.9 | Quotes: models, states, `submit_vendor_quote`, `send_quote`, token link, expiry | P1 | 16 | ORD.2, SHP.3 | End-to-end flow with 2 vendors; quote amounts are in the order's currency (EUR today; CUR sweep); the offer's amounts are written to the same order once, at send of the accepted revision and before any payment, only while it is in `quote_flow`, and audited, and every other rewrite of order amounts is still refused; VAT rates are resolved again at send; commission is on the discounted goods, plus the quoted shipping when the rule's base says so; an expired request closes its order (order `cancelled`, reason quote expired), with nothing payable and held stock released (owner decision 2026-12-31) |
 | SHP.10 | Quotes: vendor and staff UI, emails (customer, vendor, staff), rate limit and honeypot | P1 | 10 | SHP.9, ARC.16 | Parity with 2.4.0; an expired request emails the customer and the vendors (owner decision 2026-12-31, SHP.9) |
 | SHP.11 | Rate export for Google Merchant | P2 | 4 | SHP.12 | Feed without hardcoded rates |
 | SHP.12 | Configurable shipping per vendor: several shipping methods per zone (carrier, service level, indicative delivery time, own weight bands, own free-shipping threshold, one default), vendor-defined zones on top of platform zones, zones by postcode range, province, country or continent/country group, configurable VAT treatment per method | P1 | 12 | SHP.1 | A vendor offers two methods to the same zone with different bands; a vendor zone overrides the platform zone for matching addresses; VAT treatment stored per method |

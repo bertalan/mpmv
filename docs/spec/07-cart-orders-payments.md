@@ -97,7 +97,7 @@ stateDiagram-v2
 or `cancelled` / `refunded`. The `Order` state is derived from the states of its vendor sub-orders.
 
 Order amounts are immutable, with one exception while the order is in `quote_flow`: the offer's
-amounts are written once, at send, and audited (owner decision 2026-12-31,
+amounts are written once, at send of the accepted revision and before any payment, and audited (owner decision 2026-12-31,
 [06](06-shipping-and-quotes.md) §Quotes).
 
 ### Checkout (service)
