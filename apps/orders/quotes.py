@@ -513,7 +513,7 @@ def open_quote_link(token: str, *, now: dt.datetime | None = None) -> Order:
         )
         or quote_request.fingerprint != order_fingerprint(order)
         or not all(
-            payout_ready(package.vendor)
+            payout_ready(package.vendor, provider=PAYOUT_PROVIDER)
             for package in VendorOrder.objects.filter(order=order).select_related(
                 "vendor__connected_account"
             )
