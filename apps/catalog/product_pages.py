@@ -53,6 +53,9 @@ class VariantChoice:
     image: MediaImage | None = None  # the variant's own cover, an existing rendition set
     image_alt: str = ""
     ai_origin: str = ai_labels.AI_NONE  # CMP.8: the cover's origin, none, generated or edited
+    # SEO.28: the variant's own net quantity, else the product's.
+    net_quantity: Decimal | None = None
+    net_quantity_unit: str = ""
 
     @property
     def ai_source_type(self) -> str:
@@ -98,6 +101,7 @@ class ProductPage:
     companion: "services.ProductCard | None"
     gallery: list[GalleryImage]
     variant_galleries: list[VariantGallery] = field(default_factory=list)
+    unit_price_base: str = ""  # SEO.28: the category's base; the product's quantity is on `product`
 
     @property
     def gallery_skus(self) -> set[str]:
@@ -214,6 +218,7 @@ def _variants(product: Product, language: str, *, on_request: bool) -> list[Vari
             else None
         )
         label = text.label if text is not None else str(row.sku)
+        quantity, quantity_unit = engine.variant_net_quantity(product, row)
         choices.append(
             VariantChoice(
                 sku=str(row.sku),
@@ -230,6 +235,8 @@ def _variants(product: Product, language: str, *, on_request: bool) -> list[Vari
                     if cover is not None
                     else ai_labels.AI_NONE
                 ),
+                net_quantity=quantity,
+                net_quantity_unit=quantity_unit,
             )
         )
     return choices
@@ -311,6 +318,7 @@ def _build(product: Product, language: str) -> ProductPage | None:
         companion=_companion(product, language),
         gallery=gallery(product, language),
         variant_galleries=variant_galleries(product, variants, language),
+        unit_price_base=engine.category_unit_price_base(product),
     )
 
 

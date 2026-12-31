@@ -238,6 +238,8 @@ class ProductAdmin(admin.ModelAdmin[Product]):
             {
                 "fields": (
                     "weight_kg",
+                    "net_quantity",
+                    "net_quantity_unit",
                     "length_cm",
                     "width_cm",
                     "height_cm",
@@ -404,6 +406,8 @@ class VariantAdmin(admin.ModelAdmin[Variant]):
         "stock_status",
         "price_net_override",
         "weight_kg_override",
+        "net_quantity",
+        "net_quantity_unit",
         "gtin",
         "mpn",
         "cover_image",

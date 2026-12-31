@@ -131,6 +131,31 @@ def _choice(field: str, choices: type[models.TextChoices], name: str) -> models.
     return models.CheckConstraint(condition=models.Q(**{f"{field}__in": choices.values}), name=name)
 
 
+class NetQuantityUnit(models.TextChoices):
+    """SEO.28: the units a net quantity is given in."""
+
+    ML = "ml", "ml"
+    L = "l", "l"
+    G = "g", "g"
+    KG = "kg", "kg"
+
+
+def _net_quantity_constraints(prefix: str) -> list[models.CheckConstraint]:
+    """A quantity and its unit come together and the quantity is above 0 (SEO.28)."""
+    return [
+        models.CheckConstraint(
+            condition=(models.Q(net_quantity__isnull=True) & models.Q(net_quantity_unit=""))
+            | (
+                models.Q(net_quantity__gt=0)
+                & models.Q(net_quantity_unit__in=NetQuantityUnit.values)
+            ),
+            name=f"catalog_{prefix}_net_quantity_valid",
+            violation_error_message="A net quantity needs a unit and the other way round, "
+            "and it must be above 0.",
+        )
+    ]
+
+
 def country_code_validator(value: str) -> None:
     """CAT.22: an ISO 3166-1 alpha-2 code in upper case, as listed (no aliases like UK or EL)."""
     if value not in ISO_3166_ALPHA2:
@@ -438,6 +463,28 @@ class Product(BaseModel):
             "are calculated from it: without a weight, buyers cannot get a shipping rate."
         ),
     )
+    net_quantity = models.DecimalField(
+        "net quantity",
+        max_digits=engine.NET_QUANTITY_DIGITS,
+        decimal_places=engine.NET_QUANTITY_DECIMALS,
+        null=True,
+        blank=True,
+        help_text=_(
+            "How much the product holds, with the unit next to it, for example 500 with ml. "
+            "Buyers see the price per litre or kilogram next to the price. Leave both empty if "
+            "it is not sold by volume or weight."
+        ),
+    )
+    net_quantity_unit = models.CharField(
+        "net quantity unit",
+        max_length=2,
+        blank=True,
+        choices=NetQuantityUnit.choices,
+        help_text=_(
+            "The unit of the net quantity: ml, l, g or kg. Leave it empty together with the "
+            "quantity."
+        ),
+    )
     length_cm = models.DecimalField(
         "length (cm)",
         max_digits=7,
@@ -686,6 +733,7 @@ class Product(BaseModel):
                 name="catalog_product_backorder_needs_always_open",
                 violation_error_message="Backorders need the always-open stock policy.",
             ),
+            *_net_quantity_constraints("product"),
             _not_negative("weight_kg", "weight", "catalog_product_weight_not_negative"),
             _not_negative("length_cm", "length", "catalog_product_length_not_negative"),
             _not_negative("width_cm", "width", "catalog_product_width_not_negative"),
@@ -711,6 +759,9 @@ class Product(BaseModel):
             _check_sku(self)
         except ValidationError as error:
             errors.update(error.message_dict)
+        quantity_error = engine.net_quantity_error(self.net_quantity, self.net_quantity_unit)
+        if quantity_error is not None:
+            errors["net_quantity"] = [f"The net quantity {quantity_error}"]
         try:
             self.clean_integrity()
         except ValidationError as error:
@@ -1311,6 +1362,27 @@ class Variant(BaseModel):
             "the product. Leave it empty to use the product's weight."
         ),
     )
+    net_quantity = models.DecimalField(
+        "net quantity",
+        max_digits=engine.NET_QUANTITY_DIGITS,
+        decimal_places=engine.NET_QUANTITY_DECIMALS,
+        null=True,
+        blank=True,
+        help_text=_(
+            "How much this version holds, with the unit next to it, for example 1 with l. "
+            "Leave both empty to use the product's quantity."
+        ),
+    )
+    net_quantity_unit = models.CharField(
+        "net quantity unit",
+        max_length=2,
+        blank=True,
+        choices=NetQuantityUnit.choices,
+        help_text=_(
+            "The unit of this version's net quantity: ml, l, g or kg. Leave it empty together "
+            "with the quantity."
+        ),
+    )
     gtin = models.CharField(
         "GTIN",
         max_length=14,
@@ -1392,6 +1464,7 @@ class Variant(BaseModel):
             _not_negative(
                 "weight_kg_override", "weight override", "catalog_variant_weight_not_negative"
             ),
+            *_net_quantity_constraints("variant"),
             _not_negative("stock_qty", "stock quantity", "catalog_variant_stock_qty_not_negative"),
             models.CheckConstraint(
                 condition=models.Q(gtin="") | models.Q(gtin__regex=r"^([0-9]{8}|[0-9]{12,14})$"),
@@ -1420,6 +1493,9 @@ class Variant(BaseModel):
         override = engine.override_error(self.price_net_override)
         if override is not None:
             raise ValidationError({"price_net_override": override})
+        quantity_error = engine.net_quantity_error(self.net_quantity, self.net_quantity_unit)
+        if quantity_error is not None:
+            raise ValidationError({"net_quantity": f"The net quantity {quantity_error}"})
         # Variants only on variable products (Q-29, Q-32; a database trigger enforces it too).
         kind = Product.objects.filter(pk=self.product_id).values_list("kind", flat=True).first()
         if kind is not None and kind != ProductKind.VARIABLE:
