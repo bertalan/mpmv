@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils import translation
+from django.utils.html import escape
 
 from apps.accounts.models import User
 from apps.accounts.tests.factories import UserFactory
@@ -67,7 +69,9 @@ def test_the_request_page_shows_the_vendor_history_and_the_review_links(
     response = staff_client.get(change_url(request))
     assert response.status_code == 200
     content = response.content.decode()
-    assert "Domestic only" in content  # the current profile and the earlier version
+    with translation.override(response.headers["Content-Language"]):
+        regime = escape(str(VendorTaxProfile.Regime.DOMESTIC_ONLY.label))
+    assert regime in content  # the current profile and the earlier version
     assert "2025-01-01" in content
     assert "2026-01-01" in content
     assert "Missing registration." in content  # the earlier, rejected request

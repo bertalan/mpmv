@@ -1233,7 +1233,9 @@ msgstr "una fila «universal» no admite nodo ni año."
 
 #: apps/orders/quotes.py
 msgid "A vendor has no active payout account yet: the quote can be sent once it is active."
-msgstr "Un vendedor aún no tiene una cuenta de cobro activa: el presupuesto podrá enviarse cuando esté activa."
+msgstr ""
+"Un vendedor aún no tiene una cuenta de cobro activa: el presupuesto podrá enviarse cuando esté "
+"activa."
 
 #: apps/manager/config_views.py apps/manager/templates/manager/platform/config_regions.html
 msgid "A vendor may be based in one of these countries"
@@ -16302,6 +16304,10 @@ msgstr "Este presupuesto ya no se puede modificar."
 #: apps/orders/quotes.py
 msgid "This quote is not ready to send."
 msgstr "Este presupuesto no está listo para enviarse."
+
+#: apps/orders/quotes.py
+msgid "This quote link is not valid."
+msgstr "Este enlace de presupuesto no es válido."
 
 #: apps/orders/quotes.py
 msgid "This quote request has expired."

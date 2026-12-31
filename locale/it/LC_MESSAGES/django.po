@@ -1239,7 +1239,9 @@ msgstr "una riga universal non ammette né nodo né anno."
 
 #: apps/orders/quotes.py
 msgid "A vendor has no active payout account yet: the quote can be sent once it is active."
-msgstr "Un venditore non ha ancora un conto per i pagamenti attivo: il preventivo potrà essere inviato quando sarà attivo."
+msgstr ""
+"Un venditore non ha ancora un conto per i pagamenti attivo: il preventivo potrà essere inviato "
+"quando sarà attivo."
 
 #: apps/manager/config_views.py apps/manager/templates/manager/platform/config_regions.html
 msgid "A vendor may be based in one of these countries"
@@ -14495,7 +14497,8 @@ msgstr ""
 #: apps/orders/templates/email/orders/quote_ready/body.html
 #: apps/orders/templates/email/orders/quote_ready/body.txt
 msgid "The quote for your order %(order_number)s has changed. This one replaces the earlier one."
-msgstr "Il preventivo per il tuo ordine %(order_number)s è cambiato. Questo sostituisce il precedente."
+msgstr ""
+"Il preventivo per il tuo ordine %(order_number)s è cambiato. Questo sostituisce il precedente."
 
 #: apps/orders/templates/email/orders/quote_ready/body.html
 #: apps/orders/templates/email/orders/quote_ready/body.txt
@@ -16298,6 +16301,10 @@ msgstr "Questo preventivo non può più essere modificato."
 #: apps/orders/quotes.py
 msgid "This quote is not ready to send."
 msgstr "Questo preventivo non è pronto per l'invio."
+
+#: apps/orders/quotes.py
+msgid "This quote link is not valid."
+msgstr "Questo link al preventivo non è valido."
 
 #: apps/orders/quotes.py
 msgid "This quote request has expired."
