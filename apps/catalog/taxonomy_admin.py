@@ -261,7 +261,7 @@ class CategoryAdmin(TreeNodeAdmin[Category]):
     list_display = ("indented_name", "languages", "children")
     search_fields = ("translations__name", "translations__slug")
     readonly_fields = TIMESTAMPS
-    fields = (*TREE_FIELDS, *TIMESTAMPS)
+    fields = (*TREE_FIELDS, "unit_price_base", *TIMESTAMPS)
     inlines = (CategoryTranslationInline,)
 
     def get_queryset(self, request: HttpRequest) -> "models.QuerySet[Category]":

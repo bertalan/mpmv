@@ -196,6 +196,14 @@ msgstr "%(country)s no es un país de la UE: los pares del feed se limitan a los
 msgid "%(currency)s %(amount)s"
 msgstr "%(currency)s %(amount)s"
 
+#: apps/catalog/templates/catalog/includes/unit_price.html
+msgid "%(currency)s %(amount)s per %(base)s"
+msgstr "%(currency)s %(amount)s por %(base)s"
+
+#: apps/catalog/templates/catalog/includes/unit_price.html
+msgid "%(currency)s %(amount)s per %(quantity)s %(base)s"
+msgstr "%(currency)s %(amount)s por %(quantity)s %(base)s"
+
 #: apps/catalog/templates/catalog/includes/product_returns.html
 msgid "%(days)s day from delivery"
 msgid_plural "%(days)s days from delivery"
@@ -5554,6 +5562,24 @@ msgid ""
 msgstr ""
 "Cuántas unidades tiene ahora, por ejemplo 12. No puede ser negativo. Los productos variables "
 "mantienen la cantidad en cada variante."
+
+#: apps/catalog/models.py
+msgid ""
+"How much the product holds, with the unit next to it, for example 500 with ml. Buyers see the "
+"price per litre or kilogram next to the price. Leave both empty if it is not sold by volume or "
+"weight."
+msgstr ""
+"Cuánto contiene el producto, con la unidad al lado, por ejemplo 500 con ml. Los compradores ven el"
+" precio por litro o por kilogramo junto al precio. Deje ambos campos vacíos si el producto no se "
+"vende por volumen o por peso."
+
+#: apps/catalog/models.py
+msgid ""
+"How much this version holds, with the unit next to it, for example 1 with l. Leave both empty to "
+"use the product's quantity."
+msgstr ""
+"Cuánto contiene esta versión, con la unidad al lado, por ejemplo 1 con l. Deje ambos campos vacíos"
+" para usar la cantidad del producto."
 
 #: apps/events/models.py
 msgid ""
@@ -15259,6 +15285,17 @@ msgstr ""
 "La unidad de un atributo numérico, por ejemplo cm, kg o ml. Déjela vacía para los atributos de "
 "elección y de texto."
 
+#: apps/catalog/models.py
+msgid "The unit of the net quantity: ml, l, g or kg. Leave it empty together with the quantity."
+msgstr "La unidad de la cantidad neta: ml, l, g o kg. Déjela vacía junto con la cantidad."
+
+#: apps/catalog/models.py
+msgid ""
+"The unit of this version's net quantity: ml, l, g or kg. Leave it empty together with the "
+"quantity."
+msgstr ""
+"La unidad de la cantidad neta de esta versión: ml, l, g o kg. Déjela vacía junto con la cantidad."
+
 #: apps/orders/amendment_engine.py
 msgid "The unit price must be an amount above zero, in cents."
 msgstr "El precio unitario debe ser un importe superior a cero, en céntimos."
@@ -17870,6 +17907,16 @@ msgid ""
 msgstr ""
 "Para qué sirve el texto: una pantalla, todas las páginas de un tipo de página, o todas las "
 "pantallas que no tienen un texto propio. Ejemplo: elija Pantalla para el listado de marcas."
+
+#: apps/catalog/taxonomy.py
+msgid ""
+"What the unit price of the products in this category is quoted per: 1 l or 100 ml for liquids, 1 "
+"kg or 100 g for solids. Leave it empty for 1 l (volume) or 1 kg (weight). It applies only to "
+"products of this category, not to its subcategories."
+msgstr ""
+"La base del precio por unidad de los productos de esta categoría: 1 l o 100 ml para líquidos, 1 kg"
+" o 100 g para sólidos. Déjela vacía para 1 l (volumen) o 1 kg (peso). Solo vale para los productos"
+" de esta categoría, no para sus subcategorías."
 
 #: apps/catalog/models.py
 msgid ""
