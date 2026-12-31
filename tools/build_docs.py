@@ -1,7 +1,3 @@
-# /// script
-# requires-python = ">=3.11"
-# dependencies = ["markdown>=3.5"]
-# ///
 """Build the generated spec artifacts from docs/spec/*.md.
 
 Outputs:
@@ -16,6 +12,10 @@ Usage:
 Single source of truth for tasks: the tables
 "| ID | Micro-task | Pri | Hours | Depends on | Done when |" in the domain documents.
 The script validates unique IDs, existing dependencies and the absence of cycles.
+
+It runs in the project environment (markdown is a project dependency). It has no inline
+script metadata: uv 0.14 refuses to run a script with metadata but no script lockfile under
+UV_FROZEN=1, which CI sets.
 """
 
 from __future__ import annotations

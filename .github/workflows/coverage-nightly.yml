@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.13.13"  # same uv as the Containerfile; bump both together
+          version: "0.14.0"  # same uv as the Containerfile; bump both together
           enable-cache: true
       - run: uv sync
       - name: PostgreSQL without fsync
@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.13.13"  # same uv as the Containerfile; bump both together
+          version: "0.14.0"  # same uv as the Containerfile; bump both together
           enable-cache: true
       - run: uv sync
       - uses: actions/download-artifact@v8
