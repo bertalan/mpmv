@@ -18,6 +18,10 @@ from .captcha import captcha_passes
 from .models import User
 from .services import login_retry_after
 
+# Set on the request once the lockout and captcha checks passed; `signals.count_failed_login`
+# queues the silent activation job (CORE.19) only for such an attempt.
+CAPTCHA_PASSED_ATTR = "_mpmv_login_protection_passed"
+
 
 class LoginProtectionBackend(BaseBackend):
     """Refuse an attempt while its account or IP is locked out, or without a valid captcha.
@@ -41,6 +45,8 @@ class LoginProtectionBackend(BaseBackend):
             raise PermissionDenied
         if request is not None and not captcha_passes(request):
             raise PermissionDenied
+        if request is not None:
+            setattr(request, CAPTCHA_PASSED_ATTR, True)  # the failed-login hook reads it
         return None
 
     def get_user(self, user_id: int) -> User | None:

@@ -905,3 +905,7 @@ ORDER_ACTIVE_PHASE_MONTHS = 24  # can only lengthen the 24-month floor enforced 
 # send may queue per hour, over every batch; Support prepares at most this many recipients a day.
 ACTIVATION_RATE_PER_HOUR = 500
 ACTIVATION_SUPPORT_LIMIT = 20
+# Self-service path: links per typed address an hour (spec 02: 3), and requests (or set-password
+# attempts) per IP in 15 minutes. A limited request gets the same neutral answer.
+ACTIVATION_EMAIL_LIMIT = 3
+ACTIVATION_IP_LIMIT = 10

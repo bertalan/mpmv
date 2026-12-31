@@ -130,6 +130,21 @@ PUBLIC: dict[str, str] = {
         "Set-password page of the reset (CORE.33): answers only for a link opened in this "
         "session; the POST is CSRF-checked and rate limited per IP, and never signs in."
     ),
+    "account_activation:request": (
+        "Activation request (CORE.19): public by design; the POST is CSRF-checked, behind "
+        "Turnstile and a per-IP wait, and answers every address alike."
+    ),
+    "account_activation:sent": (
+        "Static neutral 'if an account exists' page of the activation (CORE.19)."
+    ),
+    "account_activation:link": (
+        "Emailed activation link (CORE.19): the signed token is the credential; a GET changes "
+        "nothing and moves the token into the session behind a token-free redirect."
+    ),
+    "account_activation:set": (
+        "Set-password page of the activation (CORE.19): answers only for a link opened in this "
+        "session; the POST is CSRF-checked and rate limited per IP, and never signs in."
+    ),
     "staff_draft_link": (
         "Link of a cart prepared by support (ORD.32): the one-time random token is the "
         "credential; a GET shows a Continue page and changes nothing."
@@ -396,6 +411,15 @@ IDOR_REVIEWED: dict[str, str] = {
     "account_recovery:reset_set": (
         "Acts only on the link opened in this session (CORE.33); without one it shows the same "
         "'link not valid' page (`test_every_refusal_is_the_same_page_and_free_of_the_token`)."
+    ),
+    "account_activation:link": (
+        "The signed token is bound to one user and the password stamp (CORE.19); a token of "
+        "another user or a staff account is refused with the same page "
+        "(apps/accounts/tests/integration/test_activation_self_service.py)."
+    ),
+    "account_activation:set": (
+        "Acts only on the link opened in this session (CORE.19); without one it shows the same "
+        "'link not valid' page (`test_every_refusal_is_one_page`)."
     ),
     "action_link:open": (
         "The signed token is bound to one user and one object (CORE.15); a token of another "

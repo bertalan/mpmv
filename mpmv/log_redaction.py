@@ -27,8 +27,8 @@ from urllib.parse import parse_qsl, unquote
 REDACTED: Final = "[redacted]"
 # The secret segment of every route that carries one in its path, under any language prefix:
 # - /account/link/<token>/ (CORE.15) and /account/cart-draft/<token>/ (ORD.32), except their
-#   fixed Continue route, which holds no secret; /account/password/reset/<token>/ (CORE.33),
-#   except the fixed `set` and `sent` routes;
+#   fixed Continue route, which holds no secret; /account/password/reset/<token>/ (CORE.33) and
+#   /account/activate/<token>/ (CORE.19), except the fixed `set` and `sent` routes;
 # - /vendor/claim/<key>/ (VEN.24), /vendor/terms/<token>/ and its /pdf/ (VEN.35), and
 #   /vendor/apply/confirm|cancel/<key>/ (VEN.22).
 # A new token-bearing route is one more alternative in its group: an /account/ route goes in
@@ -47,6 +47,7 @@ _END: Final = r"(?:[/?#\s\"']|%2f|$)"
 _ACCOUNT_ROUTES: Final = (
     rf"(?:link|cart-draft){_SLASH}+(?!continue{_END})"
     rf"|password{_SLASH}+reset{_SLASH}+(?!(?:set|sent){_END})"
+    rf"|activate{_SLASH}+(?!(?:set|sent){_END})"
 )
 _VENDOR_ROUTES: Final = rf"(?:claim|terms|apply{_SLASH}+(?:confirm|cancel)){_SLASH}+"
 _SECRET_PATH: Final = re.compile(
