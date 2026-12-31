@@ -68,6 +68,7 @@ urlpatterns = [
     path("account/password/", include("apps.accounts.password_urls")),  # CORE.28
     path("account/password/", include("apps.accounts.recovery_urls")),  # CORE.33
     path("account/link/", include("apps.accounts.action_link_urls")),  # CORE.15
+    path("account/activate/", include("apps.accounts.activation_urls")),  # CORE.19 self-service
     path("account/privacy/", include("apps.compliance.account_urls")),  # CMP.4 self-service
     path("account/orders/", include("apps.orders.account_urls")),  # My orders (ORD.7)
     path("account/garage/", include("apps.fitment.garage_account_urls")),  # My garage (FIT.5)

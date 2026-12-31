@@ -116,6 +116,7 @@ def test_every_captcha_declaration_is_tested() -> None:
         "orders:checkout",  # tested in apps/orders (ORD.5)
         "orders:review",  # tested in apps/orders (ORD.5)
         "account_recovery:reset",  # tested in apps/accounts (CORE.33)
+        "account_activation:request",  # tested in apps/accounts (CORE.19)
     }
 
 
@@ -176,6 +177,7 @@ def test_every_signed_token_declaration_is_tested() -> None:
     assert declared == {
         "action_link:continue",
         "account_recovery:reset_set",  # CORE.33, tested in test_password_reset_views.py
+        "account_activation:set",  # CORE.19, tested in test_activation_self_service.py
         "vendors:apply_confirm",
         "vendors:apply_cancel",
         "vendor_claim:claim",

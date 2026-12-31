@@ -84,12 +84,39 @@ def _staff_label(rows: Iterable[TranslationModel], field: str) -> str:
     return str(getattr(ordered[0], field)) if ordered else ""
 
 
+class UnitPriceBase(models.TextChoices):
+    """SEO.28: what the unit price of a category's products is quoted per."""
+
+    ONE_LITRE = "1l", "1 l"
+    HUNDRED_ML = "100ml", "100 ml"
+    ONE_KG = "1kg", "1 kg"
+    HUNDRED_G = "100g", "100 g"
+
+
 class Category(MP_Node, BaseModel):  # type: ignore[misc,django-manager-missing]  # untyped
     """A node of the product category tree; siblings keep a manual order."""
+
+    unit_price_base = models.CharField(
+        "unit price base",
+        max_length=5,
+        blank=True,
+        choices=UnitPriceBase.choices,
+        help_text=_(
+            "What the unit price of the products in this category is quoted per: 1 l or 100 ml "
+            "for liquids, 1 kg or 100 g for solids. Leave it empty for 1 l (volume) or 1 kg "
+            "(weight). It applies only to products of this category, not to its subcategories."
+        ),
+    )
 
     class Meta:
         ordering = ["path"]
         verbose_name_plural = "categories"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(unit_price_base__in=["", *engine.UNIT_PRICE_BASES]),
+                name="catalog_category_unit_price_base_valid",
+            )
+        ]
 
     def __str__(self) -> str:
         if self.pk is None:

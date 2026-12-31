@@ -196,6 +196,14 @@ msgstr "%(country)s no es un país de la UE: los pares del feed se limitan a los
 msgid "%(currency)s %(amount)s"
 msgstr "%(currency)s %(amount)s"
 
+#: apps/catalog/templates/catalog/includes/unit_price.html
+msgid "%(currency)s %(amount)s per %(base)s"
+msgstr "%(currency)s %(amount)s por %(base)s"
+
+#: apps/catalog/templates/catalog/includes/unit_price.html
+msgid "%(currency)s %(amount)s per %(quantity)s %(base)s"
+msgstr "%(currency)s %(amount)s por %(quantity)s %(base)s"
+
 #: apps/catalog/templates/catalog/includes/product_returns.html
 msgid "%(days)s day from delivery"
 msgid_plural "%(days)s days from delivery"
@@ -1367,6 +1375,10 @@ msgstr "Acciones"
 #: apps/manager/templates/manager/platform/ingest_source.html
 msgid "Activate the source"
 msgstr "Activar la fuente"
+
+#: apps/accounts/templates/accounts/activation/request.html
+msgid "Activate your account"
+msgstr "Activa tu cuenta"
 
 #: apps/fitment/templates/fitment/garage_account.html apps/manager/fitment_forms.py
 #: apps/manager/templates/manager/platform/ingest_sources.html
@@ -2786,6 +2798,7 @@ msgstr "Comprobar la muestra"
 msgid "Check the spelling, try fewer words or a part of the product code."
 msgstr "Revisa la ortografía, prueba con menos palabras o con una parte del código del producto."
 
+#: apps/accounts/templates/accounts/activation/sent.html
 #: apps/accounts/templates/accounts/password/reset_sent.html
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid "Check your email"
@@ -3124,6 +3137,10 @@ msgid ""
 msgstr ""
 "Elija por qué se cancela el paquete: culpa de la tienda, petición del cliente o error de la "
 "plataforma."
+
+#: apps/accounts/templates/accounts/activation/set.html
+msgid "Choose your password"
+msgstr "Elige tu contraseña"
 
 #: apps/manager/templates/manager/shop/_fitment_rows.html
 msgid "Choose: {label}"
@@ -5234,6 +5251,10 @@ msgstr "GTIN"
 msgid "Guest"
 msgstr "Invitado"
 
+#: apps/manager/templates/manager/login.html
+msgid "Had an account on the previous site? Activate it"
+msgstr "¿Tenía una cuenta en el sitio anterior? Actívela"
+
 #: apps/manager/staff_draft_views.py apps/orders/customer_views.py
 msgid "has no price yet"
 msgstr "aún no tiene precio"
@@ -5549,6 +5570,24 @@ msgid ""
 msgstr ""
 "Cuántas unidades tiene ahora, por ejemplo 12. No puede ser negativo. Los productos variables "
 "mantienen la cantidad en cada variante."
+
+#: apps/catalog/models.py
+msgid ""
+"How much the product holds, with the unit next to it, for example 500 with ml. Buyers see the "
+"price per litre or kilogram next to the price. Leave both empty if it is not sold by volume or "
+"weight."
+msgstr ""
+"Cuánto contiene el producto, con la unidad al lado, por ejemplo 500 con ml. Los compradores ven el"
+" precio por litro o por kilogramo junto al precio. Deje ambos campos vacíos si el producto no se "
+"vende por volumen o por peso."
+
+#: apps/catalog/models.py
+msgid ""
+"How much this version holds, with the unit next to it, for example 1 with l. Leave both empty to "
+"use the product's quantity."
+msgstr ""
+"Cuánto contiene esta versión, con la unidad al lado, por ejemplo 1 con l. Deje ambos campos vacíos"
+" para usar la cantidad del producto."
 
 #: apps/events/models.py
 msgid ""
@@ -6466,6 +6505,7 @@ msgstr "enlace"
 msgid "Link after the launch"
 msgstr "Enlace tras el lanzamiento"
 
+#: apps/accounts/templates/accounts/activation/invalid.html
 #: apps/accounts/templates/accounts/password/reset_invalid.html
 #: apps/vendors/templates/vendors/apply/invalid.html
 #: apps/vendors/templates/vendors/claim/invalid.html
@@ -7502,6 +7542,7 @@ msgstr "Aún no disponible en este idioma; se muestra en %(endonym)s"
 msgid "Note"
 msgstr "Nota"
 
+#: apps/accounts/templates/accounts/activation/sent.html
 #: apps/accounts/templates/accounts/password/reset_sent.html
 #: apps/vendors/templates/vendors/apply/sent.html
 msgid "Nothing arrived after a few minutes? Check your spam folder."
@@ -10614,10 +10655,12 @@ msgstr "Enviar"
 msgid "Send for review"
 msgstr "Enviar para revisión"
 
+#: apps/accounts/templates/accounts/activation/invalid.html
 #: apps/accounts/templates/accounts/password/reset_invalid.html
 msgid "Send me a new link"
 msgstr "Envíame un nuevo enlace"
 
+#: apps/accounts/templates/accounts/activation/request.html
 #: apps/accounts/templates/accounts/password/reset_request.html
 msgid "Send me the link"
 msgstr "Envíame el enlace"
@@ -10725,6 +10768,10 @@ msgstr "Definir la política de un vendedor"
 #: apps/manager/config_views.py
 msgid "Set by the platform owner"
 msgstr "Fijado por el propietario de la plataforma"
+
+#: apps/accounts/templates/accounts/activation/set.html
+msgid "Set my password"
+msgstr "Establecer mi contraseña"
 
 #: apps/accounts/templates/accounts/mfa/totp.html themes/ride/templates/accounts/mfa/totp.html
 msgid "Set up an authenticator app"
@@ -13320,6 +13367,7 @@ msgstr ""
 msgid "The link goes to"
 msgstr "El enlace se envía a"
 
+#: apps/accounts/templates/accounts/activation/invalid.html
 #: apps/accounts/templates/accounts/password/reset_invalid.html
 msgid "The link has expired or was already used. Ask for a new one."
 msgstr "El enlace ha caducado o ya se usó. Pide uno nuevo."
@@ -14878,6 +14926,13 @@ msgstr ""
 "El sitio ha cambiado y tu cuenta necesita una nueva contraseña. Abre el enlace de abajo en un "
 "plazo de %(expires_hours)s horas y elige una."
 
+#: apps/accounts/templates/accounts/activation/request.html
+msgid ""
+"The site has changed. Tell us your email address and we send you a link to choose a new password."
+msgstr ""
+"El sitio ha cambiado. Dinos tu dirección de correo y te enviamos un enlace para elegir una nueva "
+"contraseña."
+
 #: apps/accounts/templates/email/accounts/service_notice/body.html
 #: apps/accounts/templates/email/accounts/service_notice/body.txt
 msgid ""
@@ -14888,6 +14943,14 @@ msgstr ""
 "El sitio ha cambiado. Tu cuenta sigue ahí, pero debes definir una nueva contraseña antes de volver"
 " a iniciar sesión. Ve a la página de acceso, elige «Contraseña olvidada» y te enviaremos un enlace"
 " enseguida."
+
+#: apps/accounts/templates/accounts/activation/sent.html
+msgid ""
+"The site has changed: if an account exists for that address, we sent you a link to set a new "
+"password. It works once and expires soon."
+msgstr ""
+"El sitio ha cambiado: si existe una cuenta con esa dirección, te hemos enviado un enlace para "
+"establecer una nueva contraseña. Funciona una sola vez y caduca pronto."
 
 #: apps/accounts/templates/email/accounts/activation_link/subject.txt
 msgid "The site has changed: set a new password for your account"
@@ -15242,6 +15305,17 @@ msgid ""
 msgstr ""
 "La unidad de un atributo numérico, por ejemplo cm, kg o ml. Déjela vacía para los atributos de "
 "elección y de texto."
+
+#: apps/catalog/models.py
+msgid "The unit of the net quantity: ml, l, g or kg. Leave it empty together with the quantity."
+msgstr "La unidad de la cantidad neta: ml, l, g o kg. Déjela vacía junto con la cantidad."
+
+#: apps/catalog/models.py
+msgid ""
+"The unit of this version's net quantity: ml, l, g or kg. Leave it empty together with the "
+"quantity."
+msgstr ""
+"La unidad de la cantidad neta de esta versión: ml, l, g o kg. Déjela vacía junto con la cantidad."
 
 #: apps/orders/amendment_engine.py
 msgid "The unit price must be an amount above zero, in cents."
@@ -15985,6 +16059,7 @@ msgstr "Este enlace ha caducado. Pide uno nuevo a soporte."
 msgid "This link is for another customer. Sign out, then open it again."
 msgstr "Este enlace es para otro cliente. Cierra la sesión y vuelve a abrirlo."
 
+#: apps/accounts/templates/accounts/activation/invalid.html
 #: apps/accounts/templates/accounts/password/reset_invalid.html
 #: apps/vendors/templates/vendors/apply/invalid.html
 msgid "This link is not valid"
@@ -16730,7 +16805,7 @@ msgid_plural "Too many attempts. Please try again in %(minutes)s minutes."
 msgstr[0] "Demasiados intentos. Vuelva a intentarlo en %(minutes)s minuto."
 msgstr[1] "Demasiados intentos. Vuelva a intentarlo en %(minutes)s minutos."
 
-#: apps/accounts/action_link_views.py apps/accounts/decorators.py
+#: apps/accounts/action_link_views.py apps/accounts/activation_views.py apps/accounts/decorators.py
 #: apps/accounts/password_reset_views.py apps/compliance/privacy_views.py
 #: apps/manager/stray_views.py apps/orders/customer_views.py apps/vendors/views.py
 msgid "Too many attempts. Please try again later."
@@ -17555,7 +17630,7 @@ msgstr "No hemos encontrado este producto."
 msgid "We could not open your cart."
 msgstr "No hemos podido abrir tu carrito."
 
-#: apps/accounts/password_reset_views.py
+#: apps/accounts/activation_views.py apps/accounts/password_reset_views.py
 msgid "We could not verify that you are human. Please try again."
 msgstr "No hemos podido comprobar que eres una persona. Inténtalo de nuevo."
 
@@ -17873,6 +17948,16 @@ msgid ""
 msgstr ""
 "Para qué sirve el texto: una pantalla, todas las páginas de un tipo de página, o todas las "
 "pantallas que no tienen un texto propio. Ejemplo: elija Pantalla para el listado de marcas."
+
+#: apps/catalog/taxonomy.py
+msgid ""
+"What the unit price of the products in this category is quoted per: 1 l or 100 ml for liquids, 1 "
+"kg or 100 g for solids. Leave it empty for 1 l (volume) or 1 kg (weight). It applies only to "
+"products of this category, not to its subcategories."
+msgstr ""
+"La base del precio por unidad de los productos de esta categoría: 1 l o 100 ml para líquidos, 1 kg"
+" o 100 g para sólidos. Déjela vacía para 1 l (volumen) o 1 kg (peso). Solo vale para los productos"
+" de esta categoría, no para sus subcategorías."
 
 #: apps/catalog/models.py
 msgid ""
@@ -19213,6 +19298,10 @@ msgstr ""
 #: apps/accounts/password_reset_views.py
 msgid "Your password is changed. Sign in with the new one."
 msgstr "Tu contraseña ha cambiado. Inicia sesión con la nueva."
+
+#: apps/accounts/activation_views.py
+msgid "Your password is set. Sign in with it."
+msgstr "Tu contraseña está establecida. Inicia sesión con ella."
 
 #: apps/accounts/breach.py
 msgid "Your password must not appear in a known data breach."
