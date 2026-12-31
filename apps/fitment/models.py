@@ -580,6 +580,48 @@ class StagedFitment(BaseModel):
         return f"{self.sku} (line {self.line})"
 
 
+class ImportStatus(models.TextChoices):
+    QUEUED = "queued", _("Waiting to be checked")
+    STAGED = "staged", _("Being checked")
+    CHECKED = "checked", _("Checked")
+    CONFIRMED = "confirmed", _("Confirmed")
+    FAILED = "failed", _("Failed")
+
+
+class FitmentImport(BaseModel):
+    """One uploaded fitment CSV, from the upload to the confirmation (FIT.4, spec 17 §17.3.3).
+
+    The upload stores the file here (in the database, never under the web-served media folder)
+    and queues `fitment.check_csv_import`, which stages the rows, empties `content` and writes
+    the dry-run `report`. Written only by `csv_import`.
+    """
+
+    Status = ImportStatus
+
+    vendor_scope: ClassVar[str] = "vendor"
+    objects = VendorScopedManager()
+
+    vendor = models.ForeignKey(Vendor, on_delete=models.CASCADE, related_name="fitment_imports")
+    batch = models.UUIDField(unique=True, help_text=_("One upload."))
+    load_mode = models.CharField(max_length=16)
+    language = models.CharField(max_length=16, blank=True)
+    content = models.BinaryField(blank=True, default=b"")
+    report = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=16, choices=ImportStatus.choices)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=[s.value for s in ImportStatus]),
+                name="fitment_import_status_valid",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.vendor_id}: {self.batch}"
+
+
 class GarageProfile(BaseModel):
     """A saved item of a customer's account garage (FIT.5, spec 17 §17.4.1).
 

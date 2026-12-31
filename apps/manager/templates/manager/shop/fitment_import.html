@@ -16,25 +16,34 @@
       {% include "manager/shop/fitment_import_more.html" with more=result.more only %}
     {% endif %}
   {% endif %}
-  {% if staged %}
+  {% if checking %}
+    <p role="status">{% translate "The file is being checked. Reload the page to see the report." %}</p>
+  {% endif %}
+  {% if failed %}
+    <p role="alert">{% translate "The file could not be checked. Upload it again." %}</p>
+  {% endif %}
+  {% if report %}
     <h2>{% translate "Report of the file" %}</h2>
-    {% if staged.errors %}
+    {% if errors %}
       <h3>{% translate "Rows the file refused" %}</h3>
       <ul>{% for line in errors %}<li>{{ line }}</li>{% endfor %}</ul>
       {% include "manager/shop/fitment_import_more.html" with more=errors_more only %}
     {% endif %}
-    {% if staged.unmatched %}
+    {% if unmatched %}
       <h3>{% translate "Rows that need review" %}</h3>
       <ul>{% for line in unmatched %}<li>{{ line }}</li>{% endfor %}</ul>
       {% include "manager/shop/fitment_import_more.html" with more=unmatched_more only %}
     {% endif %}
-    {% if preview %}
-      <p>{% blocktranslate with ready=staged.ready n=preview.applied %}Rows ready: {{ ready }}. Products that applying would change: {{ n }}.{% endblocktranslate %}</p>
-      {% if preview.skipped %}
-        <h3>{% translate "Products that would be skipped" %}</h3>
-        <ul>{% for line in skipped %}<li>{{ line }}</li>{% endfor %}</ul>
-        {% include "manager/shop/fitment_import_more.html" with more=skipped_more only %}
-      {% endif %}
+    {% if can_apply %}
+      <p>{% blocktranslate with ready=report.ready n=changed %}Rows ready: {{ ready }}. Products that applying would change: {{ n }}.{% endblocktranslate %}</p>
+      <p>{% blocktranslate with created=report.created updated=report.updated removed=report.removed %}Products with a new fitment: {{ created }}. Products with a changed fitment: {{ updated }}. Fitment rows removed: {{ removed }}.{% endblocktranslate %}</p>
+    {% endif %}
+    {% if skipped %}
+      <h3>{% translate "Products that would be skipped" %}</h3>
+      <ul>{% for line in skipped %}<li>{{ line }}</li>{% endfor %}</ul>
+      {% include "manager/shop/fitment_import_more.html" with more=skipped_more only %}
+    {% endif %}
+    {% if can_apply %}
       <form method="post" class="manager-form">
         {% csrf_token %}
         <input type="hidden" name="action" value="apply">

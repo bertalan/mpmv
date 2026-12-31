@@ -1,4 +1,7 @@
-"""Fitment CSV import: stage, then apply (FIT.4, spec 17 §17.3.3).
+"""Fitment CSV import: receive, check, then apply (FIT.4, spec 17 §17.3.3).
+
+`receive_csv` only checks the header and stores the file (`FitmentImport`); `check_import`, run
+by a background job, stages it and writes the dry-run report.
 
 `stage_csv` reads a file with `csv_engine`, matches each SKU to one of the vendor's products and
 each row's names to nodes, and writes `StagedFitment` rows. Nothing else is written. A SKU or a
@@ -13,6 +16,7 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 from django.db.models import Q
+from django.utils import translation
 from django.utils.translation import gettext as _
 
 from apps.catalog.engine import sku_match_key
@@ -22,8 +26,10 @@ from apps.core.changeset import ChangeSet
 from apps.fitment import csv_engine, engine, services
 from apps.fitment.csv_export import level_codes
 from apps.fitment.models import (
+    FitmentImport,
     FitmentNode,
     FitmentNodeAlias,
+    ImportStatus,
     NodeStatus,
     ProductFitment,
     StagedFitment,
@@ -33,6 +39,8 @@ from apps.vendors.models import Vendor
 
 CSV_APPLIED = "fitment.csv.applied"
 _MODEL = "fitment.stagedfitment"
+_IMPORT_MODEL = "fitment.fitmentimport"
+STORED_LINES = 200  # a stored report keeps this many lines of each list, and counts the rest
 
 
 @dataclass
@@ -50,6 +58,9 @@ class StageReport:
 class ApplyReport:
     changes: ChangeSet = field(default_factory=ChangeSet)
     applied: int = 0  # products written
+    created: int = 0  # of those, products that declared nothing before
+    updated: int = 0  # of those, products whose declaration changes
+    removed: int = 0  # fitment rows that a replace deletes
     skipped: list[str] = field(default_factory=list)  # "sku: reason"
 
 
@@ -89,6 +100,7 @@ def stage_csv(
     *,
     ctx: AuditContext,
     dry_run: bool = True,
+    batch: uuid.UUID | None = None,
 ) -> StageReport:
     """Stage a file for `vendor`; with `dry_run` the report lists what would be staged.
 
@@ -113,7 +125,7 @@ def stage_csv(
         .values_list("sku_key", "pk")
     }
     index = _node_index()
-    batch = uuid.uuid4()
+    batch = batch or uuid.uuid4()
     rows: list[StagedFitment] = []
     for row in parsed.rows:
         product_id = products.get(sku_match_key(row.sku))
@@ -157,6 +169,144 @@ def stage_csv(
     StagedFitment.objects.bulk_create(rows, batch_size=2000)
     report.batch = batch
     return report
+
+
+def receive_csv(
+    vendor: Vendor,
+    content: bytes,
+    load_mode: str,
+    *,
+    ctx: AuditContext,
+    dry_run: bool = True,
+) -> StageReport:
+    """Store an upload for the background check; only the size and the header are read here.
+
+    `errors` refuses the file (nothing is stored). The caller queues the check in the same
+    transaction. The report is later written in the language active now.
+    """
+    services.check_vendor_actor(vendor, ctx)
+    if error := csv_engine.load_mode_error(load_mode):
+        raise FitmentError(error)
+    report = StageReport()
+    if error := csv_engine.file_size_error(len(content)):
+        report.errors.append(error)
+        return report
+    header = content.split(b"\n", 1)[0].decode("utf-8-sig", errors="replace")
+    report.errors = csv_engine.parse_csv(header, level_codes()).errors
+    if report.errors:
+        return report
+    batch = uuid.uuid4()
+    report.changes.create(
+        _IMPORT_MODEL, str(batch), {"load_mode": load_mode, "bytes": len(content)}
+    )
+    if dry_run:
+        return report
+    FitmentImport.objects.create(
+        vendor=vendor,
+        batch=batch,
+        load_mode=load_mode,
+        language=translation.get_language() or "",
+        content=content,
+        status=FitmentImport.Status.QUEUED,
+    )
+    report.batch = batch
+    return report
+
+
+def check_import(
+    vendor: Vendor, batch: uuid.UUID, *, ctx: AuditContext, dry_run: bool = True
+) -> ChangeSet:
+    """Stage a received file and store its dry-run report; a second run changes nothing.
+
+    The rows and the `staged` status are committed together, so a run that stopped after them
+    resumes at the report. The dry-run apply runs outside that transaction: its row locks end
+    product by product. With `dry_run` only the ChangeSet of the staging is returned.
+    """
+    services.check_vendor_actor(vendor, ctx)
+    imports = FitmentImport.objects.filter(vendor=vendor, batch=batch)
+    changes = ChangeSet()
+    with translation.override(imports.get().language or None):
+        with transaction.atomic():
+            record_ = imports.select_for_update().get()
+            if record_.status == FitmentImport.Status.QUEUED:
+                staged = stage_csv(
+                    vendor,
+                    bytes(record_.content),
+                    record_.load_mode,
+                    ctx=ctx,
+                    dry_run=dry_run,
+                    batch=batch,
+                )
+                changes = staged.changes
+                if not dry_run:
+                    record_.report = {
+                        "ready": staged.ready,
+                        **_stored("errors", staged.errors),
+                        **_stored("unmatched", staged.unmatched),
+                    }
+                    record_.content = b""
+                    record_.status = FitmentImport.Status.STAGED
+                    record_.save(update_fields=["report", "content", "status", "updated_at"])
+        record_ = imports.get()
+        if dry_run or record_.status != FitmentImport.Status.STAGED:
+            return changes
+        preview = apply_staged(vendor, batch, ctx=ctx, dry_run=True)
+        report = {
+            **record_.report,
+            "created": preview.created,
+            "updated": preview.updated,
+            "removed": preview.removed,
+            **_stored("skipped", preview.skipped),
+        }
+        imports.filter(status=FitmentImport.Status.STAGED).update(
+            report=report, status=FitmentImport.Status.CHECKED
+        )
+    return changes
+
+
+def fail_import(vendor: Vendor, batch: uuid.UUID, *, dry_run: bool = True) -> ChangeSet:
+    """Mark a check that raised as failed and drop the file: the user uploads it again.
+
+    No actor check: the check may have failed because the uploader lost their rights.
+    """
+    open_states = [FitmentImport.Status.QUEUED, FitmentImport.Status.STAGED]
+    return _move(vendor, batch, open_states, FitmentImport.Status.FAILED, dry_run, content=b"")
+
+
+def confirm_import(
+    vendor: Vendor, batch: uuid.UUID, *, ctx: AuditContext, dry_run: bool = True
+) -> ChangeSet:
+    """Record that the user confirmed a checked report; the apply itself writes the audit."""
+    services.check_vendor_actor(vendor, ctx)
+    checked = [FitmentImport.Status.CHECKED]
+    return _move(vendor, batch, checked, FitmentImport.Status.CONFIRMED, dry_run)
+
+
+def _move(
+    vendor: Vendor,
+    batch: uuid.UUID,
+    states: list[ImportStatus],
+    target: ImportStatus,
+    dry_run: bool,
+    **values: object,
+) -> ChangeSet:
+    """Change the status of the shop's upload if it is in one of `states`."""
+    rows = FitmentImport.objects.filter(vendor=vendor, batch=batch, status__in=states)
+    changes = ChangeSet()
+    for status in rows.values_list("status", flat=True):
+        changes.update(_IMPORT_MODEL, str(batch), {"status": status}, {"status": str(target)})
+    if not dry_run:
+        rows.update(status=target, **values)
+    return changes
+
+
+def find_import(vendor: Vendor, batch: uuid.UUID) -> FitmentImport | None:
+    """The shop's upload of this batch, without the file (read only)."""
+    return FitmentImport.objects.filter(vendor=vendor, batch=batch).defer("content").first()
+
+
+def _stored(name: str, lines: list[str]) -> dict[str, object]:
+    return {name: lines[:STORED_LINES], f"{name}_more": max(0, len(lines) - STORED_LINES)}
 
 
 def batch_summary(vendor: Vendor, batch: uuid.UUID) -> dict[str, int]:
@@ -339,4 +489,20 @@ def _apply_rows(
             continue
         report.changes.changes.extend(changes.changes)
         report.applied += 1
+        _count(report, changes)
     return report
+
+
+def _count(report: ApplyReport, changes: ChangeSet) -> None:
+    """Add one product's changes to the created, updated and removed counts."""
+    if changes.is_empty:
+        return
+    first = any(
+        c.model == "fitment.productfitmentstate"
+        and c.before is not None
+        and c.before["mode"] == engine.UNDECLARED
+        for c in changes.changes
+    )
+    report.created += first
+    report.updated += not first
+    report.removed += changes.summary()["delete"]

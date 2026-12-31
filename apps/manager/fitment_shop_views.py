@@ -13,6 +13,7 @@ from typing import Any, ClassVar
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Prefetch, QuerySet
 from django.forms import formset_factory
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
@@ -27,7 +28,7 @@ from django.utils.translation import gettext_lazy
 from apps.accounts.decorators import requires_level_method
 from apps.catalog.models import Product, ProductTranslation
 from apps.core import translations
-from apps.core.audit import audit_context
+from apps.core.audit import AuditContext, audit_context
 from apps.core.changeset import ChangeSet
 from apps.core.models import AuditLog
 from apps.core.tasks import enqueue
@@ -35,6 +36,7 @@ from apps.fitment import csv_engine, csv_import, services, tasks
 from apps.fitment.csv_export import level_codes
 from apps.fitment.models import (
     DeclarationMode,
+    FitmentImport,
     FitmentNodeProposal,
     NodeStatus,
     ProductFitment,
@@ -72,7 +74,7 @@ def _shop(view: Any, request: HttpRequest) -> object | None:
     return vendor
 
 
-def _ctx(request: HttpRequest) -> Any:
+def _ctx(request: HttpRequest) -> AuditContext:
     return replace(audit_context(request), source=AuditLog.Source.VENDOR)
 
 
@@ -405,10 +407,10 @@ class FitmentReportView(ManagerView):
 class FitmentImportView(ManagerView):
     """Upload a fitment CSV, read the dry-run report, then apply it (FIT.4, spec 17 §17.3.3).
 
-    Thin adapter over `csv_import`. Uploading stages the rows (nothing reaches the products) and
-    shows what applying would do; applying is a second, explicit step, then a redirect to the
-    batch's result (`?batch=`). A large batch goes to a background job. Every batch is found
-    through the shop's own staged rows.
+    Thin adapter over `csv_import`. Uploading stores the file and queues a job that stages the
+    rows (nothing reaches the products) and reports what applying would do; `?batch=` shows
+    that report, then the result of the apply, a second and explicit step. A large batch is
+    applied by a job too. Every batch is found through the shop's own records.
     """
 
     section = SECTION
@@ -423,16 +425,43 @@ class FitmentImportView(ManagerView):
             columns=", ".join(csv_engine.header_for(level_codes())),
             max_mb=csv_engine.MAX_BYTES // (1024 * 1024),
         )
-        if "result" not in context and self.manager.vendor is not None:
-            context["result"] = self._result(self.manager.vendor, self.request.GET.get("batch", ""))
+        context.update(report=None, result=None, checking=False, failed=False)
+        if self.manager.vendor is not None:
+            context.update(self._batch(self.manager.vendor, self.request.GET.get("batch", "")))
         return context
 
-    def _result(self, vendor: Any, raw: str) -> dict[str, Any] | None:
-        """The outcome of one of the shop's batches, from its staged rows; None if unknown."""
+    def _batch(self, vendor: Any, raw: str) -> dict[str, Any]:
+        """What to show for `?batch=`: waiting, failed, the dry-run report or the result."""
         try:
             batch = uuid.UUID(raw)
         except ValueError:
-            return None
+            return {}
+        record = csv_import.find_import(vendor, batch)
+        status = record.status if record else None
+        if status in (FitmentImport.Status.QUEUED, FitmentImport.Status.STAGED):
+            return {"checking": True}
+        if status == FitmentImport.Status.FAILED:
+            return {"failed": True}
+        if record is None or status != FitmentImport.Status.CHECKED:
+            return {"result": self._result(vendor, batch)}
+        report = record.report
+        lists: dict[str, Any] = {}
+        for name in ("errors", "unmatched", "skipped"):
+            lines = report.get(name, [])
+            lists[name] = lines[:REPORT_LIMIT]
+            lists[f"{name}_more"] = report.get(f"{name}_more", 0) + max(
+                0, len(lines) - REPORT_LIMIT
+            )
+        return {
+            "report": report,
+            "changed": report.get("created", 0) + report.get("updated", 0),
+            "can_apply": csv_import.batch_summary(vendor, batch)[StagedFitment.Status.READY],
+            "batch": batch,
+            **lists,
+        }
+
+    def _result(self, vendor: Any, batch: uuid.UUID) -> dict[str, Any] | None:
+        """The outcome of one of the shop's batches, from its staged rows; None if unknown."""
         summary = csv_import.batch_summary(vendor, batch)
         if not sum(summary.values()):
             return None
@@ -464,33 +493,36 @@ class FitmentImportView(ManagerView):
         if error := csv_engine.file_size_error(upload.size or 0):  # before reading it
             form.add_error("file", error)
             return self.render_to_response(self.get_context_data(form=form))
+        ctx = _ctx(request)
         try:
-            staged = csv_import.stage_csv(
-                vendor,
-                upload.read(),
-                form.cleaned_data["load_mode"],
-                ctx=_ctx(request),
-                dry_run=False,
-            )
-            preview = (
-                csv_import.apply_staged(vendor, staged.batch, ctx=_ctx(request), dry_run=True)
-                if staged.batch
-                else None
-            )
+            with transaction.atomic():  # the stored file and its job, or neither
+                received = csv_import.receive_csv(
+                    vendor,
+                    upload.read(),
+                    form.cleaned_data["load_mode"],
+                    ctx=ctx,
+                    dry_run=False,
+                )
+                if received.batch:
+                    self._enqueue(tasks.check_csv_import, vendor, received.batch, ctx)
         except FitmentError as error:
             form.add_error(None, str(error))
             return self.render_to_response(self.get_context_data(form=form))
-        return self.render_to_response(
-            self.get_context_data(
-                form=form,
-                staged=staged,
-                preview=preview,
-                batch=staged.batch,
-                result=None,
-                **_capped("errors", staged.errors),
-                **_capped("unmatched", staged.unmatched),
-                **_capped("skipped", preview.skipped if preview else []),
-            )
+        if not received.batch:
+            for problem in received.errors:
+                form.add_error("file", problem)
+            return self.render_to_response(self.get_context_data(form=form))
+        messages.success(request, _("The file was received and is being checked."))
+        return HttpResponseRedirect(f"{request.path}?{urlencode({'batch': str(received.batch)})}")
+
+    def _enqueue(self, job: Any, vendor: Any, batch: uuid.UUID, ctx: AuditContext) -> None:
+        enqueue(
+            job,
+            queueing_lock=f"{job.name}:{batch}",
+            vendor_public_id=str(vendor.public_id),
+            batch=str(batch),
+            actor_id=ctx.actor_id,
+            actor_label=ctx.actor_label,
         )
 
     def _apply(self, request: HttpRequest, vendor: Any) -> HttpResponse:
@@ -498,22 +530,25 @@ class FitmentImportView(ManagerView):
             batch = uuid.UUID(request.POST.get("batch", ""))
         except ValueError:
             raise Http404("No such batch.") from None
+        record = csv_import.find_import(vendor, batch)
         summary = csv_import.batch_summary(vendor, batch)
-        if not sum(summary.values()):
+        if record is None and not sum(summary.values()):
             raise Http404("No such batch.")
         done = f"{request.path}?{urlencode({'batch': str(batch)})}"
+        if record and record.status not in (
+            FitmentImport.Status.CHECKED,
+            FitmentImport.Status.CONFIRMED,
+        ):
+            messages.error(request, _("This file has no report to apply."))
+            return HttpResponseRedirect(done)
         if not summary[StagedFitment.Status.READY]:  # claimed by another apply, or applied
             messages.error(request, _("This file is already applied, or being applied."))
             return HttpResponseRedirect(done)
         ctx = _ctx(request)
         if sum(summary.values()) > BACKGROUND_ROWS:
-            enqueue(
-                tasks.apply_csv_batch,
-                vendor_public_id=str(vendor.public_id),
-                batch=str(batch),
-                actor_id=ctx.actor_id,
-                actor_label=ctx.actor_label,
-            )
+            with transaction.atomic():
+                csv_import.confirm_import(vendor, batch, ctx=ctx, dry_run=False)
+                self._enqueue(tasks.apply_csv_batch, vendor, batch, ctx)
             messages.success(request, _("The file is being applied. This can take a few minutes."))
             return HttpResponseRedirect(done)
         try:
@@ -521,6 +556,7 @@ class FitmentImportView(ManagerView):
         except FitmentError as error:
             messages.error(request, str(error))
             return HttpResponseRedirect(done)
+        csv_import.confirm_import(vendor, batch, ctx=ctx, dry_run=False)
         messages.success(
             request,
             _("The fitment of %(applied)d products is saved; %(skipped)d were skipped.")

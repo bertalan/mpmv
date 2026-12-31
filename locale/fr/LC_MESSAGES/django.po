@@ -9515,6 +9515,12 @@ msgstr "Produits encore non déclarés"
 msgid "Products that would be skipped"
 msgstr "Produits qui seraient ignorés"
 
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid ""
+"Products with a new fitment: %(created)s. Products with a changed fitment: %(updated)s. Fitment "
+"rows removed: %(removed)s."
+msgstr "Produits avec une nouvelle compatibilité : %(created)s. Produits dont la compatibilité change : %(updated)s. Lignes de compatibilité supprimées : %(removed)s."
+
 #: apps/orders/templates/orders/_legal_recap.html themes/ride/templates/orders/_legal_recap.html
 msgid "professional seller"
 msgstr "vendeur professionnel"
@@ -12870,6 +12876,10 @@ msgstr ""
 msgid "The fields this change sets, as true flags."
 msgstr "Les champs que cette modification définit, sous forme d'indicateurs vrais."
 
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "The file could not be checked. Upload it again."
+msgstr "Le fichier n'a pas pu être vérifié. Téléversez-le à nouveau."
+
 #: apps/fitment/csv_engine.py
 msgid "The file has more than %(max)s rows."
 msgstr "Le fichier compte plus de %(max)s lignes."
@@ -12890,6 +12900,10 @@ msgstr ""
 msgid "The file is being applied. This can take a few minutes."
 msgstr "Le fichier est en cours d'application. Cela peut prendre quelques minutes."
 
+#: apps/manager/templates/manager/shop/fitment_import.html
+msgid "The file is being checked. Reload the page to see the report."
+msgstr "Le fichier est en cours de vérification. Rechargez la page pour voir le rapport."
+
 #: apps/fitment/csv_engine.py
 msgid "The file is empty."
 msgstr "Le fichier est vide."
@@ -12905,6 +12919,10 @@ msgstr "Le fichier dépasse %(mb)s Mio."
 #: apps/fitment/csv_import.py
 msgid "the file mixes universal and specific rows for it."
 msgstr "le fichier mélange des lignes « universal » et « specific » pour ce produit."
+
+#: apps/manager/fitment_shop_views.py
+msgid "The file was received and is being checked."
+msgstr "Le fichier a été reçu et il est en cours de vérification."
 
 #: apps/manager/event_forms.py
 msgid "The first day of an all-day event."
@@ -16046,6 +16064,10 @@ msgstr ""
 #: apps/events/services.py
 msgid "This field cannot be set."
 msgstr "Ce champ ne peut pas être défini."
+
+#: apps/manager/fitment_shop_views.py
+msgid "This file has no report to apply."
+msgstr "Ce fichier n'a aucun rapport à appliquer."
 
 #: apps/manager/fitment_shop_views.py
 msgid "This file is already applied, or being applied."

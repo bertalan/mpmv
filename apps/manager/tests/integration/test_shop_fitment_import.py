@@ -108,7 +108,7 @@ def test_an_upload_shows_the_report_and_writes_no_fitment(
 ) -> None:
     ProductFactory.create(vendor=vendor, sku="P-1")
     response = upload(signed_in, "P-1;specific;Make One;;;0\nNOPE;specific;Make One;;;0\n")
-    assert response.status_code == 200  # type: ignore[attr-defined]
+    assert response.status_code == 200
     assert response.context["report"]["ready"] == 1
     assert len(response.context["unmatched"]) == 1
     assert StagedFitment.objects.filter(vendor=vendor).count() == 2
@@ -262,7 +262,7 @@ def test_long_report_lists_are_capped(
     monkeypatch.setattr(fitment_shop_views, "REPORT_LIMIT", 2)
     body = "".join(f"NOPE-{n};specific;Make One;;;0\n" for n in range(5))
     response = upload(signed_in, body)
-    assert response.status_code == 200  # type: ignore[attr-defined]
+    assert response.status_code == 200
     assert len(response.context["unmatched"]) == 2
     assert response.context["unmatched_more"] == 3
 
