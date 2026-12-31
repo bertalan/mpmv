@@ -123,6 +123,11 @@ Three things report known vulnerabilities:
   most 90 days ahead) and explain it in the PR. `tools/audit_ignores.py` turns the entries into
   `--ignore-vuln` flags and fails the audit once an entry has expired, so each exception is
   reviewed again. The audit needs the network, so it is not part of the offline `make check`.
+- **osv-scanner** (SEC.5) scans `uv.lock` in the security nightly and reads the same reviewed
+  list: `tools/audit_ignores.py --osv-config` writes its config, with one `[[IgnoredVulns]]` per
+  id and alias and `ignoreUntil` set to `expires`. osv-scanner names an advisory by its OSV id
+  (for PyPI, usually the GHSA) while pip-audit may print the CVE, so an entry whose `id` is a
+  CVE or PYSEC id lists the GHSA in `aliases`. Never write an exception into the workflow.
 - **The SBOMs** below can be scanned at any time, for example
   `grype sbom:build/sbom/mpmv-image-arm64.cdx.json` for the image's OS packages.
 

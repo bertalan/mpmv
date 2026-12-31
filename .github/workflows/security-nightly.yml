@@ -79,9 +79,12 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p build/osv && chmod 0777 build/osv
+          # The reviewed exceptions of make audit (SEC.5); an invalid or expired entry fails here.
+          uv run python tools/audit_ignores.py --osv-config > build/osv/osv-scanner.toml
           set +e
           docker run --rm -v "$PWD:/src:ro" -v "$PWD/build/osv:/out" "$OSV_IMAGE" \
-            scan source --lockfile=/src/uv.lock --format=json --output=/out/osv.json
+            scan source --config=/out/osv-scanner.toml --lockfile=/src/uv.lock \
+            --format=json --output=/out/osv.json
           code=$?
           set -e
           count=$(python3 -c '
