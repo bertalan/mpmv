@@ -1,0 +1,1 @@
+{% load i18n %}{% if revised %}{% blocktranslate %}Order {{ order_number }}: your updated quote{% endblocktranslate %}{% else %}{% blocktranslate %}Order {{ order_number }}: your quote is ready{% endblocktranslate %}{% endif %}

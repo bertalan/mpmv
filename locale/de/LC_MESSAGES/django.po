@@ -1249,6 +1249,10 @@ msgstr "eine Zeile „universal“ kann keine Ausnahme sein."
 msgid "a universal row takes no node and no year."
 msgstr "eine Zeile „universal“ erlaubt weder Knoten noch Jahr."
 
+#: apps/orders/quotes.py
+msgid "A vendor has no active payout account yet: the quote can be sent once it is active."
+msgstr "Ein Anbieter hat noch kein aktives Auszahlungskonto: Das Angebot kann gesendet werden, sobald es aktiv ist."
+
 #: apps/manager/config_views.py apps/manager/templates/manager/platform/config_regions.html
 msgid "A vendor may be based in one of these countries"
 msgstr "Der Verkäufer darf seinen Sitz in einem der folgenden Länder haben"
@@ -4042,6 +4046,11 @@ msgstr "Entwurf verwerfen"
 msgid "Discarded"
 msgstr "Verworfen"
 
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Discount: %(amount)s EUR (excluding VAT)"
+msgstr "Rabatt: %(amount)s EUR (ohne MwSt.)"
+
 #: themes/base/templates/components/launch_countdown.html
 #: themes/ride/templates/components/launch_countdown.html
 msgid "Discover it"
@@ -5317,6 +5326,8 @@ msgstr "Höhe"
 #: apps/orders/templates/email/orders/order_received/body.txt
 #: apps/orders/templates/email/orders/payment_confirmed/body.html
 #: apps/orders/templates/email/orders/payment_confirmed/body.txt
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
 #: apps/orders/templates/email/orders/staff_draft_link/body.html
 #: apps/orders/templates/email/orders/staff_draft_link/body.txt
 #: apps/orders/templates/email/orders/vendor_order_cancelled/body.html
@@ -5344,6 +5355,8 @@ msgstr "Hallo %(customer_name)s,"
 #: apps/orders/templates/email/orders/package_cancelled/body.txt
 #: apps/orders/templates/email/orders/payment_confirmed/body.html
 #: apps/orders/templates/email/orders/payment_confirmed/body.txt
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
 #: apps/orders/templates/email/orders/rest_cancelled/body.html
 #: apps/orders/templates/email/orders/rest_cancelled/body.txt
 #: apps/orders/templates/email/orders/staff_draft_link/body.html
@@ -6199,6 +6212,11 @@ msgstr "Gelesene Artikel"
 #: apps/orders/templates/email/orders/vendor_amendment_applied/body.txt
 msgid "Items to ship:"
 msgstr "Zu versendende Artikel:"
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Items: %(goods_net)s EUR"
+msgstr "Artikel: %(goods_net)s EUR"
 
 #: apps/manager/templates/manager/platform/fitment_merge.html
 msgid ""
@@ -7644,6 +7662,11 @@ msgstr ""
 "Jetzt wird nichts bestellt oder bezahlt: Du prüfst den Warenkorb, liest die Angaben zur Bestellung"
 " an der Kasse und bezahlst selbst. Der Link funktioniert einmal."
 
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Nothing is ordered or paid until you pay yourself."
+msgstr "Nichts wird bestellt oder bezahlt, bis du selbst bezahlst."
+
 #: apps/vendors/templates/vendors/apply/cancelled.html
 msgid "Nothing is waiting"
 msgstr "Nichts wartet auf Bearbeitung"
@@ -8218,6 +8241,14 @@ msgstr "Öffentliche Seite öffnen"
 msgid "Open the review list"
 msgstr "Prüfliste öffnen"
 
+#: apps/orders/templates/email/orders/quote_ready/body.html
+msgid "Open your quote"
+msgstr "Angebot öffnen"
+
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Open your quote here:"
+msgstr "Öffne dein Angebot hier:"
+
 #: apps/orders/models.py
 msgid "Open: staff may change it and send the link"
 msgstr "Offen: Das Team kann sie ändern und den Link senden"
@@ -8366,6 +8397,14 @@ msgstr "Bestellung %(order_number)s: Wir haben deinen Widerruf erhalten"
 #: apps/orders/templates/email/orders/amendment_applied/subject.txt
 msgid "Order %(order_number)s: your order from %(vendor_name)s was changed"
 msgstr "Bestellung %(order_number)s: Deine Bestellung bei %(vendor_name)s wurde geändert"
+
+#: apps/orders/templates/email/orders/quote_ready/subject.txt
+msgid "Order %(order_number)s: your quote is ready"
+msgstr "Bestellung %(order_number)s: Dein Angebot ist fertig"
+
+#: apps/orders/templates/email/orders/quote_ready/subject.txt
+msgid "Order %(order_number)s: your updated quote"
+msgstr "Bestellung %(order_number)s: Dein aktualisiertes Angebot"
 
 #: apps/orders/templates/orders/customer_order.html
 msgid "Order again"
@@ -10991,11 +11030,21 @@ msgstr "Versand, ohne MwSt."
 msgid "Shipping, VAT included"
 msgstr "Versand, inkl. MwSt."
 
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Shipping: %(amount)s EUR (excluding VAT)"
+msgstr "Versand: %(amount)s EUR (ohne MwSt.)"
+
 #: apps/orders/templates/documents/orders/vendor_confirmation.html
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
 msgid "Shipping: %(shipping)s EUR"
 msgstr "Versand: %(shipping)s EUR"
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Shipping: %(shipping_net)s EUR"
+msgstr "Versand: %(shipping_net)s EUR"
 
 #: apps/manager/product_views.py apps/manager/templates/manager/amendment.html
 #: apps/manager/templates/manager/layout.html apps/manager/templates/manager/platform/orders.html
@@ -11330,6 +11379,8 @@ msgid "Sold by %(name)s"
 msgstr "Verkauft von %(name)s"
 
 #: apps/catalog/templates/catalog/includes/other_sellers.html
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
 #: themes/ride/templates/catalog/includes/other_sellers.html
 #: themes/ride/templates/catalog/includes/product_card.html
 msgid "Sold by %(seller)s"
@@ -12038,6 +12089,10 @@ msgstr ""
 #: apps/manager/stray_views.py
 msgid "The alert is closed. Support gets no more reminders."
 msgstr "Die Warnung ist geschlossen. Der Support erhält keine Erinnerungen mehr."
+
+#: apps/orders/quotes.py
+msgid "The amounts of this quote cannot be calculated. Contact Support."
+msgstr "Die Beträge dieses Angebots können nicht berechnet werden. Wenden Sie sich an den Support."
 
 #: apps/ingest/models.py
 msgid "The answer of the provider, as it came."
@@ -13459,9 +13514,14 @@ msgstr ""
 "kommerzielle Nutzung erlauben. Erforderlich bei einer neuen Datei. Beispiel: 'Eigenes Werk' für "
 "ein Logo, das uns die Marke gegeben hat."
 
-#: apps/orders/staff_drafts.py
+#: apps/orders/quotes.py apps/orders/staff_drafts.py
 msgid "The link could not be emailed to the customer."
 msgstr "Der Link konnte dem Kunden nicht gemailt werden."
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "The link expires on %(expires)s."
+msgstr "Der Link läuft am %(expires)s ab."
 
 #: apps/manager/templates/manager/platform/order_draft.html
 msgid ""
@@ -14568,6 +14628,16 @@ msgid ""
 msgstr ""
 "Die Fragen, die neue Verkäufer am häufigsten stellen, mit Ihren Antworten. Wenn Sie keine "
 "hinzufügen, zeigt die Seite keine Fragen."
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "The quote for your order %(order_number)s has changed. This one replaces the earlier one."
+msgstr "Das Angebot für deine Bestellung %(order_number)s hat sich geändert. Dieses ersetzt das frühere."
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "The quote for your order %(order_number)s is ready."
+msgstr "Das Angebot für deine Bestellung %(order_number)s ist fertig."
 
 #: apps/orders/amendment_engine.py
 msgid "the recompute raises what the customer pays by %(amount)s EUR, and a minor change never does"
@@ -16271,7 +16341,7 @@ msgstr ""
 msgid "This order is not waiting for a quote."
 msgstr "Diese Bestellung wartet nicht auf ein Angebot."
 
-#: apps/orders/staff_drafts.py
+#: apps/orders/quotes.py apps/orders/staff_drafts.py
 msgid "This order's customer data is no longer kept."
 msgstr "Die Kundendaten dieser Bestellung werden nicht mehr aufbewahrt."
 
@@ -17025,6 +17095,11 @@ msgstr "Summe der fertigen Pakete"
 msgid "Total with VAT"
 msgstr "Gesamtsumme inkl. MwSt."
 
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "Total: %(grand_total)s EUR"
+msgstr "Gesamt: %(grand_total)s EUR"
+
 #: apps/orders/templates/documents/orders/vendor_confirmation.html
 #: apps/orders/templates/email/orders/order_confirmation/body.html
 #: apps/orders/templates/email/orders/order_confirmation/body.txt
@@ -17501,6 +17576,11 @@ msgstr "Umsatzsteuer-Aufzeichnungen vermittelter Lieferungen"
 #: apps/manager/templates/manager/shop/tax_regime.html
 msgid "VAT regime"
 msgstr "USt.-Regelung"
+
+#: apps/orders/templates/email/orders/quote_ready/body.html
+#: apps/orders/templates/email/orders/quote_ready/body.txt
+msgid "VAT: %(tax_total)s EUR"
+msgstr "MwSt.: %(tax_total)s EUR"
 
 #: apps/catalog/templates/catalog/includes/listing_filters.html
 #: apps/compliance/templates/email/compliance/safety_case_overdue/body.html
