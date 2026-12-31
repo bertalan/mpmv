@@ -3,15 +3,17 @@
 `submit_vendor_quote` records what one vendor quotes for its own package (shipping and an
 optional discount, both net) and moves the request along the diagram of
 `apps.shipping.engine`; `send_quote` issues the single-use link that lets the customer pay a
-quoted order. The rules are pure functions in `apps.shipping.engine`; the models live here
+quoted order. `open_quote_link` checks such a link and `expire_quotes` closes the requests
+that ran out. The rules are pure functions in `apps.shipping.engine`; the models live here
 because a quote hangs on an order (shipping never imports orders).
 
 Only platform staff (the owner or Support) send a quote: a vendor never gets the raw token
 (owner decision pending). A link stays valid for one revision: the first edit after sending
 revokes it at once, and a request in `quote_revision` stays there until `send_quote`.
 
-Not in this slice (3/4): the VAT and commission recompute, the customer email, the payout-account
-check (D-19), `open_quote_link` and `expire_quotes`.
+Opening a link changes nothing (a reload or a mail scanner must not use it up): the payment step
+marks it used. Not here: the VAT and commission recompute and the email (slice 3a), the page
+behind the link and its rate limit (SHP.10).
 
 - The state of the request is locked (`select_for_update`) before it is read, so two vendors
   submitting together count each other's quote and the last one makes the request `ready`.
@@ -38,11 +40,13 @@ from apps.core.changeset import ChangeSet
 from apps.core.services import audit_changes
 from apps.shipping import engine as quote_engine
 from apps.vendors.models import Vendor
-from apps.vendors.services import has_vendor_permission
+from apps.vendors.services import has_vendor_permission, payout_ready
 
 from .models import (
     Order,
+    OrderLine,
     OrderState,
+    PrivacyStatus,
     QuoteLink,
     QuoteRequest,
     QuoteSource,
@@ -53,6 +57,9 @@ from .staff_drafts import staff_role  # the platform roles of spec 07 (ORD.22)
 
 ACTION_QUOTED = "orders.quote.vendor_quoted"
 ACTION_SENT = "orders.quote.sent"
+ACTION_EXPIRED = "orders.quote.expired"
+#: Requests closed per run of the hourly job; the next run takes the rest.
+EXPIRY_BATCH = 500
 REQUEST_MODEL = "orders.quoterequest"
 QUOTE_MODEL = "orders.shippingquote"
 LINK_MODEL = "orders.quotelink"
@@ -302,3 +309,90 @@ def send_quote(
         link.save()
         audit_changes(result.changeset, ctx=ctx, action=ACTION_SENT)
     return result
+
+
+def order_fingerprint(order: Order) -> str:
+    """The fingerprint of the order's delivery address and lines, kept on the quote request when
+    it is made (SHP.16) and compared when a link is opened."""
+    lines = OrderLine.objects.filter(vendor_order__order=order).values_list(
+        "sku", "quantity", "unit_price_net"
+    )
+    return quote_engine.quote_fingerprint(order.shipping_address, lines)
+
+
+def open_quote_link(token: str, *, now: dt.datetime | None = None) -> Order:
+    """The order a quote link opens, for the customer to pay. Refused, always with the same
+    message, unless the link is known, neither used nor revoked, at the request's revision, not
+    expired, the order is still waiting with the same address and lines, and every vendor can
+    still be paid (D-19). Reads only."""
+    now = now or timezone.now()
+    refused = QuoteRefused(gettext("This quote link is not valid."))
+    link = (
+        QuoteLink.objects.select_related("order__quote_request")
+        .filter(token_hash=token_digest(token), revoked_at__isnull=True)
+        .first()
+    )
+    if link is None:
+        raise refused
+    order = link.order
+    quote_request = getattr(order, "quote_request", None)
+    if (
+        quote_request is None
+        or order.state != OrderState.QUOTE_FLOW
+        or order.privacy_status != PrivacyStatus.ACTIVE
+        or not quote_engine.link_is_valid(
+            quote_engine.QuoteState(quote_request.state),
+            link_revision=link.revision,
+            current_revision=quote_request.revision,
+            expires_at=min(link.expires_at, quote_request.expires_at),
+            used=link.used_at is not None,
+            now=now,
+        )
+        or quote_request.fingerprint != order_fingerprint(order)
+        or not all(
+            payout_ready(package.vendor)
+            for package in VendorOrder.objects.filter(order=order).select_related(
+                "vendor__connected_account"
+            )
+        )
+    ):
+        raise refused
+    return order
+
+
+def expire_quotes(now: dt.datetime, *, ctx: AuditContext, dry_run: bool = False) -> ChangeSet:
+    """Close the open quote requests whose time is over and revoke their links. Each request is
+    locked and checked again in its own transaction, so a quote sent meanwhile is left alone.
+    The order stays in `quote_flow`. Idempotent."""
+    changeset = ChangeSet()
+    open_states = [state.value for state in quote_engine.QUOTE_OPEN_STATES]
+    due = QuoteRequest.objects.filter(
+        state__in=open_states, expires_at__lte=now, order__state=OrderState.QUOTE_FLOW
+    )
+    for pk in list(due.order_by("expires_at", "pk").values_list("pk", flat=True)[:EXPIRY_BATCH]):
+        with transaction.atomic():
+            quote_request = (
+                due.select_for_update(of=("self",), skip_locked=True)
+                .select_related("order")
+                .filter(pk=pk)
+                .first()
+            )
+            if quote_request is None:
+                continue
+            one = ChangeSet()
+            before = _request_snapshot(quote_request)
+            quote_request.set_state(quote_engine.QuoteState.EXPIRED.value)
+            one.update(
+                REQUEST_MODEL,
+                str(quote_request.public_id),
+                before,
+                _request_snapshot(quote_request),
+            )
+            revoked = _revoke_links(quote_request.order, now, one)
+            changeset.changes.extend(one.changes)
+            if dry_run:
+                continue
+            quote_request.save(update_fields=["state", "updated_at"])
+            QuoteLink.objects.filter(pk__in=[link.pk for link in revoked]).update(revoked_at=now)
+            audit_changes(one, ctx=ctx, action=ACTION_EXPIRED)
+    return changeset

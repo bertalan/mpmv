@@ -16230,6 +16230,10 @@ msgid "This quote is not ready to send."
 msgstr "Questo preventivo non è pronto per l'invio."
 
 #: apps/orders/quotes.py
+msgid "This quote link is not valid."
+msgstr "Questo link al preventivo non è valido."
+
+#: apps/orders/quotes.py
 msgid "This quote request has expired."
 msgstr "Questa richiesta di preventivo è scaduta."
 

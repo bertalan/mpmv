@@ -16403,6 +16403,10 @@ msgid "This quote is not ready to send."
 msgstr "Dieses Angebot ist nicht versandbereit."
 
 #: apps/orders/quotes.py
+msgid "This quote link is not valid."
+msgstr "Dieser Angebotslink ist ungültig."
+
+#: apps/orders/quotes.py
 msgid "This quote request has expired."
 msgstr "Diese Angebotsanfrage ist abgelaufen."
 

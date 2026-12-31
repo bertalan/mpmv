@@ -2,9 +2,13 @@
 
 import logging
 
+from django.utils import timezone
+
+from apps.core.audit import AuditContext
+from apps.core.models import AuditLog
 from apps.core.tasks import NO_RETRY, locked, periodic, task
 
-from . import amendments, payment_reminder
+from . import amendments, payment_reminder, quotes
 
 logger = logging.getLogger(__name__)
 
@@ -30,3 +34,14 @@ def send_payment_incomplete_notices(timestamp: int) -> None:
     logger.info(
         "orders.send_payment_incomplete_notices: %d queued, skipped %s", run.sent, run.skipped
     )
+
+
+@periodic("7 * * * *")
+@locked()
+@task("orders.expire_quotes", retry=NO_RETRY)
+def expire_quotes(timestamp: int) -> None:
+    """Hourly: close the quote requests whose time is over and revoke their links (SHP.9, spec 06
+    §Quotes). Idempotent."""
+    ctx = AuditContext(actor_label="system:orders.expire_quotes", source=AuditLog.Source.SYSTEM)
+    done = quotes.expire_quotes(timezone.now(), ctx=ctx)
+    logger.info("orders.expire_quotes: %d changes", len(done.changes))
