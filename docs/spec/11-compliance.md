@@ -23,9 +23,10 @@
 Owner decision of 2026-11-07 (see [00](00-vision-and-review.md)). The marketplace issues no
 invoices and keeps no bookkeeping, neither for the operator nor for vendors. It issues only
 non-fiscal documents: per-vendor order confirmations for customers (ORD.9), commission statements
-(CMP.2), payout statements and ledger extracts (VEN.9). Each one, as PDF and as data export, is
-labelled "Documento non fiscale / Non-fiscal document" in all five interface languages, never uses
-an invoice numbering sequence, and has a stable reference ID that the external invoice can cite.
+(CMP.2), payout statements and ledger extracts (VEN.9 dashboard, documents built by VEN.46). Each
+one, as PDF and as data export, is labelled "Documento non fiscale / Non-fiscal document" in all
+five interface languages, never uses an invoice numbering sequence, and has a stable reference ID
+that the external invoice can cite.
 Since D-48 (owner, 2026-11-16) the same data also flows automatically to the vendors' and the
 operator's invoicing software (§Accounting connector below); the platform still issues no invoice.
 
