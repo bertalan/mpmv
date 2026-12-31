@@ -8,6 +8,7 @@ import factory
 from django.utils import timezone
 from factory.django import DjangoModelFactory
 
+from apps.accounts.tests.factories import UserFactory
 from apps.catalog import engine as catalog_engine
 from apps.ingest import engine
 from apps.ingest.models import (
@@ -25,6 +26,7 @@ from apps.ingest.models import (
     SourceVariation,
     SupplierSource,
     VendorAIProvider,
+    VendorAIProviderAct,
 )
 from apps.vendors.tests.factories import VendorFactory
 
@@ -188,3 +190,17 @@ class VendorAIProviderFactory(DjangoModelFactory[VendorAIProvider]):
     model = "model-1"
     api_key = factory.LazyFunction(lambda: secrets.token_urlsafe(24))
     key_version = 1
+
+
+class VendorAIProviderActFactory(DjangoModelFactory[VendorAIProviderAct]):
+    class Meta:
+        model = VendorAIProviderAct
+
+    vendor = factory.SubFactory(VendorFactory)
+    act = "article"
+    text_key = "article-key"
+    text_version = "2026-11-30"
+    language = "it"
+    text_digest = "sha256:" + "0" * 64
+    accepted_at = factory.LazyFunction(timezone.now)
+    accepted_by = factory.SubFactory(UserFactory)
