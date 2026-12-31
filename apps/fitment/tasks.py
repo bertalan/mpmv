@@ -32,23 +32,32 @@ def _vendor_context(
     return vendor, ctx
 
 
-@locked()
+@periodic("*/10 * * * *")
+@task("fitment.fail_stalled_csv_imports", retry=NO_RETRY)
+def fail_stalled_csv_imports(timestamp: int) -> None:
+    """Mark failed the CSV checks a killed worker left unfinished (FIT.4), so shops can retry.
+
+    No run lock either, for the same reason: the next tick must run."""
+    ctx = AuditContext(actor_label="system:csv-import-sweep", source=AuditLog.Source.TASK)
+    changes = csv_import.fail_stalled_imports(ctx=ctx, dry_run=False)
+    logger.info("fitment.fail_stalled_csv_imports closed %d check(s)", len(changes.changes))
+
+
 @task("fitment.check_csv_import", retry=NO_RETRY)
 def check_csv_import(vendor_public_id: str, batch: str, actor_id: int, actor_label: str) -> None:
     """Stage an uploaded fitment CSV and write its dry-run report (FIT.4).
 
-    One check at a time (the lock bounds memory); the queueing lock is per batch, given by the
-    caller, so one shop's waiting job never drops another's.
+    No run lock: a killed worker leaves its job `doing`, and a lock would then hold back every
+    shop's check for good. The queueing lock is per batch, given by the caller.
     """
     vendor, ctx = _vendor_context(vendor_public_id, actor_id, actor_label)
     try:
         csv_import.check_import(vendor, uuid.UUID(batch), ctx=ctx, dry_run=False)
     except Exception:
-        csv_import.fail_import(vendor, uuid.UUID(batch), dry_run=False)
+        csv_import.fail_import(vendor, uuid.UUID(batch), ctx=ctx, dry_run=False)
         raise
 
 
-@locked()
 @task("fitment.apply_csv_batch", retry=NO_RETRY)
 def apply_csv_batch(vendor_public_id: str, batch: str, actor_id: int, actor_label: str) -> None:
     """Apply a staged fitment CSV in the background (FIT.4): a large file does not hold a request.

@@ -11,12 +11,14 @@ replaced only by a `replace` load and a feed refresh never touches a `csv` row. 
 unmatched row is skipped as a whole: a `replace` of a partial list would drop what the file meant.
 """
 
+import datetime as dt
+import re
 import uuid
 from dataclasses import dataclass, field
 
 from django.db import transaction
 from django.db.models import Q
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
 from apps.catalog.engine import sku_match_key
@@ -41,6 +43,12 @@ CSV_APPLIED = "fitment.csv.applied"
 _MODEL = "fitment.stagedfitment"
 _IMPORT_MODEL = "fitment.fitmentimport"
 STORED_LINES = 200  # a stored report keeps this many lines of each list, and counts the rest
+CSV_CHECK_FAILED = "fitment.csv.check_failed"
+HEADER_BYTES = 8192  # the upload request reads no further to check the header
+# A check that has not finished this long after its last step is taken for dead (the worker was
+# killed): the import is marked failed, so the shop uploads again. Never re-run by itself: a file
+# that kills the worker would kill it again.
+STALLED_AFTER = dt.timedelta(minutes=30)
 
 
 @dataclass
@@ -191,7 +199,8 @@ def receive_csv(
     if error := csv_engine.file_size_error(len(content)):
         report.errors.append(error)
         return report
-    header = content.split(b"\n", 1)[0].decode("utf-8-sig", errors="replace")
+    head = content[:HEADER_BYTES].decode("utf-8-sig", errors="replace")
+    header = re.split(r"\r\n|\r|\n", head, maxsplit=1)[0]
     report.errors = csv_engine.parse_csv(header, level_codes()).errors
     if report.errors:
         return report
@@ -224,14 +233,15 @@ def check_import(
     """
     services.check_vendor_actor(vendor, ctx)
     imports = FitmentImport.objects.filter(vendor=vendor, batch=batch)
+    stored = imports.defer("content")  # every read that does not need the file
     changes = ChangeSet()
-    with translation.override(imports.get().language or None):
+    with translation.override(stored.get().language or None):
         with transaction.atomic():
-            record_ = imports.select_for_update().get()
+            record_ = stored.select_for_update().get()
             if record_.status == FitmentImport.Status.QUEUED:
                 staged = stage_csv(
                     vendor,
-                    bytes(record_.content),
+                    bytes(record_.content),  # deferred: loaded only for a queued import
                     record_.load_mode,
                     ctx=ctx,
                     dry_run=dry_run,
@@ -247,7 +257,7 @@ def check_import(
                     record_.content = b""
                     record_.status = FitmentImport.Status.STAGED
                     record_.save(update_fields=["report", "content", "status", "updated_at"])
-        record_ = imports.get()
+        record_ = stored.get()
         if dry_run or record_.status != FitmentImport.Status.STAGED:
             return changes
         preview = apply_staged(vendor, batch, ctx=ctx, dry_run=True)
@@ -264,13 +274,40 @@ def check_import(
     return changes
 
 
-def fail_import(vendor: Vendor, batch: uuid.UUID, *, dry_run: bool = True) -> ChangeSet:
-    """Mark a check that raised as failed and drop the file: the user uploads it again.
+def fail_import(
+    vendor: Vendor, batch: uuid.UUID, *, ctx: AuditContext, dry_run: bool = True
+) -> ChangeSet:
+    """Close an unfinished check as failed: drop the file and the staged rows, and audit it.
 
-    No actor check: the check may have failed because the uploader lost their rights.
+    No actor check: the check may have failed because the uploader lost their rights, and the
+    stalled-check sweep has no user.
     """
     open_states = [FitmentImport.Status.QUEUED, FitmentImport.Status.STAGED]
-    return _move(vendor, batch, open_states, FitmentImport.Status.FAILED, dry_run, content=b"")
+    target = FitmentImport.Status.FAILED
+    with transaction.atomic():
+        # Wait for a staging run that holds the record, so its rows are seen and removed.
+        FitmentImport.objects.filter(vendor=vendor, batch=batch).select_for_update().only(
+            "pk"
+        ).first()
+        changes = _move(vendor, batch, open_states, target, dry_run, content=b"")
+        if dry_run or changes.is_empty:
+            return changes
+        StagedFitment.objects.filter(vendor=vendor, batch=batch).delete()
+        change = changes.changes[0]
+        record(ctx, CSV_CHECK_FAILED, _IMPORT_MODEL, str(batch), change.before, change.after)
+    return changes
+
+
+def fail_stalled_imports(*, ctx: AuditContext, dry_run: bool = True) -> ChangeSet:
+    """Fail every check, of any shop, with no progress for `STALLED_AFTER`."""
+    stalled = FitmentImport.objects.filter(
+        status__in=[FitmentImport.Status.QUEUED, FitmentImport.Status.STAGED],
+        updated_at__lt=timezone.now() - STALLED_AFTER,
+    ).select_related("vendor")
+    changes = ChangeSet()
+    for row in stalled.defer("content"):
+        changes.changes.extend(fail_import(row.vendor, row.batch, ctx=ctx, dry_run=dry_run).changes)
+    return changes
 
 
 def confirm_import(

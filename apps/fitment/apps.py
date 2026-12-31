@@ -75,7 +75,7 @@ class FitmentConfig(AppConfig):
         "fitmentnote": "short operator-defined reasons, no sensitive data; part 2 adds its pages",
         "fitmentnotetranslation": "the text of a note under the translation workflow",
         "fitmentimport": "an uploaded file and its dry-run report: nothing changes in the "
-        "shop until the apply, which is audited",
+        "shop until the apply, which is audited (a failed check is `fitment.csv.check_failed`)",
         "stagedfitment": "a parsed upload waiting to be applied: the apply is audited "
         "(`fitment.csv.applied` and each product's `fitment.product.fitment_set`)",
     }

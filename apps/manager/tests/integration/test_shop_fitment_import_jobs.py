@@ -16,19 +16,19 @@ from apps.core.models import AuditLog
 from apps.core.tasks import enqueue, get_job, run_worker
 from apps.fitment import csv_engine, csv_import, tasks
 from apps.fitment.csv_export import level_codes
-from apps.fitment.models import FitmentImport, StagedFitment
+from apps.fitment.models import FitmentImport, FitmentScheme, StagedFitment
 from apps.manager.fitment_shop_views import FitmentImportView
 from apps.vendors.models import Vendor
 from apps.vendors.tests.factories import VendorFactory, VendorMemberFactory
 
-pytestmark = pytest.mark.django_db(transaction=True, serialized_rollback=True)
+pytestmark = pytest.mark.django_db(transaction=True)
 
 QUEUE_TABLES = (
     "procrastinate_jobs, procrastinate_periodic_defers, procrastinate_events, procrastinate_workers"
 )
 
 
-def _sql(query: str, *params: object) -> None:
+def _sql(query: str, *params: int) -> None:
     with connection.cursor() as cursor:
         cursor.execute(query, params or None)
 
@@ -36,6 +36,8 @@ def _sql(query: str, *params: object) -> None:
 @pytest.fixture(autouse=True)
 def empty_queue() -> Any:
     _sql(f"TRUNCATE {QUEUE_TABLES} RESTART IDENTITY CASCADE")
+    if not FitmentScheme.objects.exists():  # a transactional test starts from flushed tables
+        FitmentScheme.objects.create()
     yield
     _sql(f"TRUNCATE {QUEUE_TABLES} RESTART IDENTITY CASCADE")
 
