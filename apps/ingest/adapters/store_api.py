@@ -2,8 +2,9 @@
 (`GET <base>/products?page=N&per_page=M`, prices as integer strings in minor units).
 
 The adapter never opens a connection. It talks to a `StoreApiTransport` that the caller
-supplies; the production transport must be the SSRF-guarded client (MIG.12) and is wired in a
-later slice, so this module is not an outbound call site. Tests use an in-memory transport.
+supplies; the production transport is `store_api_transport.SafeStoreApiTransport` on the
+SSRF-guarded client (MIG.12), wired into import runs by `apps.ingest.fetch`, so this module is not
+an outbound call site. Tests use an in-memory transport.
 
 The response is untrusted JSON: every shape problem is a `StoreApiResponseError`, never an
 `AttributeError`/`KeyError`. Pagination, variants and total requests are capped; responses
@@ -17,7 +18,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final, Protocol
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 from apps.ingest.adapters import base
 
@@ -58,9 +59,25 @@ MAX_IMAGES: Final = 50
 _MINOR_DIGITS: Final = re.compile(r"[0-9]{1,20}")
 
 
+def split_url(value: object) -> SplitResult:
+    """`urlsplit` that fails with a fixed-text `StoreApiSourceError`: the parser's own message
+    can quote the URL (a bad IPv6 host does), so it and its cause are dropped."""
+    if not isinstance(value, str):
+        raise StoreApiSourceError("The URL is not text.")
+    try:
+        parts = urlsplit(value)
+        parts.hostname  # noqa: B018 - parsing the host is lazy and may raise ValueError
+    except ValueError:
+        raise StoreApiSourceError("The URL cannot be parsed.") from None
+    return parts
+
+
 def _check_url(value: str, what: str) -> str:
     """https only, bounded length, no userinfo. Host and SSRF checks stay in the transport."""
-    parts = urlsplit(value)
+    try:
+        parts = split_url(value)
+    except StoreApiSourceError:
+        raise StoreApiResponseError(f"The {what} is not a usable https URL.") from None
     if (
         len(value) > MAX_URL
         or parts.scheme != "https"
@@ -88,6 +105,10 @@ class StoreApiSource:
             _check_url(self.base_url, "base URL")
         except StoreApiResponseError as exc:
             raise StoreApiSourceError(str(exc)) from None
+        if "?" in self.base_url or "#" in self.base_url:
+            # The adapter appends its own path and query: a query or fragment here would end up
+            # in every request (and in what might be logged), so it is refused, not merged.
+            raise StoreApiSourceError("The base URL must not carry a query or a fragment.")
         if not 1 <= self.page_size <= 100:
             raise StoreApiSourceError("page_size must be between 1 and 100.")
         for name in (
@@ -104,7 +125,7 @@ class StoreApiSource:
 
     @property
     def origin(self) -> str:
-        parts = urlsplit(self.base_url)
+        parts = split_url(self.base_url)
         return f"{parts.scheme}://{parts.netloc}"
 
 
@@ -134,7 +155,7 @@ class TransportLimits:
 
 
 class StoreApiTransport(Protocol):
-    """Production transport = the SSRF-guarded client (MIG.12), wired in a later slice.
+    """Production transport = `SafeStoreApiTransport` on the SSRF-guarded client (MIG.12).
 
     Failure contract: a non-2xx status or a connect/timeout failure raises `StoreApiHttpError`
     (status 0 for no answer); an oversize or non-JSON body raises `StoreApiResponseError`.

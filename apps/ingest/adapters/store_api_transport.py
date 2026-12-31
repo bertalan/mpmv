@@ -13,7 +13,7 @@ dropped with `from None`.
 import json
 from collections.abc import Callable, Mapping
 from typing import Any, Final
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 from apps.core import safe_http
 from apps.ingest.adapters.store_api import (
@@ -21,6 +21,7 @@ from apps.ingest.adapters.store_api import (
     StoreApiResponseError,
     StorePage,
     TransportLimits,
+    split_url,
 )
 
 TOTAL_PAGES_HEADER: Final = "X-WP-TotalPages"
@@ -48,7 +49,7 @@ class SafeStoreApiTransport:
         return "SafeStoreApiTransport()"
 
     def get_page(self, url: str, params: Mapping[str, Any], limits: TransportLimits) -> StorePage:
-        parts = urlsplit(url)
+        parts = split_url(url)  # a fixed-text StoreApiSourceError, never the parser's message
         if f"{parts.scheme}://{parts.netloc}".lower() not in {
             o.lower() for o in limits.allowed_origins
         }:
