@@ -9,8 +9,10 @@ revokes the older link. Needs human review: orders, shipping prices.
 
 import datetime as dt
 from decimal import Decimal
+from typing import Any
 
 import pytest
+from django.apps import apps
 from django.core.exceptions import PermissionDenied
 
 from apps.accounts.models import User
@@ -19,9 +21,17 @@ from apps.core.audit import AuditContext
 from apps.core.models import AuditLog
 from apps.core.tests.factories import utc
 from apps.orders import quotes
-from apps.orders.models import Order, OrderState, QuoteLink, QuoteRequest, ShippingQuote
+from apps.orders.models import (
+    Order,
+    OrderState,
+    QuoteLink,
+    QuoteRequest,
+    ShippingQuote,
+    VendorOrder,
+)
 from apps.orders.tests.factories import (
     OrderFactory,
+    OrderLineFactory,
     QuoteRequestFactory,
     VendorOrderFactory,
     unchecked,
@@ -34,6 +44,20 @@ pytestmark = pytest.mark.django_db
 
 CTX = AuditContext(actor_label="user:test", source=AuditLog.Source.SYSTEM)
 NOW = utc(2027, 3, 1, 10)
+COMMISSION = {
+    "rule_id": "default",
+    "version": 1,
+    "percent": "10.00",
+    "base": "net_goods",
+    "fee_percent": "1.40",
+    "fee_fixed": "0.25",
+    "fee_base": "gross_paid",
+}
+
+
+def account_model() -> type[Any]:
+    """Looked up by name: orders never imports payments, tests included."""
+    return apps.get_model("payments", "ConnectedAccount")
 
 
 class Case:
@@ -43,17 +67,38 @@ class Case:
 
     def _build(self) -> None:
         self.order: Order = OrderFactory.create(
-            state=OrderState.QUOTE_FLOW, goods_net=Decimal("200.00"), grand_total=Decimal("200.00")
+            state=OrderState.QUOTE_FLOW,
+            goods_net=Decimal("200.00"),
+            tax_total=Decimal("44.00"),
+            grand_total=Decimal("244.00"),
         )
         self.request: QuoteRequest = QuoteRequestFactory.create(
             order=self.order, expires_at=NOW + dt.timedelta(hours=168)
         )
         self.vendors: list[Vendor] = []
         self.users: list[User] = []
+        self.packages: list[VendorOrder] = []
         for _ in range(2):
             package = VendorOrderFactory.create(
-                order=self.order, goods_net=Decimal("100.00"), gross_total=Decimal("100.00")
+                order=self.order,
+                goods_net=Decimal("100.00"),
+                tax_total=Decimal("22.00"),
+                gross_total=Decimal("122.00"),
+                commission_snapshot=dict(COMMISSION),
             )
+            OrderLineFactory.create(
+                vendor_order=package,
+                unit_price_net=Decimal("100.00"),
+                net_total=Decimal("100.00"),
+                tax_amount=Decimal("22.00"),
+            )
+            account_model().objects.create(
+                vendor=package.vendor,
+                provider="stripe",
+                account_ref=f"acct_test_{package.pk}",
+                status="active",
+            )
+            self.packages.append(package)
             self.vendors.append(package.vendor)
             member = VendorMemberFactory.create(vendor=package.vendor)
             self.users.append(member.user)
