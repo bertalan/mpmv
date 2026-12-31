@@ -118,6 +118,30 @@ def test_uv_image_gets_its_own_pr(updates: dict[str, dict[str, Any]]) -> None:
         assert UV_IMAGE in group.get("exclude-patterns", []), group_name
 
 
+def test_every_setup_uv_step_runs_the_containerfile_uv() -> None:
+    # Dependabot bumps only the Containerfile; its uv PR fails here until CI moves with it.
+    match = re.search(rf"/{UV_IMAGE}:(\d+\.\d+\.\d+)@sha256:", (ROOT / "Containerfile").read_text())
+    assert match, "the Containerfile pins uv by version and digest"
+    steps_seen = 0
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        for name, job in load(path)["jobs"].items():
+            for step in job.get("steps", []):
+                if str(step.get("uses", "")).startswith("astral-sh/setup-uv@"):
+                    steps_seen += 1
+                    version = str(step.get("with", {}).get("version", ""))
+                    assert version == match[1], f"{path.name} {name}: uv {version or 'unpinned'}"
+    assert steps_seen
+
+
+def test_no_script_needs_a_lockfile_ci_does_not_have() -> None:
+    # Under UV_FROZEN=1 (set in CI), uv 0.14 refuses to run a script with inline metadata and no
+    # script lockfile. Tools run in the project environment instead.
+    for path in sorted(ROOT.glob("tools/**/*.py")):
+        if re.search(r"^# /// script$", path.read_text(), re.MULTILINE):
+            lock = path.with_name(f"{path.name}.lock")
+            assert lock.exists(), f"{path.relative_to(ROOT)} has script metadata and no {lock.name}"
+
+
 def test_framework_upgrades_get_their_own_pr(updates: dict[str, dict[str, Any]]) -> None:
     excluded = {
         pattern
