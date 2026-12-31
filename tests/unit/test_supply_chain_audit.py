@@ -152,38 +152,40 @@ def test_the_script_fails_on_an_expired_entry(tmp_path: Path) -> None:
 # --- osv-scanner in the security nightly ----------------------------------------------------
 
 
-@pytest.mark.parametrize("aliases", [["--strict"], "GHSA-aaaa-bbbb-cccc", [""], [7]])
-def test_aliases_must_be_a_list_of_advisory_ids(aliases: Any) -> None:
-    with pytest.raises(audit_ignores.IgnoreListError, match="aliases"):
-        audit_ignores.validate([valid_entry(aliases=aliases)], today=TODAY)
+@pytest.mark.parametrize("field", ["aliases", "severity", "ignoreUntil"])
+def test_an_entry_with_an_unknown_field_is_refused(field: str) -> None:
+    # osv-scanner matches an ignore against every alias of the advisory, so `id` is enough; an
+    # extra field such as `aliases` would read as an exception that nothing applies.
+    with pytest.raises(audit_ignores.IgnoreListError, match=f"unknown field {field}"):
+        audit_ignores.validate([valid_entry(**{field: ["GHSA-aaaa-bbbb-cccc"]})], today=TODAY)
 
 
-def test_aliases_are_optional_and_do_not_change_the_pip_audit_flags() -> None:
-    entries = [valid_entry(id="CVE-2026-1", aliases=["GHSA-aaaa-bbbb-cccc"])]
-    audit_ignores.validate(entries, today=TODAY)
-    assert audit_ignores.arguments(entries) == ["--ignore-vuln", "CVE-2026-1"]
-
-
-def test_the_osv_config_ignores_each_id_and_alias_until_the_entry_expires() -> None:
+def test_the_osv_config_ignores_each_entry_until_it_expires() -> None:
     entries = [
-        valid_entry(id="CVE-2026-1", aliases=["GHSA-aaaa-bbbb-cccc"], reason='Says "no" \\ ok.'),
+        valid_entry(id="CVE-2026-1", reason='Says "no" \\ ok.'),
         valid_entry(id="PYSEC-2026-2", expires=dt.date(2026, 12, 15)),
     ]
     audit_ignores.validate(entries, today=TODAY)
     config = tomllib.loads(audit_ignores.osv_config(entries))
     ignored = config["IgnoredVulns"]
-    assert [item["id"] for item in ignored] == [
-        "CVE-2026-1",
-        "GHSA-aaaa-bbbb-cccc",
-        "PYSEC-2026-2",
-    ]
-    assert [item["ignoreUntil"] for item in ignored] == [
-        dt.date(2026, 12, 1),
-        dt.date(2026, 12, 1),
-        dt.date(2026, 12, 15),
-    ]
+    assert [item["id"] for item in ignored] == ["CVE-2026-1", "PYSEC-2026-2"]
+    expiries = [item["ignoreUntil"] for item in ignored]
+    assert expiries == [dt.date(2026, 12, 1), dt.date(2026, 12, 15)]
     assert ignored[0]["reason"] == 'SEC.5: Says "no" \\ ok.'
     assert set(config) == {"IgnoredVulns"}  # nothing else is switched off
+
+
+@pytest.mark.parametrize(
+    "reason",
+    ["Crash fixed upstream \U0001f600 soon.", "Tab\tand\nnewline.", "Bell \x07 and DEL \x7f."],
+)
+def test_any_reason_text_gives_a_valid_osv_config(reason: str) -> None:
+    # A character outside the BMP must not become a surrogate pair, and C0 controls and DEL must
+    # be escaped: either would make the config invalid TOML and fail the nightly confusingly.
+    entries = [valid_entry(reason=reason)]
+    audit_ignores.validate(entries, today=TODAY)
+    config = tomllib.loads(audit_ignores.osv_config(entries))
+    assert config["IgnoredVulns"][0]["reason"] == f"SEC.5: {reason}"
 
 
 def test_an_empty_list_gives_an_osv_config_that_ignores_nothing() -> None:
@@ -203,12 +205,12 @@ def run_script(*args: str) -> subprocess.CompletedProcess[str]:
 def test_the_script_writes_the_osv_config_and_refuses_an_expired_entry(tmp_path: Path) -> None:
     path = tmp_path / "ignore.toml"
     entry = '[[ignore]]\nid = "PYSEC-2026-1"\npackage = "example"\ntask = "SEC.5"\n'
-    entry += 'reason = "Pending upstream fix."\naliases = ["GHSA-aaaa-bbbb-cccc"]\n'
+    entry += 'reason = "Pending upstream fix."\n'
     path.write_text(entry + f"expires = {dt.date.today() + dt.timedelta(days=30)}\n")
     result = run_script("--osv-config", str(path))
     assert result.returncode == 0, result.stderr
     ids = [item["id"] for item in tomllib.loads(result.stdout)["IgnoredVulns"]]
-    assert ids == ["PYSEC-2026-1", "GHSA-aaaa-bbbb-cccc"]
+    assert ids == ["PYSEC-2026-1"]
 
     path.write_text(entry + "expires = 2026-01-01\n")
     result = run_script("--osv-config", str(path))
@@ -217,12 +219,11 @@ def test_the_script_writes_the_osv_config_and_refuses_an_expired_entry(tmp_path:
     assert result.stdout == ""
 
 
-def test_the_reviewed_list_names_the_osv_id_of_each_advisory() -> None:
-    # osv-scanner names an advisory by its OSV id (for PyPI, usually the GHSA), and pip-audit
-    # may print the CVE alias: an entry with a CVE or PYSEC id needs its GHSA in `aliases`.
-    for entry in audit_ignores.load(IGNORES):
-        names = [entry["id"], *entry.get("aliases", [])]
-        assert any(name.startswith("GHSA-") for name in names), entry["id"]
+def test_the_osv_config_of_the_reviewed_list_ignores_the_same_ids_as_pip_audit() -> None:
+    entries = audit_ignores.load(IGNORES)
+    config = tomllib.loads(audit_ignores.osv_config(entries))
+    osv_ids = [item["id"] for item in config.get("IgnoredVulns", [])]
+    assert osv_ids == audit_ignores.arguments(entries)[1::2]
 
 
 def osv_step() -> dict[str, Any]:
@@ -246,7 +247,7 @@ def test_the_nightly_osv_scan_reads_the_reviewed_list() -> None:
 
 def test_the_severity_policy_is_documented() -> None:
     text = GUIDE.read_text()
-    for topic in ("pip_audit_ignore.toml", "severity", "expires", "--osv-config", "aliases"):
+    for topic in ("pip_audit_ignore.toml", "severity", "expires", "--osv-config", "every alias"):
         assert topic in text, topic
 
 
