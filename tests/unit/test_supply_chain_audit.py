@@ -3,8 +3,9 @@
 `make audit` runs a pinned pip-audit against the hashed requirements exported from uv.lock and
 fails on any known vulnerability: pip-audit reports no severity, so every advisory counts as
 blocking. The only way past one is a reviewed entry in tools/pip_audit_ignore.toml, with a task,
-a reason and an expiry date. The ruff `S` (flake8-bandit) rules run everywhere, and every
-per-line `# noqa: S...` carries its reason.
+a reason and an expiry date. The security nightly's osv-scanner reads the same list, through a
+config that tools/audit_ignores.py writes. The ruff `S` (flake8-bandit) rules run everywhere,
+and every per-line `# noqa: S...` carries its reason.
 """
 
 import datetime as dt
@@ -21,6 +22,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 CI = ROOT / ".github" / "workflows" / "ci.yml"
+NIGHTLY = ROOT / ".github" / "workflows" / "security-nightly.yml"
 MAKEFILE = ROOT / "Makefile"
 PYPROJECT = ROOT / "pyproject.toml"
 IGNORES = ROOT / "tools" / "pip_audit_ignore.toml"
@@ -147,9 +149,104 @@ def test_the_script_fails_on_an_expired_entry(tmp_path: Path) -> None:
     assert result.stdout == ""
 
 
+# --- osv-scanner in the security nightly ----------------------------------------------------
+
+
+@pytest.mark.parametrize("aliases", [["--strict"], "GHSA-aaaa-bbbb-cccc", [""], [7]])
+def test_aliases_must_be_a_list_of_advisory_ids(aliases: Any) -> None:
+    with pytest.raises(audit_ignores.IgnoreListError, match="aliases"):
+        audit_ignores.validate([valid_entry(aliases=aliases)], today=TODAY)
+
+
+def test_aliases_are_optional_and_do_not_change_the_pip_audit_flags() -> None:
+    entries = [valid_entry(id="CVE-2026-1", aliases=["GHSA-aaaa-bbbb-cccc"])]
+    audit_ignores.validate(entries, today=TODAY)
+    assert audit_ignores.arguments(entries) == ["--ignore-vuln", "CVE-2026-1"]
+
+
+def test_the_osv_config_ignores_each_id_and_alias_until_the_entry_expires() -> None:
+    entries = [
+        valid_entry(id="CVE-2026-1", aliases=["GHSA-aaaa-bbbb-cccc"], reason='Says "no" \\ ok.'),
+        valid_entry(id="PYSEC-2026-2", expires=dt.date(2026, 12, 15)),
+    ]
+    audit_ignores.validate(entries, today=TODAY)
+    config = tomllib.loads(audit_ignores.osv_config(entries))
+    ignored = config["IgnoredVulns"]
+    assert [item["id"] for item in ignored] == [
+        "CVE-2026-1",
+        "GHSA-aaaa-bbbb-cccc",
+        "PYSEC-2026-2",
+    ]
+    assert [item["ignoreUntil"] for item in ignored] == [
+        dt.date(2026, 12, 1),
+        dt.date(2026, 12, 1),
+        dt.date(2026, 12, 15),
+    ]
+    assert ignored[0]["reason"] == 'SEC.5: Says "no" \\ ok.'
+    assert set(config) == {"IgnoredVulns"}  # nothing else is switched off
+
+
+def test_an_empty_list_gives_an_osv_config_that_ignores_nothing() -> None:
+    assert tomllib.loads(audit_ignores.osv_config([])) == {}
+
+
+def run_script(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 (this interpreter, a repository script)
+        [sys.executable, str(ROOT / "tools" / "audit_ignores.py"), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+
+
+def test_the_script_writes_the_osv_config_and_refuses_an_expired_entry(tmp_path: Path) -> None:
+    path = tmp_path / "ignore.toml"
+    entry = '[[ignore]]\nid = "PYSEC-2026-1"\npackage = "example"\ntask = "SEC.5"\n'
+    entry += 'reason = "Pending upstream fix."\naliases = ["GHSA-aaaa-bbbb-cccc"]\n'
+    path.write_text(entry + f"expires = {dt.date.today() + dt.timedelta(days=30)}\n")
+    result = run_script("--osv-config", str(path))
+    assert result.returncode == 0, result.stderr
+    ids = [item["id"] for item in tomllib.loads(result.stdout)["IgnoredVulns"]]
+    assert ids == ["PYSEC-2026-1", "GHSA-aaaa-bbbb-cccc"]
+
+    path.write_text(entry + "expires = 2026-01-01\n")
+    result = run_script("--osv-config", str(path))
+    assert result.returncode != 0
+    assert "PYSEC-2026-1" in result.stderr
+    assert result.stdout == ""
+
+
+def test_the_reviewed_list_names_the_osv_id_of_each_advisory() -> None:
+    # osv-scanner names an advisory by its OSV id (for PyPI, usually the GHSA), and pip-audit
+    # may print the CVE alias: an entry with a CVE or PYSEC id needs its GHSA in `aliases`.
+    for entry in audit_ignores.load(IGNORES):
+        names = [entry["id"], *entry.get("aliases", [])]
+        assert any(name.startswith("GHSA-") for name in names), entry["id"]
+
+
+def osv_step() -> dict[str, Any]:
+    steps = yaml.safe_load(NIGHTLY.read_text())["jobs"]["audit"]["steps"]
+    found = [step for step in steps if step.get("id") == "osv"]
+    assert len(found) == 1
+    step = found[0]
+    assert isinstance(step, dict)
+    return step
+
+
+def test_the_nightly_osv_scan_reads_the_reviewed_list() -> None:
+    run = osv_step()["run"]
+    generate = "uv run python tools/audit_ignores.py --osv-config > build/osv/osv-scanner.toml"
+    assert generate in run
+    assert "--config=/out/osv-scanner.toml" in run
+    # The config is written before `set +e`, so an invalid or expired entry fails the step.
+    assert run.index(generate) < run.index("set +e")
+    assert "IgnoredVulns" not in NIGHTLY.read_text(), "no exception written in the workflow"
+
+
 def test_the_severity_policy_is_documented() -> None:
     text = GUIDE.read_text()
-    for topic in ("pip_audit_ignore.toml", "severity", "expires"):
+    for topic in ("pip_audit_ignore.toml", "severity", "expires", "--osv-config", "aliases"):
         assert topic in text, topic
 
 
