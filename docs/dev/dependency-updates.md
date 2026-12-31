@@ -23,7 +23,16 @@ Rules:
 - **Django and Wagtail always get their own PR**, patches included: their releases carry
   deprecations and migrations.
 - **The `uv` image always gets its own PR**: uv is still at 0.x, where a minor release can
-  break things, so it stays out of `images-minor-patch`.
+  break things, so it stays out of `images-minor-patch`. CI runs the same uv: every
+  `astral-sh/setup-uv` step pins `version:` to the Containerfile's uv, and a unit test checks
+  it. Dependabot moves only the Containerfile, so its uv PR fails that test: replace it with a
+  lane-a PR that moves both, after reading the release's breaking changes. Keep your local uv on
+  the same release too: a newer uv can raise the `uv.lock` revision, and from 0.14 an older uv
+  refuses to lower it again without `uv lock --refresh`.
+- **Scripts carry no inline metadata** (`# /// script`): CI sets `UV_FROZEN=1`, and from 0.14 uv
+  refuses to run such a script without its own lockfile. The tools run in the project
+  environment, so their dependencies live in `uv.lock`, where pip-audit and osv-scanner read
+  them. A test refuses a script with metadata and no lockfile.
 - **The Python base image stays on the runtime minor** (3.13): moving to a new minor also
   changes `requires-python`, `.python-version` and CI, so it is a planned task, not a bot PR.
 - **Cooldown**: a release is proposed only after 5 days (14 for Python majors; Dependabot has no

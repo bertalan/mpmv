@@ -267,6 +267,12 @@ operator setting `require_sales_terms` (ARC.7), so a vendor without terms is on 
 Temporary STAGE tooling: before the first LIVE launch, remove the staff "Site links" page
 (OPS.12, `/_links/`) and its storefront header menu item. It exists for STAGE testing only.
 
+Removed task names: a queued job whose task a release removed or renamed fails when it runs.
+Before deploying such a release, check in the admin under *Procrastinate → Jobs*, on each server
+that ran the old name, that no `todo` job still has it, and let the worker drain the queue first if
+one does. LIVE starts on a tag after #744, which removed the `catalog.render_product_image` alias
+(CAT.24), so LIVE's queue never held that name; the check applies from the first LIVE release on.
+
 ## Security schedule
 
 The security checks run at three cadences (SEC.5, owner request of 2026-11-09).
