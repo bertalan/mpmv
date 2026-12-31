@@ -82,7 +82,7 @@ class OrderSettlement:
 def ready_account_ref(vendor_order: VendorOrder) -> str:
     account = ConnectedAccount.objects.filter(
         vendor_id=vendor_order.vendor_id,
-        provider="stripe",
+        provider=vendor_engine.PAYOUT_PROVIDER,
         status=vendor_engine.PAYOUT_ACCOUNT_READY,
     ).first()
     return account.account_ref if account is not None else ""

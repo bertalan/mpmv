@@ -4100,13 +4100,15 @@ class SoldProduct(Protocol):
     def vendor(self) -> Vendor: ...
 
 
-def payout_ready(vendor: Vendor) -> bool:
+def payout_ready(vendor: Vendor, *, provider: str | None = None) -> bool:
     """Whether the vendor has a payout account ready for payouts (D-19).
 
     One query unless `connected_account` was selected with the vendor; a vendor without an
-    account row is not ready."""
+    account row is not ready. With `provider`, only an account of that provider counts."""
     account = getattr(vendor, "connected_account", None)
-    return account is not None and account.status == engine.PAYOUT_ACCOUNT_READY
+    if account is None or (provider is not None and account.provider != provider):
+        return False
+    return bool(account.status == engine.PAYOUT_ACCOUNT_READY)
 
 
 # This process's copy of the operator's `require_sales_terms`, so a listing of many products

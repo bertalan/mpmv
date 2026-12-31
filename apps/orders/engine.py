@@ -14,12 +14,14 @@ from typing import Any
 from urllib.parse import quote
 
 from apps.core.money import round_line
+from apps.shipping.engine import split_discount
 from apps.tax.engine import (
     ShippingCharge,
     TaxContext,
     TaxDecision,
     TaxPortion,
     resolve_shipping_tax,
+    split_shipping_tax,
 )
 
 HUNDRED = Decimal(100)
@@ -319,6 +321,32 @@ def price_package(
     shipping_tax = sum((p.tax for p in portions), start=Decimal("0.00"))
     return PackageAmounts(
         lines=priced,
+        shipping_portions=portions,
+        shipping_tax=shipping_tax,
+        totals=totals(
+            (p.amounts for p in priced), shipping_net=shipping_net, shipping_tax=shipping_tax
+        ),
+    )
+
+
+def quoted_package(
+    lines: Sequence[tuple[Decimal, TaxDecision]], *, shipping_net: Decimal, discount: Decimal
+) -> PackageAmounts:
+    """A package once its vendor has quoted (SHP.9): `lines` are the order's `(net, goods tax
+    decision)`. The discount is shared over the lines (remainder on the last), each line's VAT is
+    recomputed on what is left, and the quoted shipping's VAT follows the discounted goods."""
+    shares = split_discount([net for net, _ in lines], discount)
+    priced = []
+    for (net, decision), share in zip(lines, shares, strict=True):
+        after = round_line(net - share)
+        tax = round_line(after * decision.rate / HUNDRED)
+        priced.append(PricedLine(LineAmounts(net=after, tax=tax, gross=after + tax), decision))
+    portions = tuple(
+        split_shipping_tax([(p.amounts.net, p.decision) for p in priced], shipping_net)
+    )
+    shipping_tax = sum((p.tax for p in portions), start=Decimal("0.00"))
+    return PackageAmounts(
+        lines=tuple(priced),
         shipping_portions=portions,
         shipping_tax=shipping_tax,
         totals=totals(

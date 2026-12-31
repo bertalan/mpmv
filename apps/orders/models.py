@@ -1097,6 +1097,9 @@ class QuoteLink(BaseModel):
     used_at = models.DateTimeField(null=True, blank=True)
     # Set when a later edit or send made the link useless; `used_at` is only the customer's use.
     revoked_at = models.DateTimeField(null=True, blank=True)
+    # What the customer was offered with this link, amounts as strings (SHP.9): the order's own
+    # amounts are immutable snapshots from before the quote.
+    offer = models.JSONField(default=dict, blank=True, editable=False)
 
     class Meta:
         constraints = [

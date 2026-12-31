@@ -196,3 +196,20 @@ def test_the_fingerprint_follows_address_and_lines_not_the_quote() -> None:
     assert base != engine.quote_fingerprint(ADDRESS, [("SKU-1", 3, Decimal("10.00")), LINES[1]])
     assert base != engine.quote_fingerprint(ADDRESS, LINES[:1])
     assert len(base) == 64
+
+
+@pytest.mark.parametrize(
+    ("lines", "discount"),
+    [
+        # the earlier shares round down: the remainder does not fit on the last line
+        (["0.07", "0.07", "0.07", "0.01"], "0.20"),
+        # the earlier shares round up: the remainder would be negative
+        (["1.00"] * 6, "0.03"),
+        (["5.00", "0.00"], "5.00"),
+    ],
+)
+def test_no_share_is_negative_or_above_its_line(lines: list[str], discount: str) -> None:
+    totals = [Decimal(line) for line in lines]
+    shares = engine.split_discount(totals, Decimal(discount))
+    assert sum(shares) == Decimal(discount)
+    assert all(0 <= share <= line for share, line in zip(shares, totals, strict=True))
