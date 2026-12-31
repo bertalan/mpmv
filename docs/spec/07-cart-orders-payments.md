@@ -81,6 +81,7 @@ stateDiagram-v2
   checkout --> awaiting_payment
   checkout --> quote_flow: at least one package NeedsQuote
   quote_flow --> awaiting_payment: valid quote link
+  quote_flow --> cancelled: quote request expired
   awaiting_payment --> paid: webhook payment_intent.succeeded
   awaiting_payment --> cancelled: expiry / cancellation
   paid --> in_fulfillment
@@ -94,6 +95,10 @@ stateDiagram-v2
 
 `VendorOrder`: `pending` → `accepted` → `shipped` (tracking) → `delivered` → `completed`;
 or `cancelled` / `refunded`. The `Order` state is derived from the states of its vendor sub-orders.
+
+Order amounts are immutable, with one exception while the order is in `quote_flow`: the offer's
+amounts are written once, at send, and audited (owner decision 2026-12-31,
+[06](06-shipping-and-quotes.md) §Quotes).
 
 ### Checkout (service)
 
