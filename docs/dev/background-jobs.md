@@ -153,6 +153,9 @@ for example one waiting job per object: `core.render_image` uses `core.render_im
 Use a narrower key for per-object exclusivity, for example `@locked("ingest.stock:vendor-a")`
 on a job declared per source.
 
+A worker killed mid-run leaves its job `doing` and its lock held; the automatic recovery of such
+jobs is backlog CORE.38 (not built yet).
+
 ## Testing jobs
 
 Integration tests run the worker in the test process with
