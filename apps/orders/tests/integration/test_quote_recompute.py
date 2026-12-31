@@ -158,3 +158,13 @@ def test_nothing_is_sent_once_the_customer_data_is_gone() -> None:
 def test_the_link_path_is_redacted_from_logs() -> None:
     assert has_secret_path("/account/quote/abc123/")
     assert has_secret_path("/it/account/quote/abc123/")
+
+
+def test_an_account_of_another_provider_is_not_a_payout_account() -> None:
+    """Settlement only transfers to accounts of one provider (D-19)."""
+    case = quoted()
+    account_model().objects.filter(vendor=case.vendors[1]).update(provider="other")
+    with pytest.raises(quotes.QuoteRefused):
+        send(case)
+    assert not QuoteLink.objects.exists()
+    assert not mails()

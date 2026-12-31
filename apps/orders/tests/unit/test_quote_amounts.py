@@ -2,6 +2,8 @@
 
 from decimal import Decimal
 
+import pytest
+
 from apps.orders import engine
 from apps.tax.engine import TaxDecision
 
@@ -42,3 +44,19 @@ def test_free_shipping_has_no_shipping_vat() -> None:
     )
     assert package.shipping_portions == ()
     assert package.totals.grand_total == Decimal("12.20")
+
+
+def test_a_remainder_never_makes_a_line_or_its_vat_negative() -> None:
+    lines = [(Decimal(net), decision("22")) for net in ("0.07", "0.07", "0.07", "0.01")]
+    package = engine.quoted_package(lines, shipping_net=Decimal("0"), discount=Decimal("0.20"))
+    assert all(a.amounts.net >= 0 and a.amounts.tax >= 0 for a in package.lines)
+    assert package.totals.goods_net == Decimal("0.02")
+
+
+def test_a_discount_above_the_goods_is_refused() -> None:
+    with pytest.raises(ValueError, match="discount"):
+        engine.quoted_package(
+            [(Decimal("10.00"), decision("22"))],
+            shipping_net=Decimal("0"),
+            discount=Decimal("10.01"),
+        )
